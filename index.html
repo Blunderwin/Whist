@@ -865,7 +865,9 @@ wireReorder(mode);
 // + whichever game is in progress).
 function allKnownNames(){
   const seen = new Map();
-  const add = nm => { const t=(nm||"").trim(); if(!t) return; const k=t.toLowerCase(); if(!seen.has(k)) seen.set(k,t); };
+  // Names with a "+" are team labels for one-off team matches (e.g. "Alice+Bob")
+  // and shouldn't clutter the individual-player autocomplete.
+  const add = nm => { const t=(nm||"").trim(); if(!t || t.includes('+')) return; const k=t.toLowerCase(); if(!seen.has(k)) seen.set(k,t); };
   (state.knownPlayerNames||[]).forEach(add);
   ["whist","twist"].forEach(mode=>{
     (state.games[mode]||[]).forEach(g=> g.players.forEach(add));
@@ -1691,7 +1693,9 @@ function buildCardBaseline(games){
 
 /* ---- Whist stats (rich: trumps, overbids, table-size splits) ---- */
 function computeStatsWhist(games, countFilter){
-  let fin = games.filter(g=>g.finishedAt);
+  // Games with a "+" in any player name are team matches (e.g. "Alice+Bob")
+  // and don't count toward individual Hall of Fame stats.
+  let fin = games.filter(g=>g.finishedAt && !g.players.some(p=>(p||"").includes('+')));
   const counts = [...new Set(fin.map(g=>g.players.length))].sort((a,b)=>a-b);
   if(countFilter && countFilter!=="all") fin = fin.filter(g=>g.players.length===+countFilter);
   const { expectedScore, standardTotal } = buildCardBaseline(fin);
@@ -2142,7 +2146,9 @@ function viewStatsWhist(modeSeg){
 
 /* ---- Twist stats (drinks, tracked separately, same depth as Whist) ---- */
 function computeStatsTwist(games, countFilter){
-  let fin = games.filter(g=>g.finishedAt);
+  // Games with a "+" in any player name are team matches (e.g. "Alice+Bob")
+  // and don't count toward individual Hall of Fame stats.
+  let fin = games.filter(g=>g.finishedAt && !g.players.some(p=>(p||"").includes('+')));
   const counts = [...new Set(fin.map(g=>g.players.length))].sort((a,b)=>a-b);
   if(countFilter && countFilter!=="all") fin = fin.filter(g=>g.players.length===+countFilter);
   const { expectedScore, standardTotal } = buildCardBaseline(fin);
