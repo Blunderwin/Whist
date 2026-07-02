@@ -343,6 +343,8 @@
   /* ---------- Compare players ---------- */
   .compare-toggle{display:flex;justify-content:flex-end;margin:-2px 0 4px}
   .chip-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+  .picker-search{margin:2px 0 0}
+  .picker-search input{padding:10px 14px;font-size:14px;border-radius:10px}
   .chip{font-family:"Space Mono";font-size:12.5px;padding:8px 14px;border-radius:999px;
     border:1px solid var(--line);background:#1b140d;color:var(--ash);transition:.15s}
   .chip[aria-pressed="true"]{background:var(--gold);color:#241b13;border-color:var(--gold);font-weight:700}
@@ -750,9 +752,11 @@ const state = {
   statMode: "whist",             // which Hall of Fame dataset is showing
   knownPlayerNames: [],          // shared roster, from cw_players (or cache)
   playerDetail: null,            // name string while drilling into a player
+  gameDetail: null,              // {mode, id} while drilling into a single past game
   h2hPair: null,                 // {a, b} for head-to-head lookup overlay
   compareOn: false,              // whether the "Compare players" picker is open
-  compareSel: []                 // names selected for comparison (per current dataset)
+  compareSel: [],                // names selected for comparison (per current dataset)
+  compareSearch: ""              // filter text for the compare-picker search box
 };
 
 async function boot(){
@@ -1024,7 +1028,7 @@ function shelf(g,t,ld,dr,mode,done){
     const foamBotY = surfaceY + foamH;                         // head / stout boundary
     const stoutH = Math.max(0, IN_BOT - foamBotY);             // stout below the head
     const sk = liveStreak[nm]||0;
-    const skTxt = sk>=2?`🔥${sk}`:sk<=-2?`❄${Math.abs(sk)}`:'';
+    const skTxt = sk>=2?`🔥${sk}`:sk<=-5?`❄${Math.abs(sk)}`:'';
     return `<div class="pint ${lead?'lead':''}">
       <div class="crown">${lead?'&#9819;':''}</div>
       <div class="glass">
@@ -1556,13 +1560,16 @@ function sparklineSVG(values, opts={}){
 // [{label, fmt, fn(player)->number}], `swatches` cycles accent colors.
 const COMPARE_MAX = 4;
 const COMPARE_SWATCHES = ['var(--gold)','var(--ruby)','#7a9a4e','#5d8aa8'];
-function comparePickerHTML(allPlayers, sel){
+function comparePickerHTML(allPlayers, sel, search){
+  const q = (search||'').trim().toLowerCase();
   const chips = allPlayers.map(p=>{
     const on = sel.includes(p.name);
     const full = !on && sel.length>=COMPARE_MAX;
-    return `<button type="button" class="chip" data-cmp="${esc(p.name)}" aria-pressed="${on}" ${full?'disabled':''}>${esc(p.name)}</button>`;
+    const hidden = q && !p.name.toLowerCase().includes(q);
+    return `<button type="button" class="chip" data-cmp="${esc(p.name)}" aria-pressed="${on}" ${full?'disabled':''} ${hidden?'style="display:none"':''}>${esc(p.name)}</button>`;
   }).join('');
-  return `<div class="chip-row" id="cmpChips">${chips}</div>`;
+  const searchBox = allPlayers.length>6 ? `<div class="picker-search"><input type="text" id="cmpSearch" placeholder="Search players…" autocomplete="off" value="${esc(search||'')}"></div>` : '';
+  return `${searchBox}<div class="chip-row" id="cmpChips">${chips}</div>`;
 }
 function comparePanelHTML(allPlayers, sel, metrics, mode){
   if(sel.length<2) return `<div class="compare-empty">Pick at least 2 players above to compare them head-to-head.</div>`;
@@ -1577,6 +1584,54 @@ function comparePanelHTML(allPlayers, sel, metrics, mode){
       ${metrics.map(m=>`<div class="crow"><span>${esc(m.label)}</span><b>${esc(String(m.fmt(m.fn(p))))}</b></div>`).join('')}
     </div>`).join('');
   return `${charts}<div class="compare-cards">${cards}</div>`;
+}
+
+function findGameById(mode, id){
+  return (state.games[mode]||[]).find(g=>String(g.id)===String(id));
+}
+
+// Read-only hand-by-hand breakdown for a single past game — reached by
+// tapping a row in "Recent games". Mirrors the live scorepad's table but
+// without the edit affordances, plus a final-standings list up top.
+function gameDetailHTML(g, mode){
+  const t = totals(g);
+  const ld = leaders(g);
+  const d = g.finishedAt ? new Date(g.finishedAt) : null;
+  const suitSym = {S:'&#9824;',H:'&#9829;',D:'&#9830;',C:'&#9827;'};
+
+  const order = g.players.map((nm,i)=>({nm,i,pts:t[i]})).sort((a,b)=>b.pts-a.pts);
+  const standings = order.map((row,pos)=>{
+    const win = ld.winners.includes(row.i);
+    return `<li class="${win?'win':''}"><span><span class="pos">${pos+1}</span>${esc(row.nm)}</span><span class="pts">${row.pts}</span></li>`;
+  }).join('');
+
+  const head = `<tr><th>Rnd</th>${g.players.map(p=>`<th>${esc(p)}</th>`).join('')}</tr>`;
+  const body = g.rounds.filter(r=>r.recorded).map(r=>{
+    const rd = mode==="twist" ? roundDrinks(r, g.settings) : null;
+    const cells = g.players.map((_,pi)=>{
+      const made = r.bids[pi]!=null && r.bids[pi]===r.tricks[pi];
+      const sc = roundScore(r.bids[pi], r.tricks[pi], g.settings);
+      const bidTxt = r.bids[pi]==null?'·':r.bids[pi];
+      const note = (rd && rd[pi]>0) ? `<br><small style="color:#e7a39d">&#127866; +${rd[pi]}</small>` : '';
+      return `<td class="sc"><span class="${made?'made':''}">${sc}</span><br><small style="color:#9a7b3a">bid ${bidTxt}/${r.tricks[pi]??'·'}</small>${note}</td>`;
+    }).join('');
+    const trumpTxt = r.trumps ? ` ${suitSym[r.trumps]||''}` : '';
+    return `<tr><td class="rh">${r.cards}c${trumpTxt}</td>${cells}</tr>`;
+  }).join('');
+  const foot = `<tr>${[''].concat(t).map((v,i)=> i===0?`<td>Total</td>`:`<td>${v}</td>`).join('')}</tr>`;
+
+  return `<section class="panel" id="gameDetail">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+      <button class="btn ghost sm" id="closeGameDetail">&larr; Back</button>
+      <h2 style="margin:0">${g.players.length}-player game</h2>
+    </div>
+    <div class="sub">${d?d.toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}):''} · ${esc(g.players.join(', '))}</div>
+    <ul class="standings" style="margin-top:14px">${standings}</ul>
+    <div class="pad" style="margin-top:14px">
+      <h3>Hand by hand</h3>
+      <table><thead>${head}</thead><tbody>${body||`<tr><td colspan="${g.players.length+1}" class="rh" style="color:#9a7b3a;text-align:center">No hands recorded</td></tr>`}</tbody><tfoot>${foot}</tfoot></table>
+    </div>
+  </section>`;
 }
 
 function viewStats(){
@@ -1739,7 +1794,11 @@ function computeStatsWhist(games, countFilter){
         if(k>0 && runMax>=0 && b>runMax){
           const s = ensure(g.players[pi]);
           s.overbids++;
-          if(b - runMax === 1) s.minRaises++;   // the spiteful +1
+          // Spite raise: a bare +1 raise (e.g. 2 over 1), but "1 over 0" doesn't
+          // count as spiteful — nudging a nil/opening bid up to 1 is normal play,
+          // not a needle. Only counts if the raiser goes on to hold the highest
+          // bid of the round (i.e. the raise actually won them the trumps).
+          if(b - runMax === 1 && runMax >= 1 && pi === hb) s.minRaises++;
         }
         if(b > runMax) runMax = b;
       });
@@ -1826,7 +1885,7 @@ function computeStatsWhist(games, countFilter){
   });
 
   Object.values(byName).forEach(p=>{
-    p.normAvg = p.normN ? (p.normSum/p.normN)*standardTotal : (p.points/Math.max(1,p.games));
+    p.normAvg = p.normN ? (p.normSum/p.normN)*standardTotal : 0; // no raw/absolute average is ever surfaced — 7-card-normalised only
   });
 
   const players = Object.values(byName).sort((a,b)=>
@@ -1918,7 +1977,7 @@ function viewStatsWhist(modeSeg){
   add('Sharpest shooter',   sharp && sharp.val>0,                sharp && `${esc(sharp.name)} · ${sharp.val}%`);
   add('Most accurate bids', mostAccurate && mostAccurate.rounds>=MIN, mostAccurate && `${esc(mostAccurate.name)} · ${(mostAccurate.bidErrSum/mostAccurate.rounds).toFixed(2)} avg err`);
   add('Big talker',         bigTalker && bigTalker.val>0,        bigTalker && `${esc(bigTalker.name)} · +${bigTalker.val.toFixed(2)}/hand`);
-  add('Sandbagger',         sandbagger && sandbagger.val>0,      sandbagger && `${esc(sandbagger.name)} · +${sandbagger.val.toFixed(2)}/hand`);
+  add('Sandbagger',         sandbagger && sandbagger.val>0,      sandbagger && `${esc(sandbagger.name)} · &minus;${sandbagger.val.toFixed(2)}/hand`);
   add('Bust-prone',         bustProne && bustProne.val>0,         bustProne && `${esc(bustProne.name)} · ${bustProne.val}%`);
   add("Dealer's curse",     !!dealerCurse,                       dealerCurse && `${esc(dealerCurse.name)} · &minus;${dealerCurse.val.toFixed(1)} pts dealing`);
   add('Suit specialist',    !!suitSpecialist,                    suitSpecialist && `${esc(suitSpecialist.name)} · ${suitSym[suitSpecialist.suit]} ${suitSpecialist.val}%`);
@@ -1942,7 +2001,7 @@ function viewStatsWhist(modeSeg){
   // by default.
   const hof = st.players.map((p,i)=>{
     const avg = p.normAvg.toFixed(0);
-    const streakTxt = p.activeStreak > 1 ? `🔥 ${p.activeStreak}` : p.activeStreak < -1 ? `❄️ ${Math.abs(p.activeStreak)}` : '';
+    const streakTxt = p.activeStreak > 1 ? `🔥 ${p.activeStreak}` : p.activeStreak <= -5 ? `❄️ ${Math.abs(p.activeStreak)}` : '';
     return `<li class="hof-row" data-player="${esc(p.name)}" style="cursor:pointer">
       <span class="rk">${i+1}</span>
       <span>
@@ -1957,14 +2016,14 @@ function viewStatsWhist(modeSeg){
   const recent = st.recent.map(g=>{
     const d = new Date(g.finishedAt); const t=totals(g);
     const champ = esc(g.winner||''); const top=Math.max(...t);
-    return `<li><span class="rk">&#9824;</span><span><span class="nm">${champ}</span><br><span class="meta">${g.players.length}p · ${esc(g.players.join(', '))}</span></span><span class="w">${top}</span><span class="meta">${d.toLocaleDateString()}</span></li>`;
+    return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">&#9824;</span><span><span class="nm">${champ}</span><br><span class="meta">${g.players.length}p · ${esc(g.players.join(', '))}</span></span><span class="w">${top}</span><span class="meta">${d.toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
   }).join("");
 
   // Compare players — pick 2–4 from the current dataset, see them side by
   // side with the same bar-chart treatment as the overview.
   const compareMetrics = [
     {label:'Win %',        fn:p=>pct(p.wins,p.games),               fmt:v=>v+'%'},
-    {label:'Avg score (norm.)', fn:p=>Math.round(p.normAvg),        fmt:v=>v},
+    {label:'Avg score (7-card norm.)', fn:p=>Math.round(p.normAvg), fmt:v=>v},
     {label:'Contract %',   fn:p=>pct(p.contracts,p.rounds),         fmt:v=>v+'%'},
     {label:'Bust %',       fn:p=>pct(p.busts,p.rounds),             fmt:v=>v+'%'},
     {label:'Tricks won %', fn:p=>pct(p.tricksWon,p.tricksAvail),    fmt:v=>v+'%'}
@@ -1976,7 +2035,7 @@ function viewStatsWhist(modeSeg){
   const playersBlock = state.compareOn
     ? `${sectionHead('Compare players', '<button class="btn ghost sm" id="cmpToggle">Back to list</button>')}
        <div class="picker-hint">Tap up to ${COMPARE_MAX} players to line them up side by side.</div>
-       ${comparePickerHTML(st.players, state.compareSel)}
+       ${comparePickerHTML(st.players, state.compareSel, state.compareSearch)}
        ${comparePanelHTML(st.players, state.compareSel, compareMetrics, 'whist')}`
     : `${sectionHead('Players', st.players.length>=2 ? '<button class="btn ghost sm" id="cmpToggle">Compare players</button>' : '')}
        <div class="picker-hint">Tap a player to see their full profile.</div>
@@ -2013,7 +2072,7 @@ function viewStatsWhist(modeSeg){
         if(!rec) return '';
         return `<li><span>${esc(op.name)}</span><span class="pts">${rec.w}W ${rec.l}L${rec.d?' '+rec.d+'D':''}</span></li>`;
       }).filter(Boolean).join('');
-      const streakLabel = pd.activeStreak>1?`🔥 ${pd.activeStreak} win streak`:pd.activeStreak<-1?`❄️ ${Math.abs(pd.activeStreak)} game slide`:'No streak';
+      const streakLabel = pd.activeStreak>1?`🔥 ${pd.activeStreak} win streak`:pd.activeStreak<=-5?`❄️ ${Math.abs(pd.activeStreak)} game slide`:'No streak';
       const luckyLabel = pd.luckyCount?`${pd.luckyCount.count}-player (${Math.round(pd.luckyCount.rate*100)}% win rate)`:'Not enough data';
       const impLabel = pd.improvement!=null?`${pd.improvement>0?'+':''}${pd.improvement.toFixed(1)} pts (recent ${pd.recentAvg.toFixed(0)} vs baseline ${pd.baselineAvg.toFixed(0)})`:'Need 6+ games';
       detailSection = `<section class="panel" id="playerDetail">
@@ -2023,7 +2082,7 @@ function viewStatsWhist(modeSeg){
         </div>
         <div class="stat-grid">
           <div class="stat"><div class="big">${pd.wins}</div><div class="lbl">Wins of ${pd.games}</div></div>
-          <div class="stat"><div class="big">${avg2}</div><div class="lbl">Avg score (norm. to 7 rounds)</div></div>
+          <div class="stat"><div class="big">${avg2}</div><div class="lbl">Avg score (7-card norm.)</div></div>
           <div class="stat"><div class="big">${pd.bestGame}</div><div class="lbl">Best game</div></div>
           <div class="stat"><div class="big">${bidAccLabel}</div><div class="lbl">Bid accuracy (avg err)</div></div>
         </div>
@@ -2058,9 +2117,17 @@ function viewStatsWhist(modeSeg){
     }
   }
 
+  let gameDetailSection = '';
+  if(state.gameDetail && state.gameDetail.mode==='whist'){
+    const gd = findGameById('whist', state.gameDetail.id);
+    if(gd) gameDetailSection = gameDetailHTML(gd, 'whist');
+  }
+  const anyDrillIn = state.playerDetail || state.compareOn || gameDetailSection;
+
   return `
+    ${gameDetailSection}
     ${detailSection}
-    <section class="panel" ${state.playerDetail?'style="display:none"':''}><h2>Hall of Fame</h2>
+    <section class="panel" ${anyDrillIn?'style="display:none"':''}><h2>Hall of Fame</h2>
       <div class="sub">All-time record · ${cf==='all'?'every table':cf+'-player games'}.</div>
       ${modeSeg}
       ${seg}
@@ -2070,7 +2137,7 @@ function viewStatsWhist(modeSeg){
       ${awards}
       ${playersBlock}
     </section>
-    <section class="panel" ${(state.playerDetail||state.compareOn)?'style="display:none"':''}><h2>Recent games</h2><ul class="hof">${recent}</ul></section>`;
+    <section class="panel" ${anyDrillIn?'style="display:none"':''}><h2>Recent games</h2><ul class="hof">${recent}</ul></section>`;
 }
 
 /* ---- Twist stats (drinks, tracked separately, same depth as Whist) ---- */
@@ -2195,7 +2262,7 @@ function computeStatsTwist(games, countFilter){
   });
 
   Object.values(byName).forEach(p=>{
-    p.normAvg = p.normN ? (p.normSum/p.normN)*standardTotal : (p.points/Math.max(1,p.games));
+    p.normAvg = p.normN ? (p.normSum/p.normN)*standardTotal : 0; // no raw/absolute average is ever surfaced — 7-card-normalised only
   });
 
   const players = Object.values(byName).sort((a,b)=>
@@ -2261,7 +2328,7 @@ function viewStatsTwist(modeSeg){
   const hof = st.players.map((p,i)=>{
     const avg = p.normAvg.toFixed(0);
     const dph = p.games ? (p.drinksDown/p.games).toFixed(1) : '–';
-    const streakTxt = p.activeStreak>1?`🔥 ${p.activeStreak}`:p.activeStreak<-1?`❄️ ${Math.abs(p.activeStreak)}`:'';
+    const streakTxt = p.activeStreak>1?`🔥 ${p.activeStreak}`:p.activeStreak<=-5?`❄️ ${Math.abs(p.activeStreak)}`:'';
     return `<li class="hof-row" data-player="${esc(p.name)}" style="cursor:pointer">
       <span class="rk">${i+1}</span>
       <span>
@@ -2276,13 +2343,13 @@ function viewStatsTwist(modeSeg){
   const recent = st.recent.map(g=>{
     const d = new Date(g.finishedAt); const t=totals(g);
     const champ = esc(g.winner||''); const top=Math.max(...t);
-    return `<li><span class="rk">&#9824;</span><span><span class="nm">${champ}</span><br><span class="meta">${g.players.length}p · ${esc(g.players.join(', '))}</span></span><span class="w">${top}</span><span class="meta">${d.toLocaleDateString()}</span></li>`;
+    return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">&#9824;</span><span><span class="nm">${champ}</span><br><span class="meta">${g.players.length}p · ${esc(g.players.join(', '))}</span></span><span class="w">${top}</span><span class="meta">${d.toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
   }).join("");
 
   // Compare players
   const compareMetrics = [
     {label:'Win %',         fn:p=>pct(p.wins,p.games),            fmt:v=>v+'%'},
-    {label:'Avg score (norm.)', fn:p=>Math.round(p.normAvg),      fmt:v=>v},
+    {label:'Avg score (7-card norm.)', fn:p=>Math.round(p.normAvg), fmt:v=>v},
     {label:'Drinks/game',   fn:p=>+(p.drinksDown/Math.max(1,p.games)).toFixed(1), fmt:v=>v},
     {label:'Contract %',    fn:p=>pct(p.contracts,p.rounds),      fmt:v=>v+'%'},
     {label:'Bust %',        fn:p=>pct(p.busts,p.rounds),          fmt:v=>v+'%'}
@@ -2294,7 +2361,7 @@ function viewStatsTwist(modeSeg){
   const playersBlock = state.compareOn
     ? `${sectionHead('Compare players', '<button class="btn ghost sm" id="cmpToggle">Back to list</button>')}
        <div class="picker-hint">Tap up to ${COMPARE_MAX} players to line them up side by side.</div>
-       ${comparePickerHTML(st.players, state.compareSel)}
+       ${comparePickerHTML(st.players, state.compareSel, state.compareSearch)}
        ${comparePanelHTML(st.players, state.compareSel, compareMetrics, 'twist')}`
     : `${sectionHead('Players', st.players.length>=2 ? '<button class="btn ghost sm" id="cmpToggle">Compare players</button>' : '')}
        <div class="picker-hint">Tap a player to see their full profile.</div>
@@ -2318,7 +2385,7 @@ function viewStatsTwist(modeSeg){
         const g=pd.gamesByCount[nc], w=pd.winsByCount[nc]||0;
         return `<li><span>${nc}-player table</span><span class="pts">${w}W / ${g-w}L of ${g} · ${Math.round(w/g*100)}% win</span></li>`;
       }).join('');
-      const streakLabel = pd.activeStreak>1?`🔥 ${pd.activeStreak} win streak`:pd.activeStreak<-1?`❄️ ${Math.abs(pd.activeStreak)} game slide`:'No streak';
+      const streakLabel = pd.activeStreak>1?`🔥 ${pd.activeStreak} win streak`:pd.activeStreak<=-5?`❄️ ${Math.abs(pd.activeStreak)} game slide`:'No streak';
       const luckyLabel = pd.luckyCount?`${pd.luckyCount.count}-player (${Math.round(pd.luckyCount.rate*100)}% win rate)`:'Not enough data';
       const impLabel = pd.improvement!=null?`${pd.improvement>0?'+':''}${pd.improvement.toFixed(1)} pts (recent ${pd.recentAvg.toFixed(0)} vs baseline ${pd.baselineAvg.toFixed(0)})`:'Need 6+ games';
       detailSection = `<section class="panel" id="playerDetail">
@@ -2328,7 +2395,7 @@ function viewStatsTwist(modeSeg){
         </div>
         <div class="stat-grid">
           <div class="stat"><div class="big">${pd.wins}</div><div class="lbl">Wins of ${pd.games}</div></div>
-          <div class="stat"><div class="big">${avg2}</div><div class="lbl">Avg score (norm. to 7 rounds)</div></div>
+          <div class="stat"><div class="big">${avg2}</div><div class="lbl">Avg score (7-card norm.)</div></div>
           <div class="stat"><div class="big">&#127866;${pd.drinksDown}</div><div class="lbl">Total downed (${dph}/game)</div></div>
           <div class="stat"><div class="big">${bidAcc}</div><div class="lbl">Bid accuracy (avg err)</div></div>
         </div>
@@ -2359,9 +2426,17 @@ function viewStatsTwist(modeSeg){
     }
   }
 
+  let gameDetailSection = '';
+  if(state.gameDetail && state.gameDetail.mode==='twist'){
+    const gd = findGameById('twist', state.gameDetail.id);
+    if(gd) gameDetailSection = gameDetailHTML(gd, 'twist');
+  }
+  const anyDrillIn = state.playerDetail || state.compareOn || gameDetailSection;
+
   return `
+    ${gameDetailSection}
     ${detailSection}
-    <section class="panel" ${state.playerDetail?'style="display:none"':''}><h2>Hall of Fame</h2>
+    <section class="panel" ${anyDrillIn?'style="display:none"':''}><h2>Hall of Fame</h2>
       <div class="sub">All-time record · Contract Twist (tracked separately from Whist) · ${cf==='all'?'every table':cf+'-player games'}.</div>
       ${modeSeg}
       ${seg}
@@ -2371,18 +2446,21 @@ function viewStatsTwist(modeSeg){
       ${awards}
       ${playersBlock}
     </section>
-    <section class="panel" ${(state.playerDetail||state.compareOn)?'style="display:none"':''}><h2>Recent games</h2><ul class="hof">${recent}</ul></section>`;
+    <section class="panel" ${anyDrillIn?'style="display:none"':''}><h2>Recent games</h2><ul class="hof">${recent}</ul></section>`;
 }
 
 function wireStats(){
-  $$('#app [data-cf]').forEach(b=> b.onclick = ()=>{ state.statFilter = b.dataset.cf; state.playerDetail=null; state.compareOn=false; state.compareSel=[]; render(); });
-  $$('#app [data-cft]').forEach(b=> b.onclick = ()=>{ state.statFilterTwist = b.dataset.cft; state.playerDetail=null; state.compareOn=false; state.compareSel=[]; render(); });
-  $$('#app [data-sm]').forEach(b=> b.onclick = ()=>{ state.statMode = b.dataset.sm; state.playerDetail=null; state.compareOn=false; state.compareSel=[]; render(); });
-  $$('#app .hof-row[data-player]').forEach(li=>{ li.onclick = ()=>{ state.playerDetail = li.dataset.player; state.compareOn=false; render(); }; });
+  $$('#app [data-cf]').forEach(b=> b.onclick = ()=>{ state.statFilter = b.dataset.cf; state.playerDetail=null; state.compareOn=false; state.compareSel=[]; state.gameDetail=null; render(); });
+  $$('#app [data-cft]').forEach(b=> b.onclick = ()=>{ state.statFilterTwist = b.dataset.cft; state.playerDetail=null; state.compareOn=false; state.compareSel=[]; state.gameDetail=null; render(); });
+  $$('#app [data-sm]').forEach(b=> b.onclick = ()=>{ state.statMode = b.dataset.sm; state.playerDetail=null; state.compareOn=false; state.compareSel=[]; state.gameDetail=null; render(); });
+  $$('#app .hof-row[data-player]').forEach(li=>{ li.onclick = ()=>{ state.playerDetail = li.dataset.player; state.compareOn=false; state.gameDetail=null; render(); }; });
+  $$('#app .hof-row[data-game]').forEach(li=>{ li.onclick = ()=>{ state.gameDetail = { mode: state.statMode||'whist', id: li.dataset.game }; state.playerDetail=null; state.compareOn=false; render(); }; });
   const closeDetail = $('#app #closeDetail');
   if(closeDetail) closeDetail.onclick = ()=>{ state.playerDetail=null; render(); };
+  const closeGameDetail = $('#app #closeGameDetail');
+  if(closeGameDetail) closeGameDetail.onclick = ()=>{ state.gameDetail=null; render(); };
   const cmpToggle = $('#app #cmpToggle');
-  if(cmpToggle) cmpToggle.onclick = ()=>{ state.compareOn = !state.compareOn; state.playerDetail=null; render(); };
+  if(cmpToggle) cmpToggle.onclick = ()=>{ state.compareOn = !state.compareOn; state.playerDetail=null; state.compareSearch=''; render(); };
   $$('#app [data-cmp]').forEach(chip=>{
     chip.onclick = ()=>{
       const name = chip.dataset.cmp;
@@ -2392,6 +2470,19 @@ function wireStats(){
       render();
     };
   });
+  // Compare-picker name search — filters chips in place, no re-render,
+  // so the input never loses focus mid-type.
+  const cmpSearch = $('#app #cmpSearch');
+  if(cmpSearch){
+    cmpSearch.oninput = ()=>{
+      state.compareSearch = cmpSearch.value;
+      const q = cmpSearch.value.trim().toLowerCase();
+      $$('#app #cmpChips .chip').forEach(chip=>{
+        const name = (chip.dataset.cmp||'').toLowerCase();
+        chip.style.display = (q && !name.includes(q)) ? 'none' : '';
+      });
+    };
+  }
 }
 
 boot();
