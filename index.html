@@ -1588,15 +1588,62 @@ function viewStats(){
   return sm==="twist" ? viewStatsTwist(modeSeg) : viewStatsWhist(modeSeg);
 }
 
+/* ---- Score normalisation -------------------------------------------
+   "Avg score per game" naively divides total points by games played,
+   which rewards players for playing longer games (more rounds = more
+   chances to bank the fixed bonus + trick points), not for playing well.
+   A flat ×7/rounds rescale doesn't fix this either — a round dealt from
+   a 13-card hand is worth far more on average than one dealt from a
+   1-card hand (same fixed bonus, many more tricks in play), so a round's
+   "value" isn't linear in hand size.
+   Instead: measure the *empirical* average score a hand of each size is
+   actually worth, from the collected data itself. Score every round a
+   player played as a ratio against that baseline (their score ÷ the
+   expected score for a hand that size), average those ratios across all
+   their rounds (so a 10-round game doesn't out-weigh a 5-round game),
+   then scale by what a standard 7-round game (7,6,5,4,3,2,1 cards) is
+   worth on average. That's "avg score, normalised to a 7-round game." ---- */
+const NORM_STANDARD_CARDS = DEFAULTS.startCards; // 7 — the reference game length
+function buildCardBaseline(games){
+  const cardStats = {}; // cards dealt that round -> {sum of scores, n of scores}
+  games.forEach(g=>{
+    g.rounds.forEach(r=>{
+      if(!r.recorded) return;
+      r.bids.forEach((bid,i)=>{
+        const tr = r.tricks[i];
+        if(bid==null || tr==null) return;
+        const rs = roundScore(bid, tr, g.settings);
+        const cs = cardStats[r.cards] || (cardStats[r.cards] = {sum:0, n:0});
+        cs.sum += rs; cs.n++;
+      });
+    });
+  });
+  const known = Object.keys(cardStats).map(Number).sort((a,b)=>a-b);
+  const rawAvg = c => cardStats[c] ? cardStats[c].sum / cardStats[c].n : null;
+  // Nearest-neighbour fallback for hand sizes never actually recorded
+  // (e.g. a table that only ever plays 5-round games has no 7-card data).
+  const expectedScore = c=>{
+    const direct = rawAvg(c);
+    if(direct!=null) return direct;
+    if(!known.length) return 0;
+    const nearest = known.reduce((best,k)=> Math.abs(k-c)<Math.abs(best-c) ? k : best, known[0]);
+    return rawAvg(nearest) || 0;
+  };
+  let standardTotal = 0;
+  for(let c=1;c<=NORM_STANDARD_CARDS;c++) standardTotal += expectedScore(c);
+  return { expectedScore, standardTotal };
+}
+
 /* ---- Whist stats (rich: trumps, overbids, table-size splits) ---- */
 function computeStatsWhist(games, countFilter){
   let fin = games.filter(g=>g.finishedAt);
   const counts = [...new Set(fin.map(g=>g.players.length))].sort((a,b)=>a-b);
   if(countFilter && countFilter!=="all") fin = fin.filter(g=>g.players.length===+countFilter);
+  const { expectedScore, standardTotal } = buildCardBaseline(fin);
 
   const byName = {};
   const ensure = n => byName[n] || (byName[n]={
-    name:n, games:0, wins:0, points:0, bestGame:0,
+    name:n, games:0, wins:0, points:0, bestGame:0, normSum:0, normN:0,
     rounds:0, contracts:0, busts:0,
     tricksWon:0, tricksAvail:0, bidSum:0, cardSum:0,
     overbids:0, minRaises:0, trumpsPicked:0, trumpsMade:0,
@@ -1668,6 +1715,8 @@ function computeStatsWhist(games, countFilter){
         const rs = roundScore(bid, tr, g.settings);
         if(rs > s.bestHand) s.bestHand = rs;
         if(rs > bigRound.val) bigRound = {val:rs, name:nm, cards:r.cards};
+        const eScore = expectedScore(r.cards);
+        if(eScore>0){ s.normSum += rs/eScore; s.normN++; }
         if(bid===tr) s.contracts++; else { s.busts++; s.missMarginSum += Math.abs(bid-tr); }
         s.bidErrSum += Math.abs(bid-tr);
         if(bid===0){ s.nilBids++; if(tr===0) s.nilMade++; }
@@ -1776,9 +1825,13 @@ function computeStatsWhist(games, countFilter){
     });
   });
 
+  Object.values(byName).forEach(p=>{
+    p.normAvg = p.normN ? (p.normSum/p.normN)*standardTotal : (p.points/Math.max(1,p.games));
+  });
+
   const players = Object.values(byName).sort((a,b)=>
     b.wins-a.wins ||
-    (b.points/Math.max(1,b.games)) - (a.points/Math.max(1,a.games)) ||
+    (b.normAvg - a.normAvg) ||
     a.name.localeCompare(b.name));
   const totalRounds = fin.reduce((a,g)=>a+g.rounds.filter(r=>r.recorded).length,0);
   return { players, counts, gamesPlayed:fin.length, totalRounds, bigRound, recent:fin.slice(-6).reverse(),
@@ -1876,18 +1929,19 @@ function viewStatsWhist(modeSeg){
 
   // Overview graph — ranks every player by average score per game, so the
   // shape of the table is visible at a glance without reading anyone's
-  // full profile.
+  // full profile. Normalised to a standard 7-round game (see buildCardBaseline)
+  // so players who happen to play more/longer games aren't skewed upward.
   const overviewItems = [...st.players]
-    .sort((a,b)=> (b.points/Math.max(1,b.games)) - (a.points/Math.max(1,a.games)))
-    .map(p=>({label:p.name, value: Math.round(p.points/Math.max(1,p.games))}));
-  const overviewChart = `<div class="chart-card"><div class="ctitle">Average score per game</div>${barChartSVG(overviewItems,{valFmt:v=>v,label:'average score'})}</div>`;
+    .sort((a,b)=> b.normAvg - a.normAvg)
+    .map(p=>({label:p.name, value: Math.round(p.normAvg)}));
+  const overviewChart = `<div class="chart-card"><div class="ctitle">Average score per game (normalised to 7 rounds)</div>${barChartSVG(overviewItems,{valFmt:v=>v,label:'average score'})}</div>`;
 
   // Compact leaderboard — name, games, avg, best, streak only. Tap a row
   // to drill into that player's full profile (built further below); the
   // detailed bidding/trump/dealer breakdown no longer dumps for everyone
   // by default.
   const hof = st.players.map((p,i)=>{
-    const avg = (p.points/Math.max(1,p.games)).toFixed(0);
+    const avg = p.normAvg.toFixed(0);
     const streakTxt = p.activeStreak > 1 ? `🔥 ${p.activeStreak}` : p.activeStreak < -1 ? `❄️ ${Math.abs(p.activeStreak)}` : '';
     return `<li class="hof-row" data-player="${esc(p.name)}" style="cursor:pointer">
       <span class="rk">${i+1}</span>
@@ -1910,7 +1964,7 @@ function viewStatsWhist(modeSeg){
   // side with the same bar-chart treatment as the overview.
   const compareMetrics = [
     {label:'Win %',        fn:p=>pct(p.wins,p.games),               fmt:v=>v+'%'},
-    {label:'Avg score',    fn:p=>Math.round(p.points/Math.max(1,p.games)), fmt:v=>v},
+    {label:'Avg score (norm.)', fn:p=>Math.round(p.normAvg),        fmt:v=>v},
     {label:'Contract %',   fn:p=>pct(p.contracts,p.rounds),         fmt:v=>v+'%'},
     {label:'Bust %',       fn:p=>pct(p.busts,p.rounds),             fmt:v=>v+'%'},
     {label:'Tricks won %', fn:p=>pct(p.tricksWon,p.tricksAvail),    fmt:v=>v+'%'}
@@ -1934,7 +1988,7 @@ function viewStatsWhist(modeSeg){
   if(state.playerDetail){
     const pd = st.players.find(p=>p.name===state.playerDetail);
     if(pd){
-      const avg2       = (pd.points/Math.max(1,pd.games)).toFixed(0);
+      const avg2       = pd.normAvg.toFixed(0);
       const conPct     = pct(pd.contracts, pd.rounds);
       const trkPct     = pct(pd.tricksWon, pd.tricksAvail);
       const trMake     = pct(pd.trumpsMade, pd.trumpsPicked);
@@ -1969,7 +2023,7 @@ function viewStatsWhist(modeSeg){
         </div>
         <div class="stat-grid">
           <div class="stat"><div class="big">${pd.wins}</div><div class="lbl">Wins of ${pd.games}</div></div>
-          <div class="stat"><div class="big">${avg2}</div><div class="lbl">Avg score</div></div>
+          <div class="stat"><div class="big">${avg2}</div><div class="lbl">Avg score (norm. to 7 rounds)</div></div>
           <div class="stat"><div class="big">${pd.bestGame}</div><div class="lbl">Best game</div></div>
           <div class="stat"><div class="big">${bidAccLabel}</div><div class="lbl">Bid accuracy (avg err)</div></div>
         </div>
@@ -2024,10 +2078,11 @@ function computeStatsTwist(games, countFilter){
   let fin = games.filter(g=>g.finishedAt);
   const counts = [...new Set(fin.map(g=>g.players.length))].sort((a,b)=>a-b);
   if(countFilter && countFilter!=="all") fin = fin.filter(g=>g.players.length===+countFilter);
+  const { expectedScore, standardTotal } = buildCardBaseline(fin);
 
   const byName = {};
   const ensure = n => byName[n] || (byName[n]={
-    name:n, games:0, wins:0, points:0, bestGame:0,
+    name:n, games:0, wins:0, points:0, bestGame:0, normSum:0, normN:0,
     rounds:0, contracts:0, busts:0,
     tricksWon:0, tricksAvail:0, bidSum:0, cardSum:0,
     overbids:0, minRaises:0, trumpsPicked:0, trumpsMade:0,
@@ -2074,6 +2129,8 @@ function computeStatsTwist(games, countFilter){
         const rs = roundScore(bid, tr, g.settings);
         if(rs > s.bestHand) s.bestHand = rs;
         if(rs > bigRound.val) bigRound = {val:rs, name:nm};
+        const eScore = expectedScore(r.cards);
+        if(eScore>0){ s.normSum += rs/eScore; s.normN++; }
         if(bid===tr) s.contracts++; else { s.busts++; s.missMarginSum += Math.abs(bid-tr); }
         s.bidErrSum += Math.abs(bid-tr);
         if(bid===0){ s.nilBids++; if(tr===0) s.nilMade++; }
@@ -2137,9 +2194,13 @@ function computeStatsTwist(games, countFilter){
     p.luckyCount = bestCount?{count:+bestCount, games:p.gamesByCount[bestCount], wins:p.winsByCount[bestCount]||0, rate:bestRate}:null;
   });
 
+  Object.values(byName).forEach(p=>{
+    p.normAvg = p.normN ? (p.normSum/p.normN)*standardTotal : (p.points/Math.max(1,p.games));
+  });
+
   const players = Object.values(byName).sort((a,b)=>
     b.wins-a.wins ||
-    (b.points/Math.max(1,b.games)) - (a.points/Math.max(1,a.games)) ||
+    (b.normAvg - a.normAvg) ||
     a.name.localeCompare(b.name));
   const totalRounds = fin.reduce((a,g)=>a+g.rounds.filter(r=>r.recorded).length,0);
   const totalDrinks = players.reduce((a,p)=>a+p.drinksDown,0);
@@ -2198,7 +2259,7 @@ function viewStatsTwist(modeSeg){
 
   // Compact leaderboard — tap a row for the full drink/bid breakdown below.
   const hof = st.players.map((p,i)=>{
-    const avg = (p.points/Math.max(1,p.games)).toFixed(0);
+    const avg = p.normAvg.toFixed(0);
     const dph = p.games ? (p.drinksDown/p.games).toFixed(1) : '–';
     const streakTxt = p.activeStreak>1?`🔥 ${p.activeStreak}`:p.activeStreak<-1?`❄️ ${Math.abs(p.activeStreak)}`:'';
     return `<li class="hof-row" data-player="${esc(p.name)}" style="cursor:pointer">
@@ -2221,7 +2282,7 @@ function viewStatsTwist(modeSeg){
   // Compare players
   const compareMetrics = [
     {label:'Win %',         fn:p=>pct(p.wins,p.games),            fmt:v=>v+'%'},
-    {label:'Avg score',     fn:p=>Math.round(p.points/Math.max(1,p.games)), fmt:v=>v},
+    {label:'Avg score (norm.)', fn:p=>Math.round(p.normAvg),      fmt:v=>v},
     {label:'Drinks/game',   fn:p=>+(p.drinksDown/Math.max(1,p.games)).toFixed(1), fmt:v=>v},
     {label:'Contract %',    fn:p=>pct(p.contracts,p.rounds),      fmt:v=>v+'%'},
     {label:'Bust %',        fn:p=>pct(p.busts,p.rounds),          fmt:v=>v+'%'}
@@ -2244,7 +2305,7 @@ function viewStatsTwist(modeSeg){
   if(state.playerDetail){
     const pd = st.players.find(p=>p.name===state.playerDetail);
     if(pd){
-      const avg2=(pd.points/Math.max(1,pd.games)).toFixed(0);
+      const avg2=pd.normAvg.toFixed(0);
       const dph = pd.games?(pd.drinksDown/pd.games).toFixed(1):'–';
       const bidAcc = pd.rounds?(pd.bidErrSum/pd.rounds).toFixed(2):'–';
       const conPct = pct(pd.contracts, pd.rounds);
@@ -2267,7 +2328,7 @@ function viewStatsTwist(modeSeg){
         </div>
         <div class="stat-grid">
           <div class="stat"><div class="big">${pd.wins}</div><div class="lbl">Wins of ${pd.games}</div></div>
-          <div class="stat"><div class="big">${avg2}</div><div class="lbl">Avg score</div></div>
+          <div class="stat"><div class="big">${avg2}</div><div class="lbl">Avg score (norm. to 7 rounds)</div></div>
           <div class="stat"><div class="big">&#127866;${pd.drinksDown}</div><div class="lbl">Total downed (${dph}/game)</div></div>
           <div class="stat"><div class="big">${bidAcc}</div><div class="lbl">Bid accuracy (avg err)</div></div>
         </div>
