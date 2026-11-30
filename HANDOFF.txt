@@ -213,14 +213,22 @@ entryPanel while play continues or winnerPanel once done (unless editing),
 then the scorepad card.
 Shelf: each player's glass is their favourite drink (drinkFor, default
 stout), drawn by drinkSVG from DRINKS: stout (tulip pint, gold harp, ruby
-edge), ale (nonic, bulge ring), IPA (flared bowl on a ridged base), lager
-(dimpled tankard, TANKARD_HANDLE), cider (conical pint over ice, apple
-slice), wine (green
-bottle, foil, see-through label), the highball drinks G&T, rum & coke, lime &
-soda and mojito (shared HIGHBALL outline), Long Island (COLLINS), Mai Tai
-(TIKI glass, umbrella) and the HURRICANE drinks Piña Colada and Sunrise (key
-"cocktail", kept so saved picks survive the rename). Stemmed cocktails
-(martini, margarita, spritz) are left out on purpose: every
+edge), ale (nonic, bulge ring), IPA and cider (shared CONICAL pint; cider
+adds ice and an apple slice), lager (dimpled tankard, TANKARD_HANDLE),
+pilsner (BOOT, rounded heel), bottled beer (BEER_BOTTLE, brown glass, crown cap), red wine
+(key "wine", kept for saved picks) and white wine (shared BOTTLE, dressed by
+bottleDress), champagne (short-stemmed FLUTE; the stem sits below bot so
+the fill still compares), the highball drinks G&T, rum & coke, lime & soda
+(both with a striped straw) and mojito (shared HIGHBALL outline), Long
+Island (COLLINS), Mai Tai (BARREL mug with hoops and a face, no ice so the
+face stays clear, garnish floating on top, umbrella), Aperol Spritz
+(stemless BALLOON) and the HURRICANE drinks Piña Colada and Sunrise (key
+"cocktail", kept so saved picks survive the rename). Garnishes (citrus,
+apple, mint, pineapple, cherry) always sit inside the glass with the ice,
+drawn in inner so the glass clips them; front is only for glass decoration
+(harp, rings, handle, caps, labels, face). Straws and the umbrella stand
+behind the glass in back. Long-stemmed glasses (martini,
+margarita, wine glass) stay out on purpose: every
 glass fills one 80×120 box (xMidYMax meet), so fill levels compare at a
 glance. A DRINKS entry is its outline (also the liquid clip), the liquid band
 top–bot (below bot is the glass base), a liquid gradient, an optional head
@@ -230,7 +238,8 @@ path is per glass, so clip ids must be unique on the page (gc<slot> on the
 shelf, pk-<key> in the picker). The leader's glass is full and crowned.
 Score and streak (liveStreaks) always show, Twist included; Twist adds a
 drinks line. (Until Nov 2026 every glass was the same stout pint, pintSVG.
-Lager was a pilsner and cider the tankard until IPA was added, Nov 2026.)
+Nov 2026 shelf expansion: lager moved from a pilsner glass to the tankard,
+IPA and five more drinks were added, and crushed ice was dropped.)
 Favourite drink: picked in player detail, both modes (drinkPickerHTML),
 keyed by lower-cased name in state.drinks. PlayerDirectory.setDrink writes
 cw_drinks_cache first, then upserts cw_players (merge-duplicates); list()
@@ -288,9 +297,11 @@ Awards are declared per view as {key, label, rows}; awardRows ranks the
 eligible players and awardsGridHTML shows each award as a card. Tapping
 anywhere on the card opens that award's full leaderboard (awardBoardHTML),
 the same as the record tiles, so the holder
-is always its #1. The leaderboard opens with a plain-English explanation
-from AWARD_DESC, keyed by award key and shared by both modes (record boards
-use the rec:* keys). Biggest rivalry ranks pairs (st.rivalries).
+is always its #1. The leaderboard opens with a one-line description from
+AWARD_DESC, keyed by award key and shared by both modes (record boards use
+the rec:* keys). Descriptions say what the stat is, never how it's
+calculated or gated; that lives in the paragraph below, not in the app.
+Biggest rivalry ranks pairs (st.rivalries).
 Awards rank rates, not totals, so regulars don't win on volume: per-hand
 rates need 8 rounds (MIN), per-game rates 3 games in the filtered set
 (MING). Trump hog is picks ÷ fair share (trumpsFair sums 1/players per
@@ -333,22 +344,41 @@ players coloured by COMPARE_SWATCHES. Charts: barChartSVG, sparklineSVG.
 
 ════════════════════════════════════════════════════════════
 §11  LOOK & FEEL
-KEYWORDS: theme, tokens, classic cards, table, card, ink, ruby, gold, fonts,
-icon, favicon, apple-touch-icon, home screen, theme-color
+KEYWORDS: theme, tokens, classic cards, table, card, ink, ruby, ruby-lite,
+court detailing, frame line, court-band, zigzag, corner index, idx, ace of
+spades, aceSpade, ace-card, fonts, icon, favicon, apple-touch-icon, home
+screen, theme-color
 ════════════════════════════════════════════════════════════
-A classic cards palette as :root tokens: --table (black page with a faint
-red card-back lattice), --card/--card-2 (white card faces for panels,
+Red, black and white carry the UI. :root tokens: --table (black page with a
+faint red card-back lattice), --card/--card-2 (white card faces for panels,
 scorepad and recap; inset tiles), --ink (text on a card), --ruby (card red:
-primary buttons, headings, warnings, red suits), --gold (court gold on a
-card; --gold-lite on the table and shelf), --blue (court blue, compare
-swatch), --ash muted ink (--ash-lite on the table), --ok green (contract
-made), --line/--line-dark rules. Selected tabs, chips and segments are black
-or white. The shelf stays dark mahogany so the glasses read. Fonts: Cinzel
-(display), Spectral (body), Space Mono (figures). Phone-first,
-viewport-fit=cover. (Until Nov 2026 the palette was stout browns and cream.)
-Icon: icon.svg is the source and the browser favicon — two fanned cards (ruby
-heart behind, stout spade in front, gold frames) on the stout gradient, no
-text so it renders without the web fonts. iOS needs a PNG, so
+primary buttons, headings, warnings, red suits, winner and give-drink
+highlights), --ruby-lite (card red on the black table: eyebrow, crown,
+drinks, header band), --ash muted ink (--ash-lite on the table), --ok green
+(contract made), --line/--line-dark rules. --gold and --blue exist only as
+compare-chart swatches, where four colours must stay distinct. Selected
+tabs, chips and segments are black or white. The shelf stays dark mahogany
+so the glasses read, with a red lip. Fonts: Cinzel (display), Spectral
+(body), Space Mono (figures). Phone-first, viewport-fit=cover.
+Court-card detailing, all CSS plus one shared SVG symbol:
+- Frame line: .panel and .pad carry a red hairline 6px in, drawn with
+  stacked inset box-shadows (no pseudo-element, no position change).
+- Court band: .court-band is the zigzag robe border, red teeth interlocking
+  with white (ink on a card via .on-card), faded at both ends. Under the
+  header tagline and under the winner's name.
+- Ace of spades: symbol #aceSpade in the hidden SVG sprite (ornate spade,
+  red ring, dotted inner ring, compass diamonds). Used on the header's
+  tilted .ace-card and as the winner emblem.
+- Corner indices: .idx (A over a spade; .br rotated 180°). On the header
+  card and the winner panel (.panel.ace, extra bottom padding so the
+  bottom-right index clears the buttons).
+(Until Nov 2026 the palette was stout browns and cream; until 30 Nov 2026
+gold was a general highlight.)
+Icon: icon.svg is the source and the browser favicon — two fanned white cards
+(ruby heart behind, ink spade in front inside the ace-of-spades ring and
+dotted inner ring, red frame lines) on the black table gradient, no text so
+it renders without the web fonts. (Stout gradient and gold frames until 30
+Nov 2026.) iOS needs a PNG, so
 apple-touch-icon.png is rendered from it at 180×180 with
 qlmanage -t -s 180 -o . icon.svg, then renamed; regenerate it whenever the
 SVG changes. apple-mobile-web-app-title is "Whist"; theme-color is --table.

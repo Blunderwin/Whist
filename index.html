@@ -15,15 +15,15 @@
 <style>
 /* ============================================================
    THEME — Classic Cards
-   A black card table, white card faces, card red and black ink,
-   with court-card gold and blue as highlights.
+   Black table, white card faces, card red and black ink. Court-card
+   detailing (frame line, robe zigzag, corner indices, ace of spades)
+   is the ornament. Gold and blue are compare-chart swatches only.
      --table     #0f0f11  page background (the card table)
      --card      #fdfcf8  card face: panels, scorepad, recap
      --card-2    #f3efe6  inset tiles on a card
      --ink       #16161a  text on a card
-     --ruby      #c8102e  hearts & diamonds / primary accent / warnings
-     --gold      #a37b12  court gold on a card; --gold-lite on the table
-     --blue      #1f3f8f  court blue / secondary highlight
+     --ruby      #c8102e  card red: primary accent / warnings / red suits
+     --ruby-lite #e8334f  card red on the black table
      --ash       #6f6a61  muted ink on a card; --ash-lite on the table
      --ok        #2e7d32  contract made
    Type:
@@ -33,8 +33,8 @@
    ============================================================ */
 :root{
   --table:#0f0f11; --card:#fdfcf8; --card-2:#f3efe6; --ink:#16161a;
-  --ruby:#c8102e; --ruby-dk:#9b0c23; --gold:#a37b12; --gold-lite:#e2bf55; --gold-dim:#c9a227;
-  --blue:#1f3f8f; --ash:#6f6a61; --ash-lite:#a8a39a; --ok:#2e7d32;
+  --ruby:#c8102e; --ruby-dk:#9b0c23; --ruby-lite:#e8334f;
+  --gold:#c9a227; --blue:#1f3f8f; --ash:#6f6a61; --ash-lite:#a8a39a; --ok:#2e7d32;
   --line:rgba(22,22,26,.12); --line-dark:rgba(255,255,255,.14);
   --shadow:0 14px 34px -18px rgba(0,0,0,.9);
   --r:14px;
@@ -64,12 +64,25 @@ a{color:var(--ruby)}
 
 /* ---------- Header (on the table) ---------- */
 header.top{text-align:center;padding:14px 0 10px}
-.suits{color:var(--card);letter-spacing:.5em;font-size:14px;margin-bottom:8px}
-.suits .r{color:var(--ruby)}
-.eyebrow{font-family:"Cinzel";font-size:11px;letter-spacing:.42em;color:var(--gold-lite);text-transform:uppercase}
+.ace-card{position:relative;width:58px;height:80px;margin:0 auto 12px;border-radius:7px;background:var(--card);
+  display:flex;align-items:center;justify-content:center;transform:rotate(-4deg);
+  box-shadow:0 0 0 1px rgba(255,255,255,.2),0 10px 22px -8px #000}
+.ace-card svg{width:42px;height:42px}
+.idx{position:absolute;top:4px;left:5px;font-family:"Cinzel";font-weight:700;font-size:12px;line-height:.9;color:var(--ink);text-align:center}
+.idx i{display:block;font-style:normal;font-size:10px}
+.idx.br{top:auto;left:auto;bottom:4px;right:5px;transform:rotate(180deg)}
+.eyebrow{font-family:"Cinzel";font-size:11px;letter-spacing:.42em;color:var(--ruby-lite);text-transform:uppercase}
 header.top h1{font-size:clamp(30px,8vw,44px);color:var(--card);margin:4px 0 6px;text-shadow:0 1px 0 #000}
 .tagline{color:var(--ash-lite);font-style:italic;font-size:15px}
-.rule{height:1px;background:linear-gradient(90deg,transparent,var(--gold-dim),transparent);margin:14px 0}
+.court-band{--band-a:var(--ruby-lite);--band-b:var(--card);height:12px;max-width:260px;margin:14px auto 0;
+  background:
+    linear-gradient(135deg,var(--band-a) 25%,transparent 25%) 0 0/12px 12px repeat-x,
+    linear-gradient(225deg,var(--band-a) 25%,transparent 25%) 0 0/12px 12px repeat-x,
+    linear-gradient(45deg,var(--band-b) 25%,transparent 25%) 6px 0/12px 12px repeat-x,
+    linear-gradient(315deg,var(--band-b) 25%,transparent 25%) 6px 0/12px 12px repeat-x;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);
+          mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+.court-band.on-card{--band-a:var(--ruby);--band-b:var(--ink)}
 
 /* ---------- Tabs ---------- */
 nav.tabs{display:flex;gap:6px;justify-content:center;margin:6px 0 18px;flex-wrap:wrap}
@@ -82,7 +95,12 @@ nav.tabs button[aria-selected="true"]{background:var(--card);color:var(--ink);bo
 
 /* ---------- Panels: white card faces ---------- */
 .panel{background:var(--card);color:var(--ink);border:1px solid rgba(0,0,0,.08);
-  border-radius:var(--r);padding:18px;box-shadow:var(--shadow);margin-bottom:16px}
+  border-radius:var(--r);padding:18px;margin-bottom:16px;
+  box-shadow:inset 0 0 0 6px var(--card),inset 0 0 0 7px rgba(200,16,46,.3),var(--shadow)}
+.panel.ace{position:relative;padding-bottom:48px}
+.panel.ace .idx{top:14px;left:16px;font-size:19px}
+.panel.ace .idx i{font-size:16px}
+.panel.ace .idx.br{top:auto;left:auto;bottom:14px;right:16px}
 .panel h2{font-size:17px;letter-spacing:.14em;text-transform:uppercase;color:var(--ruby)}
 .panel .sub{color:var(--ash);font-size:14px;margin-top:2px}
 
@@ -130,17 +148,17 @@ input:focus,select:focus{border-color:var(--ruby);box-shadow:0 0 0 3px rgba(200,
 .shelf{display:flex;gap:12px;overflow-x:auto;padding:14px 12px 16px;margin-bottom:6px;
   -webkit-overflow-scrolling:touch;
   background:linear-gradient(180deg,#3a1d14 0%,#2a140d 62%,#1c0d08 100%);
-  border:1px solid rgba(226,191,85,.18);border-bottom:3px solid var(--gold-dim);border-radius:10px 10px 0 0;
+  border:1px solid rgba(255,255,255,.08);border-bottom:3px solid var(--ruby);border-radius:10px 10px 0 0;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.06),inset 0 -14px 18px -12px rgba(0,0,0,.6),0 6px 22px rgba(0,0,0,.6)}
 .pint{flex:0 0 auto;width:80px;min-width:0;text-align:center}
 .glass{width:100%;height:120px;margin:0 auto 6px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.55))}
 .glass svg{display:block;width:100%;height:100%}
-.pint.lead .glass{filter:drop-shadow(0 0 1px var(--gold-lite)) drop-shadow(0 0 12px rgba(226,191,85,.55))}
-.crown{color:var(--gold-lite);font-size:12px;height:14px;line-height:14px}
+.pint.lead .glass{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 12px rgba(232,51,79,.6))}
+.crown{color:var(--ruby-lite);font-size:12px;height:14px;line-height:14px}
 .pint .name{font-size:13px;color:var(--card);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pint .score{font-family:"Space Mono";font-size:16px;color:var(--gold-lite);line-height:1.25}
+.pint .score{font-family:"Space Mono";font-size:16px;color:var(--card);line-height:1.25}
 .pint .streak{font-size:10px}
-.pint .drinks{font-family:"Space Mono";font-size:12px;color:#ff9a9a;min-height:16px}
+.pint .drinks{font-family:"Space Mono";font-size:12px;color:var(--ruby-lite);min-height:16px}
 
 /* ---------- Round entry ---------- */
 .round-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -165,7 +183,7 @@ input:focus,select:focus{border-color:var(--ruby);box-shadow:0 0 0 3px rgba(200,
 .badge.deal{background:var(--ruby);color:#fff}
 .badge.first{background:var(--ink);color:#fff}
 .badge.made{background:rgba(46,125,50,.1);color:var(--ok);border:1px solid rgba(46,125,50,.35)}
-.badge.give{background:rgba(163,123,18,.1);color:var(--gold);border:1px solid rgba(163,123,18,.4);cursor:pointer}
+.badge.give{background:rgba(200,16,46,.08);color:var(--ruby);border:1px solid rgba(200,16,46,.35);cursor:pointer}
 .entry input{padding:11px 6px;text-align:center;font-family:"Space Mono";font-size:18px}
 .entry input.bad{border-color:var(--ruby);box-shadow:0 0 0 3px rgba(200,16,46,.18)}
 .entry input.made{border-color:var(--ok);box-shadow:0 0 0 2px rgba(46,125,50,.15)}
@@ -184,12 +202,12 @@ input:focus,select:focus{border-color:var(--ruby);box-shadow:0 0 0 3px rgba(200,
    Replaces a dropdown: once a contract is made, every OTHER
    player's row becomes a tappable target — tap their row to
    send them the drink. Their own input still works normally. */
-.give-prompt{margin:-2px 0 10px;padding:10px 12px;font-size:13.5px;color:var(--ink);
-  background:rgba(163,123,18,.08);border:1px solid rgba(163,123,18,.35);border-radius:9px}
-.give-prompt b{color:var(--gold)}
-.entry.playphase.pickable{cursor:pointer;border-radius:10px;transition:.15s}
-.entry.playphase.pickable:hover,.entry.playphase.pickable:active{background:rgba(163,123,18,.10)}
-.entry.playphase.pickable .pl .nm{color:var(--gold)}
+   .give-prompt{margin:-2px 0 10px;padding:10px 12px;font-size:13.5px;color:var(--ink);
+     background:var(--card-2);border:1px solid rgba(200,16,46,.3);border-radius:9px}
+   .give-prompt b{color:var(--ruby)}
+   .entry.playphase.pickable{cursor:pointer;border-radius:10px;transition:.15s}
+   .entry.playphase.pickable:hover,.entry.playphase.pickable:active{background:rgba(200,16,46,.07)}
+   .entry.playphase.pickable .pl .nm{color:var(--ruby)}
 
 /* ---------- Round drinks recap (Twist, sits on the table) ---------- */
 .recap{margin:0 0 14px;padding:10px 14px;background:var(--card);color:var(--ink);border:1px solid rgba(0,0,0,.08);
@@ -207,7 +225,7 @@ input:focus,select:focus{border-color:var(--ruby);box-shadow:0 0 0 3px rgba(200,
 .tag.info{background:var(--card-2);color:var(--ink);border:1px solid var(--line)}
 
 /* ---------- Scorepad (a card) ---------- */
-.pad{background:var(--card);color:var(--ink);border:1px solid rgba(0,0,0,.08);border-radius:var(--r);padding:14px;box-shadow:var(--shadow);overflow-x:auto}
+.pad{background:var(--card);color:var(--ink);border:1px solid rgba(0,0,0,.08);border-radius:var(--r);padding:14px;box-shadow:inset 0 0 0 5px var(--card),inset 0 0 0 6px rgba(200,16,46,.3),var(--shadow);overflow-x:auto}
 .pad h3{font-family:"Cinzel";font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--ruby);margin-bottom:10px}
 table{border-collapse:collapse;width:100%;font-size:14px}
 .pad th,.pad td{padding:7px 8px;text-align:center;border-bottom:1px solid var(--line)}
@@ -218,20 +236,20 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 .pad tr.editable{cursor:pointer}
 .pad tr.editable:hover td{background:rgba(200,16,46,.05)}
 .pad tfoot td{font-family:"Space Mono";font-weight:700;font-size:15px;border-top:2px solid var(--ink);border-bottom:none;color:var(--ink)}
-.pad .editing{background:rgba(163,123,18,.14)}
+.pad .editing{background:rgba(200,16,46,.10)}
 .pad .tap{font-size:11px;color:var(--ash);font-style:italic;margin-top:8px}
 
 /* ---------- Winner + standings lists ---------- */
 .winner{text-align:center;padding:8px 0 4px}
-.winner .cup{font-size:40px}
+.winner .cup-ace{display:block;width:68px;height:68px;margin:4px auto 2px}
 .winner h2{font-size:26px;color:var(--ruby);margin:6px 0}
 .standings{list-style:none;padding:0;margin:14px 0;max-width:380px;margin-inline:auto}
 .standings li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px;padding:9px 14px;
   border:1px solid var(--line);border-radius:10px;margin-bottom:7px;font-size:15px;background:#fff}
 .standings li .pos{color:var(--ash);font-family:"Space Mono";margin-right:10px}
-.standings li.win{border-color:var(--gold-dim);background:rgba(201,162,39,.10)}
+.standings li.win{border-color:var(--ruby);background:rgba(200,16,46,.06)}
 .standings li .pts{font-family:"Space Mono";font-size:14px;color:var(--ink);margin-left:auto;text-align:right}
-.standings li.win .pts{color:var(--gold)}
+.standings li.win .pts{color:var(--ruby)}
 
 /* ---------- Stats ---------- */
 .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:8px}
@@ -257,8 +275,8 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 .empty{color:var(--ash);text-align:center;font-style:italic;padding:24px 0}
 h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash);margin:14px 0 6px}
 .champ-tag{display:inline-block;font-family:"Cinzel";font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;
-  color:var(--ink);background:var(--gold-lite);border-radius:6px;padding:2px 8px;vertical-align:middle;font-weight:700}
-.tag-diff{font-family:"Space Mono";font-size:10.5px;letter-spacing:0;text-transform:none;color:var(--gold)}
+    color:#fff;background:var(--ruby);border-radius:6px;padding:2px 8px;vertical-align:middle;font-weight:700}
+  .tag-diff{font-family:"Space Mono";font-size:10.5px;letter-spacing:0;text-transform:none;color:var(--ruby)}
 
 /* ---------- Award cards + leaderboards ---------- */
 .awards{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:8px;margin:6px 0 10px}
@@ -364,6 +382,15 @@ details.rules .src{color:var(--ash);font-style:italic}
       <linearGradient id="dIpa" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#f9c54a"/><stop offset=".5" stop-color="#ec9a26"/><stop offset="1" stop-color="#c46a12"/>
       </linearGradient>
+      <linearGradient id="dWhite" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f8efb8"/><stop offset=".5" stop-color="#ecd77e"/><stop offset="1" stop-color="#d2b54c"/>
+      </linearGradient>
+      <linearGradient id="dChamp" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff4c8"/><stop offset=".5" stop-color="#f3df8a"/><stop offset="1" stop-color="#e0c25a"/>
+      </linearGradient>
+      <linearGradient id="dSpritz" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffa04a"/><stop offset=".5" stop-color="#f2622a"/><stop offset="1" stop-color="#c8341c"/>
+      </linearGradient>
       <linearGradient id="dGin" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#f2fbfc" stop-opacity=".38"/><stop offset="1" stop-color="#b9e2e8" stop-opacity=".55"/>
       </linearGradient>
@@ -403,13 +430,25 @@ details.rules .src{color:var(--ash);font-style:italic}
         <stop offset=".72" stop-color="#fff" stop-opacity=".02"/><stop offset=".9" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity=".16"/>
       </linearGradient>
     </defs>
+    <symbol id="aceSpade" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="45" fill="none" style="stroke:var(--ruby)" stroke-width="2"/>
+      <circle cx="50" cy="50" r="40" fill="none" style="stroke:var(--ink)" stroke-width="1.4" stroke-dasharray=".1 4" stroke-linecap="round"/>
+      <path d="M50 1 L54 5 L50 9 L46 5Z M95 46 L99 50 L95 54 L91 50Z M50 91 L54 95 L50 99 L46 95Z M5 46 L9 50 L5 54 L1 50Z" style="fill:var(--ruby)"/>
+      <path d="M50 18 C44 29 24 40 24 56 C24 65 31 71 39 69 C43 68 46 65 47.5 62 C47 71 44 78 38 83 L62 83 C56 78 53 71 52.5 62 C54 65 57 68 61 69 C69 71 76 65 76 56 C76 40 56 29 50 18Z" style="fill:var(--ink)"/>
+      <path d="M50 38 L56 50 L50 62 L44 50Z" style="fill:var(--card);stroke:var(--ruby)" stroke-width="1.5"/>
+    </symbol>
 </svg>
 <div class="wrap">
   <header class="top">
-    <div class="suits"><span class="r">&hearts;</span> &spades; <span class="r">&diams;</span> &clubs;</div>
+    <div class="ace-card" aria-hidden="true">
+      <span class="idx tl">A<i>&spades;</i></span>
+      <svg viewBox="0 0 100 100"><use href="#aceSpade"/></svg>
+      <span class="idx br">A<i>&spades;</i></span>
+    </div>
     <div class="eyebrow">The Scorekeeper</div>
     <h1>Contract Whist</h1>
     <div class="tagline">Bids in. Pints poured. Twist optional.</div>
+    <div class="court-band" aria-hidden="true"></div>
   </header>
 
   <nav class="tabs" id="tabs">
@@ -1146,24 +1185,27 @@ const TANKARD_HANDLE = "M53.5,26 C66,26 69,30 69,40 L69,86 C69,96 66,100 53.5,10
 const HIGHBALL  = "M19,4 L61,4 L61,111 C61,115.5 59,118 55,118 L25,118 C21,118 19,115.5 19,111 Z";
 const COLLINS   = "M23,4 L57,4 L57,112 C57,116 55,118 51,118 L29,118 C25,118 23,116 23,112 Z";
 const HURRICANE = "M22,4 L58,4 C58,18 52,24 53,36 C54,50 66,58 65,76 C64.5,92 54,100 46,104 L45,110 C52,111 58,113 58,116 C58,117.5 57,118 55,118 L25,118 C23,118 22,117.5 22,116 C22,113 28,111 35,110 L34,104 C26,100 15.5,92 15,76 C14,58 26,50 27,36 C28,24 22,18 22,4 Z";
-const TIKI      = "M20,4 L60,4 C60,14 64,22 64,30 C64,38 60,40 60,46 L60,70 C60,76 64,80 64,88 C64,96 60,98 60,104 L60,114 C60,116.5 58.5,118 56,118 L24,118 C21.5,118 20,116.5 20,114 L20,104 C20,98 16,96 16,88 C16,80 20,76 20,70 L20,46 C20,40 16,38 16,30 C16,22 20,14 20,4 Z";
-const BOTTLE    = "M34.5,2 L45.5,2 L45.5,6 L45,8 L45,34 C45,42 57,44 57,56 L57,114 C57,116.5 55.5,118 53,118 L27,118 C24.5,118 23,116.5 23,114 L23,56 C23,44 35,42 35,34 L35,8 L34.5,6 Z";
+const BARREL    = "M20,4 L60,4 C64,24 65,44 65,61 C65,78 64,98 60,114 C59.5,116.5 58,118 55.5,118 L24.5,118 C22,118 20.5,116.5 20,114 C16,98 15,78 15,61 C15,44 16,24 20,4 Z";
+const BOTTLE    = "M34.5,2 L45.5,2 L45.5,6 L45,8 L45,30 C45,38 57,38 57,48 L57,114 C57,116.5 55.5,118 53,118 L27,118 C24.5,118 23,116.5 23,114 L23,48 C23,38 35,38 35,30 L35,8 L34.5,6 Z";
+const CONICAL   = "M15,4 L65,4 L58,112 C57.7,116 56,118 52,118 L28,118 C24,118 22.3,116 22,112 Z";
+const BEER_BOTTLE = "M36,6 L44,6 L44,30 C44,40 54,46 54,58 L54,114 C54,116.5 52.5,118 50,118 L30,118 C27.5,118 26,116.5 26,114 L26,58 C26,46 36,40 36,30 Z";
+const BOOT      = "M22,4 L52,4 L52,80 C52,88 56,92 64,95 C70,97 72,102 72,108 C72,114 69,118 63,118 L26,118 C18,118 15,111 16,102 C17,95 20,90 20,84 C21,66 22,40 22,4 Z";
+const FLUTE     = "M29,4 L51,4 C51,40 50,70 48,84 C47,89 44,92 41.5,93 L41.5,110 C48,111 54,113 54,116 C54,117.5 53,118 51,118 L29,118 C27,118 26,117.5 26,116 C26,113 32,111 38.5,110 L38.5,93 C36,92 33,89 32,84 C30,70 29,40 29,4 Z";
+const BALLOON   = "M22,4 L58,4 C62,22 68,46 67,70 C66,94 56,112 50,116 C48,117.5 46,118 44,118 L36,118 C34,118 32,117.5 30,116 C24,112 14,94 13,70 C12,46 18,22 22,4 Z";
 const highballIce = (sY, bot, x0=23, w=15)=> iceCube(x0, Math.min(sY-4, bot-15), w, 14, -8) + iceCube(x0+17, Math.min(sY+5, bot-14), w-1, 13, 10) + iceCube(x0+6, Math.min(sY+18, bot-13), w-2, 12, 4);
-const crushed = (sY, bot, x0, x1)=>{
-  let s = '', k = 0;
-  for(let y = Math.max(sY+2, 8); y < bot-3; y += 7, k++)
-    for(let x = x0 + (k%2 ? 4 : 0); x < x1-5; x += 8)
-      s += `<rect x="${x}" y="${y.toFixed(1)}" width="5" height="4.5" rx="1.2" fill="rgba(255,255,255,.32)" stroke="rgba(255,255,255,.7)" stroke-width=".5"/>`;
-  return s;
-};
 const mintLeaf = (cx, cy, rot, s=1)=> `<ellipse cx="${cx}" cy="${cy}" rx="${(4*s).toFixed(1)}" ry="${(2.2*s).toFixed(1)}" transform="rotate(${rot} ${cx} ${cy})" fill="#3f8f3a" stroke="#2a6a27" stroke-width=".5"/>`;
 const straw = (x1, y1, x2, y2, col, striped)=> striped
   ? `<path d="M${x1},${y1} L${x2},${y2}" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M${x1},${y1} L${x2},${y2}" stroke="${col}" stroke-width="2.6" stroke-dasharray="3 3"/>`
   : `<path d="M${x1},${y1} L${x2},${y2}" stroke="${col}" stroke-width="2.4" stroke-linecap="round"/>`;
 const cherry = (x, y)=> `<path d="M${x+0.5},${y-2} Q${x+2.5},${y-5.5} ${x+6},${y-5.2}" fill="none" stroke="#5b3a1a" stroke-width=".9"/><circle cx="${x}" cy="${y}" r="3.4" fill="#b0102a"/><circle cx="${x-1.1}" cy="${y-1.1}" r=".9" fill="rgba(255,255,255,.7)"/>`;
 const umbrella = (cx, col)=> `<path d="M${cx},8 L${cx+6},44" stroke="#c9a16a" stroke-width="1.2"/><path d="M${cx-10},9 Q${cx},-1 ${cx+10},9 Z" fill="${col}"/><path d="M${cx},4 L${cx-10},9 M${cx},4 L${cx-3.5},9 M${cx},4 L${cx+3.5},9 M${cx},4 L${cx+10},9" stroke="rgba(255,255,255,.6)" stroke-width=".5"/>`;
-const pineWedge = (x, y)=> `<path d="M${x},${y+12} L${x+9},${y} L${x+18},${y+12} Z" fill="#f6d24a" stroke="#c9961c" stroke-width=".8"/><path d="M${x+1.5},${y+12} L${x+16.5},${y+12}" stroke="#9a6a12" stroke-width="2"/><path d="M${x+9},${y} l-3,-5 M${x+9},${y} l0,-6 M${x+9},${y} l3,-5" stroke="#3f8f3a" stroke-width="1.3" stroke-linecap="round"/>`;
+const pineWedge = (x, y)=> `<path d="M${x+9},${y+15} L${x},${y+3} A15,15 0 0 1 ${x+18},${y+3} Z" fill="#f7d64e" stroke="#d9a81c" stroke-width=".6"/>`
+  + `<path d="M${x+9},${y+15} L${x+9},${y+6} M${x+9},${y+15} L${x+4},${y+5} M${x+9},${y+15} L${x+14},${y+5}" stroke="#fff3b0" stroke-width="1" stroke-linecap="round"/><path d="M${x+9},${y+14} L${x+9},${y+9}" stroke="#fff8d6" stroke-width="2.4" stroke-linecap="round"/>`
+  + `<path d="M${x},${y+3} A15,15 0 0 1 ${x+18},${y+3}" fill="none" stroke="#9a7a1c" stroke-width="3"/><path d="M${x+2},${y+1.6} l1.1,1.1 l1.1,-1.1 M${x+7.9},${y+0.2} l1.1,1.1 l1.1,-1.1 M${x+13.8},${y+1.6} l1.1,1.1 l1.1,-1.1" fill="none" stroke="#3f6a1a" stroke-width=".8"/>`;
 const LIME = ["#4f8a24", "#c6e27f", "#eef7d2"];
+const bottleDress = (cap, ink)=> `<path d="M34.5,2 L45.5,2 L45.5,6 L45,8 L45,21 L35,21 L35,8 L34.5,6 Z" fill="${cap}"/><path d="M37,4 L37,19" stroke="rgba(255,255,255,.35)" stroke-width="1"/><path d="M35,21 L45,21" stroke="rgba(0,0,0,.35)" stroke-width="1"/>`
+  + `<rect x="25.5" y="78" width="29" height="22" rx="2" fill="#f4ead2" fill-opacity=".55" stroke="#c9a227" stroke-width=".6"/><path d="M29,85 h22 M31,90 h18" stroke="${ink}" stroke-opacity=".7" stroke-width="1"/><path d="M29,118 Q40,108 51,118" fill="rgba(0,0,0,.3)"/>`;
+const appleSlice = (x, y)=> `<path d="M${x-8},${y} a8,8 0 0 1 16,0 Z" fill="#fbf1cf" stroke="#b81d2a" stroke-width="1.8"/><path d="M${x},${y} V${y-6}" stroke="#d9c98f" stroke-width=".6"/><ellipse cx="${x-2.5}" cy="${y-3}" rx=".9" ry="1.4" fill="#5b3a1a"/><ellipse cx="${x+2.5}" cy="${y-3}" rx=".9" ry="1.4" fill="#5b3a1a"/>`;
 const DRINKS = [
   { key:"stout", label:"Stout", rim:[17,63,4], top:6, bot:111,
     path:"M17,4 L63,4 C64,14 66,24 65.5,34 C65,50 58,72 56.5,92 C56,101 56,108 57,113 C57.5,116 56,118 53,118 L27,118 C24,118 22.5,116 23,113 C24,108 24,101 23.5,92 C22,72 15,50 14.5,34 C14,24 16,14 17,4 Z",
@@ -1171,18 +1213,17 @@ const DRINKS = [
     grad:"dStout", head:[3,13], headGrad:"dStoutHead",
     inner:(sY,hY,bot)=> `<rect x="0" y="${hY.toFixed(1)}" width="80" height="${(bot-hY).toFixed(1)}" fill="url(#dRuby)"/>`,
     front:()=> HARP },
-  { key:"ale", label:"Ale", rim:[18,62,4], top:6, bot:112,
-    path:"M18,4 L62,4 L62.5,14 C63,17 65,18.5 65,22 C65,25 64,26.5 63.6,29 L57,113 C56.8,116.5 55,118 52,118 L28,118 C25,118 23.2,116.5 23,113 L16.4,29 C16,26.5 15,25 15,22 C15,18.5 17,17 17.5,14 Z",
-    hl:"M20,31 C20,55 22,80 25.5,106",
+  { key:"ale", label:"Ale", rim:[17,63,4], top:6, bot:112,
+    path:"M17,4 L63,4 L63,12 C63,16 65.5,17.5 65.5,22 C65.5,27 64,29 64,32 L59.5,113 C59.3,116.5 57.5,118 54.5,118 L25.5,118 C22.5,118 20.7,116.5 20.5,113 L16,32 C16,29 14.5,27 14.5,22 C14.5,17.5 17,16 17,12 Z",
+    hl:"M19.5,34 C20,60 21.5,85 23.5,108",
     grad:"dAle", head:[2,7], headGrad:"dAleHead",
     inner:(sY,hY,bot)=> bubbleCol(34,hY,bot,19,.6) + bubbleCol(47,hY,bot-9,23,.5),
-    front:()=> `<path d="M15.6,22 Q40,26 64.4,22" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1"/>` },
-  { key:"ipa", label:"IPA", rim:[16,64,4], top:6, bot:112,
-    path:"M16,4 L64,4 C64,24 60,44 54,60 C52,66 52,70 53,74 L56,112 C56.3,116 54.5,118 51,118 L29,118 C25.5,118 23.7,116 24,112 L27,74 C28,70 28,66 26,60 C20,44 16,24 16,4 Z",
-    hl:"M19.5,10 C20,28 23,44 28,58",
+    front:()=> `<path d="M14.8,22 Q40,26 65.2,22" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1"/>` },
+  { key:"ipa", label:"IPA", rim:[15,65,4], top:6, bot:111,
+    path:CONICAL,
+    hl:"M18.5,10 L24.5,104",
     grad:"dIpa", head:[3,10], headGrad:"dLagerHead",
-    inner:(sY,hY,bot)=> bubbleCol(37,hY,bot,12,.6) + bubbleCol(43,hY,bot-6,15,.5),
-    front:()=> `<path d="M27.2,80 Q40,82.5 52.8,80 M26.6,88 Q40,90.5 53.4,88 M26,96 Q40,98.5 54,96 M25.4,104 Q40,106.5 54.6,104" fill="none" stroke="rgba(255,255,255,.32)" stroke-width="1"/>` },
+    inner:(sY,hY,bot)=> bubbleCol(36,hY,bot,12,.6) + bubbleCol(45,hY,bot-6,15,.5) },
   { key:"lager", label:"Lager", rim:[10,54,5], top:7, bot:111,
     path:"M10,5 L54,5 L53,113 C53,116.5 51,118 48,118 L16,118 C13,118 11,116.5 11,113 Z",
     hl:"M14,12 L14.5,106",
@@ -1190,73 +1231,99 @@ const DRINKS = [
     inner:(sY,hY,bot)=> bubbleCol(26,hY,bot,9,.9) + bubbleCol(32,hY,bot-4,11,.7) + bubbleCol(39,hY,bot-8,14,1),
     front:()=> `<path d="${TANKARD_HANDLE}" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="6"/><path d="${TANKARD_HANDLE}" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="2.2"/>`
       + [24,38,52,66,80,94].map((y,row)=> (row%2 ? [21,32,43] : [15.5,26.5,37.5,48.5]).map(x=>`<ellipse cx="${x}" cy="${y}" rx="4.2" ry="5.2" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.28)" stroke-width=".7"/>`).join('')).join('') },
+  { key:"pilsner", label:"Pilsner", rim:[22,52,4], top:6, bot:113, vol:false,
+    path:BOOT,
+    hl:"M25,10 L25,84",
+    grad:"dLager", head:[3,10], headGrad:"dLagerHead",
+    inner:(sY,hY,bot)=> bubbleCol(31,hY,bot,9,.8) + bubbleCol(43,hY,bot-5,11,.7) + bubbleCol(60,Math.max(hY,96),bot,6,.7),
+    front:()=> `<path d="M17.8,110 L71.5,110" stroke="rgba(255,255,255,.3)" stroke-width="1"/><path d="M27,44 L47,52 M47,44 L27,52 M27,58 L47,66 M47,58 L27,66" stroke="rgba(255,255,255,.28)" stroke-width="1"/>` },
+  { key:"bottle", label:"Bottled Beer", rim:[36,44,6], top:24, bot:112, vol:false,
+    path:BEER_BOTTLE,
+    hl:"M29,60 L29,108 M38,10 L38,28",
+    grad:"dAle", head:[1,1], headGrad:"dAleHead",
+    back:()=> `<path d="${BEER_BOTTLE}" fill="rgba(90,50,15,.5)"/>`,
+    front:()=> `<path d="M35,2 L45,2 L45.6,7 L34.4,7 Z" fill="#c9a227" stroke="#8a6a12" stroke-width=".6"/><path d="M36.5,2 V7 M38.5,2 V7 M40.5,2 V7 M42.5,2 V7" stroke="#8a6a12" stroke-width=".5"/><rect x="35.5" y="20" width="9" height="8" fill="#b81d2a"/>`
+      + `<rect x="27.5" y="72" width="25" height="24" rx="2" fill="#f4ead2" fill-opacity=".8" stroke="#c9a227" stroke-width=".6"/><rect x="27.5" y="78" width="25" height="7" fill="#b81d2a"/><path d="M31,90 h18" stroke="#5b3a1a" stroke-width="1"/>` },
   { key:"cider", label:"Cider", rim:[15,65,4], top:6, bot:111,
-    path:"M15,4 L65,4 L58,112 C57.7,116 56,118 52,118 L28,118 C24,118 22.3,116 22,112 Z",
+    path:CONICAL,
     hl:"M18.5,10 L24.5,104",
     grad:"dCider", head:[1,2], headGrad:"dCiderHead",
-    inner:(sY,hY,bot)=> bubbleCol(31,hY,bot,10,.7) + bubbleCol(49,hY,bot-5,12,.6) + highballIce(sY, bot, 25, 14),
-    front:()=> `<path d="M49,8 a8,8 0 0 1 16,0 Z" fill="#fbf1cf" stroke="#b81d2a" stroke-width="1.8"/><path d="M57,8 V2" stroke="#d9c98f" stroke-width=".6"/><ellipse cx="54.5" cy="5" rx=".9" ry="1.4" fill="#5b3a1a"/><ellipse cx="59.5" cy="5" rx=".9" ry="1.4" fill="#5b3a1a"/>` },
-  { key:"wine", label:"Wine", rim:[34.5,45.5,2], top:22, bot:110,
+    inner:(sY,hY,bot)=> bubbleCol(31,hY,bot,10,.7) + bubbleCol(49,hY,bot-5,12,.6) + highballIce(sY, bot, 25, 14) + appleSlice(44, Math.min(sY+30, bot-10)) },
+  { key:"wine", label:"Red Wine", rim:[34.5,45.5,2], top:22, bot:110,
     path:BOTTLE,
-    hl:"M27,62 L27,108 M37.5,24 L37.5,34",
+    hl:"M27,52 L27,108 M37.5,24 L37.5,30",
     grad:"dWine",
     back:()=> `<path d="${BOTTLE}" fill="rgba(30,80,45,.45)"/>`,
-    front:()=> `<path d="M34.5,2 L45.5,2 L45.5,6 L45,8 L45,21 L35,21 L35,8 L34.5,6 Z" fill="#7a0f22"/><path d="M37,4 L37,19" stroke="rgba(255,255,255,.35)" stroke-width="1"/><path d="M35,21 L45,21" stroke="#4a0814" stroke-width="1"/>`
-      + `<rect x="25.5" y="86" width="29" height="20" rx="2" fill="#f4ead2" fill-opacity=".55" stroke="#c9a227" stroke-width=".6"/><path d="M29,92 h22 M31,97 h18" stroke="#7a0f22" stroke-opacity=".7" stroke-width="1"/><path d="M29,118 Q40,108 51,118" fill="rgba(0,0,0,.3)"/>` },
+    front:()=> bottleDress("#7a0f22", "#7a0f22") },
+  { key:"whitewine", label:"White Wine", rim:[34.5,45.5,2], top:22, bot:110,
+    path:BOTTLE,
+    hl:"M27,52 L27,108 M37.5,24 L37.5,30",
+    grad:"dWhite",
+    back:()=> `<path d="${BOTTLE}" fill="rgba(170,205,150,.3)"/>`,
+    front:()=> bottleDress("#c9a227", "#6a5a1a") },
+  { key:"champagne", label:"Champagne", rim:[29,51,4], top:6, bot:92, vol:false,
+    path:FLUTE,
+    hl:"M31.5,10 C31.5,40 32,66 34,82",
+    grad:"dChamp",
+    inner:(sY,hY,bot)=> bubbleCol(40,sY,bot,6,.7) + bubbleCol(36,sY,bot-3,8,.5) + bubbleCol(44,sY,bot-5,9,.5) },
   { key:"gin", label:"G&T", rim:[19,61,4], top:6, bot:109, vol:false,
     path:HIGHBALL,
     hl:"M22.5,10 L22.5,104",
     grad:"dGin",
-    inner:(sY,hY,bot)=> bubbleCol(31,sY,bot,10,.7) + bubbleCol(50,sY,bot-6,12,.6) + highballIce(sY, bot),
-    front:()=> citrusWheel(56, 8, 9, ...LIME) },
+    inner:(sY,hY,bot)=> bubbleCol(31,sY,bot,10,.7) + bubbleCol(50,sY,bot-6,12,.6) + highballIce(sY, bot) + citrusWheel(46, Math.min(sY+34, bot-11), 8, ...LIME) },
   { key:"rumcoke", label:"Rum & Coke", rim:[19,61,4], top:6, bot:109,
     path:HIGHBALL,
+    back:()=> straw(30, 100, 40, 0, "#c8102e", true),
     hl:"M22.5,10 L22.5,104",
     grad:"dCola", head:[1,2], headGrad:"dColaHead",
-    inner:(sY,hY,bot)=> bubbleCol(31,hY,bot,10,.6) + bubbleCol(50,hY,bot-6,12,.5) + highballIce(sY, bot),
-    front:()=> citrusWheel(57, 8, 8, ...LIME) },
+    inner:(sY,hY,bot)=> bubbleCol(31,hY,bot,10,.6) + bubbleCol(50,hY,bot-6,12,.5) + highballIce(sY, bot) + citrusWheel(46, Math.min(sY+34, bot-11), 7.5, ...LIME) },
   { key:"limesoda", label:"Lime & Soda", rim:[19,61,4], top:6, bot:109, vol:false,
     path:HIGHBALL,
+    back:()=> straw(36, 100, 50, 0, "#c8102e", true),
     hl:"M22.5,10 L22.5,104",
     grad:"dLime",
     inner:(sY,hY,bot)=> bubbleCol(29,sY,bot,7,.7) + bubbleCol(40,sY,bot-4,8,.6) + bubbleCol(52,sY,bot-2,9,.7)
-      + highballIce(sY, bot) + citrusWheel(46, Math.min(sY+12, bot-10), 7, ...LIME),
-    front:()=> citrusWheel(23, 8, 8, ...LIME) },
+    + highballIce(sY, bot) + citrusWheel(46, Math.min(sY+12, bot-10), 7, ...LIME) + citrusWheel(30, Math.min(sY+36, bot-22), 7, ...LIME) },
   { key:"mojito", label:"Mojito", rim:[19,61,4], top:6, bot:109, vol:false,
     path:HIGHBALL,
     hl:"M22.5,10 L22.5,104",
     grad:"dMojito",
     back:()=> straw(36, 100, 50, 0, "#16161a"),
-    inner:(sY,hY,bot)=> crushed(sY, bot, 21, 61) + mintLeaf(30, bot-18, -30, 1.2) + mintLeaf(47, bot-12, 25, 1.2) + mintLeaf(38, Math.max(sY+14, bot-34), 60)
-      + `<path d="M44,${bot-26} a6,6 0 0 1 12,0 Z" fill="#7fbf3a" stroke="#4f8a24" stroke-width=".6"/>` + bubbleCol(33,sY,bot,11,.6),
-    front:()=> mintLeaf(52, 3, -30) + mintLeaf(58, 5, 20) + mintLeaf(55, 1, 80) },
+    inner:(sY,hY,bot)=> highballIce(sY, bot) + mintLeaf(30, bot-10, -30, 1.2) + mintLeaf(48, bot-8, 25, 1.2) + mintLeaf(40, bot-20, 60)
+    + `<path d="M44,${bot-30} a6,6 0 0 1 12,0 Z" fill="#7fbf3a" stroke="#4f8a24" stroke-width=".6"/>` + bubbleCol(33,sY,bot,11,.6) + mintLeaf(30, Math.min(sY+20, bot-30), 40) },
   { key:"longisland", label:"Long Island", rim:[23,57,4], top:6, bot:110,
     path:COLLINS,
     hl:"M26,10 L26,104",
     grad:"dTea",
     back:()=> straw(45, 98, 52, 0, "#16161a"),
-    inner:(sY,hY,bot)=> bubbleCol(33,sY,bot,12,.6) + highballIce(sY, bot, 26, 12),
-    front:()=> citrusWheel(56, 8, 7.5, "#d8b417", "#fbe77a", "#fff6c4") },
+    inner:(sY,hY,bot)=> bubbleCol(33,sY,bot,12,.6) + highballIce(sY, bot, 26, 12) + citrusWheel(44, Math.min(sY+34, bot-11), 7, "#d8b417", "#fbe77a", "#fff6c4") },
   { key:"maitai", label:"Mai Tai", rim:[20,60,4], top:6, bot:112,
-    path:TIKI,
-    hl:"M19,34 C18,30 19,26 21.5,24 M21.5,50 L21.5,68 M19,92 C18,88 19,84 21.5,82",
+    path:BARREL,
+    hl:"M19.5,24 C17.5,42 17,70 18.5,98",
     grad:"dMaiTai",
     back:()=> umbrella(26, "#e8418f"),
-    inner:(sY,hY,bot)=> `<rect x="0" y="${sY.toFixed(1)}" width="80" height="${Math.min(7, bot-sY).toFixed(1)}" fill="rgba(80,24,8,.55)"/>` + crushed(sY+6, bot, 22, 60),
-    front:()=> `<g fill="none" stroke="rgba(255,255,255,.38)" stroke-width="1"><path d="M22,30 Q40,22 58,30"/><ellipse cx="31" cy="52" rx="5" ry="3"/><ellipse cx="49" cy="52" rx="5" ry="3"/><path d="M40,54 L37,64 L43,64 Z"/><rect x="28" y="70" width="24" height="8" rx="3"/><path d="M32,70 V78 M36,70 V78 M40,70 V78 M44,70 V78 M48,70 V78"/></g>`
-      + `<path d="M44,6 a8,8 0 0 1 16,0 Z" fill="#c6e27f" stroke="#4f8a24" stroke-width="1.2"/>` + mintLeaf(54, 2, -35) + mintLeaf(60, 3, 25) },
+    inner:(sY,hY,bot)=> `<rect x="0" y="${sY.toFixed(1)}" width="80" height="${Math.min(7, bot-sY).toFixed(1)}" fill="rgba(80,24,8,.55)"/>`
+      + citrusWheel(48, Math.min(sY+7, bot-8), 7, ...LIME) + mintLeaf(32, Math.min(sY+5, bot-6), -20) + mintLeaf(38, Math.min(sY+8, bot-4), 30),
+    front:()=> `<path d="M18.5,16 Q40,19.5 61.5,16 M18,20 Q40,23.5 62,20 M17.3,100 Q40,103.5 62.7,100 M17.8,104 Q40,107.5 62.2,104" fill="none" stroke="rgba(201,161,106,.55)" stroke-width="1.4"/>`
+      + `<g fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.1"><path d="M21,30 Q40,21 59,30"/><ellipse cx="31" cy="43" rx="6" ry="3.6"/><ellipse cx="49" cy="43" rx="6" ry="3.6"/><path d="M40,46 L35,59 Q40,62 45,59 Z"/><rect x="26" y="66" width="28" height="12" rx="4"/><path d="M31,66 V78 M35.5,66 V78 M40,66 V78 M44.5,66 V78 M49,66 V78"/></g><circle cx="31" cy="43" r="1.4" fill="rgba(255,255,255,.6)"/><circle cx="49" cy="43" r="1.4" fill="rgba(255,255,255,.6)"/>` },
+  { key:"spritz", label:"Aperol Spritz", rim:[22,58,4], top:8, bot:114,
+    path:BALLOON,
+    hl:"M20,14 C16,36 15,62 18,86",
+    grad:"dSpritz",
+    inner:(sY,hY,bot)=> bubbleCol(34,sY,bot,8,.6) + bubbleCol(48,sY,bot-4,10,.6) + highballIce(sY, bot, 24, 15)
+      + citrusWheel(31, Math.min(sY+20, bot-26), 9, "#e8841a", "#ffb347", "#ffe0b0") + citrusWheel(52, Math.min(sY+34, bot-14), 8, "#e8841a", "#ffb347", "#ffe0b0") },
   { key:"pinacolada", label:"Piña Colada", rim:[22,58,4], top:6, bot:102,
     path:HURRICANE,
     hl:"M25,10 C28,24 24,42 19.5,62 C17.5,74 18.5,84 22,92",
     grad:"dColada",
     back:()=> straw(40, 92, 54, 0, "#c8102e", true),
-    front:()=> pineWedge(10, 4) + cherry(36, 6) },
+    inner:(sY,hY,bot)=> highballIce(sY, bot, 26, 13) + pineWedge(26, Math.min(sY+30, bot-14)) + cherry(48, Math.min(sY+44, bot-6)) },
   { key:"cocktail", label:"Sunrise", rim:[22,58,4], top:6, bot:102,
     path:HURRICANE,
     hl:"M25,10 C28,24 24,42 19.5,62 C17.5,74 18.5,84 22,92",
     grad:"dCocktail",
     back:()=> straw(40, 92, 54, 0, "#c8102e", true),
-    front:()=> citrusWheel(24, 8, 8.5, "#e8841a", "#ffc24d", "#ffe7ad") + cherry(32.5, 6) }
+    inner:(sY,hY,bot)=> highballIce(sY, bot, 26, 13) + citrusWheel(46, Math.min(sY+34, bot-14), 8, "#e8841a", "#ffc24d", "#ffe7ad") + cherry(32, Math.min(sY+48, bot-6)) }
 ];
 function drinkFor(name){
   const k = (state.drinks||{})[String(name||"").trim().toLowerCase()];
@@ -1435,7 +1502,7 @@ function entryPanel(g, mode){
       <div class="rno">Round ${idx+1}<span style="color:var(--ash);font-size:14px"> / ${g.rounds.length}</span>${isChampionship(g)?' <span class="champ-tag">&#127942; Championship</span>':''}</div>
       <div class="cards">${r.cards} card${r.cards>1?'s':''} · ${r.cards} trick${r.cards>1?'s':''}</div>
     </div>
-    <div class="deal-note"><b>${esc(g.players[r.dealerIndex])}</b> deals · <b>${esc(g.players[firstBidder])}</b> bids first · <span class="phasetag">${phase==="bid"?"Bidding":"Recording tricks"}</span>${isLast?'<span style="color:var(--gold)"> · final hand, hook relaxed</span>':''}</div>
+    <div class="deal-note"><b>${esc(g.players[r.dealerIndex])}</b> deals · <b>${esc(g.players[firstBidder])}</b> bids first · <span class="phasetag">${phase==="bid"?"Bidding":"Recording tricks"}</span>${isLast?'<span style="color:var(--ruby)"> · final hand, hook relaxed</span>':''}</div>
 
     ${phase==="bid" ? bidBody : playBody}
     ${state.editing!==null?'<button class="btn ghost sm" id="cancelEdit" style="margin-top:10px">Cancel edit</button>':''}
@@ -1487,14 +1554,17 @@ function winnerPanel(g, ld, t, mode){
 
   const recap = mode==="twist" ? roundRecapHTML(g, g.rounds.length-1) : '';
 
-  return `${recap}<section class="panel">
+  return `${recap}<section class="panel ace">
+    <span class="idx tl" aria-hidden="true">A<i>&spades;</i></span>
+    <span class="idx br" aria-hidden="true">A<i>&spades;</i></span>
     <div class="winner">
-      <div class="cup">&#127881;</div>
+      <svg class="cup-ace" viewBox="0 0 100 100" aria-hidden="true"><use href="#aceSpade"/></svg>
       ${isChampionship(g) ? '<div class="champ-tag">&#127942; Championship</div>' : ''}
       <h2>${esc(champs)}</h2>
       <div class="sub">${ld.winners.length>1?'A shared pot — split the next round.':'Winner takes the pot.'}</div>
-      ${mode==="twist" ? `<div class="sub" style="color:var(--gold);margin-top:6px">&#127866; ${esc(downers)} — down your pint!</div>` : ''}
-      ${club.length ? `<div class="sub" style="color:var(--gold);margin-top:6px">&#128175; ${esc(club.join(' & '))} — into the 100 Club!</div>` : ''}
+      ${mode==="twist" ? `<div class="sub" style="color:var(--ruby);margin-top:6px">&#127866; ${esc(downers)} — down your pint!</div>` : ''}
+      ${club.length ? `<div class="sub" style="color:var(--ruby);margin-top:6px">&#128175; ${esc(club.join(' & '))} — into the 100 Club!</div>` : ''}
+      <div class="court-band on-card" aria-hidden="true"></div>
     </div>
     <ul class="standings">${li}</ul>
     <div class="row">
@@ -1803,10 +1873,10 @@ function sparklineSVG(values, opts={}){
   const pts = values.map((v,i)=> [pad+i*stepX, H-pad-((v-min)/range)*(H-pad*2)]);
   const path = pts.map((p,i)=> (i===0?'M':'L')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
   const dots = pts.map((p,i)=> i===pts.length-1
-    ? `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" style="fill:var(--gold)"/>`
+    ? `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" style="fill:var(--ink)"/>`
     : `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.4" style="fill:var(--ash)"/>`).join('');
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="score trend">
-    <path d="${path}" fill="none" style="stroke:var(--gold-dim);stroke-width:2"/>
+    <path d="${path}" fill="none" style="stroke:var(--ruby);stroke-width:2"/>
     ${dots}
   </svg>`;
 }
@@ -1815,7 +1885,7 @@ function sparklineSVG(values, opts={}){
 // bar charts + a compact stat card per selected player. `metrics` is
 // [{label, fmt, fn(player)->number}], `swatches` cycles accent colors.
 const COMPARE_MAX = 4;
-const COMPARE_SWATCHES = ['var(--ruby)','var(--ink)','var(--gold-dim)','var(--blue)'];
+const COMPARE_SWATCHES = ['var(--ruby)','var(--ink)','var(--gold)','var(--blue)'];
 function comparePickerHTML(allPlayers, sel, search){
   const q = (search||'').trim().toLowerCase();
   const chips = allPlayers.map(p=>{
@@ -1853,35 +1923,35 @@ function findGameById(mode, id){
    headline holder is always the leaderboard's #1. lead says whether a row is
    good enough to headline (default: value above zero). Ties keep the
    incoming order (wins, then average). */
-const AWARD_DESC = {
-  trumpHog:   "How often this player ends up the highest bidder, the one who picks trumps, against their fair share. At a 4-player table a fair share is 1 hand in 4; 1.50× means half as often again as an even split.",
-  overbids:   "Share of hands where this player bid higher than everyone who had bid before them, taking the lead in the bidding.",
-  spite:      "Share of hands where this player raised the top bid by exactly one (2 over 1, 3 over 2…) and that raise won them trumps. Nudging a 0 up to 1 doesn't count.",
-  sharp:      "Share of hands where this player won exactly the number of tricks they bid. That's a made contract.",
-  accurate:   "On average, how many tricks this player is out by each hand (bid 3, won 2 = out by 1). Lower is better; 0 is perfect.",
-  bigTalker:  "On average, how many more tricks this player bids than they actually win each hand. Habitual over-promising.",
-  sandbagger: "On average, how many more tricks this player wins than they bid each hand. Bidding low and taking extra.",
-  bust:       "Share of hands where this player missed their contract, winning more or fewer tricks than they bid.",
-  dealer:     "How many fewer points a hand this player scores when dealing. The dealer bids last and can't let the bids add up to the tricks available, so they're often forced into a bid they don't want. Needs 4+ hands each way.",
-  suit:       "The trump suit this player picks most, and how often they make their contract when they pick it. Needs 3+ picks of that suit.",
-  rivalry:    "The most one-sided head-to-head: across games the two played together, how often one finished above the other. Needs 3+ games together.",
-  improved:   "Average score over their last 5 games minus their average before that. Needs 6+ games.",
-  streak:     "Most games won in a row.",
-  flawless:   "Made every single contract in a game. Ranked by the hardest table it was done at (fewer players and more rounds are harder), then by how many.",
-  thief:      "Share of games this player won after going into the final hand behind.",
-  nil:        "When this player bids zero, promising to win no tricks, how often they pull it off. Needs 5+ zero bids.",
-  bridesmaid: "Share of games this player finished second.",
-  spoon:      "Share of games at tables of 3 or more where this player finished last.",
-  heaviest:   "Average drinks this player takes a game: missed contracts, drinks handed to them, and the extra one the winner and loser take at the end.",
-  generous:   "Average drinks this player hands out a game. Make your contract and you can give a drink to someone else.",
-  driest:     "Share of hands this player got through without taking a drink.",
-  dryStreak:  "Most hands in a row without taking a drink.",
-  rough:      "Most drinks this player has taken in a single game.",
-  'rec:hand':     "Highest score in a single hand. A made contract scores the bonus (usually 10) plus the tricks won, so bigger hands can score more. Tagged with cards dealt and table size.",
-  'rec:closest':  "Smallest gap between the winner and second place at the end of a game. 0 is a tie.",
-  'rec:blowout':  "Biggest gap between the winner and second place at the end of a game.",
-  'rec:comeback': "The furthest a player fell behind the leader at any point in a game they went on to win."
-};
+   const AWARD_DESC = {
+     trumpHog:   "How often this player wins the bidding and picks trumps, against their fair share.",
+     overbids:   "How often this player outbids everyone before them.",
+     spite:      "How often this player takes trumps by raising the top bid by exactly one.",
+     sharp:      "How often this player makes their contract.",
+     accurate:   "How far off their bid this player usually finishes. Lower is better.",
+     bigTalker:  "How far this player usually bids above what they win.",
+     sandbagger: "How far this player usually wins above what they bid.",
+     bust:       "How often this player misses their contract.",
+     dealer:     "How much worse this player scores when dealing.",
+     suit:       "This player's favourite trump suit, and how often they make their contract with it.",
+     rivalry:    "The most one-sided head-to-head record between two players.",
+     improved:   "How much this player's recent games have improved on their earlier ones.",
+     streak:     "Most games won in a row.",
+     flawless:   "Games where this player made every contract.",
+     thief:      "How often this player wins from behind going into the last hand.",
+     nil:        "How often this player makes a bid of zero.",
+     bridesmaid: "How often this player finishes second.",
+     spoon:      "How often this player finishes last.",
+     heaviest:   "How many drinks this player takes in a game.",
+     generous:   "How many drinks this player hands out in a game.",
+     driest:     "How often this player gets through a hand without a drink.",
+     dryStreak:  "Most hands in a row without a drink.",
+     rough:      "Most drinks taken in a single game.",
+     'rec:hand':     "Highest score in a single hand.",
+     'rec:closest':  "Closest finish between first and second.",
+     'rec:blowout':  "Biggest winning margin.",
+     'rec:comeback': "Biggest deficit a player came back from to win."
+   };
 function awardRows(players, gt, fn, fmt, opts={}){
   const sorter = opts.cmp ? (x,y)=>opts.cmp(x.p,y.p) : opts.asc ? (x,y)=>x.v-y.v : (x,y)=>y.v-x.v;
   return players
