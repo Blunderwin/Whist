@@ -1,0 +1,242 @@
+CONTRACT WHIST — THE SCOREKEEPER · SYSTEM HANDOFF
+Author: Tobias Unwin. Public repo. Nothing from Pathway belongs in this file.
+
+════════════════════════════════════════════════════════════
+USING THIS DOCUMENT
+════════════════════════════════════════════════════════════
+Navigate by the index. Load §0 plus the sections the task touches. Each section
+is single-topic with a KEYWORDS line. Open work lives in §13. Cross-refs are
+§N (Name). Code is cited by identifier, never by line number. Where this
+disagrees with the code, the code wins and this is stale.
+
+════════════════════════════════════════════════════════════
+SECTION INDEX
+════════════════════════════════════════════════════════════
+§0   Global Invariants
+§1   Product & Deploy
+§2   Repo & Git
+§3   Storage Adapter & Supabase
+§4   Game Data Model
+§5   House Rules & Scoring
+§6   Twist — Drinks Layer
+§7   App State & Render Loop
+§8   Setup & Player Directory
+§9   Game Screen — Shelf, Entry, Scorepad, Winner
+§10  Hall of Fame — Stats
+§11  Look & Feel
+§12  Tooling: bolitho, git, surfaces
+§13  Open Items
+
+════════════════════════════════════════════════════════════
+§0  GLOBAL INVARIANTS
+KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
+════════════════════════════════════════════════════════════
+1. One file. Everything ships in index.html: no build, no framework, no
+   charting library (charts are hand-rolled SVG). A dependency is a decision.
+2. All game persistence goes through `Storage`. Views never call fetch or
+   localStorage for games. The roster has its own adapter, PlayerDirectory.
+3. Whist and Twist never share storage. tableName, gamesKey and activeKey
+   decide every name. Whist keeps the original unsuffixed names (cw_games,
+   cw_active) so old data is never orphaned.
+4. The game in progress is device-local. Only finished games reach Supabase,
+   and saveGame writes locally first so a result is never lost.
+5. Stats are derived, never stored. Every Hall of Fame figure is computed
+   client-side from stored games.
+6. A player is a slot. players[] is ordered; bids, tricks and giveTo are
+   arrays indexed by that slot. Cross-game identity is the name string.
+7. The Supabase project is shared with pl-predictions. Whist owns cw_ tables
+   only and never touches a pl_ object. §3.
+8. The repo is public. Only the anon key belongs in the file.
+
+════════════════════════════════════════════════════════════
+§1  PRODUCT & DEPLOY
+KEYWORDS: what it is, pub scorekeeper, tabs, GitHub Pages, live URL, deploy
+════════════════════════════════════════════════════════════
+A phone-first pub scorekeeper for Contract Whist. Three tabs: Whist (the
+straight game), Twist (the same game plus drinks, §6) and Stats (the Hall of
+Fame, §10). Up to 13 players (maxPlayersFor).
+Live at https://blunderwin.github.io/Whist/ — GitHub Pages serving index.html
+from main. Deploy = push to main; Pages rebuilds in about a minute.
+
+════════════════════════════════════════════════════════════
+§2  REPO & GIT
+KEYWORDS: clone, remote, history, whist.html
+════════════════════════════════════════════════════════════
+Clone at ~/Whist, remote git@github-personal:Blunderwin/Whist.git (§12).
+History is GitHub web uploads of index.html; an earlier whist.html was renamed
+into it. Nothing besides the app, this file, CLAUDE.md, .gitignore and
+.claude/settings.json is tracked.
+
+════════════════════════════════════════════════════════════
+§3  STORAGE ADAPTER & SUPABASE
+KEYWORDS: Storage, LocalAdapter, SupabaseAdapter, CONFIG.backend, cw_games,
+cw_twist_games, cw_players, RLS, offline cache, shared project
+════════════════════════════════════════════════════════════
+CONFIG.backend picks the adapter: "supabase" (live) or "local". Both expose
+getActive / setActive / clearActive / getGames / saveGame / label.
+LocalAdapter wraps localStorage behind LS, with an in-memory fallback.
+SupabaseAdapter is dependency-free REST against project iyojwrkfqcxpwdoigmuz,
+shared with pl-predictions (§0):
+- active game: delegated to LocalAdapter.
+- getGames: finished games only, oldest first. Each successful read is
+  mirrored into localStorage; a failed read falls back to that mirror.
+- saveGame: local first, then an upsert (on_conflict=id, merge-duplicates).
+  A failure only warns — the local copy stands.
+- gameToRow / rowToGame map camelCase to snake_case.
+storeBadge in the header shows which adapter is live.
+
+Tables. Anon RLS: select/insert/update on all rows for the game tables;
+select/insert on cw_players.
+- cw_games — id uuid pk, created_at, finished_at, players jsonb, settings
+  jsonb, start_dealer int, rounds jsonb, winner text.
+- cw_twist_games — same shape; settings carry missMult/makeCount and rounds
+  carry giveTo.
+- cw_players — id, name, normalized_name (generated lower(trim(name)),
+  unique), created_at. Mode-independent roster (§8).
+The setup SQL is also in a comment above CONFIG in index.html (§13).
+
+════════════════════════════════════════════════════════════
+§4  GAME DATA MODEL
+KEYWORDS: newGame, rounds, dealerIndex, bids, tricks, trumps, giveTo,
+recorded, settings, DEFAULTS
+════════════════════════════════════════════════════════════
+newGame(players, startDealer, settings, mode) builds every round up front,
+from settings.startCards down to 1 card. Each round holds cards, dealerIndex
+((startDealer + roundIndex) % n), bids[], tricks[], trumps (Whist), giveTo[]
+(Twist), bidsLocked and recorded.
+Game: id, mode, createdAt, finishedAt, players, settings, startDealer, rounds,
+winner (names joined with " & " on a tie).
+DEFAULTS: startCards 7, bonus 10, addTricks, failTricks, hook, relaxLast,
+missMult 2, makeCount 1. Settings are copied into each game, so changing
+DEFAULTS never rescores history.
+
+════════════════════════════════════════════════════════════
+§5  HOUSE RULES & SCORING
+KEYWORDS: bidOrder, hook rule, relaxLast, trumps, highestBidder, roundScore,
+totals, leaders, losers
+════════════════════════════════════════════════════════════
+- Rounds run from startCards down to 1 card.
+- bidOrder: left of the dealer first, dealer last.
+- Hook: the dealer may not make the bids total the tricks available.
+  relaxLast loosens it on the 1-card round. Enforced in wireEntry.
+- Trumps (Whist): highestBidder picks; a tie goes to whoever reached that
+  bid first in bid order. Stored as a SUITS code (N/S/H/D/C) for stats.
+- roundScore: made = bonus + tricks (if addTricks); missed = tricks (if
+  failTricks), else 0.
+- totals sums recorded rounds only. leaders/losers return every tied slot.
+- currentRoundIndex is the first unrecorded round; -1 means game over.
+
+════════════════════════════════════════════════════════════
+§6  TWIST — DRINKS LAYER
+KEYWORDS: roundDrinks, drinkTotals, missMult, makeCount, giveTo, hand-off
+════════════════════════════════════════════════════════════
+Same bidding and scoring as Whist, plus:
+- Miss by k tricks → k × missMult drinks.
+- Make your contract → tap another player's row in that round's entry to
+  hand them makeCount drinks (giveTo[giver] = recipient). A hand-off counts
+  only while the giver's bid still equals their tricks, so editing tricks
+  voids a stale one.
+- On finish, every winner and every loser takes one more.
+roundDrinks is per round; drinkTotals sums the game. Entry shows one combined
+"drinks this round" recap (roundRecapHTML).
+
+════════════════════════════════════════════════════════════
+§7  APP STATE & RENDER LOOP
+KEYWORDS: state, boot, render, view/wire pattern, editing, finishIfDone
+════════════════════════════════════════════════════════════
+A single `state` object: tab, active{whist,twist}, games{whist,twist},
+editing, setupPlayers, stat filters and mode, knownPlayerNames, and the
+drill-down fields (playerDetail, gameDetail, h2hPair, compareOn, compareSel,
+compareSearch).
+boot loads both modes' active and finished games, then the roster, then
+renders; a storage failure starts fresh rather than blocking.
+render() is innerHTML-and-rewire: a view* function returns HTML and its
+wire* partner attaches handlers. Stats → viewStats; no active game →
+viewSetup; otherwise viewGame. A new element needs both halves.
+Editing: tapping a scorepad row sets state.editing to that round. Recording
+clears it and runs finishIfDone, which finishes the game — or, for one
+already finished, recomputes the winner and re-saves it.
+
+════════════════════════════════════════════════════════════
+§8  SETUP & PLAYER DIRECTORY
+KEYWORDS: viewSetup, wireSetup, PlayerDirectory, autocomplete, reorder,
+dealer, cw_players_cache, EXAMPLE_NAMES
+════════════════════════════════════════════════════════════
+Setup collects names (reorder via wireReorder/move/up), the starting dealer
+(refreshDealerOpts) and settings, then startGame. Blank names fall back to
+EXAMPLE_NAMES.
+Autocomplete (wireNameSuggest) draws on allKnownNames: the cw_players roster
+pooled with names from both modes' games. PlayerDirectory reads cw_players
+(cached in cw_players_cache) and upserts new names in the background. It is
+best-effort and never blocks a game starting.
+
+════════════════════════════════════════════════════════════
+§9  GAME SCREEN — SHELF, ENTRY, SCOREPAD, WINNER
+KEYWORDS: viewGame, shelf, pint glass, entryPanel, focusAdvance, scorepad,
+winnerPanel, wireGame, wireEntry
+════════════════════════════════════════════════════════════
+viewGame stacks the shelf (standings as pint glasses filling by score), then
+entryPanel while play continues or winnerPanel once done (unless editing),
+then the paper scorepad.
+Entry is bids, then tricks. focusAdvance moves to the next field once a value
+can't take another digit, then falls through to the action button. The Whist
+entry carries the trumps picker; the Twist entry makes rows tappable for
+hand-offs (§6).
+
+════════════════════════════════════════════════════════════
+§10  HALL OF FAME — STATS
+KEYWORDS: viewStats, computeStatsWhist, computeStatsTwist, buildCardBaseline,
+normalised score, leaderOf, MIN, compare, head-to-head, game detail
+════════════════════════════════════════════════════════════
+Two datasets (state.statMode), never mixed, each filterable by table size
+(statFilter / statFilterTwist → countFilter).
+Normalised average: buildCardBaseline learns the average score of each hand
+size from the data. Each player-round is scored as a ratio to that baseline,
+the ratios are averaged, and the result is scaled to a standard 7-card game
+(NORM_STANDARD_CARDS). Hand sizes with no data borrow from the nearest one
+that has some. This stops longer games inflating averages.
+Awards come from leaderOf; rate-based ones need 8 rounds (MIN). Whist awards
+lean on trumps and overbids, Twist awards on drinks.
+Drill-downs: player detail, game detail (findGameById, gameDetailHTML) and
+head-to-head. Compare takes up to COMPARE_MAX = 4 players coloured by
+COMPARE_SWATCHES. Charts: barChartSVG, sparklineSVG.
+
+════════════════════════════════════════════════════════════
+§11  LOOK & FEEL
+KEYWORDS: theme, tokens, stout, gold, ruby, fonts
+════════════════════════════════════════════════════════════
+A pint-of-stout palette as :root tokens: --stout background, --mid/--panel
+browns, --head/--paper cream ink, --gold (contract made), --ruby (warnings,
+red suits), --ash muted, --ok green. Fonts: Cinzel (display), Spectral
+(body), Space Mono (figures). Phone-first, viewport-fit=cover.
+
+════════════════════════════════════════════════════════════
+§12  TOOLING: BOLITHO, GIT, SURFACES
+KEYWORDS: bolitho, projects.lua, prefix, github-personal, ssh, includeIf,
+surfaces
+════════════════════════════════════════════════════════════
+- Bolitho (mac) resolves `whist/<path>` through the project map in
+  ~/.config/pathway/projects.lua (key → folder). Unprefixed paths resolve
+  against pathway-api, so every path for this repo carries the prefix.
+  The map is read at load: Reload Config in Hammerspoon after editing it.
+  The Windows peer has no project map: apply Whist diffs on the mac.
+- Git: clone at ~/Whist, remote git@github-personal:Blunderwin/Whist.git.
+  The SSH host alias github-personal uses ~/.ssh/id_ed25519_personal, so the
+  personal account never collides with Pathway's HTTPS/keychain login.
+  ~/.gitconfig includeIf gitdir/i for ~/Whist/ loads ~/.gitconfig-personal
+  (noreply email); case-insensitive because the disk is.
+- .claude/settings.json makes Claude read-only here; settings.local.json is
+  gitignored.
+- Surfaces: Zed terminal (git), Supabase SQL editor, browser console on the
+  Pages site.
+
+════════════════════════════════════════════════════════════
+§13  OPEN ITEMS
+KEYWORDS: open, todo, RLS, schema comment, windows bolitho
+════════════════════════════════════════════════════════════
+- RLS lets anyone with the page overwrite any finished game (anon update on
+  all rows). Re-editing a finished game relies on that upsert, so tightening
+  it needs an edit design first.
+- The schema comment above CONFIG in index.html duplicates §3; candidate for
+  deletion so this file is the only record.
+- Bolitho's Windows peer has no project map (§12).
