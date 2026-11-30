@@ -31,8 +31,9 @@ SECTION INDEX
 §0  GLOBAL INVARIANTS
 KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
 ════════════════════════════════════════════════════════════
-1. One file. Everything ships in index.html: no build, no framework, no
+1. One file. All code ships in index.html: no build, no framework, no
    charting library (charts are hand-rolled SVG). A dependency is a decision.
+   The only other served files are the icons (§11 Look & Feel).
 2. All game persistence goes through `Storage`. Views never call fetch or
    localStorage for games. The roster has its own adapter, PlayerDirectory.
 3. Whist and Twist never share storage. tableName, gamesKey and activeKey
@@ -64,8 +65,8 @@ KEYWORDS: clone, remote, history, whist.html
 ════════════════════════════════════════════════════════════
 Clone at ~/Whist, remote git@github-personal:Blunderwin/Whist.git (§12).
 History is GitHub web uploads of index.html; an earlier whist.html was renamed
-into it. Nothing besides the app, this file, CLAUDE.md, .gitignore and
-.claude/settings.json is tracked.
+into it. Nothing besides the app, the icons (icon.svg, apple-touch-icon.png),
+this file, CLAUDE.md, .gitignore and .claude/settings.json is tracked.
 
 ════════════════════════════════════════════════════════════
 §3  STORAGE ADAPTER & SUPABASE
@@ -106,14 +107,15 @@ from settings.startCards down to 1 card. Each round holds cards, dealerIndex
 (Twist), bidsLocked and recorded.
 Game: id, mode, createdAt, finishedAt, players, settings, startDealer, rounds,
 winner (names joined with " & " on a tie).
-DEFAULTS: startCards 7, bonus 10, addTricks, failTricks, hook, relaxLast,
+DEFAULTS: startCards 10, bonus 10, addTricks, failTricks, hook, relaxLast,
 missMult 2, makeCount 1. Settings are copied into each game, so changing
-DEFAULTS never rescores history.
+DEFAULTS never rescores history. (startCards was 7 until Nov 2026.)
 
 ════════════════════════════════════════════════════════════
 §5  HOUSE RULES & SCORING
 KEYWORDS: bidOrder, hook rule, relaxLast, trumps, highestBidder, roundScore,
-totals, leaders, losers
+totals, leaders, losers, Championship, CHAMPIONSHIP, isChampionship,
+difficulty, difficultyRank, tableTag, gameTag
 ════════════════════════════════════════════════════════════
 - Rounds run from startCards down to 1 card.
 - bidOrder: left of the dealer first, dealer last.
@@ -125,6 +127,15 @@ totals, leaders, losers
   failTricks), else 0.
 - totals sums recorded rounds only. leaders/losers return every tied slot.
 - currentRoundIndex is the first unrecorded round; -1 means game over.
+Difficulty: the hook means at least one contract fails nearly every hand, so
+small tables are harder (a third of a 3-player table, a sixth of a 6) and
+longer games are harder to keep clean. difficultyRank(players, rounds) orders
+formats hardest first — fewest players, then most rounds — with 2-player last
+as its own game. tableTag gives "3p · 10r"; gameTag adds 🏆 for Championship.
+Championship (CHAMPIONSHIP, isChampionship): Whist only, 3 players, 10
+rounds, house scoring (bonus 10, tricks added, tricks counted on a miss, hook
+on, relaxed on the final hand). It is worked out from the game, not stored,
+so old games that fit count, and changing any scoring rule disqualifies a game.
 
 ════════════════════════════════════════════════════════════
 §6  TWIST — DRINKS LAYER
@@ -142,29 +153,46 @@ roundDrinks is per round; drinkTotals sums the game. Entry shows one combined
 
 ════════════════════════════════════════════════════════════
 §7  APP STATE & RENDER LOOP
-KEYWORDS: state, boot, render, view/wire pattern, editing, finishIfDone
+KEYWORDS: state, boot, render, view/wire pattern, editing, finishIfDone,
+cw_tab, wake lock, syncWakeLock
 ════════════════════════════════════════════════════════════
 A single `state` object: tab, active{whist,twist}, games{whist,twist},
 editing, setupPlayers, stat filters and mode, knownPlayerNames, and the
 drill-down fields (playerDetail, gameDetail, h2hPair, compareOn, compareSel,
 compareSearch).
-boot loads both modes' active and finished games, then the roster, then
+boot loads both modes' active and finished games, then the roster, restores
+the last tab (localStorage cw_tab, a UI preference, not game data), then
 renders; a storage failure starts fresh rather than blocking.
 render() is innerHTML-and-rewire: a view* function returns HTML and its
 wire* partner attaches handlers. Stats → viewStats; no active game →
-viewSetup; otherwise viewGame. A new element needs both halves.
+viewSetup; otherwise viewGame. A new element needs both halves. render
+already calls the wire* partner, so handlers never call wire* again after
+render.
+Every render runs syncWakeLock: the Screen Wake Lock is held while the open
+tab has a game with hands left to play, and released otherwise (and on
+visibilitychange). Unsupported browsers skip it silently.
 Editing: tapping a scorepad row sets state.editing to that round. Recording
-clears it and runs finishIfDone, which finishes the game — or, for one
-already finished, recomputes the winner and re-saves it.
+clears it and runs finishIfDone, which finishes an unfinished game — or, for
+one already finished, recomputes the winner, re-saves it and replaces it in
+state.games (or adds it, if the loaded list never had it). (Until Nov 2026 a
+re-edit re-finished the game and pushed a duplicate into state.games.)
 
 ════════════════════════════════════════════════════════════
 §8  SETUP & PLAYER DIRECTORY
 KEYWORDS: viewSetup, wireSetup, PlayerDirectory, autocomplete, reorder,
-dealer, cw_players_cache, EXAMPLE_NAMES
+dealer, cw_players_cache, EXAMPLE_NAMES, starting cards, updateRoundsHint
 ════════════════════════════════════════════════════════════
 Setup collects names (reorder via wireReorder/move/up), the starting dealer
 (refreshDealerOpts) and settings, then startGame. Blank names fall back to
-EXAMPLE_NAMES.
+EXAMPLE_NAMES. startGame snaps each name to the casing already on the roster
+(allKnownNames), so "tom" and "Tom" are one player, and refuses to start if a
+name appears twice at the table — cross-game identity is the name string (§0).
+Starting cards prefill to DEFAULTS.startCards capped at floor(52 / players)
+(max 13) and reset to that whenever a player is added or removed;
+updateRoundsHint caps a typed value. An empty field falls back to the same cap.
+Whist setup has a "Championship table" button (#champSetup) that trims the
+table to 3 players; 10 cards follows from the default. The rounds hint says
+when the table is a Championship game (§5).
 Autocomplete (wireNameSuggest) draws on allKnownNames: the cw_players roster
 pooled with names from both modes' games. PlayerDirectory reads cw_players
 (cached in cw_players_cache) and upserts new names in the background. It is
@@ -178,6 +206,16 @@ winnerPanel, wireGame, wireEntry
 viewGame stacks the shelf (standings as pint glasses filling by score), then
 entryPanel while play continues or winnerPanel once done (unless editing),
 then the paper scorepad.
+Shelf: pintSVG draws one glass from PINT_PATH, scaled to its slot
+(preserveAspectRatio none). The stout, foam and shine gradients are defined
+once in a hidden SVG at the top of body (pintStout, pintFoam, pintShine); only
+the clip path is per glass. The leader's glass is full and crowned; the head
+thickens with the pour. Score and streak (liveStreaks) always show, Twist
+included; Twist adds a drinks line. (Twist once showed "?" for scores
+mid-game, which the glass, crown and scorepad gave away anyway.)
+winnerPanel calls out anyone who just made the 100 Club (§10).
+Championship games (§5) carry a 🏆 badge on the round header and the winner
+panel.
 Entry is bids, then tricks. focusAdvance moves to the next field once a value
 can't take another digit, then falls through to the action button. The Whist
 entry carries the trumps picker; the Twist entry makes rows tappable for
@@ -186,29 +224,77 @@ hand-offs (§6).
 ════════════════════════════════════════════════════════════
 §10  HALL OF FAME — STATS
 KEYWORDS: viewStats, computeStatsWhist, computeStatsTwist, buildCardBaseline,
-normalised score, leaderOf, MIN, compare, head-to-head, game detail
+normalised score, NORM_STANDARD_CARDS, HOF_MIN_GAMES, hofGamesByName,
+ranking eligibility, leaderOf, MIN, compare, anyDrillIn, head-to-head,
+game detail
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
-(statFilter / statFilterTwist → countFilter).
+(statFilter / statFilterTwist → countFilter). Whist also has a "champ" filter
+that keeps only Championship games (§5).
 Normalised average: buildCardBaseline learns the average score of each hand
 size from the data. Each player-round is scored as a ratio to that baseline,
-the ratios are averaged, and the result is scaled to a standard 7-card game
-(NORM_STANDARD_CARDS). Hand sizes with no data borrow from the nearest one
-that has some. This stops longer games inflating averages.
+the ratios are averaged, and the result is scaled to a standard 10-round game
+(NORM_STANDARD_CARDS = 10, fixed rather than tied to DEFAULTS.startCards).
+Hand sizes with no data borrow from the nearest one that has some. This stops
+longer games inflating averages. The reference length is a pure scale factor:
+it changes the numbers, never the order. (Was 7 rounds until Nov 2026.)
+Each hand is judged against the same hand size at the same table size once
+there are 20 such player-hands (TABLE_BASELINE_MIN), else against all tables.
+Small tables make fewer contracts, so this stops 3-player regulars being
+ranked down for playing the harder game. (Until Nov 2026 it was hand size
+only.)
+Difficulty tags (§5): best game, best hand, closest game, blowout, comeback,
+recent games and game detail show their format. Flawless game ranks by the
+hardest perfect game, then by count. The 100 Club ranks by each member's
+hardest table, then by count. Player detail's By table size shows contract %
+per size, hardest first. With every table mixed, a note under Table awards
+says rates mix sizes. Wins are tagged, never difficulty-ranked: winning is
+harder at a big table.
+Championship standings (championshipLedger, championshipHTML): every finished
+Championship game regardless of filter, ranked by wins, win %, then average.
+Raw averages are fair because the format is fixed. Player detail shows
+Championships won.
+Ranking eligibility (Whist only): the Players list and the overview chart
+only include players with at least HOF_MIN_GAMES = 5 finished games in total
+(hofGamesByName: Whist plus Twist, any table size), whatever filter is
+showing. Twist rankings are ungated. Compare, awards, player detail and
+head-to-head still see everyone.
 Awards come from leaderOf; rate-based ones need 8 rounds (MIN). Whist awards
-lean on trumps and overbids, Twist awards on drinks.
+lean on trumps and overbids, Twist awards on drinks. Both modes also track
+runnerUps (Always the bridesmaid) and spoons (Wooden spoon: last place at a
+3+ table). Whist adds perfectGames (Flawless: made every contract in a game),
+lastHandSteals (won while behind before the final hand) and Nil merchant
+(zero-bid make rate, 5+ attempts). Twist adds roughNight (most drinks in one
+game). All follow the table-size filter; player detail shows them as rows.
+100 Club (hundredClub, hundredClubHTML): a player who scored 100+
+(HUNDRED_CLUB_SCORE) in a finished game of exactly 10 rounds
+(HUNDRED_CLUB_ROUNDS) — 13-round and short-table games don't count. Per mode,
+any table size regardless of filter, team games excluded. Shown as a section
+after the awards (count and best score), as a tile in player detail, and on
+the winner panel.
 Drill-downs: player detail, game detail (findGameById, gameDetailHTML) and
-head-to-head. Compare takes up to COMPARE_MAX = 4 players coloured by
-COMPARE_SWATCHES. Charts: barChartSVG, sparklineSVG.
+head-to-head. anyDrillIn hides the main Hall of Fame panel while one is open.
+Compare is not a drill-down: it swaps the Players list for a picker inside
+that panel, so anyDrillIn must never include compareOn (it once did, which
+hid the picker and blanked the page). Compare takes up to COMPARE_MAX = 4
+players coloured by COMPARE_SWATCHES. Charts: barChartSVG, sparklineSVG.
 
 ════════════════════════════════════════════════════════════
 §11  LOOK & FEEL
-KEYWORDS: theme, tokens, stout, gold, ruby, fonts
+KEYWORDS: theme, tokens, stout, gold, ruby, fonts, icon, favicon,
+apple-touch-icon, home screen, theme-color
 ════════════════════════════════════════════════════════════
 A pint-of-stout palette as :root tokens: --stout background, --mid/--panel
 browns, --head/--paper cream ink, --gold (contract made), --ruby (warnings,
 red suits), --ash muted, --ok green. Fonts: Cinzel (display), Spectral
 (body), Space Mono (figures). Phone-first, viewport-fit=cover.
+Icon: icon.svg is the source and the browser favicon — two fanned cards (ruby
+heart behind, stout spade in front, gold frames) on the stout gradient, no
+text so it renders without the web fonts. iOS needs a PNG, so
+apple-touch-icon.png is rendered from it at 180×180 with
+qlmanage -t -s 180 -o . icon.svg, then renamed; regenerate it whenever the
+SVG changes. apple-mobile-web-app-title is "Whist"; theme-color is --stout.
+iOS caches home-screen icons: remove and re-add the bookmark to see a change.
 
 ════════════════════════════════════════════════════════════
 §12  TOOLING: BOLITHO, GIT, SURFACES
@@ -240,3 +326,8 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
 - The schema comment above CONFIG in index.html duplicates §3; candidate for
   deletion so this file is the only record.
 - Bolitho's Windows peer has no project map (§12).
+- Bolitho seems to keep the old indentation when replacing a block, so a
+  change that only moves spaces can't be made with a hunk. The stats settings
+  block in index.html (NORM_STANDARD_CARDS through hundredClubHTML) sits 3
+  spaces too deep; reindent it in the editor. The :root colour lines and the
+  shelf CSS block drifted the same way (cosmetic).
