@@ -8,303 +8,369 @@
 <link rel="icon" type="image/svg+xml" href="icon.svg" />
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <meta name="apple-mobile-web-app-title" content="Whist" />
-<meta name="theme-color" content="#14100c" />
+<meta name="theme-color" content="#0f0f11" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Spectral:ital,wght@0,400;0,500;0,600;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
 <style>
-  /* ============================================================
-     THEME — Stout & Cards
-     Palette (named hex):
-       --stout  #14100c  body of the Guinness / background
-       --mid    #241b13  panel brown
-       --head   #efe2c4  the cream head / paper / primary ink
-       --gold   #c79a3b  harp gold / contract made
-       --ruby   #a32d27  heart & diamond red / warnings
-       --ash    #93876c  muted ink
-     Type:
-       Cinzel     — engraved display caps (titles, round)
-       Spectral   — body serif (menu / scorepad feel)
-       Space Mono — figures, so scores align like a till receipt
-     ============================================================ */
-  :root{
-      --stout:#14100c; --mid:#241b13; --panel:#2c2118;
-      --head:#efe2c4; --paper:#f3ead2; --gold:#c79a3b; --gold-dim:#8d6f2c;
-    --ruby:#a32d27; --ash:#93876c; --line:rgba(239,226,196,.16);
-    --ok:#7a9a4e;
-    --shadow:0 18px 40px -22px rgba(0,0,0,.85);
-    --r:14px;
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0}
-  body{
-    background:
-      radial-gradient(120% 80% at 50% -10%, #2a2016 0%, var(--stout) 55%) fixed,
-      var(--stout);
-    color:var(--head);
-    font-family:"Spectral",Georgia,serif;
-    font-size:17px; line-height:1.5;
-    -webkit-text-size-adjust:100%;
-    padding-bottom:env(safe-area-inset-bottom);
-  }
-  h1,h2,h3{font-family:"Cinzel",serif;font-weight:600;letter-spacing:.04em;margin:0}
-  .mono{font-family:"Space Mono",ui-monospace,monospace}
-  button{font-family:inherit;cursor:pointer}
-  input{font-family:inherit}
-  a{color:var(--gold)}
+/* ============================================================
+   THEME — Classic Cards
+   A black card table, white card faces, card red and black ink,
+   with court-card gold and blue as highlights.
+     --table     #0f0f11  page background (the card table)
+     --card      #fdfcf8  card face: panels, scorepad, recap
+     --card-2    #f3efe6  inset tiles on a card
+     --ink       #16161a  text on a card
+     --ruby      #c8102e  hearts & diamonds / primary accent / warnings
+     --gold      #a37b12  court gold on a card; --gold-lite on the table
+     --blue      #1f3f8f  court blue / secondary highlight
+     --ash       #6f6a61  muted ink on a card; --ash-lite on the table
+     --ok        #2e7d32  contract made
+   Type:
+     Cinzel     — engraved display caps (titles, round)
+     Spectral   — body serif (menu / scorepad feel)
+     Space Mono — figures, so scores align like a till receipt
+   ============================================================ */
+:root{
+  --table:#0f0f11; --card:#fdfcf8; --card-2:#f3efe6; --ink:#16161a;
+  --ruby:#c8102e; --ruby-dk:#9b0c23; --gold:#a37b12; --gold-lite:#e2bf55; --gold-dim:#c9a227;
+  --blue:#1f3f8f; --ash:#6f6a61; --ash-lite:#a8a39a; --ok:#2e7d32;
+  --line:rgba(22,22,26,.12); --line-dark:rgba(255,255,255,.14);
+  --shadow:0 14px 34px -18px rgba(0,0,0,.9);
+  --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:
+    repeating-linear-gradient(45deg,rgba(200,16,46,.05) 0 1px,transparent 1px 16px),
+    repeating-linear-gradient(-45deg,rgba(200,16,46,.05) 0 1px,transparent 1px 16px),
+    radial-gradient(120% 80% at 50% -10%,#26262c 0%,var(--table) 60%) fixed,
+    var(--table);
+  color:var(--card);
+  font-family:"Spectral",Georgia,serif;
+  font-size:17px; line-height:1.5;
+  -webkit-text-size-adjust:100%;
+  padding-bottom:env(safe-area-inset-bottom);
+}
+h1,h2,h3{font-family:"Cinzel",serif;font-weight:600;letter-spacing:.04em;margin:0}
+.mono{font-family:"Space Mono",ui-monospace,monospace}
+button{font-family:inherit;cursor:pointer}
+input{font-family:inherit}
+input[type=checkbox]{accent-color:var(--ruby)}
+a{color:var(--ruby)}
 
-  .wrap{max-width:760px;margin:0 auto;padding:18px 16px 64px}
+.wrap{max-width:760px;margin:0 auto;padding:18px 16px 64px}
 
-  /* ---------- Header ---------- */
-  header.top{text-align:center;padding:14px 0 10px}
-  .suits{color:var(--gold-dim);letter-spacing:.5em;font-size:14px;margin-bottom:8px}
-  .suits .r{color:var(--ruby)}
-  .eyebrow{font-family:"Cinzel";font-size:11px;letter-spacing:.42em;color:var(--ash);text-transform:uppercase}
-  header.top h1{font-size:clamp(30px,8vw,44px);color:var(--head);margin:4px 0 6px;text-shadow:0 1px 0 #000}
-  .tagline{color:var(--ash);font-style:italic;font-size:15px}
-  .rule{height:1px;background:linear-gradient(90deg,transparent,var(--gold-dim),transparent);margin:14px 0}
+/* ---------- Header (on the table) ---------- */
+header.top{text-align:center;padding:14px 0 10px}
+.suits{color:var(--card);letter-spacing:.5em;font-size:14px;margin-bottom:8px}
+.suits .r{color:var(--ruby)}
+.eyebrow{font-family:"Cinzel";font-size:11px;letter-spacing:.42em;color:var(--gold-lite);text-transform:uppercase}
+header.top h1{font-size:clamp(30px,8vw,44px);color:var(--card);margin:4px 0 6px;text-shadow:0 1px 0 #000}
+.tagline{color:var(--ash-lite);font-style:italic;font-size:15px}
+.rule{height:1px;background:linear-gradient(90deg,transparent,var(--gold-dim),transparent);margin:14px 0}
 
-  /* ---------- Tabs ---------- */
-  nav.tabs{display:flex;gap:6px;justify-content:center;margin:6px 0 18px;flex-wrap:wrap}
-  nav.tabs button{
-    background:transparent;border:1px solid var(--line);color:var(--ash);
-    padding:8px 16px;border-radius:999px;font-size:13px;letter-spacing:.12em;
-    text-transform:uppercase;font-family:"Cinzel";transition:.18s;
-  }
-  nav.tabs button[aria-selected="true"]{background:var(--gold);color:#241b13;border-color:var(--gold);font-weight:600}
+/* ---------- Tabs ---------- */
+nav.tabs{display:flex;gap:6px;justify-content:center;margin:6px 0 18px;flex-wrap:wrap}
+nav.tabs button{
+  background:transparent;border:1px solid var(--line-dark);color:var(--ash-lite);
+  padding:8px 16px;border-radius:999px;font-size:13px;letter-spacing:.12em;
+  text-transform:uppercase;font-family:"Cinzel";transition:.18s;
+}
+nav.tabs button[aria-selected="true"]{background:var(--card);color:var(--ink);border-color:var(--card);font-weight:600;box-shadow:inset 0 -3px 0 var(--ruby)}
 
-  /* ---------- Panels ---------- */
-  .panel{background:linear-gradient(180deg,var(--mid),var(--panel));border:1px solid var(--line);
-    border-radius:var(--r);padding:18px;box-shadow:var(--shadow);margin-bottom:16px}
-  .panel h2{font-size:17px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
-  .panel .sub{color:var(--ash);font-size:14px;margin-top:2px}
+/* ---------- Panels: white card faces ---------- */
+.panel{background:var(--card);color:var(--ink);border:1px solid rgba(0,0,0,.08);
+  border-radius:var(--r);padding:18px;box-shadow:var(--shadow);margin-bottom:16px}
+.panel h2{font-size:17px;letter-spacing:.14em;text-transform:uppercase;color:var(--ruby)}
+.panel .sub{color:var(--ash);font-size:14px;margin-top:2px}
 
-  label.fld{display:block;margin:14px 0 6px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ash)}
-  input[type=text],input[type=number],select{
-    width:100%;background:#1b140d;border:1px solid var(--line);color:var(--head);
-    border-radius:10px;padding:12px 14px;font-size:17px;outline:none;
-  }
-  input:focus,select:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(199,154,59,.18)}
+label.fld{display:block;margin:14px 0 6px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ash)}
+input[type=text],input[type=number],select{
+  width:100%;background:#fff;border:1px solid rgba(22,22,26,.22);color:var(--ink);
+  border-radius:10px;padding:12px 14px;font-size:17px;outline:none;
+}
+input:focus,select:focus{border-color:var(--ruby);box-shadow:0 0 0 3px rgba(200,16,46,.15)}
 
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
-    background:var(--gold);color:#241b13;border:none;border-radius:11px;
-    padding:14px 20px;font-size:15px;font-weight:700;letter-spacing:.06em;
-    font-family:"Cinzel";text-transform:uppercase;width:100%;transition:.15s}
-  .btn:hover{filter:brightness(1.06)}
-  .btn:active{transform:translateY(1px)}
-  .btn[disabled]{opacity:.4;cursor:not-allowed}
-  .btn.ghost{background:transparent;color:var(--head);border:1px solid var(--line)}
-  .btn.ruby{background:var(--ruby);color:var(--head)}
-  .btn.sm{padding:9px 14px;font-size:12px;width:auto}
-  .row{display:flex;gap:10px;flex-wrap:wrap}
-  .row > *{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  background:var(--ruby);color:#fff;border:none;border-radius:11px;
+  padding:14px 20px;font-size:15px;font-weight:700;letter-spacing:.06em;
+  font-family:"Cinzel";text-transform:uppercase;width:100%;transition:.15s}
+.btn:hover{filter:brightness(1.08)}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid rgba(22,22,26,.22)}
+.btn.ruby{background:var(--ruby);color:#fff}
+.btn.sm{padding:9px 14px;font-size:12px;width:auto}
+#app > .row .btn.ghost{color:var(--card);border-color:var(--line-dark)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row > *{flex:1}
 
-  /* ---------- Player setup chips ---------- */
-  .player-edit{display:flex;gap:8px;align-items:center;margin-bottom:8px;transition:background .15s}
-  .player-edit.dragging{position:relative;z-index:5;background:rgba(199,154,59,.10);border-radius:10px;box-shadow:var(--shadow)}
-  .player-edit .num{font-family:"Space Mono";color:var(--gold);width:22px;text-align:center}
-  .player-edit button{flex:0 0 auto;background:transparent;border:1px solid var(--line);
-    color:var(--ash);border-radius:10px;width:44px;height:46px;font-size:18px}
-  .player-edit .draghandle{width:38px}
-  .draghandle{cursor:grab;touch-action:none;user-select:none;font-size:16px}
-  .draghandle:active{cursor:grabbing}
-  .namebox{position:relative;flex:1;min-width:0}
-  .suggest{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;
-    background:#1b140d;border:1px solid var(--gold-dim);border-radius:10px;
-    box-shadow:var(--shadow);max-height:200px;overflow-y:auto}
-  .suggest[hidden]{display:none}
-  .suggest button{display:block;width:100%;text-align:left;background:transparent;border:none;
-    color:var(--head);padding:10px 14px;font-size:15px;font-family:"Spectral";border-bottom:1px solid var(--line)}
-  .suggest button:last-child{border-bottom:none}
-  .suggest button:hover,.suggest button:focus{background:rgba(199,154,59,.16);color:var(--gold)}
+/* ---------- Player setup chips ---------- */
+.player-edit{display:flex;gap:8px;align-items:center;margin-bottom:8px;transition:background .15s}
+.player-edit.dragging{position:relative;z-index:5;background:rgba(200,16,46,.06);border-radius:10px;box-shadow:var(--shadow)}
+.player-edit .num{font-family:"Space Mono";color:var(--ruby);width:22px;text-align:center}
+.player-edit button{flex:0 0 auto;background:transparent;border:1px solid var(--line);
+  color:var(--ash);border-radius:10px;width:44px;height:46px;font-size:18px}
+.player-edit .draghandle{width:38px}
+.draghandle{cursor:grab;touch-action:none;user-select:none;font-size:16px}
+.draghandle:active{cursor:grabbing}
+.namebox{position:relative;flex:1;min-width:0}
+.suggest{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;
+  background:#fff;border:1px solid rgba(22,22,26,.22);border-radius:10px;
+  box-shadow:var(--shadow);max-height:200px;overflow-y:auto}
+.suggest[hidden]{display:none}
+.suggest button{display:block;width:100%;text-align:left;background:transparent;border:none;
+  color:var(--ink);padding:10px 14px;font-size:15px;font-family:"Spectral";border-bottom:1px solid var(--line)}
+.suggest button:last-child{border-bottom:none}
+.suggest button:hover,.suggest button:focus{background:rgba(200,16,46,.07);color:var(--ruby)}
 
-  /* ---------- The Shelf: pint standings ---------- */
-    .shelf{display:flex;gap:12px;overflow-x:auto;padding:12px 12px 16px;margin-bottom:6px;
-      -webkit-overflow-scrolling:touch;
-      background:linear-gradient(180deg,#7a5530 0%,#6b4826 60%,#5a3c1e 100%);
-      border:1px solid rgba(199,154,59,.16);border-bottom:2px solid var(--gold-dim);border-radius:10px 10px 0 0;
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 4px 20px rgba(0,0,0,.5)}
-    .pint{flex:0 0 auto;width:80px;min-width:0;text-align:center}
-    .glass{width:100%;height:120px;margin:0 auto 6px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
-    .glass svg{display:block;width:100%;height:100%}
-    .pint.lead .glass{filter:drop-shadow(0 0 1px var(--gold)) drop-shadow(0 0 12px rgba(199,154,59,.55))}
-    .crown{color:var(--gold);font-size:12px;height:14px;line-height:14px}
-    .pint .name{font-size:13px;color:var(--head);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .pint .score{font-family:"Space Mono";font-size:16px;color:var(--gold);line-height:1.25}
-    .pint .streak{font-size:10px}
-    .pint .drinks{font-family:"Space Mono";font-size:12px;color:#e7a39d;min-height:16px}
+/* ---------- The Shelf: drink standings (dark wood so the glasses read) ---------- */
+.shelf{display:flex;gap:12px;overflow-x:auto;padding:14px 12px 16px;margin-bottom:6px;
+  -webkit-overflow-scrolling:touch;
+  background:linear-gradient(180deg,#3a1d14 0%,#2a140d 62%,#1c0d08 100%);
+  border:1px solid rgba(226,191,85,.18);border-bottom:3px solid var(--gold-dim);border-radius:10px 10px 0 0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),inset 0 -14px 18px -12px rgba(0,0,0,.6),0 6px 22px rgba(0,0,0,.6)}
+.pint{flex:0 0 auto;width:80px;min-width:0;text-align:center}
+.glass{width:100%;height:120px;margin:0 auto 6px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.55))}
+.glass svg{display:block;width:100%;height:100%}
+.pint.lead .glass{filter:drop-shadow(0 0 1px var(--gold-lite)) drop-shadow(0 0 12px rgba(226,191,85,.55))}
+.crown{color:var(--gold-lite);font-size:12px;height:14px;line-height:14px}
+.pint .name{font-size:13px;color:var(--card);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pint .score{font-family:"Space Mono";font-size:16px;color:var(--gold-lite);line-height:1.25}
+.pint .streak{font-size:10px}
+.pint .drinks{font-family:"Space Mono";font-size:12px;color:#ff9a9a;min-height:16px}
 
-  /* ---------- Round entry ---------- */
-  .round-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
-  .round-head .rno{font-family:"Cinzel";font-size:22px;color:var(--head)}
-  .round-head .cards{font-family:"Space Mono";color:var(--gold);font-size:15px}
-  .deal-note{font-size:13px;color:var(--ash);margin:6px 0 14px}
-  .deal-note b{color:var(--head);font-weight:600}
+/* ---------- Round entry ---------- */
+.round-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.round-head .rno{font-family:"Cinzel";font-size:22px;color:var(--ink)}
+.round-head .cards{font-family:"Space Mono";color:var(--ruby);font-size:15px}
+.deal-note{font-size:13px;color:var(--ash);margin:6px 0 14px}
+.deal-note b{color:var(--ink);font-weight:600}
 
-  .entry{display:grid;grid-template-columns:1fr 64px 64px;gap:8px;align-items:center;margin-bottom:8px}
-  .entry.bidphase{grid-template-columns:1fr 76px}
-  .entry.playphase{grid-template-columns:1fr 54px 64px}
-  .lockchip{font-family:"Space Mono";font-size:17px;text-align:center;color:var(--gold);
-    background:rgba(199,154,59,.12);border:1px solid var(--line);border-radius:9px;padding:11px 0}
-  .hint{font-family:"Space Mono";font-size:11px;color:#e7a39d;flex:0 0 auto}
-  .phasetag{font-family:"Cinzel";font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
-  .entry.head{margin-bottom:6px}
-  .entry.head span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ash);text-align:center}
-  .entry.head .pl{text-align:left}
-  .entry .pl{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
-  .entry .pl .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .badge{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;padding:2px 6px;border-radius:6px;flex:0 0 auto}
-  .badge.deal{background:var(--ruby);color:var(--head)}
-  .badge.first{background:var(--gold);color:#241b13}
-  .badge.made{background:rgba(122,154,78,.18);color:#b9cf8f;border:1px solid rgba(122,154,78,.4)}
-  .badge.give{background:rgba(199,154,59,.16);color:var(--gold);border:1px solid rgba(199,154,59,.4);cursor:pointer}
-  .entry input{padding:11px 6px;text-align:center;font-family:"Space Mono";font-size:18px}
-  .entry input.bad{border-color:var(--ruby);box-shadow:0 0 0 3px rgba(163,45,39,.22)}
-  .entry input.made{border-color:var(--gold)}
+.entry{display:grid;grid-template-columns:1fr 64px 64px;gap:8px;align-items:center;margin-bottom:8px}
+.entry.bidphase{grid-template-columns:1fr 76px}
+.entry.playphase{grid-template-columns:1fr 54px 64px}
+.lockchip{font-family:"Space Mono";font-size:17px;text-align:center;color:var(--ink);
+  background:var(--card-2);border:1px solid var(--line);border-radius:9px;padding:11px 0}
+.hint{font-family:"Space Mono";font-size:11px;color:var(--ruby);flex:0 0 auto}
+.phasetag{font-family:"Cinzel";font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ruby)}
+.entry.head{margin-bottom:6px}
+.entry.head span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ash);text-align:center}
+.entry.head .pl{text-align:left}
+.entry .pl{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.entry .pl .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;padding:2px 6px;border-radius:6px;flex:0 0 auto}
+.badge.deal{background:var(--ruby);color:#fff}
+.badge.first{background:var(--ink);color:#fff}
+.badge.made{background:rgba(46,125,50,.1);color:var(--ok);border:1px solid rgba(46,125,50,.35)}
+.badge.give{background:rgba(163,123,18,.1);color:var(--gold);border:1px solid rgba(163,123,18,.4);cursor:pointer}
+.entry input{padding:11px 6px;text-align:center;font-family:"Space Mono";font-size:18px}
+.entry input.bad{border-color:var(--ruby);box-shadow:0 0 0 3px rgba(200,16,46,.18)}
+.entry input.made{border-color:var(--ok);box-shadow:0 0 0 2px rgba(46,125,50,.15)}
 
-  /* ---------- Trumps picker (Whist) ---------- */
-  .trumps{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 2px}
-  .trumps .lab{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ash)}
-  .trumps .lab b{color:var(--head);font-weight:600;text-transform:none;letter-spacing:0}
-  .suitbtn{flex:0 0 auto;width:46px;height:46px;border-radius:11px;border:1px solid var(--line);
-    background:#1b140d;color:var(--head);font-size:22px;line-height:1;display:inline-flex;align-items:center;justify-content:center;transition:.15s}
+/* ---------- Trumps picker (Whist) ---------- */
+.trumps{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 2px}
+.trumps .lab{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ash)}
+.trumps .lab b{color:var(--ink);font-weight:600;text-transform:none;letter-spacing:0}
+.suitbtn{flex:0 0 auto;width:46px;height:46px;border-radius:11px;border:1px solid rgba(22,22,26,.18);
+  background:#fff;color:var(--ink);font-size:22px;line-height:1;display:inline-flex;align-items:center;justify-content:center;transition:.15s}
 .suitbtn[data-suit="H"],.suitbtn[data-suit="D"]{color:var(--ruby)}
 .suitbtn[data-suit="N"]{font-size:13px;font-family:"Cinzel";color:var(--ash)}
-  .suitbtn[aria-pressed="true"]{border-color:var(--gold);box-shadow:0 0 0 2px rgba(199,154,59,.4);background:rgba(199,154,59,.12)}
+.suitbtn[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink);background:var(--card-2)}
 
-  /* ---------- Drink hand-off picker (Twist) ----------
-     Replaces a dropdown: once a contract is made, every OTHER
-     player's row becomes a tappable target — tap their row to
-     send them the drink. Their own input still works normally. */
-  .give-prompt{margin:-2px 0 10px;padding:10px 12px;font-size:13.5px;color:var(--head);
-    background:rgba(199,154,59,.10);border:1px solid rgba(199,154,59,.35);border-radius:9px}
-  .give-prompt b{color:var(--gold)}
-  .entry.playphase.pickable{cursor:pointer;border-radius:10px;transition:.15s}
-  .entry.playphase.pickable:hover,.entry.playphase.pickable:active{background:rgba(199,154,59,.14)}
-  .entry.playphase.pickable .pl .nm{color:var(--gold)}
+/* ---------- Drink hand-off picker (Twist) ----------
+   Replaces a dropdown: once a contract is made, every OTHER
+   player's row becomes a tappable target — tap their row to
+   send them the drink. Their own input still works normally. */
+.give-prompt{margin:-2px 0 10px;padding:10px 12px;font-size:13.5px;color:var(--ink);
+  background:rgba(163,123,18,.08);border:1px solid rgba(163,123,18,.35);border-radius:9px}
+.give-prompt b{color:var(--gold)}
+.entry.playphase.pickable{cursor:pointer;border-radius:10px;transition:.15s}
+.entry.playphase.pickable:hover,.entry.playphase.pickable:active{background:rgba(163,123,18,.10)}
+.entry.playphase.pickable .pl .nm{color:var(--gold)}
 
-  /* ---------- Round drinks recap (Twist) ---------- */
-  .recap{margin:0 0 14px;padding:10px 14px;background:var(--mid);border:1px solid var(--line);
-    border-radius:10px;font-size:13px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-  .recap .recap-lbl{font-family:"Cinzel";font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ash);flex:0 0 auto}
-  .recap .recap-chip{font-family:"Space Mono";font-size:13px;color:var(--head);background:rgba(199,154,59,.10);
-    border:1px solid var(--line);border-radius:8px;padding:3px 9px}
-  .recap .recap-chip b{color:var(--gold)}
-  .recap .recap-empty{color:var(--ash);font-style:italic}
+/* ---------- Round drinks recap (Twist, sits on the table) ---------- */
+.recap{margin:0 0 14px;padding:10px 14px;background:var(--card);color:var(--ink);border:1px solid rgba(0,0,0,.08);
+  border-radius:10px;font-size:13px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.recap .recap-lbl{font-family:"Cinzel";font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ash);flex:0 0 auto}
+.recap .recap-chip{font-family:"Space Mono";font-size:13px;color:var(--ink);background:var(--card-2);
+  border:1px solid var(--line);border-radius:8px;padding:3px 9px}
+.recap .recap-chip b{color:var(--ruby)}
+.recap .recap-empty{color:var(--ash);font-style:italic}
 
-  .feedback{margin:12px 0;font-size:14px;min-height:22px}
-  .feedback .tag{display:inline-block;padding:3px 9px;border-radius:8px;margin-right:8px;font-family:"Space Mono";font-size:13px}
-  .tag.warn{background:rgba(163,45,39,.18);color:#e7a39d;border:1px solid rgba(163,45,39,.4)}
-  .tag.good{background:rgba(122,154,78,.16);color:#b9cf8f;border:1px solid rgba(122,154,78,.4)}
-  .tag.info{background:rgba(199,154,59,.14);color:var(--gold);border:1px solid rgba(199,154,59,.35)}
+.feedback{margin:12px 0;font-size:14px;min-height:22px}
+.feedback .tag{display:inline-block;padding:3px 9px;border-radius:8px;margin-right:8px;font-family:"Space Mono";font-size:13px}
+.tag.warn{background:rgba(200,16,46,.08);color:var(--ruby-dk);border:1px solid rgba(200,16,46,.35)}
+.tag.good{background:rgba(46,125,50,.08);color:var(--ok);border:1px solid rgba(46,125,50,.35)}
+.tag.info{background:var(--card-2);color:var(--ink);border:1px solid var(--line)}
 
-  /* ---------- Scorepad (paper) ---------- */
-  .pad{background:var(--paper);color:#2a2016;border-radius:var(--r);padding:14px;box-shadow:var(--shadow);overflow-x:auto}
-  .pad h3{font-family:"Cinzel";font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:#6b4f1d;margin-bottom:10px}
-  table{border-collapse:collapse;width:100%;font-size:14px}
-  .pad th,.pad td{padding:7px 8px;text-align:center;border-bottom:1px solid rgba(42,32,22,.14)}
-  .pad th{font-family:"Cinzel";font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#6b4f1d;font-weight:600}
-  .pad td.rh{text-align:left;font-family:"Space Mono";color:#7a5b22;white-space:nowrap}
-  .pad td.sc{font-family:"Space Mono"}
-  .pad td .made{color:var(--gold-dim);font-weight:700}
-  .pad tr.editable{cursor:pointer}
-  .pad tr.editable:hover td{background:rgba(199,154,59,.14)}
-  .pad tfoot td{font-family:"Space Mono";font-weight:700;font-size:15px;border-top:2px solid #2a2016;border-bottom:none;color:#241b13}
-  .pad .editing{background:rgba(199,154,59,.22)}
-  .pad .tap{font-size:11px;color:#8a6a2a;font-style:italic;margin-top:8px}
+/* ---------- Scorepad (a card) ---------- */
+.pad{background:var(--card);color:var(--ink);border:1px solid rgba(0,0,0,.08);border-radius:var(--r);padding:14px;box-shadow:var(--shadow);overflow-x:auto}
+.pad h3{font-family:"Cinzel";font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--ruby);margin-bottom:10px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+.pad th,.pad td{padding:7px 8px;text-align:center;border-bottom:1px solid var(--line)}
+.pad th{font-family:"Cinzel";font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ash);font-weight:600}
+.pad td.rh{text-align:left;font-family:"Space Mono";color:var(--ash);white-space:nowrap}
+.pad td.sc{font-family:"Space Mono"}
+.pad td .made{color:var(--ok);font-weight:700}
+.pad tr.editable{cursor:pointer}
+.pad tr.editable:hover td{background:rgba(200,16,46,.05)}
+.pad tfoot td{font-family:"Space Mono";font-weight:700;font-size:15px;border-top:2px solid var(--ink);border-bottom:none;color:var(--ink)}
+.pad .editing{background:rgba(163,123,18,.14)}
+.pad .tap{font-size:11px;color:var(--ash);font-style:italic;margin-top:8px}
 
-  /* ---------- Winner ---------- */
-  .winner{text-align:center;padding:8px 0 4px}
-  .winner .cup{font-size:40px}
-  .winner h2{font-size:26px;color:var(--gold);margin:6px 0}
-  .standings{list-style:none;padding:0;margin:14px 0;max-width:380px;margin-inline:auto}
-  .standings li{display:flex;justify-content:space-between;padding:9px 14px;border:1px solid var(--line);
-    border-radius:10px;margin-bottom:7px;font-size:15px}
-  .standings li .pos{color:var(--ash);font-family:"Space Mono";margin-right:10px}
-  .standings li.win{border-color:var(--gold);background:rgba(199,154,59,.1)}
-  .standings li .pts{font-family:"Space Mono";color:var(--gold)}
+/* ---------- Winner + standings lists ---------- */
+.winner{text-align:center;padding:8px 0 4px}
+.winner .cup{font-size:40px}
+.winner h2{font-size:26px;color:var(--ruby);margin:6px 0}
+.standings{list-style:none;padding:0;margin:14px 0;max-width:380px;margin-inline:auto}
+.standings li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px;padding:9px 14px;
+  border:1px solid var(--line);border-radius:10px;margin-bottom:7px;font-size:15px;background:#fff}
+.standings li .pos{color:var(--ash);font-family:"Space Mono";margin-right:10px}
+.standings li.win{border-color:var(--gold-dim);background:rgba(201,162,39,.10)}
+.standings li .pts{font-family:"Space Mono";font-size:14px;color:var(--ink);margin-left:auto;text-align:right}
+.standings li.win .pts{color:var(--gold)}
 
-  /* ---------- Stats ---------- */
-  .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:8px}
-  .stat{background:var(--mid);border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center}
-  .stat .big{font-family:"Space Mono";font-size:26px;color:var(--gold)}
-  .stat .lbl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ash);margin-top:4px}
-  .hof li{display:grid;grid-template-columns:24px 1fr auto auto;gap:10px;align-items:center;
-    list-style:none;padding:10px 6px;border-bottom:1px solid var(--line)}
-  .hof{padding:0;margin:0}
-  .hof .rk{font-family:"Space Mono";color:var(--gold)}
-  .hof .nm{font-weight:600}
-  .hof .meta{font-size:12px;color:var(--ash)}
-  .hof .w{font-family:"Space Mono";color:var(--head)}
-  .hof-row{transition:background .15s}
-  .hof-row:hover{background:rgba(199,154,59,.08)}
-  .hof-row .chev{color:var(--gold-dim);font-size:13px}
-  .empty{color:var(--ash);text-align:center;font-style:italic;padding:24px 0}
-  h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash);margin:14px 0 6px}
-  .champ-tag{display:inline-block;font-family:"Cinzel";font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;
-    color:#241b13;background:var(--gold);border-radius:6px;padding:2px 8px;vertical-align:middle;font-weight:700}
-  .tag-diff{font-family:"Space Mono";font-size:10.5px;letter-spacing:0;text-transform:none;color:var(--gold-dim)}
+/* ---------- Stats ---------- */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:8px}
+.stat{background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:14px 12px;text-align:center;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}
+.stat .big{font-family:"Space Mono";font-size:26px;line-height:1.15;color:var(--ruby)}
+.stat .lbl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ash);margin-top:4px}
+.stat .who{font-size:13px;color:var(--ink);margin-top:4px;line-height:1.35;overflow-wrap:anywhere}
+.hof li{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;gap:10px;align-items:center;
+  list-style:none;padding:10px 6px;border-bottom:1px solid var(--line)}
+.hof{padding:0;margin:0}
+.hof .rk{font-family:"Space Mono";color:var(--ruby)}
+.hof .nm{font-weight:600;overflow-wrap:anywhere}
+.hof .meta{font-size:12px;color:var(--ash)}
+.hof .w{font-family:"Space Mono";color:var(--ink)}
+.hof .aw-v{font-family:"Space Mono";font-size:13px;color:var(--ink);text-align:right}
+.hof-row{transition:background .15s}
+.hof-row:hover{background:rgba(200,16,46,.05)}
+.hof-row .chev{color:var(--ruby);font-size:13px}
+.empty{color:var(--ash);text-align:center;font-style:italic;padding:24px 0}
+h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash);margin:14px 0 6px}
+.champ-tag{display:inline-block;font-family:"Cinzel";font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--ink);background:var(--gold-lite);border-radius:6px;padding:2px 8px;vertical-align:middle;font-weight:700}
+.tag-diff{font-family:"Space Mono";font-size:10.5px;letter-spacing:0;text-transform:none;color:var(--gold)}
 
-  /* ---------- Stat graphs (hand-rolled SVG bar/line charts) ---------- */
-  .chart-card{background:var(--mid);border:1px solid var(--line);border-radius:12px;padding:14px 14px 6px;margin:10px 0 16px}
-  .chart-card .ctitle{font-family:"Cinzel";font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash);margin-bottom:6px}
-  .chart-card svg{display:block;width:100%}
-  .trend-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
-  .trend-row .lbl{font-family:"Cinzel";font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash)}
+/* ---------- Award cards + leaderboards ---------- */
+.awards{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:8px;margin:6px 0 10px}
+.award{background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0;
+  display:flex;flex-direction:column;gap:2px}
+.award .aw-lbl{font-family:"Cinzel";font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ash)}
+.award .aw-who{background:none;border:none;padding:0;text-align:left;font-family:"Spectral";font-weight:600;font-size:16px;
+  color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.award .aw-who:hover{color:var(--ruby)}
+.award .aw-who .chev{color:var(--ruby)}
+.award .aw-val{font-family:"Space Mono";font-size:12px;color:var(--ash);line-height:1.35}
+.drill-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.drill-head h2{margin:0}
 
-  /* ---------- Player picker (select-to-view, replaces showing everyone) ---------- */
-  .picker-hint{font-size:13px;color:var(--ash);margin:2px 0 10px}
+/* ---------- Favourite drink picker ---------- */
+.drink-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin:6px 0 8px}
+.drink-opt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 6px;border-radius:12px;
+  border:1px solid var(--line);background:linear-gradient(180deg,#2a140d,#1c0d08);color:var(--card);
+  font-family:"Cinzel";font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.drink-opt .dg{display:block;width:44px;height:66px}
+.drink-opt .dg svg{display:block;width:100%;height:100%}
+.drink-opt[aria-pressed="true"]{border-color:var(--ruby);box-shadow:0 0 0 2px var(--ruby)}
 
-  /* ---------- Compare players ---------- */
-  .compare-toggle{display:flex;justify-content:flex-end;margin:-2px 0 4px}
-  .chip-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
-  .picker-search{margin:2px 0 0}
-  .picker-search input{padding:10px 14px;font-size:14px;border-radius:10px}
-  .chip{font-family:"Space Mono";font-size:12.5px;padding:8px 14px;border-radius:999px;
-    border:1px solid var(--line);background:#1b140d;color:var(--ash);transition:.15s}
-  .chip[aria-pressed="true"]{background:var(--gold);color:#241b13;border-color:var(--gold);font-weight:700}
-  .chip[disabled]{opacity:.35;cursor:not-allowed}
-  .compare-empty{color:var(--ash);font-style:italic;font-size:13px;margin:10px 0}
-  .compare-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0 6px}
-  .compare-card{background:var(--mid);border:1px solid var(--line);border-radius:12px;padding:12px;border-top:3px solid var(--swatch,var(--gold))}
-  .compare-card h4{font-family:"Cinzel";font-size:12.5px;color:var(--head);margin:0 0 8px;letter-spacing:.04em;
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .compare-card .crow{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:4.5px 0;border-bottom:1px solid var(--line);color:var(--ash)}
-  .compare-card .crow:last-child{border-bottom:none}
-  .compare-card .crow b{color:var(--head);font-family:"Space Mono";font-weight:600}
+/* ---------- Stat graphs (hand-rolled SVG bar/line charts) ---------- */
+.chart-card{background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:14px 14px 6px;margin:10px 0 16px}
+.chart-card .ctitle{font-family:"Cinzel";font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash);margin-bottom:6px}
+.chart-card svg{display:block;width:100%}
+.trend-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+.trend-row .lbl{font-family:"Cinzel";font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash)}
 
-  .seg{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
-  .seg .segbtn{flex:0 0 auto}
-  .seg .segbtn[aria-pressed="true"]{background:var(--gold);color:#241b13;border-color:var(--gold);font-weight:700}
+/* ---------- Player picker (select-to-view, replaces showing everyone) ---------- */
+.picker-hint{font-size:13px;color:var(--ash);margin:2px 0 10px}
 
-  details.rules{margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--mid)}
-  details.rules summary{cursor:pointer;padding:14px 0;font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
-  details.rules div{padding-bottom:14px;font-size:14px;color:var(--head)}
-  details.rules b{color:var(--gold)}
-  details.rules .src{color:var(--ash);font-style:italic}
+/* ---------- Compare players ---------- */
+.compare-toggle{display:flex;justify-content:flex-end;margin:-2px 0 4px}
+.chip-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.picker-search{margin:2px 0 0}
+.picker-search input{padding:10px 14px;font-size:14px;border-radius:10px}
+.chip{font-family:"Space Mono";font-size:12.5px;padding:8px 14px;border-radius:999px;
+  border:1px solid rgba(22,22,26,.2);background:#fff;color:var(--ink);transition:.15s}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
+.chip[disabled]{opacity:.35;cursor:not-allowed}
+.compare-empty{color:var(--ash);font-style:italic;font-size:13px;margin:10px 0}
+.compare-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0 6px}
+.compare-card{background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:12px;border-top:3px solid var(--swatch,var(--ruby))}
+.compare-card h4{font-family:"Cinzel";font-size:12.5px;color:var(--ink);margin:0 0 8px;letter-spacing:.04em;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.compare-card .crow{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:4.5px 0;border-bottom:1px solid var(--line);color:var(--ash)}
+.compare-card .crow:last-child{border-bottom:none}
+.compare-card .crow b{color:var(--ink);font-family:"Space Mono";font-weight:600}
 
-  .foot{text-align:center;color:var(--ash);font-size:12px;margin-top:24px}
-  .pill{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--ash)}
+.seg{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+.seg .segbtn{flex:0 0 auto}
+.seg .segbtn[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
 
-  @media (max-width:420px){ .entry{grid-template-columns:1fr 56px 56px} .pint{width:66px} }
-  @media (prefers-reduced-motion:reduce){ *{transition:none!important} }
-  :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+details.rules{margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card-2)}
+details.rules summary{cursor:pointer;padding:14px 0;font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ruby)}
+details.rules div{padding-bottom:14px;font-size:14px;color:var(--ink)}
+details.rules b{color:var(--ruby)}
+details.rules .src{color:var(--ash);font-style:italic}
+
+.foot{text-align:center;color:var(--ash-lite);font-size:12px;margin-top:24px}
+.pill{display:inline-block;font-size:11px;border:1px solid var(--line-dark);border-radius:999px;padding:3px 10px;color:var(--ash-lite)}
+
+@media (max-width:420px){ .entry{grid-template-columns:1fr 56px 56px} .pint{width:66px} .awards{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (prefers-reduced-motion:reduce){ *{transition:none!important} }
+:focus-visible{outline:2px solid var(--ruby);outline-offset:2px}
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-  <defs>
-    <linearGradient id="pintStout" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#352015"/><stop offset="45%" stop-color="#1d0d08"/><stop offset="100%" stop-color="#060303"/>
-    </linearGradient>
-    <linearGradient id="pintFoam" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fffef9"/><stop offset="70%" stop-color="#f6edd5"/><stop offset="100%" stop-color="#e0cca2"/>
-    </linearGradient>
-    <linearGradient id="pintShine" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#fff" stop-opacity=".18"/><stop offset="18%" stop-color="#fff" stop-opacity=".04"/>
-      <stop offset="75%" stop-color="#fff" stop-opacity=".02"/><stop offset="100%" stop-color="#fff" stop-opacity=".10"/>
-    </linearGradient>
-  </defs>
+    <defs>
+      <linearGradient id="dStout" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#5a341d"/><stop offset=".1" stop-color="#2c150b"/><stop offset=".55" stop-color="#130805"/><stop offset="1" stop-color="#040202"/>
+      </linearGradient>
+      <linearGradient id="dStoutHead" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fffdf6"/><stop offset=".7" stop-color="#f3e6c8"/><stop offset="1" stop-color="#d6bb86"/>
+      </linearGradient>
+      <linearGradient id="dRuby" gradientUnits="userSpaceOnUse" x1="14" y1="0" x2="66" y2="0">
+        <stop offset="0" stop-color="#8a1c0c" stop-opacity=".7"/><stop offset=".22" stop-color="#8a1c0c" stop-opacity="0"/>
+        <stop offset=".78" stop-color="#8a1c0c" stop-opacity="0"/><stop offset="1" stop-color="#8a1c0c" stop-opacity=".7"/>
+      </linearGradient>
+      <linearGradient id="dAle" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#dc8f3e"/><stop offset=".45" stop-color="#b05a1f"/><stop offset="1" stop-color="#642609"/>
+      </linearGradient>
+      <linearGradient id="dAleHead" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff9ea"/><stop offset="1" stop-color="#e8d3a6"/>
+      </linearGradient>
+      <linearGradient id="dLager" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fbe57f"/><stop offset=".5" stop-color="#f3c434"/><stop offset="1" stop-color="#dc9c14"/>
+      </linearGradient>
+      <linearGradient id="dLagerHead" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e9edf0"/>
+      </linearGradient>
+      <linearGradient id="dCider" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f9cd6e"/><stop offset=".5" stop-color="#eda437"/><stop offset="1" stop-color="#c57510"/>
+      </linearGradient>
+      <linearGradient id="dCiderHead" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#f0e0ba"/>
+      </linearGradient>
+      <linearGradient id="dGin" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f2fbfc" stop-opacity=".38"/><stop offset="1" stop-color="#b9e2e8" stop-opacity=".55"/>
+      </linearGradient>
+      <linearGradient id="dCocktail" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffc94f"/><stop offset=".4" stop-color="#ff8a2e"/><stop offset=".75" stop-color="#e8432f"/><stop offset="1" stop-color="#b30f3b"/>
+      </linearGradient>
+      <linearGradient id="dVol" gradientUnits="userSpaceOnUse" x1="14" y1="0" x2="66" y2="0">
+        <stop offset="0" stop-color="#000" stop-opacity=".4"/><stop offset=".2" stop-color="#000" stop-opacity="0"/>
+        <stop offset=".8" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/>
+      </linearGradient>
+      <linearGradient id="dShine" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".14" stop-color="#fff" stop-opacity=".05"/>
+        <stop offset=".72" stop-color="#fff" stop-opacity=".02"/><stop offset=".9" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity=".16"/>
+      </linearGradient>
+    </defs>
 </svg>
 <div class="wrap">
   <header class="top">
@@ -421,6 +487,8 @@
       alter table cw_players enable row level security;
       create policy "anon read"  on cw_players for select using (true);
       create policy "anon write" on cw_players for insert with check (true);
+      alter table cw_players add column if not exists drink text;
+      create policy "anon update" on cw_players for update using (true) with check (true);
 */
 const CONFIG = {
   backend: "supabase",                // "local" | "supabase"
@@ -509,21 +577,47 @@ const Storage = CONFIG.backend === "supabase" ? SupabaseAdapter : LocalAdapter;
    (cw_players) so it's never tangled with game data. Falls back to
    silence (not an error) if the table doesn't exist yet — the app
    still works fine deriving suggestions from past games only. */
-const PLAYERS_CACHE_KEY = "cw_players_cache";
-const PlayerDirectory = {
-  async list(){
-    if(CONFIG.backend !== "supabase") return null;
-    try{
-      const res = await fetch(SupabaseAdapter._url("cw_players?select=name&order=name.asc"), { headers:SupabaseAdapter._h() });
-      if(!res.ok) throw new Error("HTTP "+res.status);
-      const names = (await res.json()).map(r=>r.name);
-      try{ LS.set(PLAYERS_CACHE_KEY, JSON.stringify(names)); }catch{}
-      return names;
-    }catch(e){
-      console.warn("PlayerDirectory.list failed — using cache:", e);
-      try{ const c = LS.get(PLAYERS_CACHE_KEY); return c ? JSON.parse(c) : null; }catch{ return null; }
-    }
-  },
+   const PLAYERS_CACHE_KEY = "cw_players_cache";
+   const DRINKS_CACHE_KEY = "cw_drinks_cache";
+   const PlayerDirectory = {
+     async list(){
+       if(CONFIG.backend !== "supabase") return null;
+       try{
+         const res = await fetch(SupabaseAdapter._url("cw_players?select=*&order=name.asc"), { headers:SupabaseAdapter._h() });
+         if(!res.ok) throw new Error("HTTP "+res.status);
+         const rows = await res.json();
+         const names = rows.map(r=>r.name);
+         try{ LS.set(PLAYERS_CACHE_KEY, JSON.stringify(names)); }catch{}
+         const drinks = this.cachedDrinks();
+         rows.forEach(r=>{ if(r.drink) drinks[String(r.name).trim().toLowerCase()] = r.drink; });
+         LS.set(DRINKS_CACHE_KEY, JSON.stringify(drinks));
+         return names;
+       }catch(e){
+         console.warn("PlayerDirectory.list failed — using cache:", e);
+         try{ const c = LS.get(PLAYERS_CACHE_KEY); return c ? JSON.parse(c) : null; }catch{ return null; }
+       }
+     },
+     cachedDrinks(){
+       try{
+         const c = LS.get(DRINKS_CACHE_KEY); const d = c ? JSON.parse(c) : {};
+         return (d && typeof d==="object" && !Array.isArray(d)) ? d : {};
+       }catch{ return {}; }
+     },
+     // Favourite drink: cache first (never lost), then upsert the roster row.
+     async setDrink(name, drink){
+       const nm = (name||"").trim(); if(!nm) return;
+       const d = this.cachedDrinks(); d[nm.toLowerCase()] = drink;
+       LS.set(DRINKS_CACHE_KEY, JSON.stringify(d));
+       if(CONFIG.backend !== "supabase") return;
+       try{
+         const res = await fetch(SupabaseAdapter._url("cw_players?on_conflict=normalized_name"), {
+           method:"POST",
+           headers:{ ...SupabaseAdapter._h(), Prefer:"resolution=merge-duplicates,return=minimal" },
+           body: JSON.stringify([{ name:nm, drink }])
+         });
+         if(!res.ok) console.warn("PlayerDirectory.setDrink HTTP", res.status, await res.text());
+       }catch(e){ console.warn("PlayerDirectory.setDrink failed (kept locally):", e); }
+     },
   // Fire-and-forget upsert; ignores rows that already exist (unique on
   // normalized_name). Never blocks the UI and never throws upward.
   async upsert(names){
@@ -687,23 +781,27 @@ function drinkTotals(g){
 /* ---------------------------------------------------------------
    4. APP STATE + RENDER
    --------------------------------------------------------------- */
-const state = {
-  tab: "whist",                 // "whist" | "twist" | "stats"
-  active: { whist:null, twist:null },
-  games:  { whist:[], twist:[] },
-  editing: null,
-  setupPlayers: { whist:["","","",""], twist:["","","",""] },
-  statFilter: "all",
-  statFilterTwist: "all",
-  statMode: "whist",             // which Hall of Fame dataset is showing
-  knownPlayerNames: [],          // shared roster, from cw_players (or cache)
-  playerDetail: null,            // name string while drilling into a player
-  gameDetail: null,              // {mode, id} while drilling into a single past game
-  h2hPair: null,                 // {a, b} for head-to-head lookup overlay
-  compareOn: false,              // whether the "Compare players" picker is open
-  compareSel: [],                // names selected for comparison (per current dataset)
-  compareSearch: ""              // filter text for the compare-picker search box
-};
+   const RECENT_PAGE = 10;          // Recent games rows per "Show more"
+   const state = {
+     tab: "whist",                 // "whist" | "twist" | "stats"
+     active: { whist:null, twist:null },
+     games:  { whist:[], twist:[] },
+     editing: null,
+     setupPlayers: { whist:["","","",""], twist:["","","",""] },
+     statFilter: "all",
+     statFilterTwist: "all",
+     statMode: "whist",             // which Hall of Fame dataset is showing
+     knownPlayerNames: [],          // shared roster, from cw_players (or cache)
+     playerDetail: null,            // name string while drilling into a player
+     gameDetail: null,              // {mode, id} while drilling into a single past game
+     awardDetail: null,             // {mode, key} while drilling into an award's leaderboard
+     h2hPair: null,                 // {a, b} for head-to-head lookup overlay
+     compareOn: false,              // whether the "Compare players" picker is open
+     compareSel: [],                // names selected for comparison (per current dataset)
+     compareSearch: "",             // filter text for the compare-picker search box
+     recentShown: RECENT_PAGE,      // how many Recent games rows are showing
+     drinks: {}                     // favourite drink key per lower-cased name
+   };
 
 async function boot(){
   $("#storeBadge").textContent = Storage.label();
@@ -717,6 +815,7 @@ async function boot(){
   }
   try{ state.knownPlayerNames = (await PlayerDirectory.list()) || []; }
   catch(e){ console.warn("PlayerDirectory boot read failed:", e); state.knownPlayerNames = []; }
+  state.drinks = PlayerDirectory.cachedDrinks();
   const savedTab = LS.get(TAB_KEY);
   if(["whist","twist","stats"].includes(savedTab)) state.tab = savedTab;
   wireTabs();
@@ -985,26 +1084,105 @@ function viewGame(mode){
     </div>`;
 }
 
-const PINT_PATH = "M6,8 Q31,4 56,8 C57,12 58,20 57,28 C56,42 52,57 49,74 C47,85 46,94 46,102 C46,114 48,124 51,130 C52,133 53,135 53,136 C53,138 51,140 49,140 L13,140 C11,140 9,138 9,136 C9,135 10,133 11,130 C14,124 16,114 16,102 C16,94 15,85 13,74 C10,57 6,42 5,28 C4,20 5,12 6,8 Z";
-
-// One pint, pct 0–100 full. The head is always visible and thickens with the
-// pour: a thin line when trailing, a full crown for the leader.
-function pintSVG(pct, i){
-  const IN_BOT = 136, IN_H = 130;
-  const foamH = Math.round(3 + (pct/100)*16);
-  const fillH = Math.min(IN_H, Math.max((pct/100)*IN_H, foamH+1));
-  const surfaceY = IN_BOT - fillH;
-  const foamBotY = surfaceY + foamH;
-  const stoutH = Math.max(0, IN_BOT - foamBotY);
-  return `<svg viewBox="0 0 62 144" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <defs><clipPath id="gc${i}"><path d="${PINT_PATH}"/></clipPath></defs>
-    <g clip-path="url(#gc${i})">
-      <rect x="0" y="${foamBotY.toFixed(1)}" width="62" height="${stoutH.toFixed(1)}" fill="url(#pintStout)"/>
-      <rect x="0" y="${surfaceY.toFixed(1)}" width="62" height="${foamH}" fill="url(#pintFoam)"/>
-      <ellipse cx="31" cy="${(surfaceY+0.5).toFixed(1)}" rx="26" ry="${Math.min(5,foamH/2).toFixed(1)}" fill="url(#pintFoam)"/>
+/* ---- Drinks: the glasses on the shelf ----
+   Every glass fills the same 80×120 box and none has a stem, so fill levels
+   compare at a glance whatever people drink. A drink is its outline (also
+   the liquid's clip), the liquid band top→bot (below bot is the glass base),
+   a liquid gradient, an optional head [min, growth] that thickens with the
+   pour, and extras: back (behind the liquid), inner (in it), front (on top).
+   Gradients (d*) live once in the hidden SVG at the top of body. */
+const bubbleCol = (x, top, bot, step, r)=>{
+  let s = '';
+  for(let y = bot-3; y > top+2; y -= step) s += `<circle cx="${x}" cy="${y.toFixed(1)}" r="${r}" fill="rgba(255,255,255,.55)"/>`;
+  return s;
+};
+const iceCube = (x, y, w, h, rot)=> `<g transform="rotate(${rot} ${x+w/2} ${(y+h/2).toFixed(1)})"><rect x="${x}" y="${y.toFixed(1)}" width="${w}" height="${h}" rx="2.5" fill="rgba(255,255,255,.26)" stroke="rgba(255,255,255,.85)" stroke-width=".8"/><path d="M${x+2.5},${(y+3).toFixed(1)} h${w-6}" stroke="rgba(255,255,255,.9)" stroke-width="1" stroke-linecap="round"/></g>`;
+const citrusWheel = (cx, cy, r, rind, flesh, pith)=>{
+  const seg = [0,60,120].map(a=>{
+    const t = a*Math.PI/180, dx = (r-1.6)*Math.cos(t), dy = (r-1.6)*Math.sin(t);
+    return `<path d="M${(cx-dx).toFixed(1)},${(cy-dy).toFixed(1)} L${(cx+dx).toFixed(1)},${(cy+dy).toFixed(1)}"/>`;
+  }).join('');
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${rind}"/><circle cx="${cx}" cy="${cy}" r="${r-1.3}" fill="${flesh}"/><g stroke="${pith}" stroke-width=".7">${seg}</g><circle cx="${cx}" cy="${cy}" r="1" fill="${pith}"/>`;
+};
+const HARP = `<g transform="translate(32 42) scale(1.15)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <g stroke="#2b1d05" stroke-opacity=".7"><path d="M2,3 C1,9 1.5,16 3,21" stroke-width="2.6"/><path d="M2,3 C5,0 9,1 11,3 C12,4 13,4 13.5,3" stroke-width="2.4"/><path d="M13,4 L3.5,21" stroke-width="3.3"/></g>
+  <g stroke="#e3c06a"><path d="M2,3 C1,9 1.5,16 3,21" stroke-width="1.5"/><path d="M2,3 C5,0 9,1 11,3 C12,4 13,4 13.5,3" stroke-width="1.3"/><path d="M13,4 L3.5,21" stroke-width="2.2"/><path d="M4.5,1.9 V19.2 M6.5,1.3 V15.6 M8.5,1.4 V12 M10.5,2.3 V8.5" stroke-width=".45"/></g>
+  <circle cx="13.6" cy="2.9" r=".9" fill="#e3c06a"/>
+</g>`;
+const CIDER_HANDLE = "M53.5,26 C66,26 69,30 69,40 L69,86 C69,96 66,100 53.5,100";
+const DRINKS = [
+  { key:"stout", label:"Stout", rim:[17,63,4], top:6, bot:111,
+    path:"M17,4 L63,4 C64,14 66,24 65.5,34 C65,50 58,72 56.5,92 C56,101 56,108 57,113 C57.5,116 56,118 53,118 L27,118 C24,118 22.5,116 23,113 C24,108 24,101 23.5,92 C22,72 15,50 14.5,34 C14,24 16,14 17,4 Z",
+    hl:"M19.5,10 C18.5,26 19,40 22,62 C24,78 26,92 26,104",
+    grad:"dStout", head:[3,13], headGrad:"dStoutHead",
+    inner:(sY,hY,bot)=> `<rect x="0" y="${hY.toFixed(1)}" width="80" height="${(bot-hY).toFixed(1)}" fill="url(#dRuby)"/>`,
+    front:()=> HARP },
+  { key:"ale", label:"Ale", rim:[18,62,4], top:6, bot:112,
+    path:"M18,4 L62,4 C62.5,7 62,9 61,11 C63.5,13 65,16 65,21 L57,113 C56.8,116.5 55,118 52,118 L28,118 C25,118 23.2,116.5 23,113 L15,21 C15,16 16.5,13 19,11 C18,9 17.5,7 18,4 Z",
+    hl:"M20,17 C19.5,45 22,75 25.5,106",
+    grad:"dAle", head:[2,7], headGrad:"dAleHead",
+    inner:(sY,hY,bot)=> bubbleCol(34,hY,bot,19,.6) + bubbleCol(47,hY,bot-9,23,.5) },
+  { key:"lager", label:"Lager", rim:[17,63,4], top:6, bot:106,
+    path:"M17,4 L63,4 L52.5,108 C52,111 52,113 53.5,115 C54,117 53,118 51,118 L29,118 C27,118 26,117 26.5,115 C28,113 28,111 27.5,108 Z",
+    hl:"M20.5,10 L29.5,100",
+    grad:"dLager", head:[3,12], headGrad:"dLagerHead",
+    inner:(sY,hY,bot)=> bubbleCol(37,hY,bot,9,.9) + bubbleCol(43,hY,bot-4,11,.7) + bubbleCol(40,hY,bot-8,14,1) },
+  { key:"cider", label:"Cider", rim:[10,54,5], top:7, bot:111,
+    path:"M10,5 L54,5 L53,113 C53,116.5 51,118 48,118 L16,118 C13,118 11,116.5 11,113 Z",
+    hl:"M14,12 L14.5,106",
+    grad:"dCider", head:[1,3], headGrad:"dCiderHead",
+    inner:(sY,hY,bot)=> bubbleCol(26,hY,bot,10,.7) + bubbleCol(38,hY,bot-5,12,.6),
+    front:()=> `<path d="${CIDER_HANDLE}" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="6"/><path d="${CIDER_HANDLE}" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="2.2"/>`
+      + [24,38,52,66,80,94].map((y,row)=> (row%2 ? [21,32,43] : [15.5,26.5,37.5,48.5]).map(x=>`<ellipse cx="${x}" cy="${y}" rx="4.2" ry="5.2" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.28)" stroke-width=".7"/>`).join('')).join('') },
+  { key:"gin", label:"G&T", rim:[19,61,4], top:6, bot:109, vol:false,
+    path:"M19,4 L61,4 L61,111 C61,115.5 59,118 55,118 L25,118 C21,118 19,115.5 19,111 Z",
+    hl:"M22.5,10 L22.5,104",
+    grad:"dGin",
+    inner:(sY,hY,bot)=> bubbleCol(31,sY,bot,10,.7) + bubbleCol(50,sY,bot-6,12,.6)
+      + iceCube(23, Math.min(sY-4, bot-15), 15, 14, -8) + iceCube(40, Math.min(sY+5, bot-14), 14, 13, 10) + iceCube(29, Math.min(sY+18, bot-13), 13, 12, 4),
+    front:()=> citrusWheel(56, 8, 9, "#4f8a24", "#c6e27f", "#eef7d2") },
+  { key:"cocktail", label:"Cocktail", rim:[22,58,4], top:6, bot:102,
+    path:"M22,4 L58,4 C58,18 52,24 53,36 C54,50 66,58 65,76 C64.5,92 54,100 46,104 L45,110 C52,111 58,113 58,116 C58,117.5 57,118 55,118 L25,118 C23,118 22,117.5 22,116 C22,113 28,111 35,110 L34,104 C26,100 15.5,92 15,76 C14,58 26,50 27,36 C28,24 22,18 22,4 Z",
+    hl:"M25,10 C28,24 24,42 19.5,62 C17.5,74 18.5,84 22,92",
+    grad:"dCocktail",
+    back:()=> `<path d="M40,92 L54,0" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M40,92 L54,0" stroke="#c8102e" stroke-width="2.6" stroke-dasharray="3 3"/>`,
+    front:()=> citrusWheel(24, 8, 8.5, "#e8841a", "#ffc24d", "#ffe7ad")
+      + `<path d="M33,4 Q35,0.5 38.5,0.8" fill="none" stroke="#5b3a1a" stroke-width=".9"/><circle cx="32.5" cy="6" r="3.4" fill="#b0102a"/><circle cx="31.4" cy="4.9" r=".9" fill="rgba(255,255,255,.7)"/>` }
+];
+function drinkFor(name){
+  const k = (state.drinks||{})[String(name||"").trim().toLowerCase()];
+  return DRINKS.some(d=>d.key===k) ? k : "stout";
+}
+// One glass, pct 0–100 full. A head (where the drink has one) is always
+// visible and thickens with the pour. cid must be unique on the page.
+function drinkSVG(key, pct, cid){
+  const d = DRINKS.find(x=>x.key===key) || DRINKS[0];
+  const H = d.bot - d.top;
+  const headH = d.head ? Math.round(d.head[0] + (pct/100)*d.head[1]) : 0;
+  const fillH = Math.min(H, Math.max((pct/100)*H, headH+1));
+  const sY = d.bot - fillH, hY = sY + headH;
+  const n = v => v.toFixed(1);
+  const surface = headH
+    ? `<rect x="0" y="${n(sY)}" width="80" height="${headH}" fill="url(#${d.headGrad})"/>
+       <ellipse cx="40" cy="${n(sY)}" rx="30" ry="${n(Math.min(3.5, headH/2))}" fill="url(#${d.headGrad})"/>
+       <rect x="0" y="${n(hY-0.6)}" width="80" height="1.2" fill="rgba(60,30,10,.25)"/>
+       ${headH>=5 ? [0,1,2,3,4].map(k=>`<circle cx="${24+k*8}" cy="${n(sY+2+(k%2)*(headH-4))}" r=".7" fill="rgba(255,255,255,.8)"/>`).join('') : ''}`
+    : `<ellipse cx="40" cy="${n(sY)}" rx="30" ry="1.4" fill="rgba(255,255,255,.35)"/>`;
+  return `<svg viewBox="0 0 80 120" preserveAspectRatio="xMidYMax meet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs><clipPath id="${cid}"><path d="${d.path}"/></clipPath></defs>
+    ${d.back ? d.back() : ''}
+    <path d="${d.path}" fill="rgba(255,255,255,.06)"/>
+    <g clip-path="url(#${cid})">
+      <rect x="0" y="${n(hY)}" width="80" height="${n(d.bot-hY)}" fill="url(#${d.grad})"/>
+      ${d.inner ? d.inner(sY, hY, d.bot) : ''}
+      ${d.vol===false ? '' : `<rect x="0" y="${n(sY)}" width="80" height="${n(d.bot-sY)}" fill="url(#dVol)"/>`}
+      ${surface}
+      <rect x="0" y="${d.bot}" width="80" height="${120-d.bot}" fill="rgba(255,255,255,.12)"/>
     </g>
-    <path d="${PINT_PATH}" fill="url(#pintShine)" stroke="rgba(255,255,255,0.25)" stroke-width="1.3"/>
-    <line x1="7" y1="7" x2="55" y2="7" stroke="rgba(255,255,255,0.35)" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="${d.path}" fill="url(#dShine)" stroke="rgba(255,255,255,.4)" stroke-width="1.1"/>
+    <path d="${d.hl}" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1.6" stroke-linecap="round"/>
+    <ellipse cx="${(d.rim[0]+d.rim[1])/2}" cy="${d.rim[2]}" rx="${(d.rim[1]-d.rim[0])/2}" ry="1.5" fill="none" stroke="rgba(255,255,255,.5)" stroke-width=".9"/>
+    ${d.front ? d.front() : ''}
   </svg>`;
 }
 
@@ -1030,7 +1208,7 @@ function shelf(g,t,ld,dr,mode){
     const skTxt = sk>=2?`🔥${sk}`:sk<=-5?`❄${Math.abs(sk)}`:'';
     return `<div class="pint${lead?' lead':''}">
       <div class="crown">${lead?'&#9819;':''}</div>
-      <div class="glass">${pintSVG(pct,i)}</div>
+      <div class="glass">${drinkSVG(drinkFor(nm), pct, 'gc'+i)}</div>
       <div class="name" title="${esc(nm)}">${esc(nm)}</div>
       <div class="score">${t[i]}${skTxt?` <span class="streak">${skTxt}</span>`:''}</div>
       ${mode==="twist" ? `<div class="drinks">${dr[i]>0?`&#127866; ${dr[i]}`:''}</div>` : ''}
@@ -1165,8 +1343,8 @@ function scorepad(g,t,mode){
       const made = r.bids[pi]!=null && r.bids[pi]===r.tricks[pi];
       const sc = roundScore(r.bids[pi], r.tricks[pi], g.settings);
       const bidTxt = r.bids[pi]==null?'·':r.bids[pi];
-      const note = (rd && rd[pi]>0) ? `<br><small style="color:#e7a39d">&#127866; +${rd[pi]}</small>` : '';
-      return `<td class="sc"><span class="${made?'made':''}">${sc}</span><br><small style="color:#9a7b3a">bid ${bidTxt}/${r.tricks[pi]??'·'}</small>${note}</td>`;
+      const note = (rd && rd[pi]>0) ? `<br><small style="color:var(--ruby)">&#127866; +${rd[pi]}</small>` : '';
+      return `<td class="sc"><span class="${made?'made':''}">${sc}</span><br><small style="color:var(--ash)">bid ${bidTxt}/${r.tricks[pi]??'·'}</small>${note}</td>`;
     }).join("");
     const cls = ri===state.editing?'editing':'';
     return `<tr class="editable ${cls}" data-edit="${ri}"><td class="rh">${r.cards}c</td>${cells}</tr>`;
@@ -1474,12 +1652,6 @@ function finishIfDone(g, mode){
 }
 
 /* ---------------- STATS / HALL OF FAME ---------------- */
-// Pick the player who leads a metric, with a minimum-rounds guard for rates.
-function leaderOf(players, valFn, minRounds=0){
-  let best=null, bv=-Infinity;
-  players.forEach(p=>{ if(p.rounds<minRounds) return; const v=valFn(p); if(v>bv){ bv=v; best=p; } });
-  return best ? {name:best.name, val:bv} : null;
-}
 
 /* ---- Hand-rolled SVG charts (no charting lib — keeps this a single file) ----
    Both read straight off CSS custom properties so they inherit the
@@ -1501,12 +1673,12 @@ function barChartSVG(items, opts={}){
   const rows = items.map((it,i)=>{
     const y = gap + i*(barH+gap);
     const w = items[i].value<=0 ? 0 : Math.max(2,(it.value/max)*plotW);
-    const fill = it.color || 'var(--gold)';
+    const fill = it.color || 'var(--ruby)';
     return `
-      <text x="${leftW-8}" y="${y+barH*0.7}" text-anchor="end" font-family="Space Mono" font-size="11.5" style="fill:var(--head)">${esc(it.label)}</text>
-      <rect x="${leftW}" y="${y}" width="${plotW}" height="${barH}" rx="5" style="fill:rgba(239,226,196,.06)"/>
+      <text x="${leftW-8}" y="${y+barH*0.7}" text-anchor="end" font-family="Space Mono" font-size="11.5" style="fill:var(--ink)">${esc(it.label)}</text>
+      <rect x="${leftW}" y="${y}" width="${plotW}" height="${barH}" rx="5" style="fill:rgba(22,22,26,.07)"/>
       <rect x="${leftW}" y="${y}" width="${w}" height="${barH}" rx="5" style="fill:${fill}"/>
-      <text x="${leftW+plotW+8}" y="${y+barH*0.7}" font-family="Space Mono" font-size="11.5" style="fill:var(--gold)">${esc(String(fmt(it.value)))}</text>`;
+      <text x="${leftW+plotW+8}" y="${y+barH*0.7}" font-family="Space Mono" font-size="11.5" style="fill:var(--ink)">${esc(String(fmt(it.value)))}</text>`;
   }).join('');
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(opts.label||'chart')}">${rows}</svg>`;
 }
@@ -1534,7 +1706,7 @@ function sparklineSVG(values, opts={}){
 // bar charts + a compact stat card per selected player. `metrics` is
 // [{label, fmt, fn(player)->number}], `swatches` cycles accent colors.
 const COMPARE_MAX = 4;
-const COMPARE_SWATCHES = ['var(--gold)','var(--ruby)','#7a9a4e','#5d8aa8'];
+const COMPARE_SWATCHES = ['var(--ruby)','var(--ink)','var(--gold-dim)','var(--blue)'];
 function comparePickerHTML(allPlayers, sel, search){
   const q = (search||'').trim().toLowerCase();
   const chips = allPlayers.map(p=>{
@@ -1565,6 +1737,51 @@ function findGameById(mode, id){
   return (state.games[mode]||[]).find(g=>String(g.id)===String(id));
 }
 
+/* ---- Table awards: headline card + tap-through leaderboard ----
+   An award is {key, label, rows}; rows come ranked best first as
+   {name, player (null for a pair), val (html), lead}. Only players with
+   HOF_MIN_GAMES finished games are ranked (gt = hofGamesByName()), so the
+   headline holder is always the leaderboard's #1. lead says whether a row is
+   good enough to headline (default: value above zero). Ties keep the
+   incoming order (wins, then average). */
+function awardRows(players, gt, fn, fmt, opts={}){
+  const sorter = opts.cmp ? (x,y)=>opts.cmp(x.p,y.p) : opts.asc ? (x,y)=>x.v-y.v : (x,y)=>y.v-x.v;
+  return players
+    .filter(p=>(gt[p.name]||0)>=HOF_MIN_GAMES)
+    .map(p=>({p, v:fn(p)}))
+    .filter(x=>x.v!=null && !Number.isNaN(x.v))
+    .sort(sorter)
+    .map(x=>({ name:x.p.name, player:x.p.name, val:fmt(x.v, x.p), lead: opts.lead ? opts.lead(x.v, x.p) : x.v>0 }));
+}
+function awardsGridHTML(defs){
+  const cards = defs.map(a=>{
+    const top = a.rows[0];
+    if(!top || !top.lead) return '';
+    return `<div class="award"><div class="aw-lbl">${a.label}</div><button type="button" class="aw-who" data-award="${a.key}">${esc(top.name)} <span class="chev">&rsaquo;</span></button><div class="aw-val">${top.val}</div></div>`;
+  }).join('');
+  return cards ? `<div class="awards">${cards}</div>` : `<div class="picker-hint">No awards yet — they go to players with ${HOF_MIN_GAMES}+ games.</div>`;
+}
+function awardBoardHTML(a, scope){
+  const rows = a.rows.map((r,i)=> r.player
+    ? `<li class="hof-row" data-player="${esc(r.player)}" style="cursor:pointer"><span class="rk">${i+1}</span><span class="nm">${esc(r.name)}</span><span class="aw-v">${r.val}</span><span class="chev">&rsaquo;</span></li>`
+    : `<li><span class="rk">${i+1}</span><span class="nm">${esc(r.name)}</span><span class="aw-v">${r.val}</span><span></span></li>`).join('');
+  return `<section class="panel" id="awardDetail">
+    <div class="drill-head">
+      <button class="btn ghost sm" id="closeAward">&larr; Back</button>
+      <h2>${a.label}</h2>
+    </div>
+    <div class="sub">${esc(scope)} · players with ${HOF_MIN_GAMES}+ games</div>
+    ${rows ? `<ul class="hof" style="margin-top:10px">${rows}</ul>` : `<div class="empty">Nobody qualifies yet.</div>`}
+  </section>`;
+}
+
+// Favourite-drink picker for player detail — the choice fills their glass on the shelf.
+function drinkPickerHTML(name){
+  const cur = drinkFor(name);
+  return `<h3 class="sec">Favourite drink</h3>
+    <div class="drink-pick">${DRINKS.map(d=>`<button type="button" class="drink-opt" data-drink="${d.key}" aria-pressed="${d.key===cur}"><span class="dg">${drinkSVG(d.key, 70, 'pk-'+d.key)}</span>${esc(d.label)}</button>`).join('')}</div>`;
+}
+
 // Read-only hand-by-hand breakdown for a single past game — reached by
 // tapping a row in "Recent games". Mirrors the live scorepad's table but
 // without the edit affordances, plus a final-standings list up top.
@@ -1587,8 +1804,8 @@ function gameDetailHTML(g, mode){
       const made = r.bids[pi]!=null && r.bids[pi]===r.tricks[pi];
       const sc = roundScore(r.bids[pi], r.tricks[pi], g.settings);
       const bidTxt = r.bids[pi]==null?'·':r.bids[pi];
-      const note = (rd && rd[pi]>0) ? `<br><small style="color:#e7a39d">&#127866; +${rd[pi]}</small>` : '';
-      return `<td class="sc"><span class="${made?'made':''}">${sc}</span><br><small style="color:#9a7b3a">bid ${bidTxt}/${r.tricks[pi]??'·'}</small>${note}</td>`;
+      const note = (rd && rd[pi]>0) ? `<br><small style="color:var(--ruby)">&#127866; +${rd[pi]}</small>` : '';
+      return `<td class="sc"><span class="${made?'made':''}">${sc}</span><br><small style="color:var(--ash)">bid ${bidTxt}/${r.tricks[pi]??'·'}</small>${note}</td>`;
     }).join('');
     const trumpTxt = r.trumps ? ` ${suitSym[r.trumps]||''}` : '';
     return `<tr><td class="rh">${r.cards}c${trumpTxt}</td>${cells}</tr>`;
@@ -1927,8 +2144,9 @@ function computeStatsWhist(games, countFilter){
     p.luckyCount = bestCount ? { count:+bestCount, games:p.gamesByCount[bestCount], wins:p.winsByCount[bestCount]||0, rate:bestRate } : null;
   });
 
-  // Biggest rivalry — the most one-sided head-to-head record, min 3 games together.
-  let rivalry = null;
+  // Rivalries — one-sided head-to-head records, min 3 games together, most
+  // one-sided first (then most games). The award headlines the first.
+  const rivalries = [];
   Object.keys(h2h).forEach(a=>{
     Object.keys(h2h[a]).forEach(b=>{
       if(a >= b) return; // each pair considered once
@@ -1939,11 +2157,10 @@ function computeStatsWhist(games, countFilter){
       const w = aLeads?rec.w:rec.l, l = aLeads?rec.l:rec.w, d = rec.d;
       const margin = w-l;
       if(margin<=0) return;
-      if(!rivalry || margin>rivalry.margin || (margin===rivalry.margin && total>rivalry.total)){
-        rivalry = {leader: aLeads?a:b, trail: aLeads?b:a, w, l, d, total};
-      }
+      rivalries.push({leader: aLeads?a:b, trail: aLeads?b:a, w, l, d, total, margin});
     });
   });
+  rivalries.sort((x,y)=> y.margin-x.margin || y.total-x.total);
 
   Object.values(byName).forEach(p=>{
     p.normAvg = p.normN ? (p.normSum/p.normN)*standardTotal : 0; // no raw/absolute average is ever surfaced — NORM_STANDARD_CARDS-normalised only
@@ -1954,11 +2171,11 @@ function computeStatsWhist(games, countFilter){
     (b.normAvg - a.normAvg) ||
     a.name.localeCompare(b.name));
   const totalRounds = fin.reduce((a,g)=>a+g.rounds.filter(r=>r.recorded).length,0);
-  return { players, counts, gamesPlayed:fin.length, totalRounds, bigRound, recent:fin.slice(-6).reverse(),
+  return { players, counts, gamesPlayed:fin.length, totalRounds, bigRound, recent:[...chron].reverse(),
     closestGame: closestGame.champ ? closestGame : null,
     blowout: (blowout.champ && blowout.margin>0) ? blowout : null,
     comeback: biggestComeback.who ? biggestComeback : null,
-    rivalry, h2h
+    rivalries, h2h
   };
 }
 
@@ -1991,74 +2208,49 @@ function viewStatsWhist(modeSeg){
 
   // Fun-fact tiles — the stories behind the numbers
   const funTiles = [];
-  if(st.closestGame) funTiles.push(`<div class="stat"><div class="big">${st.closestGame.margin}</div><div class="lbl">Closest game · ${esc(st.closestGame.champ)} ${st.closestGame.champScore}&ndash;${st.closestGame.runnerScore} ${esc(st.closestGame.runner)} <span class="tag-diff">${st.closestGame.tag}</span></div></div>`);
-  if(st.blowout)     funTiles.push(`<div class="stat"><div class="big">${st.blowout.margin}</div><div class="lbl">Biggest blowout · ${esc(st.blowout.champ)} over ${esc(st.blowout.runner)} <span class="tag-diff">${st.blowout.tag}</span></div></div>`);
-  if(st.comeback)    funTiles.push(`<div class="stat"><div class="big">${st.comeback.val}</div><div class="lbl">Biggest comeback · ${esc(st.comeback.who)} ran down ${esc(st.comeback.leader)} <span class="tag-diff">${st.comeback.tag}</span></div></div>`);
+  if(st.closestGame) funTiles.push(`<div class="stat"><div class="big">${st.closestGame.margin}</div><div class="lbl">Closest game</div><div class="who">${esc(st.closestGame.champ)} ${st.closestGame.champScore}&ndash;${st.closestGame.runnerScore} ${esc(st.closestGame.runner)} <span class="tag-diff">${st.closestGame.tag}</span></div></div>`);
+  if(st.blowout)     funTiles.push(`<div class="stat"><div class="big">${st.blowout.margin}</div><div class="lbl">Biggest blowout</div><div class="who">${esc(st.blowout.champ)} over ${esc(st.blowout.runner)} <span class="tag-diff">${st.blowout.tag}</span></div></div>`);
+  if(st.comeback)    funTiles.push(`<div class="stat"><div class="big">${st.comeback.val}</div><div class="lbl">Biggest comeback</div><div class="who">${esc(st.comeback.who)} ran down ${esc(st.comeback.leader)} <span class="tag-diff">${st.comeback.tag}</span></div></div>`);
 
   const stats = `<div class="stat-grid">
     <div class="stat"><div class="big">${st.gamesPlayed}</div><div class="lbl">Games played</div></div>
     <div class="stat"><div class="big">${st.totalRounds}</div><div class="lbl">Hands dealt</div></div>
-    <div class="stat"><div class="big">${st.bigRound.val}</div><div class="lbl">Best hand · ${esc(st.bigRound.name||'')}${st.bigRound.cards?` <span class="tag-diff">${st.bigRound.cards}c · ${st.bigRound.players}p</span>`:''}</div></div>
+    <div class="stat"><div class="big">${st.bigRound.val}</div><div class="lbl">Best hand</div><div class="who">${esc(st.bigRound.name||'')}${st.bigRound.cards?` <span class="tag-diff">${st.bigRound.cards}c · ${st.bigRound.players}p</span>`:''}</div></div>
     ${funTiles.join("")}
   </div>`;
 
-  // Table awards — fun superlatives. Rate-based ones get a min-sample guard
-  // (8 rounds) so one lucky/unlucky early hand doesn't crown someone.
+  // Table awards — each headline holder taps through to that award's full
+  // leaderboard. Rate-based awards need MIN (8) rounds so one lucky early
+  // hand doesn't crown someone; only HOF_MIN_GAMES players rank (awardRows).
   const MIN = 8;
-  const trumpHog    = leaderOf(st.players, p=>p.trumpsPicked);
-  const overlord    = leaderOf(st.players, p=>p.overbids);
-  const spite       = leaderOf(st.players, p=>p.minRaises);
-  const sharp       = leaderOf(st.players, p=>pct(p.contracts,p.rounds), MIN);
-  const bigTalker   = leaderOf(st.players, p=> p.rounds ? (p.bidSum-p.tricksWon)/p.rounds : -Infinity, MIN);
-  const sandbagger  = leaderOf(st.players, p=> p.rounds ? (p.tricksWon-p.bidSum)/p.rounds : -Infinity, MIN);
-  const bustProne   = leaderOf(st.players, p=> pct(p.busts,p.rounds), MIN);
-  const streakStar  = leaderOf(st.players, p=> p.bestStreak||0);
-  const mostAccurate= leaderOf(st.players, p=> p.rounds>=MIN ? -(p.bidErrSum/p.rounds) : -Infinity, MIN); // lowest avg error
-  const mostImproved= st.players.filter(p=>p.improvement!=null).reduce((best,p)=> p.improvement>(best?.improvement??-Infinity)?p:best, null);
-
-  let dealerCurse = null;
-  st.players.forEach(p=>{
-    if(p.dealerRounds<4 || p.nonDealerRounds<4) return;
-    const dAvg=p.dealerPts/p.dealerRounds, ndAvg=p.nonDealerPts/p.nonDealerRounds;
-    const drop = ndAvg-dAvg;
-    if(drop>0 && (!dealerCurse || drop>dealerCurse.val)) dealerCurse = {name:p.name, val:drop};
-  });
-
-  let suitSpecialist = null;
-  st.players.forEach(p=>{
-    const f = favSuitOf(p);
-    if(!f || f.picks<3) return;
-    const rate = Math.round(f.made/f.picks*100);
-    if(!suitSpecialist || rate>suitSpecialist.val) suitSpecialist = {name:p.name, suit:f.suit, val:rate};
-  });
-
-  const A=[];
-  const add=(label, ok, html)=>{ if(ok) A.push(`<li><span>${label}</span><span class="pts">${html}</span></li>`); };
-  add('Trump hog',          trumpHog && trumpHog.val>0,          trumpHog && `${esc(trumpHog.name)} · ${trumpHog.val}`);
-  add('Most overbids',      overlord && overlord.val>0,          overlord && `${esc(overlord.name)} · ${overlord.val}`);
-  add('Spite raises (+1)',  spite && spite.val>0,                spite && `${esc(spite.name)} · ${spite.val}`);
-  add('Sharpest shooter',   sharp && sharp.val>0,                sharp && `${esc(sharp.name)} · ${sharp.val}%`);
-  add('Most accurate bids', mostAccurate && mostAccurate.rounds>=MIN, mostAccurate && `${esc(mostAccurate.name)} · ${(mostAccurate.bidErrSum/mostAccurate.rounds).toFixed(2)} avg err`);
-  add('Big talker',         bigTalker && bigTalker.val>0,        bigTalker && `${esc(bigTalker.name)} · +${bigTalker.val.toFixed(2)}/hand`);
-  add('Sandbagger',         sandbagger && sandbagger.val>0,      sandbagger && `${esc(sandbagger.name)} · &minus;${sandbagger.val.toFixed(2)}/hand`);
-  add('Bust-prone',         bustProne && bustProne.val>0,         bustProne && `${esc(bustProne.name)} · ${bustProne.val}%`);
-  add("Dealer's curse",     !!dealerCurse,                       dealerCurse && `${esc(dealerCurse.name)} · &minus;${dealerCurse.val.toFixed(1)} pts dealing`);
-  add('Suit specialist',    !!suitSpecialist,                    suitSpecialist && `${esc(suitSpecialist.name)} · ${suitSym[suitSpecialist.suit]} ${suitSpecialist.val}%`);
-  add('Biggest rivalry',    !!st.rivalry,                        st.rivalry && `${esc(st.rivalry.leader)} leads ${esc(st.rivalry.trail)} ${st.rivalry.w}&ndash;${st.rivalry.l}${st.rivalry.d?` (${st.rivalry.d}d)`:''}`);
-  add('Most improved',      !!mostImproved && mostImproved.improvement>0.5, mostImproved && `${esc(mostImproved.name)} · +${mostImproved.improvement.toFixed(1)} pts recent`);
-  add('Longest win streak', streakStar && streakStar.val>1,      streakStar && `${esc(streakStar.name)} · ${streakStar.val} in a row`);
-  const bridesmaid  = leaderOf(st.players, p=> p.runnerUps);
-  const spoon       = leaderOf(st.players, p=> p.spoons);
-  const flawless    = st.players.filter(p=>p.hardestPerfect)
-    .sort((a,b)=> a.hardestPerfect.rank-b.hardestPerfect.rank || b.perfectGames-a.perfectGames || a.name.localeCompare(b.name))[0];
-  const thief       = leaderOf(st.players, p=> p.lastHandSteals);
-  const nilMerchant = leaderOf(st.players, p=> p.nilBids>=5 ? pct(p.nilMade,p.nilBids) : -1);
-  add('Flawless game',         !!flawless,                       flawless && `${esc(flawless.name)} · <span class="tag-diff">${flawless.hardestPerfect.tag}</span>${flawless.perfectGames>1?` · ${flawless.perfectGames} in all`:''}`);
-  add('Last-hand thief',       thief && thief.val>0,             thief && `${esc(thief.name)} · ${thief.val} stolen on the final hand`);
-  add('Nil merchant',          nilMerchant && nilMerchant.val>0, nilMerchant && `${esc(nilMerchant.name)} · ${nilMerchant.val}% of zero bids made`);
-  add('Always the bridesmaid', bridesmaid && bridesmaid.val>0,   bridesmaid && `${esc(bridesmaid.name)} · ${bridesmaid.val} second place${bridesmaid.val===1?'':'s'}`);
-  add('Wooden spoon',          spoon && spoon.val>0,             spoon && `${esc(spoon.name)} · ${spoon.val} last place${spoon.val===1?'':'s'}`);
-  const awards = `<ul class="standings" style="max-width:none">${A.join("")}</ul>`;
+  const gt = hofGamesByName();
+  const R = (fn, fmt, opts)=> awardRows(st.players, gt, fn, fmt, opts);
+  const plural = (v, w)=> `${v} ${w}${v===1?'':'s'}`;
+  const tilt = (v, pos, neg)=> `${Math.abs(v).toFixed(2)} ${v>=0?pos:neg}/hand`;
+  const rivalRows = st.rivalries
+    .filter(rv=>(gt[rv.leader]||0)>=HOF_MIN_GAMES && (gt[rv.trail]||0)>=HOF_MIN_GAMES)
+    .map(rv=>({ name:`${rv.leader} v ${rv.trail}`, player:null, val:`${rv.w}&ndash;${rv.l}${rv.d?` (${rv.d}d)`:''}`, lead:true }));
+  const awardDefs = [
+    {key:'trumpHog',   label:'Trump hog',             rows:R(p=>p.trumpsPicked, v=>plural(v,'pick'))},
+    {key:'overbids',   label:'Most overbids',         rows:R(p=>p.overbids, v=>plural(v,'overbid'))},
+    {key:'spite',      label:'Spite raises (+1)',     rows:R(p=>p.minRaises, v=>plural(v,'raise'))},
+    {key:'sharp',      label:'Sharpest shooter',      rows:R(p=>p.rounds>=MIN ? pct(p.contracts,p.rounds) : null, v=>`${v}% made`)},
+    {key:'accurate',   label:'Most accurate bids',    rows:R(p=>p.rounds>=MIN ? p.bidErrSum/p.rounds : null, v=>`${v.toFixed(2)} avg err`, {asc:true, lead:()=>true})},
+    {key:'bigTalker',  label:'Big talker',            rows:R(p=>p.rounds>=MIN ? (p.bidSum-p.tricksWon)/p.rounds : null, v=>tilt(v,'over','under'))},
+    {key:'sandbagger', label:'Sandbagger',            rows:R(p=>p.rounds>=MIN ? (p.tricksWon-p.bidSum)/p.rounds : null, v=>tilt(v,'under','over'))},
+    {key:'bust',       label:'Bust-prone',            rows:R(p=>p.rounds>=MIN ? pct(p.busts,p.rounds) : null, v=>`${v}% busted`)},
+    {key:'dealer',     label:"Dealer's curse",        rows:R(p=>(p.dealerRounds>=4 && p.nonDealerRounds>=4) ? p.nonDealerPts/p.nonDealerRounds - p.dealerPts/p.dealerRounds : null, v=>`${v>=0?'&minus;':'+'}${Math.abs(v).toFixed(1)} pts dealing`)},
+    {key:'suit',       label:'Suit specialist',       rows:R(p=>{ const f=favSuitOf(p); return f && f.picks>=3 ? Math.round(f.made/f.picks*100) : null; }, (v,p)=>`${suitSym[favSuitOf(p).suit]} ${v}% made`)},
+    {key:'rivalry',    label:'Biggest rivalry',       rows:rivalRows},
+    {key:'improved',   label:'Most improved',         rows:R(p=>p.improvement, v=>`${v>0?'+':'&minus;'}${Math.abs(v).toFixed(1)} pts recent`, {lead:v=>v>0.5})},
+    {key:'streak',     label:'Longest win streak',    rows:R(p=>p.bestStreak||0, v=>`${v} in a row`, {lead:v=>v>1})},
+    {key:'flawless',   label:'Flawless game',         rows:R(p=>p.hardestPerfect ? p.perfectGames : null, (v,p)=>`<span class="tag-diff">${p.hardestPerfect.tag}</span>${v>1?` · ${v} in all`:''}`, {cmp:(a,b)=> a.hardestPerfect.rank-b.hardestPerfect.rank || b.perfectGames-a.perfectGames, lead:()=>true})},
+    {key:'thief',      label:'Last-hand thief',       rows:R(p=>p.lastHandSteals, v=>`${v} stolen on the last hand`)},
+    {key:'nil',        label:'Nil merchant',          rows:R(p=>p.nilBids>=5 ? pct(p.nilMade,p.nilBids) : null, v=>`${v}% of zero bids made`)},
+    {key:'bridesmaid', label:'Always the bridesmaid', rows:R(p=>p.runnerUps, v=>plural(v,'second place'))},
+    {key:'spoon',      label:'Wooden spoon',          rows:R(p=>p.spoons, v=>plural(v,'last place'))}
+  ];
+  const awards = awardsGridHTML(awardDefs);
 
   // Overview graph — ranks every qualifying player by average score per game,
   // so the shape of the table is visible at a glance. Normalised to a standard
@@ -2088,11 +2280,14 @@ function viewStatsWhist(modeSeg){
     </li>`;
   }).join("");
 
-  const recent = st.recent.map(g=>{
+  const recentList = st.recent.slice(0, state.recentShown);
+  const recent = recentList.map(g=>{
     const d = new Date(g.finishedAt); const t=totals(g);
     const champ = esc(g.winner||''); const top=Math.max(...t);
     return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">&#9824;</span><span><span class="nm">${champ}</span><br><span class="meta">${gameTag(g)} · ${esc(g.players.join(', '))}</span></span><span class="w">${top}</span><span class="meta">${d.toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
   }).join("");
+  const recentLeft = st.recent.length - recentList.length;
+  const recentMore = recentLeft>0 ? `<button class="btn ghost sm" id="moreRecent" style="margin-top:12px">Show ${Math.min(RECENT_PAGE, recentLeft)} more &middot; ${recentLeft} left</button>` : '';
 
   // Compare players — pick 2–4 from the current dataset, see them side by
   // side with the same bar-chart treatment as the overview.
@@ -2148,9 +2343,9 @@ function viewStatsWhist(modeSeg){
         if(!rec) return '';
         return `<li><span>${esc(op.name)}</span><span class="pts">${rec.w}W ${rec.l}L${rec.d?' '+rec.d+'D':''}</span></li>`;
       }).filter(Boolean).join('');
-      const streakLabel = pd.activeStreak>1?`🔥 ${pd.activeStreak} win streak`:pd.activeStreak<=-5?`❄️ ${Math.abs(pd.activeStreak)} game slide`:'No streak';
-      const luckyLabel = pd.luckyCount?`${pd.luckyCount.count}-player (${Math.round(pd.luckyCount.rate*100)}% win rate)`:'Not enough data';
-      const impLabel = pd.improvement!=null?`${pd.improvement>0?'+':''}${pd.improvement.toFixed(1)} pts (recent ${pd.recentAvg.toFixed(0)} vs baseline ${pd.baselineAvg.toFixed(0)})`:'Need 6+ games';
+      const form  = pd.activeStreak>1 ? [`🔥 ${pd.activeStreak}`, 'win streak'] : pd.activeStreak<=-5 ? [`❄️ ${Math.abs(pd.activeStreak)}`, 'game slide'] : ['–', 'no streak'];
+      const lucky = pd.luckyCount ? [`${pd.luckyCount.count}p`, `${Math.round(pd.luckyCount.rate*100)}% win rate`] : ['–', 'not enough data'];
+      const imp   = pd.improvement!=null ? [`${pd.improvement>0?'+':''}${pd.improvement.toFixed(1)}`, `recent ${pd.recentAvg.toFixed(0)} vs ${pd.baselineAvg.toFixed(0)}`] : ['–', 'needs 6+ games'];
       detailSection = `<section class="panel" id="playerDetail">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
           <button class="btn ghost sm" id="closeDetail">&larr; Back</button>
@@ -2159,16 +2354,17 @@ function viewStatsWhist(modeSeg){
         <div class="stat-grid">
           <div class="stat"><div class="big">${pd.wins}</div><div class="lbl">Wins of ${pd.games}</div></div>
           <div class="stat"><div class="big">${avg2}</div><div class="lbl">Avg score (${NORM_STANDARD_CARDS}-card norm.)</div></div>
-          <div class="stat"><div class="big">${pd.bestGame}</div><div class="lbl">Best game${pd.bestGameTag?` <span class="tag-diff">${pd.bestGameTag}</span>`:''}</div></div>
+          <div class="stat"><div class="big">${pd.bestGame}</div><div class="lbl">Best game</div>${pd.bestGameTag?`<div class="who"><span class="tag-diff">${pd.bestGameTag}</span></div>`:''}</div>
           <div class="stat"><div class="big">${bidAccLabel}</div><div class="lbl">Bid accuracy (avg err)</div></div>
         </div>
         <div class="stat-grid" style="margin-top:8px">
-          <div class="stat"><div class="big" style="font-size:18px">${streakLabel}</div><div class="lbl">Current form</div></div>
-          <div class="stat"><div class="big" style="font-size:18px">${luckyLabel}</div><div class="lbl">Lucky table size</div></div>
-          <div class="stat"><div class="big" style="font-size:18px">${impLabel}</div><div class="lbl">Most improved?</div></div>
+          <div class="stat"><div class="big">${form[0]}</div><div class="lbl">Current form</div><div class="who">${form[1]}</div></div>
+          <div class="stat"><div class="big">${lucky[0]}</div><div class="lbl">Lucky table size</div><div class="who">${lucky[1]}</div></div>
+          <div class="stat"><div class="big">${imp[0]}</div><div class="lbl">Improvement</div><div class="who">${imp[1]}</div></div>
           <div class="stat"><div class="big">${(hundredClub(state.games.whist).find(c=>c.name===pd.name)||{count:0}).count}</div><div class="lbl">100 Club entries</div></div>
           <div class="stat"><div class="big">${(c=> c ? `${c.wins}/${c.games}` : '0')(championshipLedger(state.games.whist).find(c=>c.name===pd.name))}</div><div class="lbl">&#127942; Championships won</div></div>
         </div>
+        ${drinkPickerHTML(pd.name)}
 
         <div class="trend-row"><span class="lbl">Score trend</span><span class="sub" style="margin:0">${pd.allTimePoints.length} game${pd.allTimePoints.length===1?'':'s'} tracked</span></div>
         <div class="chart-card">${sparklineSVG(pd.allTimePoints)}</div>
@@ -2203,10 +2399,16 @@ function viewStatsWhist(modeSeg){
     const gd = findGameById('whist', state.gameDetail.id);
     if(gd) gameDetailSection = gameDetailHTML(gd, 'whist');
   }
-  const anyDrillIn = state.playerDetail || gameDetailSection;
+  let awardSection = '';
+  if(state.awardDetail && state.awardDetail.mode==='whist' && !state.playerDetail){
+    const ad = awardDefs.find(a=>a.key===state.awardDetail.key);
+    if(ad) awardSection = awardBoardHTML(ad, cfLabel);
+  }
+  const anyDrillIn = state.playerDetail || gameDetailSection || awardSection;
 
   return `
     ${gameDetailSection}
+    ${awardSection}
     ${detailSection}
     <section class="panel" ${anyDrillIn?'style="display:none"':''}><h2>Hall of Fame</h2>
     <div class="sub">All-time record · ${cfLabel}.</div>
@@ -2215,13 +2417,14 @@ function viewStatsWhist(modeSeg){
     <div style="margin-top:14px">${stats}</div>
     ${overviewChart}
     <h3 style="font-family:'Cinzel';font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash);margin:8px 0 6px">Table awards</h3>
+    <div class="picker-hint">Tap a name for that award's full leaderboard. Players with ${HOF_MIN_GAMES}+ games.</div>
     ${cf==='all' ? '<div class="picker-hint">Rates mix every table size, and small tables are harder: at least one contract fails nearly every hand — a third of a 3-player table, a sixth of a 6. Filter by table for like-for-like.</div>' : ''}
     ${awards}
     ${championshipHTML(state.games.whist)}
     ${hundredClubHTML(state.games.whist)}
       ${playersBlock}
     </section>
-    <section class="panel" ${anyDrillIn?'style="display:none"':''}><h2>Recent games</h2><ul class="hof">${recent}</ul></section>`;
+    <section class="panel" ${anyDrillIn?'style="display:none"':''}><h2>Recent games</h2><ul class="hof">${recent}</ul>${recentMore}</section>`;
 }
 
 /* ---- Twist stats (drinks, tracked separately, same depth as Whist) ---- */
@@ -2364,7 +2567,7 @@ function computeStatsTwist(games, countFilter){
     a.name.localeCompare(b.name));
   const totalRounds = fin.reduce((a,g)=>a+g.rounds.filter(r=>r.recorded).length,0);
   const totalDrinks = players.reduce((a,p)=>a+p.drinksDown,0);
-  return { players, counts, gamesPlayed:fin.length, totalRounds, totalDrinks, bigRound, recent:fin.slice(-6).reverse() };
+  return { players, counts, gamesPlayed:fin.length, totalRounds, totalDrinks, bigRound, recent:[...chron].reverse() };
 }
 
 function viewStatsTwist(modeSeg){
@@ -2387,35 +2590,28 @@ function viewStatsTwist(modeSeg){
     <div class="stat"><div class="big">${st.gamesPlayed}</div><div class="lbl">Games played</div></div>
     <div class="stat"><div class="big">${st.totalRounds}</div><div class="lbl">Hands dealt</div></div>
     <div class="stat"><div class="big">&#127866;${st.totalDrinks}</div><div class="lbl">Drinks poured</div></div>
-    <div class="stat"><div class="big">${st.bigRound.val}</div><div class="lbl">Best hand · ${esc(st.bigRound.name||'')}</div></div>
+    <div class="stat"><div class="big">${st.bigRound.val}</div><div class="lbl">Best hand</div><div class="who">${esc(st.bigRound.name||'')}</div></div>
   </div>`;
 
+  // Table awards — same card + leaderboard treatment as Whist (awardRows).
   const MIN = 8;
-  const heaviest = leaderOf(st.players, p=>p.drinksDown);
-  const generous = leaderOf(st.players, p=>p.drinksGiven);
-  const sharp    = leaderOf(st.players, p=>pct(p.contracts,p.rounds), MIN);
-  const bustProne= leaderOf(st.players, p=>pct(p.busts,p.rounds), MIN);
-  const streakStar = leaderOf(st.players, p=> p.bestStreak||0);
-  const driest   = leaderOf(st.players, p=> p.rounds>=MIN ? pct(p.dryRounds,p.rounds) : -1, MIN);
-  const dryStreak= leaderOf(st.players, p=> p.bestDryStreak||0);
-  const mostImprovedT= st.players.filter(p=>p.improvement!=null).reduce((best,p)=>p.improvement>(best?.improvement??-Infinity)?p:best, null);
-  const A=[];
-  const add=(label, ok, html)=>{ if(ok) A.push(`<li><span>${label}</span><span class="pts">${html}</span></li>`); };
-  add('Heaviest pour',      heaviest && heaviest.val>0,  heaviest && `${esc(heaviest.name)} · &#127866;${heaviest.val}`);
-  add('Most generous',      generous && generous.val>0,  generous && `${esc(generous.name)} · &#127866;${generous.val} handed out`);
-  add('Sharpest shooter',   sharp && sharp.val>0,        sharp && `${esc(sharp.name)} · ${sharp.val}%`);
-  add('Bust-prone',         bustProne && bustProne.val>0,bustProne && `${esc(bustProne.name)} · ${bustProne.val}%`);
-  add('Driest player',      driest && driest.val>0,      driest && `${esc(driest.name)} · ${driest.val}% dry hands`);
-  add('Never misses streak',dryStreak && dryStreak.val>2,dryStreak && `${esc(dryStreak.name)} · ${dryStreak.val} straight dry`);
-  add('Most improved',      !!mostImprovedT && mostImprovedT.improvement>0.5, mostImprovedT && `${esc(mostImprovedT.name)} · +${mostImprovedT.improvement.toFixed(1)} pts recent`);
-  add('Longest win streak', streakStar && streakStar.val>1, streakStar && `${esc(streakStar.name)} · ${streakStar.val} in a row`);
-  const roughest   = leaderOf(st.players, p=> p.roughNight);
-  const bridesmaidT= leaderOf(st.players, p=> p.runnerUps);
-  const spoonT     = leaderOf(st.players, p=> p.spoons);
-  add('Rough night',           roughest && roughest.val>0,       roughest && `${esc(roughest.name)} · &#127866;${roughest.val} in one game`);
-  add('Always the bridesmaid', bridesmaidT && bridesmaidT.val>0, bridesmaidT && `${esc(bridesmaidT.name)} · ${bridesmaidT.val} second place${bridesmaidT.val===1?'':'s'}`);
-  add('Wooden spoon',          spoonT && spoonT.val>0,           spoonT && `${esc(spoonT.name)} · ${spoonT.val} last place${spoonT.val===1?'':'s'}`);
-  const awards = `<ul class="standings" style="max-width:none">${A.join("")}</ul>`;
+  const gt = hofGamesByName();
+  const R = (fn, fmt, opts)=> awardRows(st.players, gt, fn, fmt, opts);
+  const plural = (v, w)=> `${v} ${w}${v===1?'':'s'}`;
+  const awardDefs = [
+    {key:'heaviest',   label:'Heaviest pour',         rows:R(p=>p.drinksDown, v=>`&#127866;${v}`)},
+    {key:'generous',   label:'Most generous',         rows:R(p=>p.drinksGiven, v=>`&#127866;${v} handed out`)},
+    {key:'sharp',      label:'Sharpest shooter',      rows:R(p=>p.rounds>=MIN ? pct(p.contracts,p.rounds) : null, v=>`${v}% made`)},
+    {key:'bust',       label:'Bust-prone',            rows:R(p=>p.rounds>=MIN ? pct(p.busts,p.rounds) : null, v=>`${v}% busted`)},
+    {key:'driest',     label:'Driest player',         rows:R(p=>p.rounds>=MIN ? pct(p.dryRounds,p.rounds) : null, v=>`${v}% dry hands`)},
+    {key:'dryStreak',  label:'Never misses streak',   rows:R(p=>p.bestDryStreak||0, v=>`${v} straight dry`, {lead:v=>v>2})},
+    {key:'improved',   label:'Most improved',         rows:R(p=>p.improvement, v=>`${v>0?'+':'&minus;'}${Math.abs(v).toFixed(1)} pts recent`, {lead:v=>v>0.5})},
+    {key:'streak',     label:'Longest win streak',    rows:R(p=>p.bestStreak||0, v=>`${v} in a row`, {lead:v=>v>1})},
+    {key:'rough',      label:'Rough night',           rows:R(p=>p.roughNight, v=>`&#127866;${v} in one game`)},
+    {key:'bridesmaid', label:'Always the bridesmaid', rows:R(p=>p.runnerUps, v=>plural(v,'second place'))},
+    {key:'spoon',      label:'Wooden spoon',          rows:R(p=>p.spoons, v=>plural(v,'last place'))}
+  ];
+  const awards = awardsGridHTML(awardDefs);
 
   // Overview graph — drinks poured per game, the signature Twist number.
   const overviewItems = [...st.players]
@@ -2439,11 +2635,14 @@ function viewStatsTwist(modeSeg){
     </li>`;
   }).join("");
 
-  const recent = st.recent.map(g=>{
+  const recentList = st.recent.slice(0, state.recentShown);
+  const recent = recentList.map(g=>{
     const d = new Date(g.finishedAt); const t=totals(g);
     const champ = esc(g.winner||''); const top=Math.max(...t);
     return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">&#9824;</span><span><span class="nm">${champ}</span><br><span class="meta">${gameTag(g)} · ${esc(g.players.join(', '))}</span></span><span class="w">${top}</span><span class="meta">${d.toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
   }).join("");
+  const recentLeft = st.recent.length - recentList.length;
+  const recentMore = recentLeft>0 ? `<button class="btn ghost sm" id="moreRecent" style="margin-top:12px">Show ${Math.min(RECENT_PAGE, recentLeft)} more &middot; ${recentLeft} left</button>` : '';
 
   // Compare players
   const compareMetrics = [
@@ -2485,9 +2684,9 @@ function viewStatsTwist(modeSeg){
         const cr = pd.roundsByCount[nc] ? `${pct(pd.contractsByCount[nc]||0, pd.roundsByCount[nc])}% contracts · ` : '';
         return `<li><span>${nc}-player table</span><span class="pts">${cr}${w}W / ${g-w}L of ${g} · ${Math.round(w/g*100)}% win</span></li>`;
       }).join('');
-      const streakLabel = pd.activeStreak>1?`🔥 ${pd.activeStreak} win streak`:pd.activeStreak<=-5?`❄️ ${Math.abs(pd.activeStreak)} game slide`:'No streak';
-      const luckyLabel = pd.luckyCount?`${pd.luckyCount.count}-player (${Math.round(pd.luckyCount.rate*100)}% win rate)`:'Not enough data';
-      const impLabel = pd.improvement!=null?`${pd.improvement>0?'+':''}${pd.improvement.toFixed(1)} pts (recent ${pd.recentAvg.toFixed(0)} vs baseline ${pd.baselineAvg.toFixed(0)})`:'Need 6+ games';
+      const form  = pd.activeStreak>1 ? [`🔥 ${pd.activeStreak}`, 'win streak'] : pd.activeStreak<=-5 ? [`❄️ ${Math.abs(pd.activeStreak)}`, 'game slide'] : ['–', 'no streak'];
+      const lucky = pd.luckyCount ? [`${pd.luckyCount.count}p`, `${Math.round(pd.luckyCount.rate*100)}% win rate`] : ['–', 'not enough data'];
+      const imp   = pd.improvement!=null ? [`${pd.improvement>0?'+':''}${pd.improvement.toFixed(1)}`, `recent ${pd.recentAvg.toFixed(0)} vs ${pd.baselineAvg.toFixed(0)}`] : ['–', 'needs 6+ games'];
       detailSection = `<section class="panel" id="playerDetail">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
           <button class="btn ghost sm" id="closeDetail">&larr; Back</button>
@@ -2496,16 +2695,17 @@ function viewStatsTwist(modeSeg){
         <div class="stat-grid">
           <div class="stat"><div class="big">${pd.wins}</div><div class="lbl">Wins of ${pd.games}</div></div>
           <div class="stat"><div class="big">${avg2}</div><div class="lbl">Avg score (${NORM_STANDARD_CARDS}-card norm.)</div></div>
-          <div class="stat"><div class="big">&#127866;${pd.drinksDown}</div><div class="lbl">Total downed (${dph}/game)</div></div>
+          <div class="stat"><div class="big">&#127866;${pd.drinksDown}</div><div class="lbl">Total downed</div><div class="who">${dph} a game</div></div>
           <div class="stat"><div class="big">${bidAcc}</div><div class="lbl">Bid accuracy (avg err)</div></div>
         </div>
         <div class="stat-grid" style="margin-top:8px">
-          <div class="stat"><div class="big" style="font-size:18px">${streakLabel}</div><div class="lbl">Current form</div></div>
-          <div class="stat"><div class="big" style="font-size:18px">${luckyLabel}</div><div class="lbl">Lucky table size</div></div>
-          <div class="stat"><div class="big" style="font-size:18px">${impLabel}</div><div class="lbl">Most improved?</div></div>
+          <div class="stat"><div class="big">${form[0]}</div><div class="lbl">Current form</div><div class="who">${form[1]}</div></div>
+          <div class="stat"><div class="big">${lucky[0]}</div><div class="lbl">Lucky table size</div><div class="who">${lucky[1]}</div></div>
+          <div class="stat"><div class="big">${imp[0]}</div><div class="lbl">Improvement</div><div class="who">${imp[1]}</div></div>
           <div class="stat"><div class="big">${pd.bestDryStreak}</div><div class="lbl">Best dry-hand streak</div></div>
           <div class="stat"><div class="big">${(hundredClub(state.games.twist).find(c=>c.name===pd.name)||{count:0}).count}</div><div class="lbl">100 Club entries</div></div>
         </div>
+        ${drinkPickerHTML(pd.name)}
 
         <div class="trend-row"><span class="lbl">Score trend</span><span class="sub" style="margin:0">${pd.allTimePoints.length} game${pd.allTimePoints.length===1?'':'s'} tracked</span></div>
         <div class="chart-card">${sparklineSVG(pd.allTimePoints)}</div>
@@ -2534,32 +2734,52 @@ function viewStatsTwist(modeSeg){
     const gd = findGameById('twist', state.gameDetail.id);
     if(gd) gameDetailSection = gameDetailHTML(gd, 'twist');
   }
-  const anyDrillIn = state.playerDetail || gameDetailSection;
+  const scopeT = cf==='all' ? 'every table' : cf+'-player games';
+  let awardSection = '';
+  if(state.awardDetail && state.awardDetail.mode==='twist' && !state.playerDetail){
+    const ad = awardDefs.find(a=>a.key===state.awardDetail.key);
+    if(ad) awardSection = awardBoardHTML(ad, scopeT);
+  }
+  const anyDrillIn = state.playerDetail || gameDetailSection || awardSection;
 
   return `
     ${gameDetailSection}
+    ${awardSection}
     ${detailSection}
     <section class="panel" ${anyDrillIn?'style="display:none"':''}><h2>Hall of Fame</h2>
-      <div class="sub">All-time record · Contract Twist (tracked separately from Whist) · ${cf==='all'?'every table':cf+'-player games'}.</div>
+      <div class="sub">All-time record · Contract Twist (tracked separately from Whist) · ${scopeT}.</div>
       ${modeSeg}
       ${seg}
       <div style="margin-top:14px">${stats}</div>
       ${overviewChart}
       <h3 style="font-family:'Cinzel';font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash);margin:8px 0 6px">Table awards</h3>
+      <div class="picker-hint">Tap a name for that award's full leaderboard. Players with ${HOF_MIN_GAMES}+ games.</div>
       ${cf==='all' ? '<div class="picker-hint">Rates mix every table size, and small tables are harder: at least one contract fails nearly every hand — a third of a 3-player table, a sixth of a 6. Filter by table for like-for-like.</div>' : ''}
       ${awards}
       ${hundredClubHTML(state.games.twist)}
       ${playersBlock}
     </section>
-    <section class="panel" ${anyDrillIn?'style="display:none"':''}><h2>Recent games</h2><ul class="hof">${recent}</ul></section>`;
+    <section class="panel" ${anyDrillIn?'style="display:none"':''}><h2>Recent games</h2><ul class="hof">${recent}</ul>${recentMore}</section>`;
 }
 
 function wireStats(){
-  $$('#app [data-cf]').forEach(b=> b.onclick = ()=>{ state.statFilter = b.dataset.cf; state.playerDetail=null; state.compareOn=false; state.compareSel=[]; state.gameDetail=null; render(); });
-  $$('#app [data-cft]').forEach(b=> b.onclick = ()=>{ state.statFilterTwist = b.dataset.cft; state.playerDetail=null; state.compareOn=false; state.compareSel=[]; state.gameDetail=null; render(); });
-  $$('#app [data-sm]').forEach(b=> b.onclick = ()=>{ state.statMode = b.dataset.sm; state.playerDetail=null; state.compareOn=false; state.compareSel=[]; state.gameDetail=null; render(); });
+  const resetDrill = ()=>{ state.playerDetail=null; state.compareOn=false; state.compareSel=[]; state.gameDetail=null; state.awardDetail=null; state.recentShown=RECENT_PAGE; };
+  $$('#app [data-cf]').forEach(b=> b.onclick = ()=>{ state.statFilter = b.dataset.cf; resetDrill(); render(); });
+  $$('#app [data-cft]').forEach(b=> b.onclick = ()=>{ state.statFilterTwist = b.dataset.cft; resetDrill(); render(); });
+  $$('#app [data-sm]').forEach(b=> b.onclick = ()=>{ state.statMode = b.dataset.sm; resetDrill(); render(); });
   $$('#app .hof-row[data-player]').forEach(li=>{ li.onclick = ()=>{ state.playerDetail = li.dataset.player; state.compareOn=false; state.gameDetail=null; render(); }; });
-  $$('#app .hof-row[data-game]').forEach(li=>{ li.onclick = ()=>{ state.gameDetail = { mode: state.statMode||'whist', id: li.dataset.game }; state.playerDetail=null; state.compareOn=false; render(); }; });
+  $$('#app .hof-row[data-game]').forEach(li=>{ li.onclick = ()=>{ state.gameDetail = { mode: state.statMode||'whist', id: li.dataset.game }; state.playerDetail=null; state.awardDetail=null; state.compareOn=false; render(); }; });
+  $$('#app [data-award]').forEach(b=>{ b.onclick = ()=>{ state.awardDetail = { mode: state.statMode||'whist', key: b.dataset.award }; state.playerDetail=null; state.gameDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); }; });
+  const closeAward = $('#app #closeAward');
+  if(closeAward) closeAward.onclick = ()=>{ state.awardDetail=null; render(); };
+  const moreRecent = $('#app #moreRecent');
+  if(moreRecent) moreRecent.onclick = ()=>{ state.recentShown += RECENT_PAGE; render(); };
+  $$('#app [data-drink]').forEach(b=>{ b.onclick = ()=>{
+    const nm = state.playerDetail; if(!nm) return;
+    state.drinks[nm.trim().toLowerCase()] = b.dataset.drink;
+    PlayerDirectory.setDrink(nm, b.dataset.drink);
+    render();
+  }; });
   const closeDetail = $('#app #closeDetail');
   if(closeDetail) closeDetail.onclick = ()=>{ state.playerDetail=null; render(); };
   const closeGameDetail = $('#app #closeGameDetail');
