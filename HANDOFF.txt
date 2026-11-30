@@ -523,11 +523,11 @@ KEYWORDS: theme, The Deck, tokens, paper, card, ink, red, blue, gold, navy,
 card back, court frame, royal flush, hand, pc, court, suits ornament, tabs,
 corner index, idx, pip, ace of spades, aceSpade, fonts, icon, favicon,
 king of hearts, apple-touch-icon, home screen, theme-color, champCup, CHAMP_ICON,
-kCorner, aCorner
+kCorner, aCorner, dark mode, prefers-color-scheme, color-scheme, --track
 ════════════════════════════════════════════════════════════
 Theme "The Deck", taken from a royal flush in spades: white card faces on a
 pale paper table, ink and card red for the suits, and royal blue, gold and
-red from the court-card pictures. Light only (§13). :root tokens and jobs:
+red from the court-card pictures. Light and dark (below). :root tokens and jobs:
 - --paper/--paper-2 the page, with a faint blue card-back lattice. --card
   white faces (panels, scorepad, recap, inputs); --card-2 inset tiles.
 - --ink text, headings, primary buttons and every selected state (tabs,
@@ -586,16 +586,33 @@ Ornament, all CSS plus one SVG symbol:
   swap in the emoji. Any new ♠ ♥ ♣ ♦ needs it too; ♛ has no emoji form.
 (Until Nov 2026 stout browns and cream; until 30 Nov 2026 a black table with
 card red as the main accent.)
+Dark mode: follows the system setting (prefers-color-scheme); no toggle,
+nothing stored. One @media block at the end of the <style> redefines the
+tokens: near-black --paper to match the icon, charcoal --card/--card-2,
+cream --ink (so primary buttons and selected states invert to cream with
+charcoal text), and brighter --red, --red-dk, --blue and --gold-dk so text
+keeps its contrast. --gold, --gold-lite and --navy are shared. It sets
+color-scheme:dark for native controls. The same block overrides what tokens
+can't reach: the page lattice and glow, the blue court-frame hairline on
+.panel and .pad, white text on the shelf and drink tiles (they used --card
+as "white"), ink text on the gold champ-tag, and the cup on a selected
+filter. The header hand stays real white cards: .hand resets --card, --ink,
+--red and --blue to their light values. The shelf rim and the winner ace go
+charcoal with the panels. Chart bar tracks use --track. Any new rule that
+uses --card as text on a fixed dark surface, or a blue/ink rgba literal,
+needs a dark override in that block.
 Icon: icon.svg is the source and the browser favicon — the king of hearts
 (#kCorner K-and-heart indices, blue frame, red crown, gold/red/blue robe
 bands) behind the ace of spades (#aCorner A-and-spade indices, the same
-size as the king's), fanned 32° apart on the paper background and lattice.
-(Until 30 Nov 2026 the ace's index was a lone small spade and the fan 25°.)
+size as the king's), fanned 32° apart on a black background (a faint lift at
+the top) with a navy card-back lattice. (Until 30 Nov 2026 the ace's index
+was a lone small spade, the fan 25°, and the background paper.)
 The letters are paths, not text, so they render without
 the web fonts. iOS needs a PNG, so apple-touch-icon.png is rendered from it
 at 180×180 with qlmanage -t -s 180 -o . icon.svg, then renamed; regenerate
 it whenever the SVG changes. apple-mobile-web-app-title is "Whist";
-theme-color is --paper. iOS caches home-screen icons: remove and re-add the
+theme-color is --paper for each scheme (two meta tags with media queries).
+iOS caches home-screen icons: remove and re-add the
 bookmark to see a change.
 
 ════════════════════════════════════════════════════════════
@@ -637,8 +654,8 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
 - cw_players allows anon update (drink picker), so anyone with the page can
   change any roster row's drink or name casing. Same trust model as the game
   tables.
-- Light theme only (§11). A dark variant (navy card-back page, the same
-  white cards) is unbuilt; worth it if the bright page glares in a dim pub.
+- Dark mode follows the system setting only (§11); there is no in-app
+  toggle for someone whose phone is light in a dim pub.
 - Emoji left on the game screen: shelf streak marks and the Twist drink
   marks (entry, scorepad, winner panel). The Hall of Fame has none (§10).
 - Score records other than cheapest win (best game, rock bottom,
