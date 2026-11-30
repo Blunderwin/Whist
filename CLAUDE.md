@@ -111,6 +111,9 @@ work around it.
 - DDL idempotent (IF NOT EXISTS, CREATE OR REPLACE, DROP POLICY IF EXISTS). More than one
   statement → BEGIN; ... COMMIT;.
 - Destructive statements come with the SELECT showing what they hit, first, separately.
+- SQL comes to me as standalone snippets to paste into the SQL editor, never as edits to
+  a file (the schema comment above CONFIG in index.html included). A changed function or
+  policy comes whole, never as "re-run X".
 - Any schema or policy change is recorded in HANDOFF §3 in the same piece of work.
 
 # Secrets & private data
