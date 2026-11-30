@@ -216,15 +216,15 @@ best-effort and never blocks a game starting.
 ════════════════════════════════════════════════════════════
 §9  GAME SCREEN — SHELF, ENTRY, SCOREPAD, WINNER
 KEYWORDS: viewGame, shelf, drinkSVG, DRINKS, drinkFor, favourite drink,
-drink picker, harp, entryPanel, focusAdvance, scorepad, winnerPanel,
-wireGame, wireEntry
+drink picker, harp, GRAVITY, stoutOver, STOUT_GLASS, entryPanel,
+focusAdvance, scorepad, winnerPanel, wireGame, wireEntry
 ════════════════════════════════════════════════════════════
 viewGame stacks the shelf (standings as glasses filling by score), then
 entryPanel while play continues or winnerPanel once done (unless editing),
 then the scorepad card.
 Shelf: each player's glass is their favourite drink (drinkFor, default
-stout), drawn by drinkSVG from DRINKS: stout (tulip pint, gold harp, ruby
-edge), ale (nonic, bulge ring), IPA and cider (shared CONICAL pint; cider
+stout), drawn by drinkSVG from DRINKS: stout (GRAVITY tulip pint, see Stout
+glass below), ale (nonic, bulge ring), IPA and cider (shared CONICAL pint; cider
 adds ice and an apple slice), lager (dimpled tankard, TANKARD_HANDLE),
 pilsner (BOOT, rounded heel), bottled beer (BEER_BOTTLE, brown glass, crown cap), red wine
 (key "wine", kept for saved picks) and white wine (shared BOTTLE, dressed by
@@ -232,21 +232,50 @@ bottleDress), champagne (short-stemmed FLUTE; the stem sits below bot so
 the fill still compares), the highball drinks G&T, rum & coke, lime & soda
 (both with a striped straw) and mojito (shared HIGHBALL outline), Long
 Island (COLLINS), Mai Tai (BARREL mug with hoops and a face, no ice so the
-face stays clear, garnish floating on top, umbrella), Aperol Spritz
+face stays clear, lime, mint and a cherry spread through the drink at set
+fractions of its depth, umbrella), Aperol Spritz
 (stemless BALLOON) and the HURRICANE drinks Piña Colada and Sunrise (key
 "cocktail", kept so saved picks survive the rename). Garnishes (citrus,
 apple, mint, pineapple, cherry) always sit inside the glass with the ice,
 drawn in inner so the glass clips them; front is only for glass decoration
-(harp, rings, handle, caps, labels, face). Straws and the umbrella stand
-behind the glass in back. Long-stemmed glasses (martini,
+(harp, rings, handle, caps, labels, face). No garnish hangs above the
+liquid: each sits a set fraction down the drink or rests on the bottom when
+it runs low (sink, or min(sY+k, bot−radius)). Straws and the umbrella pick
+stand behind the glass in back and reach the bottom, so an empty glass shows
+nothing floating. Long-stemmed glasses (martini,
 margarita, wine glass) stay out on purpose: every
 glass fills one 80×120 box (xMidYMax meet), so fill levels compare at a
 glance. A DRINKS entry is its outline (also the liquid clip), the liquid band
-top–bot (below bot is the glass base), a liquid gradient, an optional head
-[min, growth] that thickens with the pour, and back/inner/front extras. The
-d* gradients live once in the hidden SVG at the top of body; only the clip
-path is per glass, so clip ids must be unique on the page (gc<slot> on the
-shelf, pk-<key> in the picker). The leader's glass is full and crowned.
+top–bot (below bot is the glass base; on the hurricane bot is where the bowl
+meets the stem, so the liquid fills the bowl's rounded bottom), an optional
+punt (a dome cut from the liquid's floor via the evenodd <cid>-l clip: the
+wine bottles' floor sits at 115 with thick glass below and rises over the
+PUNT dome, which bottleDress edges in white above the dark punt hollow), a
+liquid gradient, an optional head [min, growth] that thickens with the pour,
+and back/inner/over/front extras (over draws after the head, still clipped to
+the glass; only stout uses it). Liquid edge shading is the outline stroked and
+softened by the shared dSoft blur, clipped to the liquid, so it follows every
+waist, shoulder and toe (vol:false skips it for clear drinks). The highlight
+(hl) is clipped to the glass too. The d* gradients and dSoft live once in the
+hidden SVG at the top of body; clip paths are per glass, so clip ids must be
+unique on the page (gc<slot> and gc<slot>-l on the shelf, pk-<key> and
+pk-<key>-l in the picker). The leader's glass is full and crowned.
+Stout glass: GRAVITY is the tulip pint: flared rim, bulge a third down, long
+taper to a thick base (liquid floor at 109; STOUT_FLOOR rounds the floor's
+corners through the punt clip). front adds HARP, our own gold harp drawing
+(not the brand logo, and no wordmark: the repo is public), and STOUT_GLASS:
+the thumb-dip swoosh (SWOOSH edge, SWOOSH_IN hollow) and the base lines.
+stoutOver repaints the head (dome, edge shading, tan line, edge bubbles), then
+adds a ruby glow following the outline, a red glow through the base, window
+reflections and condensation (DROPS). The glow and drops are held below the
+head by a nested <svg> viewport, because inner and over get no clip id.
+(Until 30 Nov 2026 the stout was a narrower tulip with a flat ruby edge band,
+dRuby, and a smaller harp lower down.)
+Shelf look: a dark back wall under a warm light, glasses standing on a walnut
+plank whose front face carries the names and scores. --plank in .shelf is
+padding + .crown + .glass − 6px; change one, change the other. (Until Nov 2026
+the shelf was a navy lattice and edge shading was a fixed band, dVol, that
+missed the hurricane waist.)
 Score and streak (liveStreaks) always show, Twist included; Twist adds a
 drinks line. (Until Nov 2026 every glass was the same stout pint, pintSVG.
 Nov 2026 shelf expansion: lager moved from a pilsner glass to the tankard,
@@ -469,9 +498,9 @@ red from the court-card pictures. Light only (§13). :root tokens and jobs:
 - --gold (--gold-dk as text on white, --gold-lite on navy) winners: crown,
   leader's glow and score, winner row, Championship tag, award titles, 100
   Club, final-hand note.
-- --navy/--navy-2 the card back: the shelf (6px white rim, gold hairline,
-  diamond lattice) and the drink picker tiles, dark so the glasses read.
-  The selected drink is ringed gold.
+- --navy/--navy-2 the card back: the drink picker tiles, dark so the glasses
+  read. The selected drink is ringed gold. The shelf is wood, not navy (§9),
+  its browns inline in .shelf; it kept the 6px white rim.
 No green: made is blue. COMPARE_SWATCHES are blue, red, gold, ink. Fonts:
 Cinzel (display), Spectral (body), Space Mono (figures). Phone-first,
 viewport-fit=cover.
