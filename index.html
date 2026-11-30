@@ -265,9 +265,11 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
 .award{background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0;
   display:flex;flex-direction:column;gap:2px}
 .award .aw-lbl{font-family:"Cinzel";font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ash)}
-.award .aw-who{background:none;border:none;padding:0;text-align:left;font-family:"Spectral";font-weight:600;font-size:16px;
+.award .aw-who{display:block;background:none;border:none;padding:0;text-align:left;font-family:"Spectral";font-weight:600;font-size:16px;
   color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-.award .aw-who:hover{color:var(--ruby)}
+.award.tap{cursor:pointer;transition:border-color .15s}
+.award.tap:hover,.award.tap:focus-visible{border-color:var(--ruby)}
+.award.tap:hover .aw-who,.award.tap:focus-visible .aw-who{color:var(--ruby)}
 .award .aw-who .chev{color:var(--ruby)}
 .award .aw-val{font-family:"Space Mono";font-size:12px;color:var(--ash);line-height:1.35}
 .drill-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
@@ -358,6 +360,9 @@ details.rules .src{color:var(--ash);font-style:italic}
       </linearGradient>
       <linearGradient id="dCiderHead" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#f0e0ba"/>
+      </linearGradient>
+      <linearGradient id="dIpa" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f9c54a"/><stop offset=".5" stop-color="#ec9a26"/><stop offset="1" stop-color="#c46a12"/>
       </linearGradient>
       <linearGradient id="dGin" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#f2fbfc" stop-opacity=".38"/><stop offset="1" stop-color="#b9e2e8" stop-opacity=".55"/>
@@ -1136,7 +1141,7 @@ const HARP = `<g transform="translate(32 42) scale(1.15)" fill="none" stroke-lin
   <g stroke="#e3c06a"><path d="M2,3 C1,9 1.5,16 3,21" stroke-width="1.5"/><path d="M2,3 C5,0 9,1 11,3 C12,4 13,4 13.5,3" stroke-width="1.3"/><path d="M13,4 L3.5,21" stroke-width="2.2"/><path d="M4.5,1.9 V19.2 M6.5,1.3 V15.6 M8.5,1.4 V12 M10.5,2.3 V8.5" stroke-width=".45"/></g>
   <circle cx="13.6" cy="2.9" r=".9" fill="#e3c06a"/>
 </g>`;
-const CIDER_HANDLE = "M53.5,26 C66,26 69,30 69,40 L69,86 C69,96 66,100 53.5,100";
+const TANKARD_HANDLE = "M53.5,26 C66,26 69,30 69,40 L69,86 C69,96 66,100 53.5,100";
 // Shared outlines: several drinks pour into the same glass.
 const HIGHBALL  = "M19,4 L61,4 L61,111 C61,115.5 59,118 55,118 L25,118 C21,118 19,115.5 19,111 Z";
 const COLLINS   = "M23,4 L57,4 L57,112 C57,116 55,118 51,118 L29,118 C25,118 23,116 23,112 Z";
@@ -1167,22 +1172,30 @@ const DRINKS = [
     inner:(sY,hY,bot)=> `<rect x="0" y="${hY.toFixed(1)}" width="80" height="${(bot-hY).toFixed(1)}" fill="url(#dRuby)"/>`,
     front:()=> HARP },
   { key:"ale", label:"Ale", rim:[18,62,4], top:6, bot:112,
-    path:"M18,4 L62,4 C62.5,7 62,9 61,11 C63.5,13 65,16 65,21 L57,113 C56.8,116.5 55,118 52,118 L28,118 C25,118 23.2,116.5 23,113 L15,21 C15,16 16.5,13 19,11 C18,9 17.5,7 18,4 Z",
-    hl:"M20,17 C19.5,45 22,75 25.5,106",
+    path:"M18,4 L62,4 L62.5,14 C63,17 65,18.5 65,22 C65,25 64,26.5 63.6,29 L57,113 C56.8,116.5 55,118 52,118 L28,118 C25,118 23.2,116.5 23,113 L16.4,29 C16,26.5 15,25 15,22 C15,18.5 17,17 17.5,14 Z",
+    hl:"M20,31 C20,55 22,80 25.5,106",
     grad:"dAle", head:[2,7], headGrad:"dAleHead",
-    inner:(sY,hY,bot)=> bubbleCol(34,hY,bot,19,.6) + bubbleCol(47,hY,bot-9,23,.5) },
-  { key:"lager", label:"Lager", rim:[17,63,4], top:6, bot:106,
-    path:"M17,4 L63,4 L52.5,108 C52,111 52,113 53.5,115 C54,117 53,118 51,118 L29,118 C27,118 26,117 26.5,115 C28,113 28,111 27.5,108 Z",
-    hl:"M20.5,10 L29.5,100",
-    grad:"dLager", head:[3,12], headGrad:"dLagerHead",
-    inner:(sY,hY,bot)=> bubbleCol(37,hY,bot,9,.9) + bubbleCol(43,hY,bot-4,11,.7) + bubbleCol(40,hY,bot-8,14,1) },
-  { key:"cider", label:"Cider", rim:[10,54,5], top:7, bot:111,
+    inner:(sY,hY,bot)=> bubbleCol(34,hY,bot,19,.6) + bubbleCol(47,hY,bot-9,23,.5),
+    front:()=> `<path d="M15.6,22 Q40,26 64.4,22" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1"/>` },
+  { key:"ipa", label:"IPA", rim:[16,64,4], top:6, bot:112,
+    path:"M16,4 L64,4 C64,24 60,44 54,60 C52,66 52,70 53,74 L56,112 C56.3,116 54.5,118 51,118 L29,118 C25.5,118 23.7,116 24,112 L27,74 C28,70 28,66 26,60 C20,44 16,24 16,4 Z",
+    hl:"M19.5,10 C20,28 23,44 28,58",
+    grad:"dIpa", head:[3,10], headGrad:"dLagerHead",
+    inner:(sY,hY,bot)=> bubbleCol(37,hY,bot,12,.6) + bubbleCol(43,hY,bot-6,15,.5),
+    front:()=> `<path d="M27.2,80 Q40,82.5 52.8,80 M26.6,88 Q40,90.5 53.4,88 M26,96 Q40,98.5 54,96 M25.4,104 Q40,106.5 54.6,104" fill="none" stroke="rgba(255,255,255,.32)" stroke-width="1"/>` },
+  { key:"lager", label:"Lager", rim:[10,54,5], top:7, bot:111,
     path:"M10,5 L54,5 L53,113 C53,116.5 51,118 48,118 L16,118 C13,118 11,116.5 11,113 Z",
     hl:"M14,12 L14.5,106",
-    grad:"dCider", head:[1,3], headGrad:"dCiderHead",
-    inner:(sY,hY,bot)=> bubbleCol(26,hY,bot,10,.7) + bubbleCol(38,hY,bot-5,12,.6),
-    front:()=> `<path d="${CIDER_HANDLE}" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="6"/><path d="${CIDER_HANDLE}" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="2.2"/>`
+    grad:"dLager", head:[3,12], headGrad:"dLagerHead",
+    inner:(sY,hY,bot)=> bubbleCol(26,hY,bot,9,.9) + bubbleCol(32,hY,bot-4,11,.7) + bubbleCol(39,hY,bot-8,14,1),
+    front:()=> `<path d="${TANKARD_HANDLE}" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="6"/><path d="${TANKARD_HANDLE}" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="2.2"/>`
       + [24,38,52,66,80,94].map((y,row)=> (row%2 ? [21,32,43] : [15.5,26.5,37.5,48.5]).map(x=>`<ellipse cx="${x}" cy="${y}" rx="4.2" ry="5.2" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.28)" stroke-width=".7"/>`).join('')).join('') },
+  { key:"cider", label:"Cider", rim:[15,65,4], top:6, bot:111,
+    path:"M15,4 L65,4 L58,112 C57.7,116 56,118 52,118 L28,118 C24,118 22.3,116 22,112 Z",
+    hl:"M18.5,10 L24.5,104",
+    grad:"dCider", head:[1,2], headGrad:"dCiderHead",
+    inner:(sY,hY,bot)=> bubbleCol(31,hY,bot,10,.7) + bubbleCol(49,hY,bot-5,12,.6) + highballIce(sY, bot, 25, 14),
+    front:()=> `<path d="M49,8 a8,8 0 0 1 16,0 Z" fill="#fbf1cf" stroke="#b81d2a" stroke-width="1.8"/><path d="M57,8 V2" stroke="#d9c98f" stroke-width=".6"/><ellipse cx="54.5" cy="5" rx=".9" ry="1.4" fill="#5b3a1a"/><ellipse cx="59.5" cy="5" rx=".9" ry="1.4" fill="#5b3a1a"/>` },
   { key:"wine", label:"Wine", rim:[34.5,45.5,2], top:22, bot:110,
     path:BOTTLE,
     hl:"M27,62 L27,108 M37.5,24 L37.5,34",
@@ -1840,6 +1853,35 @@ function findGameById(mode, id){
    headline holder is always the leaderboard's #1. lead says whether a row is
    good enough to headline (default: value above zero). Ties keep the
    incoming order (wins, then average). */
+const AWARD_DESC = {
+  trumpHog:   "How often this player ends up the highest bidder, the one who picks trumps, against their fair share. At a 4-player table a fair share is 1 hand in 4; 1.50× means half as often again as an even split.",
+  overbids:   "Share of hands where this player bid higher than everyone who had bid before them, taking the lead in the bidding.",
+  spite:      "Share of hands where this player raised the top bid by exactly one (2 over 1, 3 over 2…) and that raise won them trumps. Nudging a 0 up to 1 doesn't count.",
+  sharp:      "Share of hands where this player won exactly the number of tricks they bid. That's a made contract.",
+  accurate:   "On average, how many tricks this player is out by each hand (bid 3, won 2 = out by 1). Lower is better; 0 is perfect.",
+  bigTalker:  "On average, how many more tricks this player bids than they actually win each hand. Habitual over-promising.",
+  sandbagger: "On average, how many more tricks this player wins than they bid each hand. Bidding low and taking extra.",
+  bust:       "Share of hands where this player missed their contract, winning more or fewer tricks than they bid.",
+  dealer:     "How many fewer points a hand this player scores when dealing. The dealer bids last and can't let the bids add up to the tricks available, so they're often forced into a bid they don't want. Needs 4+ hands each way.",
+  suit:       "The trump suit this player picks most, and how often they make their contract when they pick it. Needs 3+ picks of that suit.",
+  rivalry:    "The most one-sided head-to-head: across games the two played together, how often one finished above the other. Needs 3+ games together.",
+  improved:   "Average score over their last 5 games minus their average before that. Needs 6+ games.",
+  streak:     "Most games won in a row.",
+  flawless:   "Made every single contract in a game. Ranked by the hardest table it was done at (fewer players and more rounds are harder), then by how many.",
+  thief:      "Share of games this player won after going into the final hand behind.",
+  nil:        "When this player bids zero, promising to win no tricks, how often they pull it off. Needs 5+ zero bids.",
+  bridesmaid: "Share of games this player finished second.",
+  spoon:      "Share of games at tables of 3 or more where this player finished last.",
+  heaviest:   "Average drinks this player takes a game: missed contracts, drinks handed to them, and the extra one the winner and loser take at the end.",
+  generous:   "Average drinks this player hands out a game. Make your contract and you can give a drink to someone else.",
+  driest:     "Share of hands this player got through without taking a drink.",
+  dryStreak:  "Most hands in a row without taking a drink.",
+  rough:      "Most drinks this player has taken in a single game.",
+  'rec:hand':     "Highest score in a single hand. A made contract scores the bonus (usually 10) plus the tricks won, so bigger hands can score more. Tagged with cards dealt and table size.",
+  'rec:closest':  "Smallest gap between the winner and second place at the end of a game. 0 is a tie.",
+  'rec:blowout':  "Biggest gap between the winner and second place at the end of a game.",
+  'rec:comeback': "The furthest a player fell behind the leader at any point in a game they went on to win."
+};
 function awardRows(players, gt, fn, fmt, opts={}){
   const sorter = opts.cmp ? (x,y)=>opts.cmp(x.p,y.p) : opts.asc ? (x,y)=>x.v-y.v : (x,y)=>y.v-x.v;
   return players
@@ -1853,7 +1895,7 @@ function awardsGridHTML(defs){
   const cards = defs.map(a=>{
     const top = a.rows[0];
     if(!top || !top.lead) return '';
-    return `<div class="award"><div class="aw-lbl">${a.label}</div><button type="button" class="aw-who" data-award="${a.key}">${esc(top.name)} <span class="chev">&rsaquo;</span></button><div class="aw-val">${top.val}</div></div>`;
+    return `<div class="award tap" role="button" tabindex="0" data-award="${a.key}"><div class="aw-lbl">${a.label}</div><span class="aw-who">${esc(top.name)} <span class="chev">&rsaquo;</span></span><div class="aw-val">${top.val}</div></div>`;
   }).join('');
   return cards ? `<div class="awards">${cards}</div>` : `<div class="picker-hint">No awards yet — they go to players with ${HOF_MIN_GAMES}+ games.</div>`;
 }
@@ -1869,6 +1911,7 @@ function awardBoardHTML(a, scope){
       <h2>${a.label}</h2>
     </div>
     <div class="sub">${esc(scope)} · ${a.note || `players with ${HOF_MIN_GAMES}+ games`}</div>
+    ${AWARD_DESC[a.key] ? `<div class="picker-hint" style="margin-top:8px">${AWARD_DESC[a.key]}</div>` : ''}
     ${rows ? `<ul class="hof" style="margin-top:10px">${rows}</ul>` : `<div class="empty">Nobody qualifies yet.</div>`}
   </section>`;
 }
@@ -2130,7 +2173,7 @@ function computeStatsWhist(games, countFilter){
     gamesByCount:{},                                   // games by player count
     recentPoints:[],                                   // last 5 game scores for "most improved"
     allTimePoints:[],                                  // all game scores for baseline
-    runnerUps:0, spoons:0, perfectGames:0, lastHandSteals:0,
+    runnerUps:0, spoons:0, perfectGames:0, lastHandSteals:0, spoonGames:0, trumpsFair:0,
     hardestPerfect:null, bestGameTag:'', roundsByCount:{}, contractsByCount:{}
   });
   const records = gameRecords(fin);   // fun-fact tiles and their record boards
@@ -2151,7 +2194,7 @@ function computeStatsWhist(games, countFilter){
       if(t[i] > s.bestGame){ s.bestGame = t[i]; s.bestGameTag = gameTag(g); }
       s.finishSum += 1 + t.filter(v=>v>t[i]).length;   // standard competition ranking, ties share a place
       if(1 + t.filter(v=>v>t[i]).length === 2) s.runnerUps++;
-      if(n>=3 && t[i]===sorted[n-1]) s.spoons++;
+      if(n>=3){ s.spoonGames++; if(t[i]===sorted[n-1]) s.spoons++; }
       if(g.rounds.every(r=>!r.recorded || r.bids[i]===r.tricks[i])){
         s.perfectGames++;
         const rank = difficultyRank(n, g.rounds.length);
@@ -2205,6 +2248,7 @@ function computeStatsWhist(games, countFilter){
         }
         if(i===r.dealerIndex){ s.dealerRounds++; s.dealerPts += rs; }
         else { s.nonDealerRounds++; s.nonDealerPts += rs; }
+        s.trumpsFair += 1/n;
       });
       // Overbid pass: walking bid order, who took the lead from a prior bidder?
       let runMax = -1;
@@ -2336,15 +2380,15 @@ function viewStatsWhist(modeSeg){
   const MIN = 8;
   const gt = hofGamesByName();
   const R = (fn, fmt, opts)=> awardRows(st.players, gt, fn, fmt, opts);
-  const plural = (v, w)=> `${v} ${w}${v===1?'':'s'}`;
+  const MING = 3;
   const tilt = (v, pos, neg)=> `${Math.abs(v).toFixed(2)} ${v>=0?pos:neg}/hand`;
   const rivalRows = st.rivalries
     .filter(rv=>(gt[rv.leader]||0)>=HOF_MIN_GAMES && (gt[rv.trail]||0)>=HOF_MIN_GAMES)
     .map(rv=>({ name:`${rv.leader} v ${rv.trail}`, player:null, val:`${rv.w}&ndash;${rv.l}${rv.d?` (${rv.d}d)`:''}`, lead:true }));
   const awardDefs = [
-    {key:'trumpHog',   label:'Trump hog',             rows:R(p=>p.trumpsPicked, v=>plural(v,'pick'))},
-    {key:'overbids',   label:'Most overbids',         rows:R(p=>p.overbids, v=>plural(v,'overbid'))},
-    {key:'spite',      label:'Spite raises (+1)',     rows:R(p=>p.minRaises, v=>plural(v,'raise'))},
+    {key:'trumpHog',   label:'Trump hog',             rows:R(p=>p.rounds>=MIN && p.trumpsFair>0 ? p.trumpsPicked/p.trumpsFair : null, v=>`${v.toFixed(2)}× fair share`, {lead:v=>v>1})},
+    {key:'overbids',   label:'Most overbids',         rows:R(p=>p.rounds>=MIN ? pct(p.overbids,p.rounds) : null, v=>`${v}% of hands`)},
+    {key:'spite',      label:'Spite raises (+1)',     rows:R(p=>p.rounds>=MIN ? p.minRaises/p.rounds*100 : null, v=>`${v.toFixed(1)}% of hands`)},
     {key:'sharp',      label:'Sharpest shooter',      rows:R(p=>p.rounds>=MIN ? pct(p.contracts,p.rounds) : null, v=>`${v}% made`)},
     {key:'accurate',   label:'Most accurate bids',    rows:R(p=>p.rounds>=MIN ? p.bidErrSum/p.rounds : null, v=>`${v.toFixed(2)} avg err`, {asc:true, lead:()=>true})},
     {key:'bigTalker',  label:'Big talker',            rows:R(p=>p.rounds>=MIN ? (p.bidSum-p.tricksWon)/p.rounds : null, v=>tilt(v,'over','under'))},
@@ -2356,10 +2400,10 @@ function viewStatsWhist(modeSeg){
     {key:'improved',   label:'Most improved',         rows:R(p=>p.improvement, v=>`${v>0?'+':'&minus;'}${Math.abs(v).toFixed(1)} pts recent`, {lead:v=>v>0.5})},
     {key:'streak',     label:'Longest win streak',    rows:R(p=>p.bestStreak||0, v=>`${v} in a row`, {lead:v=>v>1})},
     {key:'flawless',   label:'Flawless game',         rows:R(p=>p.hardestPerfect ? p.perfectGames : null, (v,p)=>`<span class="tag-diff">${p.hardestPerfect.tag}</span>${v>1?` · ${v} in all`:''}`, {cmp:(a,b)=> a.hardestPerfect.rank-b.hardestPerfect.rank || b.perfectGames-a.perfectGames, lead:()=>true})},
-    {key:'thief',      label:'Last-hand thief',       rows:R(p=>p.lastHandSteals, v=>`${v} stolen on the last hand`)},
+    {key:'thief',      label:'Last-hand thief',       rows:R(p=>p.games>=MING ? pct(p.lastHandSteals,p.games) : null, v=>`${v}% of games stolen late`)},
     {key:'nil',        label:'Nil merchant',          rows:R(p=>p.nilBids>=5 ? pct(p.nilMade,p.nilBids) : null, v=>`${v}% of zero bids made`)},
-    {key:'bridesmaid', label:'Always the bridesmaid', rows:R(p=>p.runnerUps, v=>plural(v,'second place'))},
-    {key:'spoon',      label:'Wooden spoon',          rows:R(p=>p.spoons, v=>plural(v,'last place'))}
+    {key:'bridesmaid', label:'Always the bridesmaid', rows:R(p=>p.games>=MING ? pct(p.runnerUps,p.games) : null, v=>`${v}% second`)},
+    {key:'spoon',      label:'Wooden spoon',          rows:R(p=>p.spoonGames>=MING ? pct(p.spoons,p.spoonGames) : null, v=>`${v}% last`)}
   ];
   const awards = awardsGridHTML(awardDefs);
 
@@ -2561,7 +2605,7 @@ function computeStatsTwist(games, countFilter){
     bestDryStreak:0,            // consecutive dry rounds
     winsByCount:{}, gamesByCount:{},
     allTimePoints:[],
-    runnerUps:0, spoons:0, roughNight:0,
+    runnerUps:0, spoons:0, roughNight:0, spoonGames:0,
     roundsByCount:{}, contractsByCount:{}
   });
   const records = gameRecords(fin);   // fun-fact tiles and their record boards
@@ -2579,7 +2623,7 @@ function computeStatsTwist(games, countFilter){
       if(t[i] > s.bestGame) s.bestGame = t[i];
       s.finishSum += 1 + t.filter(v=>v>t[i]).length;
       if(1 + t.filter(v=>v>t[i]).length === 2) s.runnerUps++;
-      if(n>=3 && t[i]===Math.min(...t)) s.spoons++;
+      if(n>=3){ s.spoonGames++; if(t[i]===Math.min(...t)) s.spoons++; }
       if(dr[i] > s.roughNight) s.roughNight = dr[i];
       const nc = String(n);
       s.gamesByCount[nc] = (s.gamesByCount[nc]||0)+1;
@@ -2708,10 +2752,10 @@ function viewStatsTwist(modeSeg){
   const MIN = 8;
   const gt = hofGamesByName();
   const R = (fn, fmt, opts)=> awardRows(st.players, gt, fn, fmt, opts);
-  const plural = (v, w)=> `${v} ${w}${v===1?'':'s'}`;
+  const MING = 3;
   const awardDefs = [
-    {key:'heaviest',   label:'Heaviest pour',         rows:R(p=>p.drinksDown, v=>`&#127866;${v}`)},
-    {key:'generous',   label:'Most generous',         rows:R(p=>p.drinksGiven, v=>`&#127866;${v} handed out`)},
+    {key:'heaviest',   label:'Heaviest pour',         rows:R(p=>p.games>=MING ? p.drinksDown/p.games : null, v=>`&#127866;${v.toFixed(1)} a game`)},
+    {key:'generous',   label:'Most generous',         rows:R(p=>p.games>=MING ? p.drinksGiven/p.games : null, v=>`&#127866;${v.toFixed(1)} handed out a game`)},
     {key:'sharp',      label:'Sharpest shooter',      rows:R(p=>p.rounds>=MIN ? pct(p.contracts,p.rounds) : null, v=>`${v}% made`)},
     {key:'bust',       label:'Bust-prone',            rows:R(p=>p.rounds>=MIN ? pct(p.busts,p.rounds) : null, v=>`${v}% busted`)},
     {key:'driest',     label:'Driest player',         rows:R(p=>p.rounds>=MIN ? pct(p.dryRounds,p.rounds) : null, v=>`${v}% dry hands`)},
@@ -2719,8 +2763,8 @@ function viewStatsTwist(modeSeg){
     {key:'improved',   label:'Most improved',         rows:R(p=>p.improvement, v=>`${v>0?'+':'&minus;'}${Math.abs(v).toFixed(1)} pts recent`, {lead:v=>v>0.5})},
     {key:'streak',     label:'Longest win streak',    rows:R(p=>p.bestStreak||0, v=>`${v} in a row`, {lead:v=>v>1})},
     {key:'rough',      label:'Rough night',           rows:R(p=>p.roughNight, v=>`&#127866;${v} in one game`)},
-    {key:'bridesmaid', label:'Always the bridesmaid', rows:R(p=>p.runnerUps, v=>plural(v,'second place'))},
-    {key:'spoon',      label:'Wooden spoon',          rows:R(p=>p.spoons, v=>plural(v,'last place'))}
+    {key:'bridesmaid', label:'Always the bridesmaid', rows:R(p=>p.games>=MING ? pct(p.runnerUps,p.games) : null, v=>`${v}% second`)},
+    {key:'spoon',      label:'Wooden spoon',          rows:R(p=>p.spoonGames>=MING ? pct(p.spoons,p.spoonGames) : null, v=>`${v}% last`)}
   ];
   const awards = awardsGridHTML(awardDefs);
 

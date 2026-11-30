@@ -213,7 +213,9 @@ entryPanel while play continues or winnerPanel once done (unless editing),
 then the scorepad card.
 Shelf: each player's glass is their favourite drink (drinkFor, default
 stout), drawn by drinkSVG from DRINKS: stout (tulip pint, gold harp, ruby
-edge), ale (nonic), lager (pilsner), cider (dimpled tankard), wine (green
+edge), ale (nonic, bulge ring), IPA (flared bowl on a ridged base), lager
+(dimpled tankard, TANKARD_HANDLE), cider (conical pint over ice, apple
+slice), wine (green
 bottle, foil, see-through label), the highball drinks G&T, rum & coke, lime &
 soda and mojito (shared HIGHBALL outline), Long Island (COLLINS), Mai Tai
 (TIKI glass, umbrella) and the HURRICANE drinks Piña Colada and Sunrise (key
@@ -227,7 +229,8 @@ d* gradients live once in the hidden SVG at the top of body; only the clip
 path is per glass, so clip ids must be unique on the page (gc<slot> on the
 shelf, pk-<key> in the picker). The leader's glass is full and crowned.
 Score and streak (liveStreaks) always show, Twist included; Twist adds a
-drinks line. (Until Nov 2026 every glass was the same stout pint, pintSVG.)
+drinks line. (Until Nov 2026 every glass was the same stout pint, pintSVG.
+Lager was a pilsner and cider the tankard until IPA was added, Nov 2026.)
 Favourite drink: picked in player detail, both modes (drinkPickerHTML),
 keyed by lower-cased name in state.drinks. PlayerDirectory.setDrink writes
 cw_drinks_cache first, then upserts cw_players (merge-duplicates); list()
@@ -246,7 +249,8 @@ hand-offs (§6).
 KEYWORDS: viewStats, computeStatsWhist, computeStatsTwist, buildCardBaseline,
 normalised score, NORM_STANDARD_CARDS, HOF_MIN_GAMES, hofGamesByName,
 ranking eligibility, awardRows, awardsGridHTML, award leaderboard,
-awardDetail, MIN, compare, anyDrillIn, head-to-head, game detail, recent
+awardDetail, MIN, MING, AWARD_DESC, fair share, trumpsFair, spoonGames,
+compare, anyDrillIn, head-to-head, game detail, recent
 games, RECENT_PAGE, gameRecords, recordDefs, record boards, RECORD_ROWS
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
@@ -281,11 +285,22 @@ finished games in total (hofGamesByName: Whist plus Twist, any table size),
 whatever filter is showing. The Twist Players list is ungated. Compare,
 player detail and head-to-head still see everyone.
 Awards are declared per view as {key, label, rows}; awardRows ranks the
-eligible players and awardsGridHTML shows each award as a card. Tapping the
-holder opens that award's full leaderboard (awardBoardHTML), so the holder
-is always its #1. Biggest rivalry ranks pairs (st.rivalries). Rate-based
-awards need 8 rounds (MIN). (Until Nov 2026 awards were one-line leaderOf
-rows open to everyone.) Whist awards
+eligible players and awardsGridHTML shows each award as a card. Tapping
+anywhere on the card opens that award's full leaderboard (awardBoardHTML),
+the same as the record tiles, so the holder
+is always its #1. The leaderboard opens with a plain-English explanation
+from AWARD_DESC, keyed by award key and shared by both modes (record boards
+use the rec:* keys). Biggest rivalry ranks pairs (st.rivalries).
+Awards rank rates, not totals, so regulars don't win on volume: per-hand
+rates need 8 rounds (MIN), per-game rates 3 games in the filtered set
+(MING). Trump hog is picks ÷ fair share (trumpsFair sums 1/players per
+hand), so a 3-player table's natural 1-in-3 doesn't beat a 6-player
+table's 1-in-6. Overbids and spite raises are % of hands; last-hand thief
+and bridesmaid % of games; wooden spoon % of 3+ table games (spoonGames);
+Twist's heaviest pour and most generous are drinks per game. Records stay
+absolute: win streak, flawless game, rough night, dry streak, rivalry.
+(Until Nov 2026 those awards ranked raw counts; before that awards were
+one-line leaderOf rows open to everyone.) Whist awards
 lean on trumps and overbids, Twist awards on drinks. Both modes also track
 runnerUps (Always the bridesmaid) and spoons (Wooden spoon: last place at a
 3+ table). Whist adds perfectGames (Flawless: made every contract in a game),
