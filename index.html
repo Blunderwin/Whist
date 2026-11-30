@@ -240,6 +240,9 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 .stat .big{font-family:"Space Mono";font-size:26px;line-height:1.15;color:var(--ruby)}
 .stat .lbl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ash);margin-top:4px}
 .stat .who{font-size:13px;color:var(--ink);margin-top:4px;line-height:1.35;overflow-wrap:anywhere}
+.stat.tap{cursor:pointer;transition:border-color .15s}
+.stat.tap:hover,.stat.tap:focus-visible{border-color:var(--ruby)}
+.stat.tap .lbl::after{content:" \203A";color:var(--ruby)}
 .hof li{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;gap:10px;align-items:center;
   list-style:none;padding:10px 6px;border-bottom:1px solid var(--line)}
 .hof{padding:0;margin:0}
@@ -274,7 +277,7 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
 .drink-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin:6px 0 8px}
 .drink-opt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 6px;border-radius:12px;
   border:1px solid var(--line);background:linear-gradient(180deg,#2a140d,#1c0d08);color:var(--card);
-  font-family:"Cinzel";font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+  font-family:"Cinzel";font-size:11px;letter-spacing:.08em;text-transform:uppercase;text-align:center;line-height:1.2}
 .drink-opt .dg{display:block;width:44px;height:66px}
 .drink-opt .dg svg{display:block;width:100%;height:100%}
 .drink-opt[aria-pressed="true"]{border-color:var(--ruby);box-shadow:0 0 0 2px var(--ruby)}
@@ -361,6 +364,30 @@ details.rules .src{color:var(--ash);font-style:italic}
       </linearGradient>
       <linearGradient id="dCocktail" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#ffc94f"/><stop offset=".4" stop-color="#ff8a2e"/><stop offset=".75" stop-color="#e8432f"/><stop offset="1" stop-color="#b30f3b"/>
+      </linearGradient>
+      <linearGradient id="dWine" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#9b1b38"/><stop offset=".5" stop-color="#6a0d22"/><stop offset="1" stop-color="#3a0512"/>
+      </linearGradient>
+      <linearGradient id="dCola" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#6b3416"/><stop offset=".35" stop-color="#3d170a"/><stop offset="1" stop-color="#1a0803"/>
+      </linearGradient>
+      <linearGradient id="dColaHead" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#e2c29a"/><stop offset="1" stop-color="#a97c4e"/>
+      </linearGradient>
+      <linearGradient id="dLime" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#effbd6" stop-opacity=".42"/><stop offset="1" stop-color="#bfe28a" stop-opacity=".62"/>
+      </linearGradient>
+      <linearGradient id="dMojito" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f3fbef" stop-opacity=".4"/><stop offset="1" stop-color="#cdeec0" stop-opacity=".62"/>
+      </linearGradient>
+      <linearGradient id="dTea" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#e0903a"/><stop offset=".5" stop-color="#b8641c"/><stop offset="1" stop-color="#7a360b"/>
+      </linearGradient>
+      <linearGradient id="dMaiTai" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f6b54e"/><stop offset=".45" stop-color="#df7f22"/><stop offset="1" stop-color="#9a3510"/>
+      </linearGradient>
+      <linearGradient id="dColada" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fffbe9"/><stop offset=".6" stop-color="#f9e9ad"/><stop offset="1" stop-color="#efcf72"/>
       </linearGradient>
       <linearGradient id="dVol" gradientUnits="userSpaceOnUse" x1="14" y1="0" x2="66" y2="0">
         <stop offset="0" stop-color="#000" stop-opacity=".4"/><stop offset=".2" stop-color="#000" stop-opacity="0"/>
@@ -1110,6 +1137,28 @@ const HARP = `<g transform="translate(32 42) scale(1.15)" fill="none" stroke-lin
   <circle cx="13.6" cy="2.9" r=".9" fill="#e3c06a"/>
 </g>`;
 const CIDER_HANDLE = "M53.5,26 C66,26 69,30 69,40 L69,86 C69,96 66,100 53.5,100";
+// Shared outlines: several drinks pour into the same glass.
+const HIGHBALL  = "M19,4 L61,4 L61,111 C61,115.5 59,118 55,118 L25,118 C21,118 19,115.5 19,111 Z";
+const COLLINS   = "M23,4 L57,4 L57,112 C57,116 55,118 51,118 L29,118 C25,118 23,116 23,112 Z";
+const HURRICANE = "M22,4 L58,4 C58,18 52,24 53,36 C54,50 66,58 65,76 C64.5,92 54,100 46,104 L45,110 C52,111 58,113 58,116 C58,117.5 57,118 55,118 L25,118 C23,118 22,117.5 22,116 C22,113 28,111 35,110 L34,104 C26,100 15.5,92 15,76 C14,58 26,50 27,36 C28,24 22,18 22,4 Z";
+const TIKI      = "M20,4 L60,4 C60,14 64,22 64,30 C64,38 60,40 60,46 L60,70 C60,76 64,80 64,88 C64,96 60,98 60,104 L60,114 C60,116.5 58.5,118 56,118 L24,118 C21.5,118 20,116.5 20,114 L20,104 C20,98 16,96 16,88 C16,80 20,76 20,70 L20,46 C20,40 16,38 16,30 C16,22 20,14 20,4 Z";
+const BOTTLE    = "M34.5,2 L45.5,2 L45.5,6 L45,8 L45,34 C45,42 57,44 57,56 L57,114 C57,116.5 55.5,118 53,118 L27,118 C24.5,118 23,116.5 23,114 L23,56 C23,44 35,42 35,34 L35,8 L34.5,6 Z";
+const highballIce = (sY, bot, x0=23, w=15)=> iceCube(x0, Math.min(sY-4, bot-15), w, 14, -8) + iceCube(x0+17, Math.min(sY+5, bot-14), w-1, 13, 10) + iceCube(x0+6, Math.min(sY+18, bot-13), w-2, 12, 4);
+const crushed = (sY, bot, x0, x1)=>{
+  let s = '', k = 0;
+  for(let y = Math.max(sY+2, 8); y < bot-3; y += 7, k++)
+    for(let x = x0 + (k%2 ? 4 : 0); x < x1-5; x += 8)
+      s += `<rect x="${x}" y="${y.toFixed(1)}" width="5" height="4.5" rx="1.2" fill="rgba(255,255,255,.32)" stroke="rgba(255,255,255,.7)" stroke-width=".5"/>`;
+  return s;
+};
+const mintLeaf = (cx, cy, rot, s=1)=> `<ellipse cx="${cx}" cy="${cy}" rx="${(4*s).toFixed(1)}" ry="${(2.2*s).toFixed(1)}" transform="rotate(${rot} ${cx} ${cy})" fill="#3f8f3a" stroke="#2a6a27" stroke-width=".5"/>`;
+const straw = (x1, y1, x2, y2, col, striped)=> striped
+  ? `<path d="M${x1},${y1} L${x2},${y2}" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M${x1},${y1} L${x2},${y2}" stroke="${col}" stroke-width="2.6" stroke-dasharray="3 3"/>`
+  : `<path d="M${x1},${y1} L${x2},${y2}" stroke="${col}" stroke-width="2.4" stroke-linecap="round"/>`;
+const cherry = (x, y)=> `<path d="M${x+0.5},${y-2} Q${x+2.5},${y-5.5} ${x+6},${y-5.2}" fill="none" stroke="#5b3a1a" stroke-width=".9"/><circle cx="${x}" cy="${y}" r="3.4" fill="#b0102a"/><circle cx="${x-1.1}" cy="${y-1.1}" r=".9" fill="rgba(255,255,255,.7)"/>`;
+const umbrella = (cx, col)=> `<path d="M${cx},8 L${cx+6},44" stroke="#c9a16a" stroke-width="1.2"/><path d="M${cx-10},9 Q${cx},-1 ${cx+10},9 Z" fill="${col}"/><path d="M${cx},4 L${cx-10},9 M${cx},4 L${cx-3.5},9 M${cx},4 L${cx+3.5},9 M${cx},4 L${cx+10},9" stroke="rgba(255,255,255,.6)" stroke-width=".5"/>`;
+const pineWedge = (x, y)=> `<path d="M${x},${y+12} L${x+9},${y} L${x+18},${y+12} Z" fill="#f6d24a" stroke="#c9961c" stroke-width=".8"/><path d="M${x+1.5},${y+12} L${x+16.5},${y+12}" stroke="#9a6a12" stroke-width="2"/><path d="M${x+9},${y} l-3,-5 M${x+9},${y} l0,-6 M${x+9},${y} l3,-5" stroke="#3f8f3a" stroke-width="1.3" stroke-linecap="round"/>`;
+const LIME = ["#4f8a24", "#c6e27f", "#eef7d2"];
 const DRINKS = [
   { key:"stout", label:"Stout", rim:[17,63,4], top:6, bot:111,
     path:"M17,4 L63,4 C64,14 66,24 65.5,34 C65,50 58,72 56.5,92 C56,101 56,108 57,113 C57.5,116 56,118 53,118 L27,118 C24,118 22.5,116 23,113 C24,108 24,101 23.5,92 C22,72 15,50 14.5,34 C14,24 16,14 17,4 Z",
@@ -1134,20 +1183,67 @@ const DRINKS = [
     inner:(sY,hY,bot)=> bubbleCol(26,hY,bot,10,.7) + bubbleCol(38,hY,bot-5,12,.6),
     front:()=> `<path d="${CIDER_HANDLE}" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="6"/><path d="${CIDER_HANDLE}" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="2.2"/>`
       + [24,38,52,66,80,94].map((y,row)=> (row%2 ? [21,32,43] : [15.5,26.5,37.5,48.5]).map(x=>`<ellipse cx="${x}" cy="${y}" rx="4.2" ry="5.2" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.28)" stroke-width=".7"/>`).join('')).join('') },
+  { key:"wine", label:"Wine", rim:[34.5,45.5,2], top:22, bot:110,
+    path:BOTTLE,
+    hl:"M27,62 L27,108 M37.5,24 L37.5,34",
+    grad:"dWine",
+    back:()=> `<path d="${BOTTLE}" fill="rgba(30,80,45,.45)"/>`,
+    front:()=> `<path d="M34.5,2 L45.5,2 L45.5,6 L45,8 L45,21 L35,21 L35,8 L34.5,6 Z" fill="#7a0f22"/><path d="M37,4 L37,19" stroke="rgba(255,255,255,.35)" stroke-width="1"/><path d="M35,21 L45,21" stroke="#4a0814" stroke-width="1"/>`
+      + `<rect x="25.5" y="86" width="29" height="20" rx="2" fill="#f4ead2" fill-opacity=".55" stroke="#c9a227" stroke-width=".6"/><path d="M29,92 h22 M31,97 h18" stroke="#7a0f22" stroke-opacity=".7" stroke-width="1"/><path d="M29,118 Q40,108 51,118" fill="rgba(0,0,0,.3)"/>` },
   { key:"gin", label:"G&T", rim:[19,61,4], top:6, bot:109, vol:false,
-    path:"M19,4 L61,4 L61,111 C61,115.5 59,118 55,118 L25,118 C21,118 19,115.5 19,111 Z",
+    path:HIGHBALL,
     hl:"M22.5,10 L22.5,104",
     grad:"dGin",
-    inner:(sY,hY,bot)=> bubbleCol(31,sY,bot,10,.7) + bubbleCol(50,sY,bot-6,12,.6)
-      + iceCube(23, Math.min(sY-4, bot-15), 15, 14, -8) + iceCube(40, Math.min(sY+5, bot-14), 14, 13, 10) + iceCube(29, Math.min(sY+18, bot-13), 13, 12, 4),
-    front:()=> citrusWheel(56, 8, 9, "#4f8a24", "#c6e27f", "#eef7d2") },
-  { key:"cocktail", label:"Cocktail", rim:[22,58,4], top:6, bot:102,
-    path:"M22,4 L58,4 C58,18 52,24 53,36 C54,50 66,58 65,76 C64.5,92 54,100 46,104 L45,110 C52,111 58,113 58,116 C58,117.5 57,118 55,118 L25,118 C23,118 22,117.5 22,116 C22,113 28,111 35,110 L34,104 C26,100 15.5,92 15,76 C14,58 26,50 27,36 C28,24 22,18 22,4 Z",
+    inner:(sY,hY,bot)=> bubbleCol(31,sY,bot,10,.7) + bubbleCol(50,sY,bot-6,12,.6) + highballIce(sY, bot),
+    front:()=> citrusWheel(56, 8, 9, ...LIME) },
+  { key:"rumcoke", label:"Rum & Coke", rim:[19,61,4], top:6, bot:109,
+    path:HIGHBALL,
+    hl:"M22.5,10 L22.5,104",
+    grad:"dCola", head:[1,2], headGrad:"dColaHead",
+    inner:(sY,hY,bot)=> bubbleCol(31,hY,bot,10,.6) + bubbleCol(50,hY,bot-6,12,.5) + highballIce(sY, bot),
+    front:()=> citrusWheel(57, 8, 8, ...LIME) },
+  { key:"limesoda", label:"Lime & Soda", rim:[19,61,4], top:6, bot:109, vol:false,
+    path:HIGHBALL,
+    hl:"M22.5,10 L22.5,104",
+    grad:"dLime",
+    inner:(sY,hY,bot)=> bubbleCol(29,sY,bot,7,.7) + bubbleCol(40,sY,bot-4,8,.6) + bubbleCol(52,sY,bot-2,9,.7)
+      + highballIce(sY, bot) + citrusWheel(46, Math.min(sY+12, bot-10), 7, ...LIME),
+    front:()=> citrusWheel(23, 8, 8, ...LIME) },
+  { key:"mojito", label:"Mojito", rim:[19,61,4], top:6, bot:109, vol:false,
+    path:HIGHBALL,
+    hl:"M22.5,10 L22.5,104",
+    grad:"dMojito",
+    back:()=> straw(36, 100, 50, 0, "#16161a"),
+    inner:(sY,hY,bot)=> crushed(sY, bot, 21, 61) + mintLeaf(30, bot-18, -30, 1.2) + mintLeaf(47, bot-12, 25, 1.2) + mintLeaf(38, Math.max(sY+14, bot-34), 60)
+      + `<path d="M44,${bot-26} a6,6 0 0 1 12,0 Z" fill="#7fbf3a" stroke="#4f8a24" stroke-width=".6"/>` + bubbleCol(33,sY,bot,11,.6),
+    front:()=> mintLeaf(52, 3, -30) + mintLeaf(58, 5, 20) + mintLeaf(55, 1, 80) },
+  { key:"longisland", label:"Long Island", rim:[23,57,4], top:6, bot:110,
+    path:COLLINS,
+    hl:"M26,10 L26,104",
+    grad:"dTea",
+    back:()=> straw(45, 98, 52, 0, "#16161a"),
+    inner:(sY,hY,bot)=> bubbleCol(33,sY,bot,12,.6) + highballIce(sY, bot, 26, 12),
+    front:()=> citrusWheel(56, 8, 7.5, "#d8b417", "#fbe77a", "#fff6c4") },
+  { key:"maitai", label:"Mai Tai", rim:[20,60,4], top:6, bot:112,
+    path:TIKI,
+    hl:"M19,34 C18,30 19,26 21.5,24 M21.5,50 L21.5,68 M19,92 C18,88 19,84 21.5,82",
+    grad:"dMaiTai",
+    back:()=> umbrella(26, "#e8418f"),
+    inner:(sY,hY,bot)=> `<rect x="0" y="${sY.toFixed(1)}" width="80" height="${Math.min(7, bot-sY).toFixed(1)}" fill="rgba(80,24,8,.55)"/>` + crushed(sY+6, bot, 22, 60),
+    front:()=> `<g fill="none" stroke="rgba(255,255,255,.38)" stroke-width="1"><path d="M22,30 Q40,22 58,30"/><ellipse cx="31" cy="52" rx="5" ry="3"/><ellipse cx="49" cy="52" rx="5" ry="3"/><path d="M40,54 L37,64 L43,64 Z"/><rect x="28" y="70" width="24" height="8" rx="3"/><path d="M32,70 V78 M36,70 V78 M40,70 V78 M44,70 V78 M48,70 V78"/></g>`
+      + `<path d="M44,6 a8,8 0 0 1 16,0 Z" fill="#c6e27f" stroke="#4f8a24" stroke-width="1.2"/>` + mintLeaf(54, 2, -35) + mintLeaf(60, 3, 25) },
+  { key:"pinacolada", label:"Piña Colada", rim:[22,58,4], top:6, bot:102,
+    path:HURRICANE,
+    hl:"M25,10 C28,24 24,42 19.5,62 C17.5,74 18.5,84 22,92",
+    grad:"dColada",
+    back:()=> straw(40, 92, 54, 0, "#c8102e", true),
+    front:()=> pineWedge(10, 4) + cherry(36, 6) },
+  { key:"cocktail", label:"Sunrise", rim:[22,58,4], top:6, bot:102,
+    path:HURRICANE,
     hl:"M25,10 C28,24 24,42 19.5,62 C17.5,74 18.5,84 22,92",
     grad:"dCocktail",
-    back:()=> `<path d="M40,92 L54,0" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M40,92 L54,0" stroke="#c8102e" stroke-width="2.6" stroke-dasharray="3 3"/>`,
-    front:()=> citrusWheel(24, 8, 8.5, "#e8841a", "#ffc24d", "#ffe7ad")
-      + `<path d="M33,4 Q35,0.5 38.5,0.8" fill="none" stroke="#5b3a1a" stroke-width=".9"/><circle cx="32.5" cy="6" r="3.4" fill="#b0102a"/><circle cx="31.4" cy="4.9" r=".9" fill="rgba(255,255,255,.7)"/>` }
+    back:()=> straw(40, 92, 54, 0, "#c8102e", true),
+    front:()=> citrusWheel(24, 8, 8.5, "#e8841a", "#ffc24d", "#ffe7ad") + cherry(32.5, 6) }
 ];
 function drinkFor(name){
   const k = (state.drinks||{})[String(name||"").trim().toLowerCase()];
@@ -1655,7 +1751,7 @@ function finishIfDone(g, mode){
 
 /* ---- Hand-rolled SVG charts (no charting lib — keeps this a single file) ----
    Both read straight off CSS custom properties so they inherit the
-   Stout & Cards palette automatically. */
+   Classic Cards palette automatically. */
 
 // Horizontal ranked bar chart — one row per item. Used for the leaderboard
 // overview and for the player-comparison panel.
@@ -1762,17 +1858,77 @@ function awardsGridHTML(defs){
   return cards ? `<div class="awards">${cards}</div>` : `<div class="picker-hint">No awards yet — they go to players with ${HOF_MIN_GAMES}+ games.</div>`;
 }
 function awardBoardHTML(a, scope){
-  const rows = a.rows.map((r,i)=> r.player
-    ? `<li class="hof-row" data-player="${esc(r.player)}" style="cursor:pointer"><span class="rk">${i+1}</span><span class="nm">${esc(r.name)}</span><span class="aw-v">${r.val}</span><span class="chev">&rsaquo;</span></li>`
-    : `<li><span class="rk">${i+1}</span><span class="nm">${esc(r.name)}</span><span class="aw-v">${r.val}</span><span></span></li>`).join('');
+  const rows = a.rows.map((r,i)=>{
+    const tap = r.player ? `class="hof-row" data-player="${esc(r.player)}" style="cursor:pointer"`
+      : r.game ? `class="hof-row" data-game="${esc(r.game)}" style="cursor:pointer"` : '';
+    return `<li ${tap}><span class="rk">${i+1}</span><span class="nm">${esc(r.name)}</span><span class="aw-v">${r.val}</span>${tap?'<span class="chev">&rsaquo;</span>':'<span></span>'}</li>`;
+  }).join('');
   return `<section class="panel" id="awardDetail">
     <div class="drill-head">
       <button class="btn ghost sm" id="closeAward">&larr; Back</button>
       <h2>${a.label}</h2>
     </div>
-    <div class="sub">${esc(scope)} · players with ${HOF_MIN_GAMES}+ games</div>
+    <div class="sub">${esc(scope)} · ${a.note || `players with ${HOF_MIN_GAMES}+ games`}</div>
     ${rows ? `<ul class="hof" style="margin-top:10px">${rows}</ul>` : `<div class="empty">Nobody qualifies yet.</div>`}
   </section>`;
+}
+
+/* ---- Game records: the fun-fact tiles and their tap-through boards ----
+   gameRecords ranks every finished game in the filtered set: closest and
+   blowout by the 1st–2nd margin, comeback by the eventual winner's worst
+   deficit, hands by score. Ties keep game order (oldest first), so a tile is
+   always its board's #1. Boards show the top RECORD_ROWS; rows open the game. */
+const RECORD_ROWS = 20;
+function gameRecords(fin){
+  const games = [], comebacks = [], hands = [];
+  fin.forEach(g=>{
+    const t = totals(g), n = g.players.length, tag = gameTag(g);
+    if(n>=2){
+      const sorted = [...t].sort((a,b)=>b-a);
+      games.push({ g, tag, margin:sorted[0]-sorted[1],
+        champ: g.players.filter((_,i)=>t[i]===sorted[0]).join(" & "),
+        runner: g.players.filter((_,i)=>t[i]===sorted[1]).join(" & "),
+        champScore:sorted[0], runnerScore:sorted[1] });
+    }
+    const cum = Array(n).fill(0), maxDef = Array(n).fill(0), worstLeader = Array(n).fill(null);
+    g.rounds.forEach(r=>{
+      if(!r.recorded) return;
+      r.bids.forEach((_,i)=>{
+        const rs = roundScore(r.bids[i], r.tricks[i], g.settings);
+        cum[i] += rs;
+        if(r.bids[i]!=null && r.tricks[i]!=null) hands.push({ g, name:g.players[i], val:rs, cards:r.cards, players:n });
+      });
+      const curMax = Math.max(...cum), leadIdx = cum.indexOf(curMax);
+      cum.forEach((v,i)=>{ const d = curMax - v; if(d > maxDef[i]){ maxDef[i] = d; worstLeader[i] = g.players[leadIdx]; } });
+    });
+    leaders(g).winners.forEach(wi=>{ if(maxDef[wi]>0) comebacks.push({ g, tag, val:maxDef[wi], who:g.players[wi], leader:worstLeader[wi] }); });
+  });
+  return {
+    hands:    hands.sort((a,b)=> b.val-a.val),
+    closest:  [...games].sort((a,b)=> a.margin-b.margin),
+    blowout:  games.filter(x=>x.margin>0).sort((a,b)=> b.margin-a.margin),
+    comeback: comebacks.sort((a,b)=> b.val-a.val)
+  };
+}
+function recordDefs(rec){
+  const note = `top ${RECORD_ROWS}, every finished game`;
+  const rows = (list, nameFn, valFn)=> list.slice(0, RECORD_ROWS).map(x=>({ name:nameFn(x), player:null, game:x.g.id, val:valFn(x), lead:true }));
+  return [
+    { key:'rec:hand',     label:'Best hands',        note, rows:rows(rec.hands,    x=>x.name, x=>`${x.val} <span class="tag-diff">${x.cards}c · ${x.players}p</span>`) },
+    { key:'rec:closest',  label:'Closest games',     note, rows:rows(rec.closest,  x=> x.margin ? `${x.champ} v ${x.runner}` : `${x.champ} (tied)`, x=>`${x.margin} · ${x.champScore}&ndash;${x.runnerScore} <span class="tag-diff">${x.tag}</span>`) },
+    { key:'rec:blowout',  label:'Biggest blowouts',  note, rows:rows(rec.blowout,  x=>`${x.champ} over ${x.runner}`, x=>`${x.margin} · ${x.champScore}&ndash;${x.runnerScore} <span class="tag-diff">${x.tag}</span>`) },
+    { key:'rec:comeback', label:'Biggest comebacks', note, rows:rows(rec.comeback, x=>`${x.who} ran down ${x.leader}`, x=>`${x.val} <span class="tag-diff">${x.tag}</span>`) }
+  ];
+}
+function recordTilesHTML(rec){
+  const tile = (key, big, lbl, who)=> `<div class="stat tap" role="button" tabindex="0" data-award="${key}"><div class="big">${big}</div><div class="lbl">${lbl}</div><div class="who">${who}</div></div>`;
+  const h = rec.hands[0], c = rec.closest[0], b = rec.blowout[0], k = rec.comeback[0];
+  return [
+    h ? tile('rec:hand', h.val, 'Best hand', `${esc(h.name)} <span class="tag-diff">${h.cards}c · ${h.players}p</span>`) : '',
+    c ? tile('rec:closest', c.margin, 'Closest game', `${c.margin ? `${esc(c.champ)} ${c.champScore}&ndash;${c.runnerScore} ${esc(c.runner)}` : `${esc(c.champ)} tied on ${c.champScore}`} <span class="tag-diff">${c.tag}</span>`) : '',
+    b ? tile('rec:blowout', b.margin, 'Biggest blowout', `${esc(b.champ)} over ${esc(b.runner)} <span class="tag-diff">${b.tag}</span>`) : '',
+    k ? tile('rec:comeback', k.val, 'Biggest comeback', `${esc(k.who)} ran down ${esc(k.leader)} <span class="tag-diff">${k.tag}</span>`) : ''
+  ].join('');
 }
 
 // Favourite-drink picker for player detail — the choice fills their glass on the shelf.
@@ -1977,11 +2133,7 @@ function computeStatsWhist(games, countFilter){
     runnerUps:0, spoons:0, perfectGames:0, lastHandSteals:0,
     hardestPerfect:null, bestGameTag:'', roundsByCount:{}, contractsByCount:{}
   });
-  let bigRound = {val:-1,name:null,cards:null};
-  // Fun-fact trackers (cross-game, computed in the same pass as the per-game loop below)
-  let closestGame = {margin:Infinity, champ:null, runner:null, champScore:0, runnerScore:0};
-  let blowout     = {margin:-1,       champ:null, runner:null, champScore:0, runnerScore:0};
-  let biggestComeback = {val:0, who:null, leader:null};
+  const records = gameRecords(fin);   // fun-fact tiles and their record boards
   // Head-to-head ledger: h2h[a][b] = {w,l,d} from a's perspective vs b
   const h2h = {};
   const h2hRec = (a,b)=> (h2h[a]=h2h[a]||{})[b] = h2h[a][b] || {w:0,l:0,d:0};
@@ -2016,15 +2168,6 @@ function computeStatsWhist(games, countFilter){
       s.allTimePoints.push(t[i]);
     });
 
-    // Closest game / biggest blowout — margin between 1st and 2nd place
-    if(n>=2){
-      const margin = sorted[0]-sorted[1];
-      const champs  = g.players.filter((_,i)=>t[i]===sorted[0]).join(" & ");
-      const runners = g.players.filter((_,i)=>t[i]===sorted[1]).join(" & ");
-      if(margin < closestGame.margin) closestGame = {margin, champ:champs, runner:runners, champScore:sorted[0], runnerScore:sorted[1], tag:gameTag(g)};
-      if(margin > blowout.margin)     blowout     = {margin, champ:champs, runner:runners, champScore:sorted[0], runnerScore:sorted[1], tag:gameTag(g)};
-    }
-
     // Head-to-head — every pair, who finished above whom in this game
     for(let i=0;i<n;i++) for(let j=i+1;j<n;j++){
       const a=g.players[i], b=g.players[j];
@@ -2045,7 +2188,6 @@ function computeStatsWhist(games, countFilter){
         s.bidSum += bid;   s.cardSum += r.cards;
         const rs = roundScore(bid, tr, g.settings);
         if(rs > s.bestHand) s.bestHand = rs;
-        if(rs > bigRound.val) bigRound = {val:rs, name:nm, cards:r.cards, players:n};
         const eScore = expectedScore(r.cards, n);
         if(eScore>0){ s.normSum += rs/eScore; s.normN++; }
         if(bid===tr) s.contracts++; else { s.busts++; s.missMarginSum += Math.abs(bid-tr); }
@@ -2081,27 +2223,6 @@ function computeStatsWhist(games, countFilter){
         if(b > runMax) runMax = b;
       });
     });
-
-    // Biggest comeback — for the eventual winner(s), the worst deficit they
-    // faced (vs whoever was leading at that moment) at any point in the game.
-    {
-      const cum = Array(n).fill(0);
-      const maxDef = Array(n).fill(0);
-      const worstLeader = Array(n).fill(null);
-      g.rounds.forEach(r=>{
-        if(!r.recorded) return;
-        r.bids.forEach((_,i)=> cum[i] += roundScore(r.bids[i], r.tricks[i], g.settings));
-        const curMax = Math.max(...cum);
-        const leadIdx = cum.indexOf(curMax);
-        cum.forEach((v,i)=>{
-          const d = curMax - v;
-          if(d > maxDef[i]){ maxDef[i] = d; worstLeader[i] = g.players[leadIdx]; }
-        });
-      });
-      ld.winners.forEach(wi=>{
-        if(maxDef[wi] > biggestComeback.val) biggestComeback = {val:maxDef[wi], who:g.players[wi], leader:worstLeader[wi], tag:gameTag(g)};
-      });
-    }
   });
 
   // Longest win streak — needs chronological order, so a separate pass.
@@ -2171,12 +2292,7 @@ function computeStatsWhist(games, countFilter){
     (b.normAvg - a.normAvg) ||
     a.name.localeCompare(b.name));
   const totalRounds = fin.reduce((a,g)=>a+g.rounds.filter(r=>r.recorded).length,0);
-  return { players, counts, gamesPlayed:fin.length, totalRounds, bigRound, recent:[...chron].reverse(),
-    closestGame: closestGame.champ ? closestGame : null,
-    blowout: (blowout.champ && blowout.margin>0) ? blowout : null,
-    comeback: biggestComeback.who ? biggestComeback : null,
-    rivalries, h2h
-  };
+  return { players, counts, gamesPlayed:fin.length, totalRounds, records, recent:[...chron].reverse(), rivalries, h2h };
 }
 
 function viewStatsWhist(modeSeg){
@@ -2206,17 +2322,12 @@ function viewStatsWhist(modeSeg){
     return best ? {suit:best, picks:bv, made:(p.trumpsMadeBySuit&&p.trumpsMadeBySuit[best])||0} : null;
   };
 
-  // Fun-fact tiles — the stories behind the numbers
-  const funTiles = [];
-  if(st.closestGame) funTiles.push(`<div class="stat"><div class="big">${st.closestGame.margin}</div><div class="lbl">Closest game</div><div class="who">${esc(st.closestGame.champ)} ${st.closestGame.champScore}&ndash;${st.closestGame.runnerScore} ${esc(st.closestGame.runner)} <span class="tag-diff">${st.closestGame.tag}</span></div></div>`);
-  if(st.blowout)     funTiles.push(`<div class="stat"><div class="big">${st.blowout.margin}</div><div class="lbl">Biggest blowout</div><div class="who">${esc(st.blowout.champ)} over ${esc(st.blowout.runner)} <span class="tag-diff">${st.blowout.tag}</span></div></div>`);
-  if(st.comeback)    funTiles.push(`<div class="stat"><div class="big">${st.comeback.val}</div><div class="lbl">Biggest comeback</div><div class="who">${esc(st.comeback.who)} ran down ${esc(st.comeback.leader)} <span class="tag-diff">${st.comeback.tag}</span></div></div>`);
-
+  // Fun-fact tiles — each opens its record board (recordDefs).
+  const recDefs = recordDefs(st.records);
   const stats = `<div class="stat-grid">
     <div class="stat"><div class="big">${st.gamesPlayed}</div><div class="lbl">Games played</div></div>
     <div class="stat"><div class="big">${st.totalRounds}</div><div class="lbl">Hands dealt</div></div>
-    <div class="stat"><div class="big">${st.bigRound.val}</div><div class="lbl">Best hand</div><div class="who">${esc(st.bigRound.name||'')}${st.bigRound.cards?` <span class="tag-diff">${st.bigRound.cards}c · ${st.bigRound.players}p</span>`:''}</div></div>
-    ${funTiles.join("")}
+    ${recordTilesHTML(st.records)}
   </div>`;
 
   // Table awards — each headline holder taps through to that award's full
@@ -2400,8 +2511,8 @@ function viewStatsWhist(modeSeg){
     if(gd) gameDetailSection = gameDetailHTML(gd, 'whist');
   }
   let awardSection = '';
-  if(state.awardDetail && state.awardDetail.mode==='whist' && !state.playerDetail){
-    const ad = awardDefs.find(a=>a.key===state.awardDetail.key);
+  if(state.awardDetail && state.awardDetail.mode==='whist' && !state.playerDetail && !state.gameDetail){
+    const ad = [...awardDefs, ...recDefs].find(a=>a.key===state.awardDetail.key);
     if(ad) awardSection = awardBoardHTML(ad, cfLabel);
   }
   const anyDrillIn = state.playerDetail || gameDetailSection || awardSection;
@@ -2453,7 +2564,7 @@ function computeStatsTwist(games, countFilter){
     runnerUps:0, spoons:0, roughNight:0,
     roundsByCount:{}, contractsByCount:{}
   });
-  let bigRound = {val:-1,name:null};
+  const records = gameRecords(fin);   // fun-fact tiles and their record boards
 
   fin.forEach(g=>{
     const t = totals(g);
@@ -2489,7 +2600,6 @@ function computeStatsTwist(games, countFilter){
         s.bidSum += bid;   s.cardSum += r.cards;
         const rs = roundScore(bid, tr, g.settings);
         if(rs > s.bestHand) s.bestHand = rs;
-        if(rs > bigRound.val) bigRound = {val:rs, name:nm};
         const eScore = expectedScore(r.cards, n);
         if(eScore>0){ s.normSum += rs/eScore; s.normN++; }
         if(bid===tr) s.contracts++; else { s.busts++; s.missMarginSum += Math.abs(bid-tr); }
@@ -2567,7 +2677,7 @@ function computeStatsTwist(games, countFilter){
     a.name.localeCompare(b.name));
   const totalRounds = fin.reduce((a,g)=>a+g.rounds.filter(r=>r.recorded).length,0);
   const totalDrinks = players.reduce((a,p)=>a+p.drinksDown,0);
-  return { players, counts, gamesPlayed:fin.length, totalRounds, totalDrinks, bigRound, recent:[...chron].reverse() };
+  return { players, counts, gamesPlayed:fin.length, totalRounds, totalDrinks, records, recent:[...chron].reverse() };
 }
 
 function viewStatsTwist(modeSeg){
@@ -2586,11 +2696,12 @@ function viewStatsTwist(modeSeg){
   }
 
   const pct = (a,b)=> b? Math.round(a/b*100) : 0;
+  const recDefs = recordDefs(st.records);
   const stats = `<div class="stat-grid">
     <div class="stat"><div class="big">${st.gamesPlayed}</div><div class="lbl">Games played</div></div>
     <div class="stat"><div class="big">${st.totalRounds}</div><div class="lbl">Hands dealt</div></div>
     <div class="stat"><div class="big">&#127866;${st.totalDrinks}</div><div class="lbl">Drinks poured</div></div>
-    <div class="stat"><div class="big">${st.bigRound.val}</div><div class="lbl">Best hand</div><div class="who">${esc(st.bigRound.name||'')}</div></div>
+    ${recordTilesHTML(st.records)}
   </div>`;
 
   // Table awards — same card + leaderboard treatment as Whist (awardRows).
@@ -2736,8 +2847,8 @@ function viewStatsTwist(modeSeg){
   }
   const scopeT = cf==='all' ? 'every table' : cf+'-player games';
   let awardSection = '';
-  if(state.awardDetail && state.awardDetail.mode==='twist' && !state.playerDetail){
-    const ad = awardDefs.find(a=>a.key===state.awardDetail.key);
+  if(state.awardDetail && state.awardDetail.mode==='twist' && !state.playerDetail && !state.gameDetail){
+    const ad = [...awardDefs, ...recDefs].find(a=>a.key===state.awardDetail.key);
     if(ad) awardSection = awardBoardHTML(ad, scopeT);
   }
   const anyDrillIn = state.playerDetail || gameDetailSection || awardSection;
@@ -2768,8 +2879,11 @@ function wireStats(){
   $$('#app [data-cft]').forEach(b=> b.onclick = ()=>{ state.statFilterTwist = b.dataset.cft; resetDrill(); render(); });
   $$('#app [data-sm]').forEach(b=> b.onclick = ()=>{ state.statMode = b.dataset.sm; resetDrill(); render(); });
   $$('#app .hof-row[data-player]').forEach(li=>{ li.onclick = ()=>{ state.playerDetail = li.dataset.player; state.compareOn=false; state.gameDetail=null; render(); }; });
-  $$('#app .hof-row[data-game]').forEach(li=>{ li.onclick = ()=>{ state.gameDetail = { mode: state.statMode||'whist', id: li.dataset.game }; state.playerDetail=null; state.awardDetail=null; state.compareOn=false; render(); }; });
-  $$('#app [data-award]').forEach(b=>{ b.onclick = ()=>{ state.awardDetail = { mode: state.statMode||'whist', key: b.dataset.award }; state.playerDetail=null; state.gameDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); }; });
+  $$('#app .hof-row[data-game]').forEach(li=>{ li.onclick = ()=>{ state.gameDetail = { mode: state.statMode||'whist', id: li.dataset.game }; state.playerDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); }; });
+  $$('#app [data-award]').forEach(b=>{
+    b.onclick = ()=>{ state.awardDetail = { mode: state.statMode||'whist', key: b.dataset.award }; state.playerDetail=null; state.gameDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); };
+    if(b.tagName!=='BUTTON') b.onkeydown = e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); b.onclick(); } };
+  });
   const closeAward = $('#app #closeAward');
   if(closeAward) closeAward.onclick = ()=>{ state.awardDetail=null; render(); };
   const moreRecent = $('#app #moreRecent');
