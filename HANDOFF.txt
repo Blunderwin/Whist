@@ -275,16 +275,22 @@ that keeps only Championship games (§5).
 Layout: under the mode switch every section is a collapsed fold (foldHTML,
 open state in state.folds so it survives re-renders): Table size (the
 filter, current choice in the summary), Average score (Twist: Drinks per
-game), Fun facts, Table awards, Championship (Whist), 100 Club, Players.
-Recent games stays its own panel; an empty dataset shows the filter
-unfolded. (Until Nov 2026 every section was open and the chart sat under
-the fun facts.)
+game), Fun facts, Table awards, Championship (Whist), 100 Club, Players,
+Recent games (game count in the summary). An empty dataset shows the filter
+unfolded. (Until Nov 2026 every section was open, the chart sat under the
+fun facts, and Recent games was its own panel below the Hall of Fame.)
 No emoji in the Hall of Fame: streaks and drinks are words, Championship is
 the cup icon (§11). Names wrap only between words (overflow-wrap:break-word,
 never anywhere; a single word splits only if it can't fit the card). Award
 cards wrap the name; board rows hold name and value in one .nv flex line so
 the value drops under the name instead of squeezing it; .tag-diff never
-splits.
+splits, and par() output is .nw so "+5% vs average" stays on one line.
+Cards line up: .stat and .award each span three rows of their grid
+(grid-template-rows:subgrid), so number, label and name/value sit at the
+same height across a row whatever wraps. Under 420px both grids are two
+columns, so the layout doesn't jump between phone widths. In tiles the tag
+sits on its own line under the name. (Subgrid needs iOS 16+; older
+browsers just stack each card's content.)
 Normalised average: buildCardBaseline learns the average score of each hand
 size from the data. Each player-round is scored as a ratio to that baseline,
 the ratios are averaged, and the result is scaled to a standard 10-round game
@@ -396,9 +402,13 @@ Drill-downs: player detail, game detail (findGameById, gameDetailHTML), award
 leaderboard (state.awardDetail, awardBoardHTML) and head-to-head. anyDrillIn
 hides the main Hall of Fame panel while one is open. Player detail wins over
 an open leaderboard, so Back from a player reached through a leaderboard
-lands on it again.
-Recent games lists every game newest first, RECENT_PAGE (10) at a time; Show
-more adds another 10 (state.recentShown, reset by any filter or mode change).
+lands on it again. Opening a leaderboard records where it came from
+(awardDetail.from = the open player, awardDetail.y = scroll position); Back
+reopens that player, if any, and restores the scroll, so you land on the
+card or tile you tapped. Rate labels read "+N% vs avg" (par).
+Recent games (fold key 'recent', last in the panel) lists every game newest
+first, RECENT_PAGE (10) at a time; Show more adds another 10
+(state.recentShown, reset by any filter or mode change).
 Records: the fun-fact tiles come from gameRecords, which ranks every game,
 hand and player-game in the filtered set. recordDefs declares each record
 once ({key, list, label, tile, big, name, val, sub}); recordTilesHTML and
@@ -459,7 +469,9 @@ viewport-fit=cover.
 Ornament, all CSS plus one SVG symbol:
 - Header hand: .hand fans five .pc mini cards from one pivot (10 J Q K A of
   spades, ace in front). .court cards show a sliver of picture: blue frame,
-  gold/red/blue robe bands.
+  gold/red/blue robe bands, starting 17px in so it clears the corner index.
+  .idx is a fixed 1em column with the letter and pip centred, so every
+  card's index sits in the same place whatever the font's letter widths.
 - Suits ornament: .suits, ♠ ♥ ♣ ♦ (hearts and diamonds red) between fading
   rules. Under the header tagline and the winner's name.
 - Tabs: one white pill of plain Cinzel labels; the selected tab is ink.
