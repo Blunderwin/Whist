@@ -259,8 +259,10 @@ KEYWORDS: viewStats, computeStatsWhist, computeStatsTwist, buildCardBaseline,
 normalised score, NORM_STANDARD_CARDS, HOF_MIN_GAMES, hofGamesByName,
 ranking eligibility, awardRows, awardsGridHTML, award leaderboard,
 awardDetail, MIN, MING, AWARD_DESC, fair share, trumpsFair, spoonGames,
+sizePar, par, parOf, levelled rates, normPoints, grudges, tricksFair,
 compare, anyDrillIn, head-to-head, game detail, recent
-games, RECENT_PAGE, gameRecords, recordDefs, record boards, RECORD_ROWS
+games, RECENT_PAGE, gameRecords, recordDefs, record boards, RECORD_ROWS,
+fun facts, SPLIT_G, split the G
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
 (statFilter / statFilterTwist → countFilter). Whist also has a "champ" filter
@@ -281,9 +283,9 @@ Difficulty tags (§5): best game, best hand, closest game, blowout, comeback,
 recent games and game detail show their format. Flawless game ranks by the
 hardest perfect game, then by count. The 100 Club ranks by each member's
 hardest table, then by count. Player detail's By table size shows contract %
-per size, hardest first. With every table mixed, a note under Table awards
-says rates mix sizes. Wins are tagged, never difficulty-ranked: winning is
-harder at a big table.
+per size, hardest first. A note under Table awards explains × par (see
+table-size levelling below). Wins are tagged, never difficulty-ranked:
+winning is harder at a big table.
 Championship standings (championshipLedger, championshipHTML): every finished
 Championship game regardless of filter, ranked by wins, win %, then average.
 Raw averages are fair because the format is fixed. Player detail shows
@@ -304,25 +306,63 @@ calculated or gated; that lives in the paragraph below, not in the app.
 Biggest rivalry ranks pairs (st.rivalries).
 Awards rank rates, not totals, so regulars don't win on volume: per-hand
 rates need 8 rounds (MIN), per-game rates 3 games in the filtered set
-(MING). Trump hog is picks ÷ fair share (trumpsFair sums 1/players per
-hand), so a 3-player table's natural 1-in-3 doesn't beat a 6-player
-table's 1-in-6. Overbids and spite raises are % of hands; last-hand thief
-and bridesmaid % of games; wooden spoon % of 3+ table games (spoonGames);
-Twist's heaviest pour and most generous are drinks per game. Records stay
-absolute: win streak, flawless game, rough night, dry streak, rivalry.
-(Until Nov 2026 those awards ranked raw counts; before that awards were
-one-line leaderOf rows open to everyone.) Whist awards
-lean on trumps and overbids, Twist awards on drinks. Both modes also track
-runnerUps (Always the bridesmaid) and spoons (Wooden spoon: last place at a
-3+ table). Whist adds perfectGames (Flawless: made every contract in a game),
-lastHandSteals (won while behind before the final hand) and Nil merchant
-(zero-bid make rate, 5+ attempts). Twist adds roughNight (most drinks in one
-game). All follow the table-size filter; player detail shows them as rows.
+(MING); narrower rates set their own floor (5 trump picks, 5 zero bids,
+5 misses, 4 dealt or opening hands, 3 one-card hands).
+Table-size levelling (sizePar): base rates differ by table size (contracts
+fail more at small tables, second place is 1-in-3 at a 3 but 1-in-6 at a
+6), so most rate awards rank by × par: the player's total ÷ what an
+average player got from the same chances (hands or games) at the same
+table sizes, in the filtered set; 1.00 = par. tal(s, n, key, hit) logs a
+chance; finish() sets p.idx (index), p.opp (chances) and p.raw (unlevelled
+rate); parOf(key, min) reads it. Cards show the raw rate, then × par. With
+one table size showing, × par orders the same as the raw rate. Trump hog
+(Whist), wallflower and trick hoover use an exact fair share instead
+(trumpsFair: 1/players a hand; tricksFair: cards/players). Most improved,
+old reliable and rollercoaster use normPoints: each game's score ÷ the
+expected score for its hands at that table size (buildCardBaseline),
+scaled to the standard game, so table size and length don't move them.
+Not levelled: big talker, sandbagger, dealer's curse, suit specialist
+(hand size matters more there) and every record (all streaks, flawless
+game, rough night, rivalry). (Until Nov 2026 rates mixed sizes
+raw with a note saying so; before that awards ranked raw counts.)
+Whist (40): trumps and bidding (trump hog, wallflower, trump closer,
+overbids, spite raises, bold bidder = share of the cards bid, ghost = bids
+zero, nil merchant), contracts (sharpest, accurate, big talker,
+sandbagger, bust-prone, near miss = missed by one, car crash = average
+miss, trick hoover, dealer's curse, hook dodger = made while dealing,
+opening gambit = made bidding first, one-card wonder, big-hand master =
+8+ cards, suit specialist), finishing (top dog, front runner = average
+place on a 100-to-0 scale, bridesmaid, spoon), how games go (fast starter
+= sole leader after hand 1, wire to wire = led or shared the lead after
+every hand and won, last-hand thief, bottle job = led into the last hand
+and didn't win), form (most improved, old reliable, rollercoaster =
+spread of normPoints) and records (rivalry, win streak, Flawless: made
+every contract in a game, ranked by hardest table) and streaks. Twist
+(27): drinks (heaviest pour, designated driver, most generous, target
+practice = drinks handed to you, grudge match, driest, never-misses
+streak, thirsty streak, rough night) plus the shared bidding, contract,
+finishing and streak awards. Grudge match (st.grudges) ranks giver→target
+pairs with 3+ games together and 3+ drinks by drinks handed over ÷ fair
+share (each hand-off gives 1/(players−1) of a fair share to every other
+player).
+Streaks (both modes): longest win streak, longest drought (games in a row
+without a win, from the same curStreak), and crossGameStreaks, called
+per game in the date-ordered chron pass so runs carry across games: hot
+hand / cold hand (contracts made / missed in a row), spoon streak (last
+places in a row, 3+ tables only; 2-player games neither count nor break
+it) and, Twist only, thirsty streak (hands in a row taking a drink).
+All follow the table-size filter.
+Player detail: the older stats show as rows under Bidding & play; below
+them playerAwardsHTML lists every award board the player ranks on (rank,
+value, crown if they hold it), read straight from awardDefs so new awards
+appear without wiring. Pair awards are left out. A row opens that award's
+board through the shared data-award handler, which clears the player.
 100 Club (hundredClub, hundredClubHTML): a player who scored 100+
 (HUNDRED_CLUB_SCORE) in a finished game of exactly 10 rounds
 (HUNDRED_CLUB_ROUNDS) — 13-round and short-table games don't count. Per mode,
 any table size regardless of filter, team games excluded. Shown as a section
-after the awards (count and best score), as a tile in player detail, and on
+after the awards (count, best score, hardest table as players only — no round
+marker, since every entry is 10 rounds), as a tile in player detail, and on
 the winner panel.
 Drill-downs: player detail, game detail (findGameById, gameDetailHTML), award
 leaderboard (state.awardDetail, awardBoardHTML) and head-to-head. anyDrillIn
@@ -331,12 +371,24 @@ an open leaderboard, so Back from a player reached through a leaderboard
 lands on it again.
 Recent games lists every game newest first, RECENT_PAGE (10) at a time; Show
 more adds another 10 (state.recentShown, reset by any filter or mode change).
-Records: the fun-fact tiles (best hand, closest game, biggest blowout, biggest
-comeback; both modes since Nov 2026, Twist had best hand only) come from
-gameRecords, which ranks every game in the filtered set. Tapping a tile opens
-its board (recordDefs, top RECORD_ROWS = 20, no games gate: these rank games,
-not players) through the same awardDetail drill-down. Board rows open game
+Records: the fun-fact tiles come from gameRecords, which ranks every game,
+hand and player-game in the filtered set. recordDefs declares each record
+once ({key, list, label, tile, big, name, val, sub}); recordTilesHTML and
+the boards both read it, and a tile only shows once its list has an
+entry. 19 records: best hand, closest game, biggest blowout, biggest
+comeback, split the G (finished on exactly SPLIT_G = 69; the tile counts
+them, the board is newest first), best game, rock bottom, cheapest win,
+unluckiest loser (highest score that didn't win), highest-scoring table,
+lead changes (sole leader changing hands), carnage hand (most busts in one
+hand), biggest miss, biggest bid made, hot and cold game (made / missed
+in a row within one game; cross-game runs are the hot / cold hand
+awards), nil spree, and Twist-only thirstiest hand and
+pub crawl (a game is Twist if g.mode is twist or settings.missMult is
+set). Records are absolute and carry their table tag. Tapping a tile opens
+its board (top RECORD_ROWS = 20, no games gate: these rank games, not
+players) through the same awardDetail drill-down. Board rows open game
 detail, which wins over the board, so Back lands on the board again.
+(Four records until Nov 2026.)
 Compare is not a drill-down: it swaps the Players list for a picker inside
 that panel, so anyDrillIn must never include compareOn (it once did, which
 hid the picker and blanked the page). Compare takes up to COMPARE_MAX = 4
@@ -344,45 +396,58 @@ players coloured by COMPARE_SWATCHES. Charts: barChartSVG, sparklineSVG.
 
 ════════════════════════════════════════════════════════════
 §11  LOOK & FEEL
-KEYWORDS: theme, tokens, classic cards, table, card, ink, ruby, ruby-lite,
-court detailing, frame line, court-band, zigzag, corner index, idx, ace of
-spades, aceSpade, ace-card, fonts, icon, favicon, apple-touch-icon, home
-screen, theme-color
+KEYWORDS: theme, The Deck, tokens, paper, card, ink, red, blue, gold, navy,
+card back, court frame, royal flush, hand, pc, court, suits ornament, tabs,
+corner index, idx, ace of spades, aceSpade, fonts, icon, favicon,
+apple-touch-icon, home screen, theme-color
 ════════════════════════════════════════════════════════════
-Red, black and white carry the UI. :root tokens: --table (black page with a
-faint red card-back lattice), --card/--card-2 (white card faces for panels,
-scorepad and recap; inset tiles), --ink (text on a card), --ruby (card red:
-primary buttons, headings, warnings, red suits, winner and give-drink
-highlights), --ruby-lite (card red on the black table: eyebrow, crown,
-drinks, header band), --ash muted ink (--ash-lite on the table), --ok green
-(contract made), --line/--line-dark rules. --gold and --blue exist only as
-compare-chart swatches, where four colours must stay distinct. Selected
-tabs, chips and segments are black or white. The shelf stays dark mahogany
-so the glasses read, with a red lip. Fonts: Cinzel (display), Spectral
-(body), Space Mono (figures). Phone-first, viewport-fit=cover.
-Court-card detailing, all CSS plus one shared SVG symbol:
-- Frame line: .panel and .pad carry a red hairline 6px in, drawn with
-  stacked inset box-shadows (no pseudo-element, no position change).
-- Court band: .court-band is the zigzag robe border, red teeth interlocking
-  with white (ink on a card via .on-card), faded at both ends. Under the
-  header tagline and under the winner's name.
-- Ace of spades: symbol #aceSpade in the hidden SVG sprite (ornate spade,
-  red ring, dotted inner ring, compass diamonds). Used on the header's
-  tilted .ace-card and as the winner emblem.
-- Corner indices: .idx (A over a spade; .br rotated 180°). On the header
-  card and the winner panel (.panel.ace, extra bottom padding so the
-  bottom-right index clears the buttons).
-(Until Nov 2026 the palette was stout browns and cream; until 30 Nov 2026
-gold was a general highlight.)
-Icon: icon.svg is the source and the browser favicon — two fanned white cards
-(ruby heart behind, ink spade in front inside the ace-of-spades ring and
-dotted inner ring, red frame lines) on the black table gradient, no text so
-it renders without the web fonts. (Stout gradient and gold frames until 30
-Nov 2026.) iOS needs a PNG, so
-apple-touch-icon.png is rendered from it at 180×180 with
-qlmanage -t -s 180 -o . icon.svg, then renamed; regenerate it whenever the
-SVG changes. apple-mobile-web-app-title is "Whist"; theme-color is --table.
-iOS caches home-screen icons: remove and re-add the bookmark to see a change.
+Theme "The Deck", taken from a royal flush in spades: white card faces on a
+pale paper table, ink and card red for the suits, and royal blue, gold and
+red from the court-card pictures. Light only (§13). :root tokens and jobs:
+- --paper/--paper-2 the page, with a faint blue card-back lattice. --card
+  white faces (panels, scorepad, recap, inputs); --card-2 inset tiles.
+- --ink text, headings, primary buttons and every selected state (tabs,
+  chips, segments, trumps). --ash muted ink. --line/--line-2 rules, borders.
+- --red (--red-dk on tints, --red-lite on navy) hearts and diamonds,
+  warnings and bad input, the dealer's hook hint, and everything drinks in
+  Twist (give-drink, recap, drink counts, "down your pint").
+- --blue the court frame line: the hairline 6px inside .panel and .pad
+  (stacked inset box-shadows), interactive accents (focus, links, chevrons,
+  hover), and "made" (badge, input, score, good tag). Chart bars and the
+  trend line.
+- --gold (--gold-dk as text on white, --gold-lite on navy) winners: crown,
+  leader's glow and score, winner row, Championship tag, award titles, 100
+  Club, final-hand note.
+- --navy/--navy-2 the card back: the shelf (6px white rim, gold hairline,
+  diamond lattice) and the drink picker tiles, dark so the glasses read.
+  The selected drink is ringed gold.
+No green: made is blue. COMPARE_SWATCHES are blue, red, gold, ink. Fonts:
+Cinzel (display), Spectral (body), Space Mono (figures). Phone-first,
+viewport-fit=cover.
+Ornament, all CSS plus one SVG symbol:
+- Header hand: .hand fans five .pc mini cards from one pivot (10 J Q K A of
+  spades, ace in front). .court cards show a sliver of picture: blue frame,
+  gold/red/blue robe bands.
+- Suits ornament: .suits, ♠ ♥ ♣ ♦ (hearts and diamonds red) between fading
+  rules. Under the header tagline and the winner's name.
+- Tabs: one white pill; each tab wears its suit (♠ Whist, ♥ Twist, ♛ Hall
+  of Fame) via ::before on data-view, and the selected tab is ink. Under
+  420px the labels tighten; under 360px the glyphs drop.
+- Ace of spades: symbol #aceSpade in the hidden SVG sprite (ornate ink
+  spade, white inner line and curls, gold lozenge). The header ace and the
+  winner emblem. The winner panel is the ace card (.panel.ace, corner
+  indices .idx with .br rotated 180°, extra bottom padding so the index
+  clears the buttons).
+(Until Nov 2026 stout browns and cream; until 30 Nov 2026 a black table with
+card red as the main accent.)
+Icon: icon.svg is the source and the browser favicon — a court card (red
+heart pips, blue frame, gold/red/blue robe bands) behind the ace of spades,
+fanned on the paper background and lattice; no text, so it renders without
+the web fonts. iOS needs a PNG, so apple-touch-icon.png is rendered from it
+at 180×180 with qlmanage -t -s 180 -o . icon.svg, then renamed; regenerate
+it whenever the SVG changes. apple-mobile-web-app-title is "Whist";
+theme-color is --paper. iOS caches home-screen icons: remove and re-add the
+bookmark to see a change.
 
 ════════════════════════════════════════════════════════════
 §12  TOOLING: BOLITHO, GIT, SURFACES
@@ -423,5 +488,5 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
 - cw_players allows anon update (drink picker), so anyone with the page can
   change any roster row's drink or name casing. Same trust model as the game
   tables.
-- icon.svg and apple-touch-icon.png still use the old stout palette; restyle
-  to the cards palette and regenerate the PNG (§11).
+- Light theme only (§11). A dark variant (navy card-back page, the same
+  white cards) is unbuilt; worth it if the bright page glares in a dim pub.
