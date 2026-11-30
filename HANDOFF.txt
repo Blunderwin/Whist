@@ -216,17 +216,21 @@ best-effort and never blocks a game starting.
 ════════════════════════════════════════════════════════════
 §9  GAME SCREEN — SHELF, ENTRY, SCOREPAD, WINNER
 KEYWORDS: viewGame, shelf, drinkSVG, DRINKS, drinkFor, favourite drink,
-drink picker, harp, GRAVITY, stoutOver, STOUT_GLASS, entryPanel,
-focusAdvance, scorepad, winnerPanel, wireGame, wireEntry
+drink picker, harp, GRAVITY, stoutOver, STOUT_GLASS, beerOver, dewDrop,
+NONIC, MUG, mugLens, IPA_TULIP, WEIZEN, crown, entryPanel, focusAdvance,
+scorepad, winnerPanel, wireGame, wireEntry
 ════════════════════════════════════════════════════════════
 viewGame stacks the shelf (standings as glasses filling by score), then
 entryPanel while play continues or winnerPanel once done (unless editing),
 then the scorepad card.
 Shelf: each player's glass is their favourite drink (drinkFor, default
 stout), drawn by drinkSVG from DRINKS: stout (GRAVITY tulip pint, see Stout
-glass below), ale (nonic, bulge ring), IPA and cider (shared CONICAL pint; cider
-adds ice and an apple slice), lager (dimpled tankard, TANKARD_HANDLE),
-pilsner (BOOT, rounded heel), bottled beer (BEER_BOTTLE, brown glass, crown cap), red wine
+glass below), best bitter (key "ale", kept for saved picks; NONIC pint),
+amber ale (squat British dimple MUG), IPA and cider (shared CONICAL pint, wide like
+a shaker pint; cider adds ice and an apple slice), hazy IPA (IPA_TULIP:
+tulip bowl, soft waist, lower bulb), lager (straight dimpled tankard,
+TANKARD_HANDLE), wheat beer (WEIZEN, head spills over the rim), pilsner
+(BOOT, rounded heel), bottled beer (BEER_BOTTLE, brown glass, crown cap), red wine
 (key "wine", kept for saved picks) and white wine (shared BOTTLE, dressed by
 bottleDress), champagne (short-stemmed FLUTE; the stem sits below bot so
 the fill still compares), the highball drinks G&T, rum & coke, lime & soda
@@ -253,7 +257,8 @@ wine bottles' floor sits at 115 with thick glass below and rises over the
 PUNT dome, which bottleDress edges in white above the dark punt hollow), a
 liquid gradient, an optional head [min, growth] that thickens with the pour,
 and back/inner/over/front extras (over draws after the head, still clipped to
-the glass; only stout uses it). Liquid edge shading is the outline stroked and
+the glass; stout uses stoutOver, four beers beerOver) and an optional crown
+(drawn last, unclipped; see Spilling head). Liquid edge shading is the outline stroked and
 softened by the shared dSoft blur, clipped to the liquid, so it follows every
 waist, shoulder and toe (vol:false skips it for clear drinks). The highlight
 (hl) is clipped to the glass too. The d* gradients and dSoft live once in the
@@ -271,13 +276,52 @@ reflections and condensation (DROPS). The glow and drops are held below the
 head by a nested <svg> viewport, because inner and over get no clip id.
 (Until 30 Nov 2026 the stout was a narrower tulip with a flat ruby edge band,
 dRuby, and a smaller harp lower down.)
+Beer finish: beerOver(cx, w, glow, fizz, drops) gives best bitter, amber
+ale, hazy IPA and wheat beer the stout's depth without its glass: head edge
+shading (dStoutHeadVol, centred on cx and scaled to the head width w) and
+tan line, foam bubbles, a floor glow and fine fizz held below the head in a
+nested <svg> viewport, condensation (dewDrop, shared with stoutOver) only
+where the glass is full, and the base glass tinted with the glow gradient.
+Each beer's front is its glass: NONIC_GLASS (glints on the bulge's edges
+only, window streaks, thick base; NONIC_FLOOR rounds the liquid floor),
+MUG_GLASS (thick D handle, plain band under the rim, heavy base, and
+mugLens rows: two staggered rows of oval lenses, each with a top glint and a
+bottom shadow, then tall flutes at the foot; each lens's width comes from
+its angle round the body so the mug reads as round), IPA_TULIP_GLASS (bowl
+and waist glints, thick base; IPA_TULIP_FLOOR), WEIZEN_GLASS (bulb glint,
+waist, slim flared foot). Hazy IPA is fully opaque, vivid juice orange (set
+apart from the gold lager, IPA and wheat beer) and the brightest beer on the
+shelf, with no fizz or condensation. It sets
+vol:false so the dark edge shading can't muddy it, and its inner draws its
+own deeper orange edge glow and a golden-orange core glow (dHazyGlow), held below
+the head by a nested <svg> viewport.
+Each outline keeps its real glass's proportions inside the box: the nonic is
+squarish (rim 60, bulge 65, base 52), the mug squat (rim at 40, about 1.3
+times taller than wide) so its handle fits, the conical pint wide (rim 62,
+base 46).
+Spilling head: a drink may set crown(sY), which drinkSVG draws after front,
+outside the glass clip, whenever the foam top sY is above the rim (rim[2]).
+The wheat beer's liquid band starts above its rim (top 1, rim 13), so from
+about 89% full its head rises out of the glass as a mushroom (weizenCrown,
+dWheatCrown) and peaks at full; the leader's glass always shows it.
+No brand badges or wordmarks on any glass: the repo is public.
+(Until 30 Nov 2026 the nonic was a narrow taper labelled Ale with coarse
+bubbles and the bottle's dAle gradient, and the conical pint was narrower;
+dAle now serves only bottled beer. Earlier Nov 2026 drafts drew the nonic's
+bulge as rings across the glass and the mug taller with square tiles. The
+hazy IPA was briefly orange-yellow, then went back to juice orange on 30 Nov
+because the yellow blended in with the lager and wheat beer.)
 Shelf look: a dark back wall under a warm light, glasses standing on a walnut
 plank whose front face carries the names and scores. --plank in .shelf is
 padding + .crown + .glass − 6px; change one, change the other. (Until Nov 2026
 the shelf was a navy lattice and edge shading was a fixed band, dVol, that
 missed the hurricane waist.)
 Score and streak (liveStreaks) always show, Twist included; Twist adds a
-drinks line. (Until Nov 2026 every glass was the same stout pint, pintSVG.
+drinks line. Streak marks: 🔥n for 2+ wins in a row, ❄️n (U+2744 U+FE0F) for 5+
+games without a win; without U+FE0F it drew as a text glyph. Names wrap to
+two lines, then ellipsise; .pint is a flex column and .name's
+margin-bottom:auto keeps every score level across the shelf.
+(Until Nov 2026 every glass was the same stout pint, pintSVG.
 Nov 2026 shelf expansion: lager moved from a pilsner glass to the tankard,
 IPA and five more drinks were added, and crushed ice was dropped.)
 Favourite drink: picked in player detail, both modes (drinkPickerHTML),

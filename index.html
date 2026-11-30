@@ -133,15 +133,16 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,7
     linear-gradient(180deg,#221914,#33251c);
   border:6px solid var(--card);border-radius:var(--r);
   box-shadow:inset 0 8px 12px -8px rgba(0,0,0,.7),0 0 0 1px var(--line),var(--shadow)}
-.pint{flex:0 0 auto;width:80px;min-width:0;text-align:center}
+.pint{flex:0 0 auto;width:80px;min-width:0;text-align:center;display:flex;flex-direction:column}
 .glass{width:100%;height:120px;margin:0 auto 6px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.5))}
 .glass svg{display:block;width:100%;height:100%}
 .pint.lead .glass{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 12px rgba(246,214,107,.65))}
 .crown{color:var(--gold-lite);font-size:13px;height:14px;line-height:14px}
-.pint .name{font-size:13px;color:var(--card);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pint .name{font-size:13px;line-height:1.2;color:var(--card);margin-bottom:auto;overflow-wrap:break-word;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis}
 .pint .score{font-family:"Space Mono";font-size:16px;color:var(--card);line-height:1.25}
 .pint.lead .score{color:var(--gold-lite)}
-.pint .streak{font-size:10px}
+.pint .streak{font-size:12px}
 .pint .drinks{font-family:"Space Mono";font-size:12px;color:var(--red-lite);min-height:16px}
 
 .round-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -379,6 +380,33 @@ details.explain p{font-size:13px;color:var(--ash);margin:6px 0 0}
       <linearGradient id="dAleHead" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#fff9ea"/><stop offset="1" stop-color="#e8d3a6"/>
       </linearGradient>
+      <linearGradient id="dBitter" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f2a64a"/><stop offset=".08" stop-color="#d46d22"/><stop offset=".5" stop-color="#a33a10"/><stop offset=".84" stop-color="#8c2b0c"/><stop offset="1" stop-color="#c8561c"/>
+      </linearGradient>
+      <radialGradient id="dBitterGlow" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#ffa04a" stop-opacity=".7"/><stop offset="1" stop-color="#ffa04a" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="dAmber" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f59a3c"/><stop offset=".08" stop-color="#e06a1e"/><stop offset=".5" stop-color="#c04812"/><stop offset=".85" stop-color="#a3360c"/><stop offset="1" stop-color="#d0581c"/>
+      </linearGradient>
+      <radialGradient id="dAmberGlow" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#ffae50" stop-opacity=".65"/><stop offset="1" stop-color="#ffae50" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="dHazy" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffa834"/><stop offset=".3" stop-color="#ff9622"/><stop offset=".75" stop-color="#fa8214"/><stop offset="1" stop-color="#fc8f1e"/>
+        </linearGradient>
+        <radialGradient id="dHazyGlow" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#ffbe48" stop-opacity=".6"/><stop offset="1" stop-color="#ffbe48" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="dWheat" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f9cc3c"/><stop offset=".45" stop-color="#efa818"/><stop offset="1" stop-color="#dc8a10"/>
+      </linearGradient>
+      <radialGradient id="dWheatGlow" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#fff0b0" stop-opacity=".55"/><stop offset="1" stop-color="#fff0b0" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="dWheatCrown" cx=".45" cy=".3" r=".75">
+        <stop offset="0" stop-color="#fffdf6"/><stop offset=".6" stop-color="#f6eedb"/><stop offset="1" stop-color="#e8d9b4"/>
+      </radialGradient>
       <linearGradient id="dLager" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#fbe57f"/><stop offset=".5" stop-color="#f3c434"/><stop offset="1" stop-color="#dc9c14"/>
       </linearGradient>
@@ -1207,6 +1235,7 @@ const STOUT_GLASS = `<path d="${SWOOSH} C24,88 29,93.6 34,95.2 C37,96.2 40,95.4 
   + `<path d="M23,110.5 L23.2,115.5 M57,110.5 L56.8,115.5" stroke="#fff" stroke-opacity=".18" stroke-width=".6"/>`
   + `<path d="M22.5,116.6 C32,118.4 48,118.4 57.5,116.6" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width=".8"/>`;
 const DROPS = [[23.5,60,.8],[27,74,.6],[25,88,.7],[54,58,.6],[57.5,70,.8],[52,84,.55],[48,95,.7],[30,100,.6],[56,96,.5],[34,62,.45],[45,72,.5]];
+const dewDrop = ([x,y,r])=> `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" fill-opacity=".07" stroke="#fff" stroke-opacity=".3" stroke-width=".25"/><circle cx="${(x-r*.35).toFixed(1)}" cy="${(y-r*.35).toFixed(1)}" r="${(r*.3).toFixed(1)}" fill="#fff" fill-opacity=".7"/>`;
 // Nested <svg> viewport keeps glow and drops below the head; over gets no clip id.
 function stoutOver(sY, hY, bot){
   const n = v=> v.toFixed(1), h = hY-sY;
@@ -1218,13 +1247,60 @@ function stoutOver(sY, hY, bot){
     + (h>=6 ? [[18.5,.5],[21,.35],[59.5,.45],[61.5,.35]].map(([x,r])=>`<circle cx="${x}" cy="${n(hY-2.6)}" r="${r}" fill="none" stroke="#a88a5c" stroke-opacity=".5" stroke-width=".3"/>`).join('') : '')
     + liq(`<path d="${GRAVITY}" fill="none" stroke="#9a2a10" stroke-opacity=".35" stroke-width="5" filter="url(#dSoft)"/>`
       + `<ellipse cx="40" cy="${bot}" rx="19" ry="7" fill="url(#dStoutGlow)"/>`
-      + DROPS.map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" fill-opacity=".07" stroke="#fff" stroke-opacity=".3" stroke-width=".25"/><circle cx="${n(x-r*.35)}" cy="${n(y-r*.35)}" r="${n(r*.3)}" fill="#fff" fill-opacity=".7"/>`).join(''))
+      + DROPS.map(dewDrop).join(''))
     + `<rect x="0" y="${bot}" width="80" height="${120-bot}" fill="url(#dStoutBase)"/>`
     + `<path d="M21.5,8 C20.6,22 20.8,36 21.8,50 C23,64 25.4,80 26.2,102" fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="5" stroke-linecap="round"/>`
     + `<path d="M62.6,9 C63.6,20 63.9,32 63.4,44" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width=".9" stroke-linecap="round"/>`
     + `<path d="M61.5,56 C60,68 58.4,80 57.4,92" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="1.4" stroke-linecap="round"/>`;
 }
 const TANKARD_HANDLE = "M53.5,26 C66,26 69,30 69,40 L69,86 C69,96 66,100 53.5,100";
+// Stout-grade finish for the beers in plain glass; cx is the glass's centre, w its width at the head.
+const beerOver = (cx, w, glow, fizz, drops)=> (sY, hY, bot)=>{
+  const n = v=> v.toFixed(1), h = hY-sY, s = w/50;
+  return `<rect x="0" y="${n(sY)}" width="80" height="${n(h)}" fill="url(#dStoutHeadVol)" transform="translate(${cx} 0) scale(${s.toFixed(2)} 1) translate(-40 0)"/>`
+    + `<rect x="0" y="${n(hY-1.6)}" width="80" height="1.6" fill="url(#dStoutLine)"/>`
+    + (h>=6 ? [[-15,.45],[-10,.3],[11,.35],[16,.45]].map(([dx,r])=>`<circle cx="${n(cx+dx*s)}" cy="${n(hY-2.4)}" r="${r}" fill="none" stroke="#a88a5c" stroke-opacity=".5" stroke-width=".3"/>`).join('') : '')
+    + `<svg x="0" y="${n(hY)}" width="80" height="${n(bot-hY)}" viewBox="0 ${n(hY)} 80 ${n(bot-hY)}"><ellipse cx="${cx}" cy="${bot}" rx="22" ry="10" fill="url(#${glow})"/>`
+    + fizz.map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" fill-opacity=".45"/>`).join('') + `</svg>`
+    + drops.filter(([,y])=> y > sY+2).map(dewDrop).join('')
+    + `<rect x="0" y="${bot}" width="80" height="${120-bot}" fill="url(#${glow})"/>`;
+};
+const NONIC = "M10,4 L70,4 C70.2,8 70.4,11 70.8,13 C72,15.5 72.5,17.6 72.5,20 C72.5,22.6 71.4,25 70.2,27.5 L66,112.5 C65.8,116.3 64,118 60.6,118 L19.4,118 C16,118 14.2,116.3 14,112.5 L9.8,27.5 C8.6,25 7.5,22.6 7.5,20 C7.5,17.6 8,15.5 9.2,13 C9.6,11 9.8,8 10,4 Z";
+const NONIC_FLOOR = "M13.8,109 L19.3,109 C16.6,108.8 14.4,108 13.7,106 Z M66.2,109 L60.7,109 C63.4,108.8 65.6,108 66.3,106 Z";
+const NONIC_GLASS = `<path d="M14.6,34 L17.4,104" stroke="#fff" stroke-opacity=".07" stroke-width="5" stroke-linecap="round"/><path d="M67.8,34 L64.8,100" stroke="#fff" stroke-opacity=".22" stroke-width=".9" stroke-linecap="round"/>`
+  + `<path d="M70.7,13.6 C72,16.2 72.3,18.2 72.2,20.5 C72.1,23 71.3,25.2 70.1,27.4" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.1" stroke-linecap="round"/><path d="M9.3,13.6 C8,16.2 7.7,18.2 7.8,20.5" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="1" stroke-linecap="round"/>`
+  + `<path d="M14.2,109.4 C26,111 54,111 65.8,109.4" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width=".7"/><path d="M15.6,110.6 L15.8,115.6 M64.4,110.6 L64.2,115.6" stroke="#fff" stroke-opacity=".16" stroke-width=".6"/><path d="M15.4,116.8 C28,118.4 52,118.4 64.6,116.8" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width=".8"/>`;
+const MUG = "M5,40 L58,40 C59.4,48 60,58 60,68 C60,84 58.4,100 56.5,110 C56,115.5 54.6,118 51.5,118 L11.5,118 C8.4,118 7,115.5 6.5,110 C4.6,100 3,84 3,68 C3,58 3.6,48 5,40 Z";
+const MUG_HANDLE = "M59,48 C71,46.5 77.5,52 77.5,66 C77.5,84 72,98 57.5,101";
+// One row of dimples round the mug (centre 31.5): thetas are each dimple's angle round the body, span its arc; flute draws tall capsules.
+const mugLens = (cy, h, hw, thetas, span, flute)=> thetas.map(t=>{
+  const r = Math.PI/180, a = Math.max(-88, t-span/2)*r, b = Math.min(88, t+span/2)*r;
+  const x0 = 31.5 + hw*Math.sin(a), w = hw*(Math.sin(b)-Math.sin(a)), cx = x0 + w/2, rx = w/2 - .3, ry = h/2, n = v=> v.toFixed(1);
+  const shape = flute
+    ? `<rect x="${n(x0+.3)}" y="${n(cy-ry)}" width="${n(w-.6)}" height="${h}" rx="${n(rx)}" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.32)" stroke-width=".7"/>`
+    : `<ellipse cx="${n(cx)}" cy="${cy}" rx="${n(rx)}" ry="${n(ry)}" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.32)" stroke-width=".8"/>`;
+  return shape + (w>7 ? `<path d="M${n(cx-rx*.62)},${n(cy-ry*.3)} Q${n(cx-rx*.35)},${n(cy-ry*.86)} ${n(cx+rx*.25)},${n(cy-ry*.8)}" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".9" stroke-linecap="round"/>`
+    + `<path d="M${n(cx-rx*.25)},${n(cy+ry*.82)} Q${n(cx+rx*.4)},${n(cy+ry*.85)} ${n(cx+rx*.66)},${n(cy+ry*.35)}" fill="none" stroke="#000" stroke-opacity=".2" stroke-width="1" stroke-linecap="round"/>` : '');
+}).join('');
+const MUG_GLASS = `<path d="${MUG_HANDLE}" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="7"/><path d="${MUG_HANDLE}" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="2.6"/><path d="M61.5,51 C70.5,50.2 74.6,55 74.6,66 C74.6,80 70.6,92 61,96.5" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".9" stroke-linecap="round"/>`
+  + mugLens(60.5, 18, 28.3, [-60,0,60], 56) + mugLens(79.5, 18, 28.2, [-90,-30,30,90], 56) + mugLens(100, 19, 26.5, [-75,-45,-15,15,45,75], 26, true)
+  + `<path d="M5.4,48.5 Q31.5,52 57.6,48.5 M6.6,110.4 Q31.5,113.6 56.4,110.4" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width=".7"/><path d="M58.8,42 C59.6,50 59.9,56 59.8,62" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1" stroke-linecap="round"/>`
+  + `<path d="M9.4,112 L10,116 M53.6,112 L53,116" stroke="#fff" stroke-opacity=".16" stroke-width=".6"/><path d="M10.4,116.9 C20,118.4 43,118.4 52.6,116.9" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width=".8"/>`;
+const IPA_TULIP = "M18,4 L62,4 C63.5,12 65.5,22 65.5,31 C65.5,45 59.5,57 57.6,66 C57.2,68.5 57.3,71 57.8,74 C58.8,80 59.6,86 59.6,93 C59.6,100 58.6,106 58.2,111 L58.2,115 C58.2,117 57,118 55,118 L25,118 C23,118 21.8,117 21.8,115 L21.8,111 C21.4,106 20.4,100 20.4,93 C20.4,86 21.2,80 22.2,74 C22.7,71 22.8,68.5 22.4,66 C20.5,57 14.5,45 14.5,31 C14.5,22 16.5,12 18,4 Z";
+const IPA_TULIP_FLOOR = "M21,111 L26.5,111 C23.9,110.8 22.2,110 21.7,108 Z M59,111 L53.5,111 C56.1,110.8 57.8,110 58.3,108 Z";
+const IPA_TULIP_GLASS = `<path d="M63.6,13 C64.6,21 64.7,31 63.2,40" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-linecap="round"/><path d="M56.2,67.6 C55.8,70.6 55.9,73 56.3,75.4 M58.1,84 C58.8,90 58.8,98 58.2,104" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width=".8" stroke-linecap="round"/>`
+  + `<path d="M23.8,67.6 C24.2,70.6 24.1,73 23.7,75.4" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width=".8" stroke-linecap="round"/><path d="M22.4,66 Q40,69.4 57.6,66" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width=".7"/>`
+  + `<path d="M22,111.4 C31,112.9 49,112.9 58,111.4" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width=".7"/><path d="M23.2,112.6 L23.3,116 M56.8,112.6 L56.7,116" stroke="#fff" stroke-opacity=".16" stroke-width=".6"/><path d="M22.8,117 C32,118.4 48,118.4 57.2,117" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width=".8"/>`;
+const WEIZEN = "M27,13 L53,13 C54.5,18 57,24 57,32 C57,44 52,58 49.5,72 C48,82 47.2,90 47.5,96 C47.8,103 50.5,108 53,112 C54,113.5 54,116 53,117 C52.5,117.7 51.5,118 50,118 L30,118 C28.5,118 27.5,117.7 27,117 C26,116 26,113.5 27,112 C29.5,108 32.2,103 32.5,96 C32.8,90 32,82 30.5,72 C28,58 23,44 23,32 C23,24 25.5,18 27,13 Z";
+const WEIZEN_GLASS = `<path d="M55.6,22 C56.7,28 56.7,37 55.4,45" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-linecap="round"/><path d="M46.6,76 C45.9,85 45.7,92 46.3,98" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width=".8" stroke-linecap="round"/>`
+  + `<path d="M30.4,108.4 Q40,110 49.6,108.4" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width=".7"/><path d="M27.6,116.9 C34,118.4 46,118.4 52.4,116.9" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width=".8"/>`;
+// Foam that rises past the rim (y 13) once the glass is nearly full.
+const weizenCrown = sY=>{
+  const h = 13-sY, n = v=> v.toFixed(1), y = f=> n(sY+f*h);
+  return `<path d="M25.6,14.6 C23.8,${y(.5)} 26,${y(.12)} 30.5,${y(.1)} C33,${y(-.02)} 36.5,${n(sY)} 40.5,${n(sY)} C45,${n(sY)} 47.5,${y(.06)} 49.5,${y(.14)} C54,${y(.22)} 56.2,${y(.55)} 54.4,14.6 Q40,17.2 25.6,14.6 Z" fill="url(#dWheatCrown)" stroke="#c9b78f" stroke-opacity=".45" stroke-width=".5"/>`
+    + `<path d="M26,14.6 Q40,16.8 54,14.6" fill="none" stroke="#9c8352" stroke-opacity=".25" stroke-width=".6"/>`
+    + (h>=4 ? [[31,.45,.5],[37,.3,.4],[46,.35,.45],[50.5,.6,.35]].map(([x,f,r])=>`<circle cx="${x}" cy="${y(f)}" r="${r}" fill="none" stroke="#b9a77d" stroke-opacity=".5" stroke-width=".3"/>`).join('') : '');
+};
 // Shared outlines: several drinks pour into the same glass.
 const HIGHBALL  = "M19,4 L61,4 L61,111 C61,115.5 59,118 55,118 L25,118 C21,118 19,115.5 19,111 Z";
 const COLLINS   = "M23,4 L57,4 L57,112 C57,116 55,118 51,118 L29,118 C25,118 23,116 23,112 Z";
@@ -1232,7 +1308,7 @@ const HURRICANE = "M22,4 L58,4 C58,18 52,24 53,36 C54,50 66,58 65,76 C64.5,92 54
 const BARREL    = "M20,4 L60,4 C64,24 65,44 65,61 C65,78 64,98 60,114 C59.5,116.5 58,118 55.5,118 L24.5,118 C22,118 20.5,116.5 20,114 C16,98 15,78 15,61 C15,44 16,24 20,4 Z";
 const BOTTLE    = "M34.5,2 L45.5,2 L45.5,6 L45,8 L45,30 C45,38 57,38 57,48 L57,114 C57,116.5 55.5,118 53,118 L27,118 C24.5,118 23,116.5 23,114 L23,48 C23,38 35,38 35,30 L35,8 L34.5,6 Z";
 const PUNT      = "M26,115 C29,107 51,107 54,115";
-const CONICAL   = "M15,4 L65,4 L58,112 C57.7,116 56,118 52,118 L28,118 C24,118 22.3,116 22,112 Z";
+const CONICAL   = "M9,4 L71,4 L63.4,112 C63.1,116 61.4,118 57.4,118 L22.6,118 C18.6,118 16.9,116 16.6,112 Z";
 const BEER_BOTTLE = "M36,6 L44,6 L44,30 C44,40 54,46 54,58 L54,114 C54,116.5 52.5,118 50,118 L30,118 C27.5,118 26,116.5 26,114 L26,58 C26,46 36,40 36,30 Z";
 const BOOT      = "M22,4 L52,4 L52,80 C52,88 56,92 64,95 C70,97 72,102 72,108 C72,114 69,118 63,118 L26,118 C18,118 15,111 16,102 C17,95 20,90 20,84 C21,66 22,40 22,4 Z";
 const FLUTE     = "M29,4 L51,4 C51,40 50,70 48,84 C47,89 44,92 41.5,93 L41.5,110 C48,111 54,113 54,116 C54,117.5 53,118 51,118 L29,118 C27,118 26,117.5 26,116 C26,113 32,111 38.5,110 L38.5,93 C36,92 33,89 32,84 C30,70 29,40 29,4 Z";
@@ -1260,17 +1336,32 @@ const DRINKS = [
   grad:"dStout", head:[3,10], headGrad:"dStoutHead",
   over:stoutOver,
   front:()=> HARP + STOUT_GLASS },
-  { key:"ale", label:"Ale", rim:[17,63,4], top:6, bot:112,
-    path:"M17,4 L63,4 L63,12 C63,16 65.5,17.5 65.5,22 C65.5,27 64,29 64,32 L59.5,113 C59.3,116.5 57.5,118 54.5,118 L25.5,118 C22.5,118 20.7,116.5 20.5,113 L16,32 C16,29 14.5,27 14.5,22 C14.5,17.5 17,16 17,12 Z",
-    hl:"M19.5,34 C20,60 21.5,85 23.5,108",
-    grad:"dAle", head:[2,7], headGrad:"dAleHead",
-    inner:(sY,hY,bot)=> bubbleCol(34,hY,bot,19,.6) + bubbleCol(47,hY,bot-9,23,.5),
-    front:()=> `<path d="M14.8,22 Q40,26 65.2,22" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1"/>` },
-  { key:"ipa", label:"IPA", rim:[15,65,4], top:6, bot:111,
-    path:CONICAL,
-    hl:"M18.5,10 L24.5,104",
-    grad:"dIpa", head:[3,10], headGrad:"dLagerHead",
-    inner:(sY,hY,bot)=> bubbleCol(36,hY,bot,12,.6) + bubbleCol(45,hY,bot-6,15,.5) },
+{ key:"ale", label:"Best Bitter", rim:[10,70,4], top:6, bot:109,
+  path:NONIC, punt:NONIC_FLOOR,
+  hl:"M13,32 L16.2,104",
+  grad:"dBitter", head:[3,9], headGrad:"dAleHead",
+  inner:(sY,hY,bot)=> bubbleCol(32,hY,bot,9,.45) + bubbleCol(48,hY,bot-5,12,.4),
+  over:beerOver(40, 62, "dBitterGlow", [[24,96,.4],[28,70,.35],[36,88,.3],[43,58,.35],[52,92,.4],[57,66,.3],[20,46,.3],[60,40,.35],[40,104,.45],[31,34,.3],[47,78,.3],[56,104,.35]], [[16,58,.8],[19,76,.6],[19,92,.7],[63,52,.6],[66,40,.8],[62,74,.55],[52,98,.7],[27,102,.6],[59,96,.5],[33,64,.45],[47,72,.5]]),
+  front:()=> NONIC_GLASS },
+{ key:"amber", label:"Amber Ale", rim:[5,58,40], top:42, bot:110,
+  path:MUG,
+  hl:"M6.4,52 C5.6,64 5.8,82 8.2,100",
+  grad:"dAmber", head:[3,8], headGrad:"dAleHead",
+  inner:(sY,hY,bot)=> bubbleCol(22,hY,bot,11,.4) + bubbleCol(41,hY,bot-5,14,.35),
+  over:beerOver(31.5, 53, "dAmberGlow", [[16,96,.35],[22,74,.3],[38,88,.35],[44,62,.3],[31,104,.4],[50,80,.3]], [[8,66,.7],[56,60,.6],[9,88,.6],[54,94,.55],[28,104,.5]]),
+  front:()=> MUG_GLASS },
+{ key:"ipa", label:"IPA", rim:[9,71,4], top:6, bot:111,
+  path:CONICAL,
+  hl:"M12.5,10 L19,104",
+  grad:"dIpa", head:[3,10], headGrad:"dLagerHead",
+  inner:(sY,hY,bot)=> bubbleCol(36,hY,bot,12,.6) + bubbleCol(45,hY,bot-6,15,.5) },
+{ key:"hazy", label:"Hazy IPA", rim:[18,62,4], top:6, bot:111, vol:false,
+  path:IPA_TULIP, punt:IPA_TULIP_FLOOR,
+  hl:"M17.6,12 C16.8,22 17.2,32 19.6,42 M24.2,82 C23.6,90 23.6,98 24.4,106",
+  grad:"dHazy", head:[3,9], headGrad:"dLagerHead",
+  inner:(sY,hY,bot)=>{ const n = v=> v.toFixed(1); return `<svg x="0" y="${n(hY)}" width="80" height="${n(bot-hY)}" viewBox="0 ${n(hY)} 80 ${n(bot-hY)}"><path d="${IPA_TULIP}" fill="none" stroke="#d9650c" stroke-opacity=".6" stroke-width="7" filter="url(#dSoft)"/><ellipse cx="40" cy="${n((hY+bot)/2)}" rx="16" ry="${n((bot-hY)/2)}" fill="url(#dHazyGlow)"/></svg>`; },
+  over:beerOver(40, 46, "dHazyGlow", [], []),
+  front:()=> IPA_TULIP_GLASS },
   { key:"lager", label:"Lager", rim:[10,54,5], top:7, bot:111,
     path:"M10,5 L54,5 L53,113 C53,116.5 51,118 48,118 L16,118 C13,118 11,116.5 11,113 Z",
     hl:"M14,12 L14.5,106",
@@ -1278,6 +1369,13 @@ const DRINKS = [
     inner:(sY,hY,bot)=> bubbleCol(26,hY,bot,9,.9) + bubbleCol(32,hY,bot-4,11,.7) + bubbleCol(39,hY,bot-8,14,1),
     front:()=> `<path d="${TANKARD_HANDLE}" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="6"/><path d="${TANKARD_HANDLE}" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="2.2"/>`
       + [24,38,52,66,80,94].map((y,row)=> (row%2 ? [21,32,43] : [15.5,26.5,37.5,48.5]).map(x=>`<ellipse cx="${x}" cy="${y}" rx="4.2" ry="5.2" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.28)" stroke-width=".7"/>`).join('')).join('') },
+  { key:"wheat", label:"Wheat Beer", rim:[27,53,13], top:1, bot:108,
+    path:WEIZEN,
+    hl:"M25.4,22 C24.6,30 25.2,40 27.6,50",
+    grad:"dWheat", head:[8,22], headGrad:"dCiderHead",
+    inner:(sY,hY,bot)=> bubbleCol(37,hY,bot,7,.4) + bubbleCol(43,hY,bot-4,9,.35),
+    over:beerOver(40, 30, "dWheatGlow", [[36,96,.3],[44,86,.35],[38,66,.3],[29,44,.3],[51,40,.35],[42,100,.4],[33,30,.3],[48,58,.3]], [[26,30,.7],[54,26,.6],[27,46,.6],[52,48,.7],[33,62,.5],[47,64,.55],[35,84,.5],[45,90,.6],[40,40,.45]]),
+    front:()=> WEIZEN_GLASS, crown:weizenCrown },
   { key:"pilsner", label:"Pilsner", rim:[22,52,4], top:6, bot:113, vol:false,
     path:BOOT,
     hl:"M25,10 L25,84",
@@ -1291,9 +1389,9 @@ const DRINKS = [
     back:()=> `<path d="${BEER_BOTTLE}" fill="rgba(90,50,15,.5)"/>`,
     front:()=> `<path d="M35,2 L45,2 L45.6,7 L34.4,7 Z" fill="#c9a227" stroke="#8a6a12" stroke-width=".6"/><path d="M36.5,2 V7 M38.5,2 V7 M40.5,2 V7 M42.5,2 V7" stroke="#8a6a12" stroke-width=".5"/><rect x="35.5" y="20" width="9" height="8" fill="#b81d2a"/>`
       + `<rect x="27.5" y="72" width="25" height="24" rx="2" fill="#f4ead2" fill-opacity=".8" stroke="#c9a227" stroke-width=".6"/><rect x="27.5" y="78" width="25" height="7" fill="#b81d2a"/><path d="M31,90 h18" stroke="#5b3a1a" stroke-width="1"/>` },
-  { key:"cider", label:"Cider", rim:[15,65,4], top:6, bot:111,
+  { key:"cider", label:"Cider", rim:[9,71,4], top:6, bot:111,
     path:CONICAL,
-    hl:"M18.5,10 L24.5,104",
+    hl:"M12.5,10 L19,104",
     grad:"dCider", head:[1,2], headGrad:"dCiderHead",
     inner:(sY,hY,bot)=> bubbleCol(31,hY,bot,10,.7) + bubbleCol(49,hY,bot-5,12,.6) + highballIce(sY, bot, 25, 14) + appleSlice(44, Math.min(sY+30, bot-2)) },
   { key:"wine", label:"Red Wine", rim:[34.5,45.5,2], top:22, bot:115,
@@ -1408,6 +1506,7 @@ function drinkSVG(key, pct, cid){
     <path d="${d.hl}" clip-path="url(#${cid})" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1.6" stroke-linecap="round"/>
     <ellipse cx="${(d.rim[0]+d.rim[1])/2}" cy="${d.rim[2]}" rx="${(d.rim[1]-d.rim[0])/2}" ry="1.5" fill="none" stroke="rgba(255,255,255,.5)" stroke-width=".9"/>
     ${d.front ? d.front() : ''}
+    ${d.crown && sY < d.rim[2] ? d.crown(sY) : ''}
   </svg>`;
 }
 
@@ -1430,7 +1529,7 @@ function shelf(g,t,ld,dr,mode){
     const pct = Math.max(0, Math.round(((t[i]-lo)/range)*100));
     const lead = ld.winners.includes(i) && ld.max>0;
     const sk = streak[nm]||0;
-    const skTxt = sk>=2?`🔥${sk}`:sk<=-5?`❄${Math.abs(sk)}`:'';
+    const skTxt = sk>=2?`🔥${sk}`:sk<=-5?`❄️${Math.abs(sk)}`:'';
     return `<div class="pint${lead?' lead':''}">
       <div class="crown">${lead?'&#9819;':''}</div>
       <div class="glass">${drinkSVG(drinkFor(nm), pct, 'gc'+i)}</div>
