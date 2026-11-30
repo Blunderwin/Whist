@@ -117,7 +117,7 @@ DEFAULTS never rescores history. (startCards was 7 until Nov 2026.)
 §5  HOUSE RULES & SCORING
 KEYWORDS: bidOrder, hook rule, relaxLast, trumps, highestBidder, roundScore,
 totals, leaders, losers, Championship, CHAMPIONSHIP, isChampionship,
-difficulty, difficultyRank, tableTag, gameTag
+difficulty, difficultyRank, tableTag, gameTag, champMark, CHAMP_ICON
 ════════════════════════════════════════════════════════════
 - Rounds run from startCards down to 1 card.
 - bidOrder: left of the dealer first, dealer last.
@@ -133,7 +133,9 @@ Difficulty: the hook means at least one contract fails nearly every hand, so
 small tables are harder (a third of a 3-player table, a sixth of a 6) and
 longer games are harder to keep clean. difficultyRank(players, rounds) orders
 formats hardest first — fewest players, then most rounds — with 2-player last
-as its own game. tableTag gives "3p · 10r"; gameTag adds 🏆 for Championship.
+as its own game. tableTag gives "3p · 10r"; gameTag adds champMark, a
+fixed-width slot holding the Championship cup (§11) or nothing, so text after
+the tag sits in the same place for every game.
 Championship (CHAMPIONSHIP, isChampionship): Whist only, 3 players, 10
 rounds, house scoring (bonus 10, tricks added, tricks counted on a miss, hook
 on, relaxed on the final hand). It is worked out from the game, not stored,
@@ -162,7 +164,8 @@ A single `state` object: tab, active{whist,twist}, games{whist,twist},
 editing, setupPlayers, stat filters and mode, knownPlayerNames, drinks
 (favourite drink per lower-cased name, §9), recentShown (§10), and the
 drill-down fields (playerDetail, gameDetail, awardDetail, h2hPair, compareOn,
-compareSel, compareSearch).
+compareSel, compareSearch), and folds (which Hall of Fame sections are open,
+§10).
 boot loads both modes' active and finished games, then the roster and
 favourite drinks, restores
 the last tab (localStorage cw_tab, a UI preference, not game data), then
@@ -246,8 +249,9 @@ cw_drinks_cache first, then upserts cw_players (merge-duplicates); list()
 lays server drinks over the cache at boot. Offline, or before the drink
 column exists, a pick stays device-local.
 winnerPanel calls out anyone who just made the 100 Club (§10).
-Championship games (§5) carry a 🏆 badge on the round header and the winner
-panel.
+Championship games (§5) carry the gold Championship tag, with the cup icon
+(§11), on the round header and the winner panel. The game screen still uses
+emoji for shelf streaks and Twist drinks (§13).
 Entry is bids, then tricks. focusAdvance moves to the next field once a value
 can't take another digit, then falls through to the action button. The Whist
 entry carries the trumps picker; the Twist entry makes rows tappable for
@@ -262,11 +266,25 @@ awardDetail, MIN, MING, AWARD_DESC, fair share, trumpsFair, spoonGames,
 sizePar, par, parOf, levelled rates, normPoints, grudges, tricksFair,
 compare, anyDrillIn, head-to-head, game detail, recent
 games, RECENT_PAGE, gameRecords, recordDefs, record boards, RECORD_ROWS,
-fun facts, SPLIT_G, split the G
+fun facts, SPLIT_G, split the G, foldHTML, folds, PAR_EXPLAIN, vs average,
+rivalries, RIVAL_MIN, win difference, one-sided, nil streak, name wrapping
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
 (statFilter / statFilterTwist → countFilter). Whist also has a "champ" filter
 that keeps only Championship games (§5).
+Layout: under the mode switch every section is a collapsed fold (foldHTML,
+open state in state.folds so it survives re-renders): Table size (the
+filter, current choice in the summary), Average score (Twist: Drinks per
+game), Fun facts, Table awards, Championship (Whist), 100 Club, Players.
+Recent games stays its own panel; an empty dataset shows the filter
+unfolded. (Until Nov 2026 every section was open and the chart sat under
+the fun facts.)
+No emoji in the Hall of Fame: streaks and drinks are words, Championship is
+the cup icon (§11). Names wrap only between words (overflow-wrap:break-word,
+never anywhere; a single word splits only if it can't fit the card). Award
+cards wrap the name; board rows hold name and value in one .nv flex line so
+the value drops under the name instead of squeezing it; .tag-diff never
+splits.
 Normalised average: buildCardBaseline learns the average score of each hand
 size from the data. Each player-round is scored as a ratio to that baseline,
 the ratios are averaged, and the result is scaled to a standard 10-round game
@@ -283,8 +301,9 @@ Difficulty tags (§5): best game, best hand, closest game, blowout, comeback,
 recent games and game detail show their format. Flawless game ranks by the
 hardest perfect game, then by count. The 100 Club ranks by each member's
 hardest table, then by count. Player detail's By table size shows contract %
-per size, hardest first. A note under Table awards explains × par (see
-table-size levelling below). Wins are tagged, never difficulty-ranked:
+per size, hardest first. Table awards opens with a collapsed "What vs
+average means" explainer (PAR_EXPLAIN; see table-size levelling below).
+Wins are tagged, never difficulty-ranked:
 winning is harder at a big table.
 Championship standings (championshipLedger, championshipHTML): every finished
 Championship game regardless of filter, ranked by wins, win %, then average.
@@ -303,7 +322,11 @@ is always its #1. The leaderboard opens with a one-line description from
 AWARD_DESC, keyed by award key and shared by both modes (record boards use
 the rec:* keys). Descriptions say what the stat is, never how it's
 calculated or gated; that lives in the paragraph below, not in the app.
-Biggest rivalry ranks pairs (st.rivalries).
+Pair awards (Whist only; st.rivalries holds every pair with RIVAL_MIN = 5+
+games together, leader first): biggest rivalry = the closest record
+(|wins − losses| ÷ games, then most games), biggest win difference = wins
+− losses, most one-sided = share of games won, so 7–1 beats 20–10. (Until
+Nov 2026 biggest rivalry was the win difference, from 3 games.)
 Awards rank rates, not totals, so regulars don't win on volume: per-hand
 rates need 8 rounds (MIN), per-game rates 3 games in the filtered set
 (MING); narrower rates set their own floor (5 trump picks, 5 zero bids,
@@ -314,8 +337,10 @@ fail more at small tables, second place is 1-in-3 at a 3 but 1-in-6 at a
 average player got from the same chances (hands or games) at the same
 table sizes, in the filtered set; 1.00 = par. tal(s, n, key, hit) logs a
 chance; finish() sets p.idx (index), p.opp (chances) and p.raw (unlevelled
-rate); parOf(key, min) reads it. Cards show the raw rate, then × par. With
-one table size showing, × par orders the same as the raw rate. Trump hog
+rate); parOf(key, min) reads it. Cards show the raw rate, then par() words
+the index: 1.12 reads "+12% vs average", 1.00 reads "average"; the word par
+never shows. With one table size showing, the index orders the same as the
+raw rate. (Until Nov 2026 cards showed "1.12× par".) Trump hog
 (Whist), wallflower and trick hoover use an exact fair share instead
 (trumpsFair: 1/players a hand; tricksFair: cards/players). Most improved,
 old reliable and rollercoaster use normPoints: each game's score ÷ the
@@ -323,22 +348,24 @@ expected score for its hands at that table size (buildCardBaseline),
 scaled to the standard game, so table size and length don't move them.
 Not levelled: big talker, sandbagger, dealer's curse, suit specialist
 (hand size matters more there) and every record (all streaks, flawless
-game, rough night, rivalry). (Until Nov 2026 rates mixed sizes
+game, rough night, the pair awards). (Until Nov 2026 rates mixed sizes
 raw with a note saying so; before that awards ranked raw counts.)
-Whist (40): trumps and bidding (trump hog, wallflower, trump closer,
+Whist (43): trumps and bidding (trump hog, wallflower, trump closer,
 overbids, spite raises, bold bidder = share of the cards bid, ghost = bids
 zero, nil merchant), contracts (sharpest, accurate, big talker,
 sandbagger, bust-prone, near miss = missed by one, car crash = average
 miss, trick hoover, dealer's curse, hook dodger = made while dealing,
 opening gambit = made bidding first, one-card wonder, big-hand master =
-8+ cards, suit specialist), finishing (top dog, front runner = average
-place on a 100-to-0 scale, bridesmaid, spoon), how games go (fast starter
+8+ cards, suit specialist), finishing (top dog, best average finish =
+share of the table finished above, was front runner, bridesmaid, spoon),
+how games go (fast starter
 = sole leader after hand 1, wire to wire = led or shared the lead after
 every hand and won, last-hand thief, bottle job = led into the last hand
 and didn't win), form (most improved, old reliable, rollercoaster =
-spread of normPoints) and records (rivalry, win streak, Flawless: made
-every contract in a game, ranked by hardest table) and streaks. Twist
-(27): drinks (heaviest pour, designated driver, most generous, target
+spread of normPoints), pairs (biggest rivalry, biggest win difference,
+most one-sided), records (win streak, Flawless: made every contract in a
+game, ranked by hardest table) and streaks. Twist
+(28): drinks (heaviest pour, designated driver, most generous, target
 practice = drinks handed to you, grudge match, driest, never-misses
 streak, thirsty streak, rough night) plus the shared bidding, contract,
 finishing and streak awards. Grudge match (st.grudges) ranks giver→target
@@ -348,7 +375,8 @@ player).
 Streaks (both modes): longest win streak, longest drought (games in a row
 without a win, from the same curStreak), and crossGameStreaks, called
 per game in the date-ordered chron pass so runs carry across games: hot
-hand / cold hand (contracts made / missed in a row), spoon streak (last
+hand / cold hand (contracts made / missed in a row), nil streak (zero bids
+made in a row; only a missed zero bid breaks it), spoon streak (last
 places in a row, 3+ tables only; 2-player games neither count nor break
 it) and, Twist only, thirsty streak (hands in a row taking a drink).
 All follow the table-size filter.
@@ -375,12 +403,15 @@ Records: the fun-fact tiles come from gameRecords, which ranks every game,
 hand and player-game in the filtered set. recordDefs declares each record
 once ({key, list, label, tile, big, name, val, sub}); recordTilesHTML and
 the boards both read it, and a tile only shows once its list has an
-entry. 19 records: best hand, closest game, biggest blowout, biggest
+entry. 18 records: best hand, closest game, biggest blowout, biggest
 comeback, split the G (finished on exactly SPLIT_G = 69; the tile counts
-them, the board is newest first), best game, rock bottom, cheapest win,
-unluckiest loser (highest score that didn't win), highest-scoring table,
-lead changes (sole leader changing hands), carnage hand (most busts in one
-hand), biggest miss, biggest bid made, hot and cold game (made / missed
+them, the board is newest first), best game, rock bottom, cheapest win
+(scaled to a NORM_STANDARD_CARDS-hand game by hand size only; gameRecords
+takes the buildCardBaseline result, and the board also shows the real
+score when the game wasn't 10 hands), unluckiest loser (highest score that
+didn't win), highest table average (the table's points ÷ players, so table
+size doesn't decide it), lead changes (sole leader changing hands),
+carnage hand (most busts in one hand), biggest miss, hot and cold game (made / missed
 in a row within one game; cross-game runs are the hot / cold hand
 awards), nil spree, and Twist-only thirstiest hand and
 pub crawl (a game is Twist if g.mode is twist or settings.missMult is
@@ -388,7 +419,8 @@ set). Records are absolute and carry their table tag. Tapping a tile opens
 its board (top RECORD_ROWS = 20, no games gate: these rank games, not
 players) through the same awardDetail drill-down. Board rows open game
 detail, which wins over the board, so Back lands on the board again.
-(Four records until Nov 2026.)
+(Four records until Nov 2026. Biggest bid made was dropped in Nov 2026: it
+always matched best hand.)
 Compare is not a drill-down: it swaps the Players list for a picker inside
 that panel, so anyDrillIn must never include compareOn (it once did, which
 hid the picker and blanked the page). Compare takes up to COMPARE_MAX = 4
@@ -398,8 +430,8 @@ players coloured by COMPARE_SWATCHES. Charts: barChartSVG, sparklineSVG.
 §11  LOOK & FEEL
 KEYWORDS: theme, The Deck, tokens, paper, card, ink, red, blue, gold, navy,
 card back, court frame, royal flush, hand, pc, court, suits ornament, tabs,
-corner index, idx, ace of spades, aceSpade, fonts, icon, favicon,
-apple-touch-icon, home screen, theme-color
+corner index, idx, pip, ace of spades, aceSpade, fonts, icon, favicon,
+king of hearts, apple-touch-icon, home screen, theme-color, champCup, CHAMP_ICON
 ════════════════════════════════════════════════════════════
 Theme "The Deck", taken from a royal flush in spades: white card faces on a
 pale paper table, ink and card red for the suits, and royal blue, gold and
@@ -430,19 +462,33 @@ Ornament, all CSS plus one SVG symbol:
   gold/red/blue robe bands.
 - Suits ornament: .suits, ♠ ♥ ♣ ♦ (hearts and diamonds red) between fading
   rules. Under the header tagline and the winner's name.
-- Tabs: one white pill; each tab wears its suit (♠ Whist, ♥ Twist, ♛ Hall
-  of Fame) via ::before on data-view, and the selected tab is ink. Under
-  420px the labels tighten; under 360px the glyphs drop.
+- Tabs: one white pill of plain Cinzel labels; the selected tab is ink.
+  Under 420px the labels tighten. (Until Nov 2026 each tab wore a suit
+  glyph via ::before, which iOS drew as emoji.)
+- Championship cup: symbol #champCup in the sprite, used through CHAMP_ICON
+  (svg.ci in currentColor: gold-dk, ink on the gold champ-tag, gold-lite on
+  a selected filter). It replaced the 🏆 emoji everywhere.
 - Ace of spades: symbol #aceSpade in the hidden SVG sprite (ornate ink
   spade, white inner line and curls, gold lozenge). The header ace and the
   winner emblem. The winner panel is the ace card (.panel.ace, corner
   indices .idx with .br rotated 180°, extra bottom padding so the index
   clears the buttons).
+- Corner indices: .idx is a Cinzel letter over svg.pip, a plain spade
+  (symbol #pip, sized in em so one rule serves the mini cards and the
+  winner panel). An SVG, not the ♠ glyph: Cinzel has no ♠ and the fallback
+  is an emoji on some devices whatever font-variant-emoji says. The court
+  frame is ::before so it paints under the index; the header ace's centre
+  spade is sized to clear both indices.
+- Suit glyphs everywhere else (suits ornament, tab ::before, trump buttons,
+  game-detail trumps, Hall of Fame rows, suit specialist) are the character
+  followed by U+FE0E, the text-presentation selector, so iOS and macOS don't
+  swap in the emoji. Any new ♠ ♥ ♣ ♦ needs it too; ♛ has no emoji form.
 (Until Nov 2026 stout browns and cream; until 30 Nov 2026 a black table with
 card red as the main accent.)
-Icon: icon.svg is the source and the browser favicon — a court card (red
-heart pips, blue frame, gold/red/blue robe bands) behind the ace of spades,
-fanned on the paper background and lattice; no text, so it renders without
+Icon: icon.svg is the source and the browser favicon — the king of hearts
+(K-and-heart corner indices, blue frame, red crown, gold/red/blue robe
+bands) behind the ace of spades, fanned on the paper background and
+lattice. The K is a path, not text, so it renders without
 the web fonts. iOS needs a PNG, so apple-touch-icon.png is rendered from it
 at 180×180 with qlmanage -t -s 180 -o . icon.svg, then renamed; regenerate
 it whenever the SVG changes. apple-mobile-web-app-title is "Whist";
@@ -490,3 +536,9 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   tables.
 - Light theme only (§11). A dark variant (navy card-back page, the same
   white cards) is unbuilt; worth it if the bright page glares in a dim pub.
+- Emoji left on the game screen: shelf streak marks and the Twist drink
+  marks (entry, scorepad, winner panel). The Hall of Fame has none (§10).
+- Score records other than cheapest win (best game, rock bottom,
+  unluckiest loser) aren't scaled for game length, so 13-hand games still
+  favour them.
+- Twist keeps no head-to-head, so it has no pair awards (§10).
