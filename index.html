@@ -312,7 +312,6 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
 details.rules{margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card-2)}
 details.rules summary{cursor:pointer;padding:14px 0;font-family:"Cinzel";font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ink)}
 details.rules div{padding-bottom:14px;font-size:14px;color:var(--ink)}
-details.rules b{color:var(--ink)}
 details.rules .src{color:var(--ash);font-style:italic}
 details.fold{border-top:1px solid var(--line)}
 details.fold:first-of-type{margin-top:12px}
@@ -735,6 +734,7 @@ function focusAdvance(inputs, current, max, actionSel){
 }
 
 const DEFAULTS = { startCards:10, bonus:10, addTricks:true, failTricks:true, hook:true, relaxLast:true, missMult:2, makeCount:1 };
+const MAX_START_CARDS = 10;
 // Shown as greyed placeholder text in the setup fields (NOT pre-filled values),
 // and used as the fallback name if a field is left blank.
 const EXAMPLE_NAMES = ["Player 1","Player 2","Player 3","Player 4","Player 5","Player 6","Player 7","Player 8","Player 9","Player 10","Player 11","Player 12","Player 13"];
@@ -744,11 +744,12 @@ function maxPlayersFor(mode){ return 13; }
 /* ---------------------------------------------------------------
    3. GAME LOGIC  (shared by both modes)
    --------------------------------------------------------------- */
-function newGame(players, startDealer, settings, mode){
-  const n = players.length;
-  const rounds = [];
-  for(let c = settings.startCards; c >= 1; c--){
-    const r = settings.startCards - c;             // 0-based round index
+   function newGame(players, startDealer, settings, mode){
+     const n = players.length;
+     const startCards = Math.max(1, Math.min(settings.startCards|0, MAX_START_CARDS, Math.floor(52/n)));
+     const rounds = [];
+     for(let c = startCards; c >= 1; c--){
+       const r = startCards - c;             // 0-based round index
     rounds.push({
       cards:c,
       dealerIndex:(startDealer + r) % n,
@@ -761,7 +762,7 @@ function newGame(players, startDealer, settings, mode){
     });
   }
   return { id:uid(), mode, createdAt:new Date().toISOString(), finishedAt:null,
-    players:players.slice(), settings:{...settings}, startDealer, rounds, winner:null };
+    players:players.slice(), settings:{...settings, startCards}, startDealer, rounds, winner:null };
 }
 // Bid order for a round: left of dealer first … dealer last.
 function bidOrder(round, n){
@@ -937,7 +938,7 @@ function render(){
 function viewSetup(mode){
   const p = state.setupPlayers[mode];
   const maxP = maxPlayersFor(mode);
-  const max = (n)=> Math.min(13, Math.floor(52 / Math.max(2,n)));
+  const max = (n)=> Math.min(MAX_START_CARDS, Math.floor(52 / Math.max(2,n)));
   const rows = p.map((nm,i)=>`
     <div class="player-edit">
       <button type="button" class="draghandle" aria-label="Drag to reorder">&#9776;</button>
@@ -957,7 +958,6 @@ function viewSetup(mode){
     <div class="sub">${sub}</div>
     <div class="player-list" id="playerList" style="margin-top:14px">${rows}</div>
     <button class="btn ghost sm" id="addP" ${p.length>=maxP?"disabled":""} style="margin-top:4px">+ Add player</button>
-    ${mode==="whist" ? `<button class="btn ghost sm" id="champSetup" style="margin-top:4px">${CHAMP_ICON} Championship table</button>` : ''}
 
     <label class="fld">First dealer</label>
     <select id="dealer">${p.map((nm,i)=>`<option value="${i}">${esc(nm||EXAMPLE_NAMES[i]||("Player "+(i+1)))}</option>`).join("")}</select>
@@ -969,27 +969,19 @@ function viewSetup(mode){
     <div style="margin-top:18px">
       <button class="btn" id="startGame">Deal the first hand</button>
     </div>
-
+    ${mode==="twist" ? `
     <details class="rules">
-      <summary>Settings &amp; house rules</summary>
+      <summary>Twist settings</summary>
       <div>
-        <label class="fld" style="margin-top:0">Contract bonus</label>
-        <input type="number" id="s_bonus" value="${DEFAULTS.bonus}" min="0" max="50"/>
-        <label class="fld"><input type="checkbox" id="s_addTricks" ${DEFAULTS.addTricks?"checked":""}/> Add tricks won on top of the bonus</label>
-        <label class="fld"><input type="checkbox" id="s_failTricks" ${DEFAULTS.failTricks?"checked":""}/> Missed contract still scores tricks won</label>
-        <label class="fld"><input type="checkbox" id="s_hook" ${DEFAULTS.hook?"checked":""}/> Enforce hook rule (dealer can't make bids = tricks)</label>
-        <label class="fld"><input type="checkbox" id="s_relax" ${DEFAULTS.relaxLast?"checked":""}/> Relax the hook on the last round</label>
-        <p class="src">Defaults match your table: 10 + tricks for a made contract, tricks won if missed, dealer hooked except on the final hand.</p>
-        ${mode==="twist" ? `
-        <label class="fld">The Twist · drinks per trick missed by</label>
+        <label class="fld" style="margin-top:0">Drinks per trick missed by</label>
         <input type="number" id="s_missMult" value="${DEFAULTS.missMult}" min="0" max="10"/>
-        <label class="fld">The Twist · drinks awarded per contract made</label>
+        <label class="fld">Drinks awarded per contract made</label>
         <input type="number" id="s_makeCount" value="${DEFAULTS.makeCount}" min="0" max="10"/>
-        <p class="src">Miss your bid and you're assigned drinks — ${DEFAULTS.missMult} for every trick you're out by. Make your contract and tap another player's row to hand them ${DEFAULTS.makeCount} drink(s). Winner and loser down their pint when the last hand's scored.</p>` : ``}
+        <p class="src">Miss your bid and you're assigned drinks — ${DEFAULTS.missMult} for every trick you're out by. Make your contract and tap another player's row to hand them ${DEFAULTS.makeCount} drink(s). Winner and loser down their pint when the last hand's scored.</p>
       </div>
-    </details>
-  </section>`;
-}
+      </details>` : ''}
+    </section>`;
+  }
 function wireSetup(mode){
   const maxP = maxPlayersFor(mode);
   $$('#app input[data-pi]').forEach(inp=>{
@@ -999,11 +991,6 @@ function wireSetup(mode){
     b.onclick = ()=>{ state.setupPlayers[mode].splice(+b.dataset.rm,1); render(); };
   });
   $("#addP") && ($("#addP").onclick = ()=>{ if(state.setupPlayers[mode].length<maxP){ state.setupPlayers[mode].push(""); render(); } });
-  $("#champSetup") && ($("#champSetup").onclick = ()=>{
-    const p = state.setupPlayers[mode];
-    state.setupPlayers[mode] = [p[0]||"", p[1]||"", p[2]||""];
-    render();
-  });
   $("#startCards").oninput = ()=>updateRoundsHint(mode);
   updateRoundsHint(mode);
   $("#startGame").onclick = ()=>startGame(mode);
@@ -1102,13 +1089,13 @@ function refreshDealerOpts(mode){
   sel.value = Math.min(cur, state.setupPlayers[mode].length-1);
 }
 function updateRoundsHint(mode){
-  const sc = clampInt($("#startCards").value,1,13) || 1;
   const n = state.setupPlayers[mode].length;
-  const cap = Math.min(13, Math.floor(52/Math.max(2,n)));
-  if(sc>cap){ $("#startCards").value = cap; }
-  const v = clampInt($("#startCards").value,1,13)||1;
+  const cap = Math.min(MAX_START_CARDS, Math.floor(52/Math.max(2,n)));
+  const inp = $("#startCards");
+  if(parseInt(inp.value,10) > cap){ inp.value = cap; }
+  const v = clampInt(inp.value,1,cap)||cap;
   const champ = mode==="whist" && n===CHAMPIONSHIP.players && v===CHAMPIONSHIP.rounds;
-  $("#roundsHint").textContent = `${v} rounds · ${v} → 1 cards · ${n} players${champ ? " · \u{1F3C6} Championship game (keep house scoring)" : ""}`;
+  $("#roundsHint").innerHTML = `${v} rounds · ${v} → 1 cards · ${n} players${champ ? ` · Championship game ${CHAMP_ICON}` : ""}`;
 }
 function startGame(mode){
   const known = allKnownNames();
@@ -1120,16 +1107,16 @@ function startGame(mode){
   const dup = names.find((nm,i)=> names.findIndex(x=>x.toLowerCase()===nm.toLowerCase())!==i);
   if(dup){ alert(`"${dup}" is at the table twice — give each player their own name.`); return; }
   const settings = {
-    startCards: clampInt($("#startCards").value,1,13)||Math.min(DEFAULTS.startCards, Math.floor(52/names.length)),
-    bonus: clampInt($("#s_bonus").value,0,50) ?? 10,
-    addTricks: $("#s_addTricks").checked,
-    failTricks: $("#s_failTricks").checked,
-    hook: $("#s_hook").checked,
-    relaxLast: $("#s_relax").checked
+    startCards: clampInt($("#startCards").value,1,MAX_START_CARDS)||Math.min(DEFAULTS.startCards, Math.floor(52/names.length)),
+    bonus: DEFAULTS.bonus,
+    addTricks: DEFAULTS.addTricks,
+    failTricks: DEFAULTS.failTricks,
+    hook: DEFAULTS.hook,
+    relaxLast: DEFAULTS.relaxLast
   };
   if(mode==="twist"){
-    settings.missMult = clampInt($("#s_missMult").value,0,10) ?? 2;
-    settings.makeCount = clampInt($("#s_makeCount").value,0,10) ?? 1;
+    settings.missMult = clampInt($("#s_missMult").value,0,10) ?? DEFAULTS.missMult;
+    settings.makeCount = clampInt($("#s_makeCount").value,0,10) ?? DEFAULTS.makeCount;
   }
   const dealer = parseInt($("#dealer").value,10)||0;
   const g = newGame(names, dealer, settings, mode);
@@ -1504,7 +1491,7 @@ function entryPanel(g, mode){
 
   return `${recap}<section class="panel" id="entry" data-idx="${idx}" data-phase="${phase}" data-mode="${mode}">
     <div class="round-head">
-      <div class="rno">Round ${idx+1}<span style="color:var(--ash);font-size:14px"> / ${g.rounds.length}</span>${isChampionship(g)?` <span class="champ-tag">${CHAMP_ICON} Championship</span>`:''}</div>
+      <div class="rno">Round ${idx+1}<span style="color:var(--ash);font-size:14px"> / ${g.rounds.length}</span>${isChampionship(g)?` <span class="champ-tag">Championship ${CHAMP_ICON}</span>`:''}</div>
       <div class="cards">${r.cards} card${r.cards>1?'s':''} · ${r.cards} trick${r.cards>1?'s':''}</div>
     </div>
     <div class="deal-note"><b>${esc(g.players[r.dealerIndex])}</b> deals · <b>${esc(g.players[firstBidder])}</b> bids first · <span class="phasetag">${phase==="bid"?"Bidding":"Recording tricks"}</span>${isLast?'<span style="color:var(--gold-dk)"> · final hand, hook relaxed</span>':''}</div>
@@ -1564,7 +1551,7 @@ function winnerPanel(g, ld, t, mode){
   <span class="idx br" aria-hidden="true">A<svg class="pip"><use href="#pip"/></svg></span>
     <div class="winner">
       <svg class="cup-ace" viewBox="0 0 100 100" aria-hidden="true"><use href="#aceSpade"/></svg>
-      ${isChampionship(g) ? `<div class="champ-tag">${CHAMP_ICON} Championship</div>` : ''}
+      ${isChampionship(g) ? `<div class="champ-tag">Championship ${CHAMP_ICON}</div>` : ''}
       <h2>${esc(champs)}</h2>
       <div class="sub">${ld.winners.length>1?'A shared pot — split the next round.':'Winner takes the pot.'}</div>
       ${mode==="twist" ? `<div class="sub" style="color:var(--red);margin-top:6px">&#127866; ${esc(downers)} — down your pint!</div>` : ''}
@@ -2214,7 +2201,7 @@ function gameDetailHTML(g, mode){
   return `<section class="panel" id="gameDetail">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
       <button class="btn ghost sm" id="closeGameDetail">&larr; Back</button>
-      <h2 style="margin:0">${isChampionship(g) ? `${CHAMP_ICON} Championship game` : `${g.players.length}-player game`}</h2>
+      <h2 style="margin:0">${isChampionship(g) ? `Championship game ${CHAMP_ICON}` : `${g.players.length}-player game`}</h2>
     </div>
     <div class="sub">${d?d.toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}):''} · ${tableTag(g.players.length, g.rounds.length)} · ${esc(g.players.join(', '))}</div>
     <ul class="standings" style="margin-top:14px">${standings}</ul>
@@ -2305,8 +2292,8 @@ function viewStats(){
      const led = championshipLedger(games);
      const played = (games||[]).filter(g=>g.finishedAt && isChampionship(g)).length;
      const head = `<div class="picker-hint">3 players · 10 rounds · house scoring. The hardest regular table in the game — where the wheat is separated from the chaff.</div>`;
-     const fold = body=> foldHTML('champ', `${CHAMP_ICON} Championship`, head + body, played ? `${played} game${played===1?'':'s'}` : '');
-     if(!led.length) return fold(`<div class="picker-hint">No Championship games yet. Tap &ldquo;Championship table&rdquo; when setting up a Whist game.</div>`);
+     const fold = body=> foldHTML('champ', `Championship ${CHAMP_ICON}`, head + body, played ? `${played} game${played===1?'':'s'}` : '');
+     if(!led.length) return fold(`<div class="picker-hint">No Championship games yet. Set up a 3-player Whist game with 10 starting cards.</div>`);
      return fold(`<ul class="standings" style="max-width:none">${led.map((e,k)=>`<li${k===0?' class="win"':''}><span><span class="pos">${k+1}</span>${esc(e.name)}</span><span class="pts">${e.wins}/${e.games} won · avg ${Math.round(e.points/e.games)} · best ${e.best}${e.flawless?` · ${e.flawless} flawless`:''}</span></li>`).join('')}</ul>`);
    }
    function buildCardBaseline(games){
@@ -2642,7 +2629,7 @@ function viewStatsWhist(modeSeg){
   const seg = `<div class="seg">
     <button class="btn sm ghost segbtn" data-cf="all" aria-pressed="${cf==='all'}">All tables</button>
     ${allCounts.map(c=>`<button class="btn sm ghost segbtn" data-cf="${c}" aria-pressed="${cf===String(c)}">${c}-player</button>`).join("")}
-    <button class="btn sm ghost segbtn" data-cf="champ" aria-pressed="${cf==='champ'}">${CHAMP_ICON} Championship</button>
+    <button class="btn sm ghost segbtn" data-cf="champ" aria-pressed="${cf==='champ'}">Championship ${CHAMP_ICON}</button>
   </div>`;
   const cfLabel = cf==='all' ? 'every table' : cf==='champ' ? 'Championship games' : cf+'-player games';
 
@@ -2839,7 +2826,7 @@ function viewStatsWhist(modeSeg){
           <div class="stat"><div class="big">${lucky[0]}</div><div class="lbl">Lucky table size</div><div class="who">${lucky[1]}</div></div>
           <div class="stat"><div class="big">${imp[0]}</div><div class="lbl">Improvement</div><div class="who">${imp[1]}</div></div>
           <div class="stat"><div class="big">${(hundredClub(state.games.whist).find(c=>c.name===pd.name)||{count:0}).count}</div><div class="lbl">100 Club entries</div></div>
-          <div class="stat"><div class="big">${(c=> c ? `${c.wins}/${c.games}` : '0')(championshipLedger(state.games.whist).find(c=>c.name===pd.name))}</div><div class="lbl">${CHAMP_ICON} Championships won</div></div>
+          <div class="stat"><div class="big">${(c=> c ? `${c.wins}/${c.games}` : '0')(championshipLedger(state.games.whist).find(c=>c.name===pd.name))}</div><div class="lbl">Championships won ${CHAMP_ICON}</div></div>
         </div>
         ${drinkPickerHTML(pd.name)}
 

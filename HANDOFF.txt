@@ -112,6 +112,8 @@ winner (names joined with " & " on a tie).
 DEFAULTS: startCards 10, bonus 10, addTricks, failTricks, hook, relaxLast,
 missMult 2, makeCount 1. Settings are copied into each game, so changing
 DEFAULTS never rescores history. (startCards was 7 until Nov 2026.)
+newGame caps startCards at MAX_START_CARDS (10) and floor(52 / players), and
+stores the capped value, so a rematch of an older 13-card game deals 10.
 
 ════════════════════════════════════════════════════════════
 §5  HOUSE RULES & SCORING
@@ -139,7 +141,8 @@ the tag sits in the same place for every game.
 Championship (CHAMPIONSHIP, isChampionship): Whist only, 3 players, 10
 rounds, house scoring (bonus 10, tricks added, tricks counted on a miss, hook
 on, relaxed on the final hand). It is worked out from the game, not stored,
-so old games that fit count, and changing any scoring rule disqualifies a game.
+so old games that fit count; an older game with changed scoring does not. New
+games always use house scoring, which can't be changed in setup (§8).
 
 ════════════════════════════════════════════════════════════
 §6  TWIST — DRINKS LAYER
@@ -190,16 +193,21 @@ KEYWORDS: viewSetup, wireSetup, PlayerDirectory, autocomplete, reorder,
 dealer, cw_players_cache, EXAMPLE_NAMES, starting cards, updateRoundsHint
 ════════════════════════════════════════════════════════════
 Setup collects names (reorder via wireReorder/move/up), the starting dealer
-(refreshDealerOpts) and settings, then startGame. Blank names fall back to
+(refreshDealerOpts) and starting cards, then startGame. Scoring can't be
+changed: startGame copies it from DEFAULTS (§4). Twist setup keeps a collapsed
+"Twist settings" panel (details.rules) for missMult and makeCount (§6).
+Blank names fall back to
 EXAMPLE_NAMES. startGame snaps each name to the casing already on the roster
 (allKnownNames), so "tom" and "Tom" are one player, and refuses to start if a
 name appears twice at the table — cross-game identity is the name string (§0).
 Starting cards prefill to DEFAULTS.startCards capped at floor(52 / players)
-(max 13) and reset to that whenever a player is added or removed;
-updateRoundsHint caps a typed value. An empty field falls back to the same cap.
-Whist setup has a "Championship table" button (#champSetup) that trims the
-table to 3 players; 10 cards follows from the default. The rounds hint says
-when the table is a Championship game (§5).
+and MAX_START_CARDS (10), and reset to that whenever a player is added or
+removed; updateRoundsHint snaps a typed value over the cap back down. An
+empty field falls back to the same cap. The rounds hint says when a Whist
+table is a Championship game (§5): 3 players, 10 cards.
+(Until Nov 2026 setup had a "Settings & house rules" panel and a
+"Championship table" button that trimmed the table to 3 players, and allowed
+up to 13 cards.)
 Autocomplete (wireNameSuggest) draws on allKnownNames: the cw_players roster
 pooled with names from both modes' games. PlayerDirectory reads cw_players
 (cached in cw_players_cache) and upserts new names in the background. It is
@@ -249,8 +257,8 @@ cw_drinks_cache first, then upserts cw_players (merge-duplicates); list()
 lays server drinks over the cache at boot. Offline, or before the drink
 column exists, a pick stays device-local.
 winnerPanel calls out anyone who just made the 100 Club (§10).
-Championship games (§5) carry the gold Championship tag, with the cup icon
-(§11), on the round header and the winner panel. The game screen still uses
+Championship games (§5) carry the gold Championship tag, the word then the
+cup icon (§11), on the round header and the winner panel. The game screen still uses
 emoji for shelf streaks and Twist drinks (§13).
 Entry is bids, then tricks. focusAdvance moves to the next field once a value
 can't take another digit, then falls through to the action button. The Whist
@@ -479,7 +487,9 @@ Ornament, all CSS plus one SVG symbol:
   glyph via ::before, which iOS drew as emoji.)
 - Championship cup: symbol #champCup in the sprite, used through CHAMP_ICON
   (svg.ci in currentColor: gold-dk, ink on the gold champ-tag, gold-lite on
-  a selected filter). It replaced the 🏆 emoji everywhere.
+  a selected filter). It replaced the 🏆 emoji everywhere, setup's rounds hint
+  included. Next to words it always comes after them ("Championship", then the
+  cup); in game tags it sits in champMark's slot after "3p · 10r" (§5).
 - Ace of spades: symbol #aceSpade in the hidden SVG sprite (ornate ink
   spade, white inner line and curls, gold lozenge). The header ace and the
   winner emblem. The winner panel is the ace card (.panel.ace, corner
