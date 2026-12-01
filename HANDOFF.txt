@@ -225,6 +225,7 @@ best-effort and never blocks a game starting.
 KEYWORDS: viewGame, shelf, drinkSVG, DRINKS, drinkFor, favourite drink,
 drink picker, harp, GRAVITY, stoutOver, STOUT_GLASS, beerOver, dewDrop,
 NONIC, MUG, mugLens, IPA_TULIP, WEIZEN, TANKARD, steinLens, riseCol, crown,
+crownAlways, bare, unlock glasses, LAGERPINT, TODDY_MUG, WHISKY_TUMBLER,
 entryPanel, focusAdvance, scorepad, winnerPanel, wireGame, wireEntry
 ════════════════════════════════════════════════════════════
 viewGame stacks the shelf (standings as glasses filling by score), then
@@ -235,8 +236,9 @@ stout), drawn by drinkSVG from DRINKS: stout (GRAVITY tulip pint, see Stout
 glass below), best bitter (key "ale", kept for saved picks; NONIC pint),
 amber ale (tall dimpled stein, MUG), IPA and cider (shared CONICAL pint, wide like
 a shaker pint; cider adds ice and an apple slice), hazy IPA (IPA_TULIP:
-tulip bowl, soft waist, lower bulb), lager (TANKARD stein, see Lager stein
-below), wheat beer (WEIZEN, head spills over the rim), pilsner
+tulip bowl, soft waist, lower bulb), Stein (key "lager", kept for saved
+picks; TANKARD, see Lager stein below), wheat beer (WEIZEN, head spills
+over the rim), pilsner
 (BOOT, rounded heel), bottled beer (BEER_BOTTLE, brown glass, crown cap), red wine
 (key "wine", kept for saved picks) and white wine (shared BOTTLE, dressed by
 bottleDress), champagne (short-stemmed FLUTE; the stem sits below bot so
@@ -244,9 +246,10 @@ the fill still compares), the highball drinks G&T, rum & coke, lime & soda
 (both with a striped straw) and mojito (shared HIGHBALL outline), Long
 Island (COLLINS), Mai Tai (BARREL mug with hoops and a face, no ice so the
 face stays clear, lime, mint and a cherry spread through the drink at set
-fractions of its depth, umbrella), Aperol Spritz
-(stemless BALLOON) and the HURRICANE drinks Piña Colada and Sunrise (key
-"cocktail", kept so saved picks survive the rename). Garnishes (citrus,
+fractions of its depth, umbrella), Spritz (stemless BALLOON; no brand
+name) and the HURRICANE drinks Piña Colada and Sunrise (key "cocktail",
+kept so saved picks survive the rename), plus the 49 unlock drinks (see
+Unlock glasses below). Garnishes (citrus,
 apple, mint, pineapple, cherry) always sit inside the glass with the ice,
 drawn in inner so the glass clips them; front is only for glass decoration
 (harp, rings, handle, caps, labels, face). No garnish hangs above the
@@ -264,8 +267,10 @@ wine bottles' floor sits at 115 with thick glass below and rises over the
 PUNT dome, which bottleDress edges in white above the dark punt hollow), a
 liquid gradient, an optional head [min, growth] that thickens with the pour,
 and back/inner/over/front extras (over draws after the head, still clipped to
-the glass; stout uses stoutOver, four beers beerOver) and an optional crown
-(drawn last, unclipped; see Spilling head). Liquid edge shading is the outline stroked and
+the glass; stout uses stoutOver, four beers beerOver), an optional crown
+(drawn last, unclipped; see Spilling head) and an optional bare:true, which
+drops the glass chrome (faint glass fill, dShine outline, hl, rim ellipse,
+base tint, surface ellipse) for objects that draw their own body. Liquid edge shading is the outline stroked and
 softened by the shared dSoft blur, clipped to the liquid, so it follows every
 waist, shoulder and toe (vol:false skips it for clear drinks). The highlight
 (hl) is clipped to the glass too. The d* gradients and dSoft live once in the
@@ -275,9 +280,12 @@ pk-<key>-l in the picker). The leader's glass is full, glows gold and has a
 gold score. (Until 30 Nov 2026 a ♛ also sat above it in a .crown slot.)
 Stout glass: GRAVITY is the tulip pint: flared rim, bulge a third down, long
 taper to a thick base (liquid floor at 109; STOUT_FLOOR rounds the floor's
-corners through the punt clip). front adds HARP, our own gold harp drawing
-(not the brand logo, and no wordmark: the repo is public), and STOUT_GLASS:
-the thumb-dip swoosh (SWOOSH edge, SWOOSH_IN hollow) and the base lines.
+corners through the punt clip). front is STOUT_GLASS: the thumb-dip swoosh
+(SWOOSH edge, SWOOSH_IN hollow) and the base lines. The Perfect Pint (key
+"harp") is the same glass plus HARP, our own gold harp drawing (not the
+brand logo, and no wordmark: the repo is public); 0.0 puts a blue "0.0"
+(ZERO_MARK) where the harp sits; Half & Half layers stout over ale.
+(Until Dec 2026 the plain stout carried HARP.)
 stoutOver repaints the head (dome, edge shading, tan line, edge bubbles), then
 adds a ruby glow following the outline, a red glow through the base, window
 reflections and condensation (DROPS). The glow and drops are held below the
@@ -324,11 +332,36 @@ but no wider than the old mug (about twice as tall as wide) so its handle
 fits, the conical pint wide (rim 62,
 base 46), the tankard tall and straight (body 47 wide, handle out to 79).
 Spilling head: a drink may set crown(sY), which drinkSVG draws after front,
-outside the glass clip, whenever the foam top sY is above the rim (rim[2]).
+outside the glass clip, whenever the foam top sY is above the rim (rim[2]),
+or at every fill when the entry sets crownAlways:true. The always-on crown
+sits on the level and grows with it: the sambuca flame, candle flame,
+cigarette smoke, toddy steam, podium spray and the IV drip's chamber.
 The wheat beer's liquid band starts above its rim (top 1, rim 13), so from
 about 89% full its head rises out of the glass as a mushroom (weizenCrown,
 dWheatCrown) and peaks at full; the leader's glass always shows it.
 No brand badges or wordmarks on any glass: the repo is public.
+Unlock glasses (§15 Drink Unlocks): 49 drinks added Dec 2026, appended to
+DRINKS; the picker order comes from §15's groups, not DRINKS order. Shared
+outlines: LAGERPINT (straight lager glass: Lager, Snakebite), TODDY_MUG
+(glass mug: Hot Toddy, Mulled Wine, Cocoa & Spoon), WHISKY_TUMBLER (tall
+double-rocks: Whisky and Whisky Sour on a heavy base, Dentures and Sangria
+on a thin one), FLUTE (Prosecco, Gold Leaf, Bucks Fizz, Black Velvet),
+NONIC (Cracked Pint), GRAVITY (Perfect Pint, 0.0, Half & Half), BALLOON
+(Brandy), HIGHBALL (Bloody Mary). Layered drinks (Half & Half, Miami Vice,
+Black Velvet) split the current liquid at a fixed fraction, so both layers
+show at every fill. Non-drink objects keep their level as a height: the
+cigarette's length, candle wax, thermometer column, battery charge, swear
+jar coin stack, hourglass lower bulb (band 62 to 108), petrol gauge strip,
+IV bag and the 99 cone's soft serve (bare, over an invisible dConeVoid
+liquid). Most set bare:true and draw their body in back and front.
+podiumSpray and the IV drip's crown hard-code their entry's band (27 to
+86, and 80): change the band, change them. Baby's Bottle and Podium Spray
+draw numerals with <text> in a system font. Every new id and constant is
+prefixed by its drink key. The wine bottles' label sits at y 52 to 66,
+clear of the lower liquid; red wine's bottle glass is a lighter green;
+dLime is stronger so Lime & Soda reads at a glance.
+(Until Dec 2026 the wine label covered y 78 to 100 and red wine's glass
+was a dark green that swallowed the wine.)
 (Until 30 Nov 2026 the nonic was a narrow taper labelled Ale with coarse
 bubbles and the bottle's dAle gradient, and the conical pint was narrower;
 dAle now serves only bottled beer. Earlier Nov 2026 drafts drew the nonic's
