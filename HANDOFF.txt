@@ -337,7 +337,9 @@ hazy IPA was briefly orange-yellow, then went back to juice orange on 30 Nov
 because the yellow blended in with the lager and wheat beer. Until 30 Nov the
 amber MUG was a squat mug, rim at 40, shorter than every other glass.)
 Shelf look: a dark back wall under a warm light, glasses standing on a walnut
-plank whose front face carries the names and scores. --plank in .shelf is
+plank whose front face carries each glass's drink name (.dname, held at two
+lines so the names below line up; §15 Drink Unlocks), then the names and
+scores. --plank in .shelf is
 padding + .glass − 6px; change one, change the other. (Until Nov 2026
 the shelf was a navy lattice and edge shading was a fixed band, dVol, that
 missed the hurricane waist.)
@@ -355,7 +357,9 @@ drinkPickerHTML, whose data-for names the player. Keyed by lower-cased
 name in state.drinks. PlayerDirectory.setDrink writes
 cw_drinks_cache first, then upserts cw_players (merge-duplicates); list()
 lays server drinks over the cache at boot. Offline, or before the drink
-column exists, a pick stays device-local.
+column exists, a pick stays device-local. The picker groups drinks and only
+lets a player pick ones they've unlocked; a saved pick is never taken away
+(§15 Drink Unlocks).
 winnerPanel calls out anyone who just made the 100 Club (§10).
 Championship games (§5) carry the gold Championship tag, the word then the
 cup icon (§11), on the round header and the winner panel. The game screen still uses
@@ -554,9 +558,11 @@ improvement, swing, score sparkline). Head to head lists every opponent
 they've shared a game with (pairRecord, pairLine), most games first; a row
 opens compare on that pair (data-cmpa / data-cmpb, which also switches to
 the Players page). By table size is a table (games, won, win %, made %),
-hardest first. Three folds close the page: Where they rank
+hardest first. Four folds close the page: Where they rank
 (playerAwardsHTML; note = top spots held), Their records
-(playerRecordsHTML; note = records held) and Favourite drink.
+(playerRecordsHTML; note = records held), Drinks (playerDrinksHTML: every
+drink they've unlocked, then the locked ones; note = how many; §15 Drink
+Unlocks) and Favourite drink.
 playerRecordsHTML lists the player's best entry on every player record
 (rank among each player's best, value, live highlight);
 playerAwardsHTML lists every Stats board they rank on. Both render through
@@ -806,7 +812,8 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   the editor: the stats settings block (NORM_STANDARD_CARDS through
   hundredClubHTML), the first half of PlayerDirectory and the
   RECENT_PAGE/state block sit 3 spaces too deep; the hidden-SVG defs sit 2 too
-  deep; the whole <style> body sits at column 0.
+  deep; the glass, dname and name lines in shelf()'s pint template sit 2
+  too shallow; the whole <style> body sits at column 0.
 - cw_players allows anon update (drink picker), so anyone with the page can
   change any roster row's drink or name casing. Same trust model as the game
   tables.
@@ -850,13 +857,46 @@ It is a UI lock, not security (§13).
 
 ════════════════════════════════════════════════════════════
 §15  DRINK UNLOCKS
-KEYWORDS: unlocks, unlockable drinks, UNLOCKS, locked, hint, secret,
-tagline, milestone, night, Perfect Pint, harp, Stein, Twist route, drink
-name on shelf, picker groups, unlocked callout, readability grade
+KEYWORDS: unlocks, unlockable drinks, UNLOCKS, UNLOCK_GROUPS, drinkUnlocks,
+unlockedFor, unlockMemo, unlockCalloutHTML, playerDrinksHTML, drinkPickedAt,
+locked, hint, secret, tagline, milestone, night, Perfect Pint, harp, Stein,
+Twist route, drink name on shelf, .dname, picker groups, unlocked callout,
+readability grade
 ════════════════════════════════════════════════════════════
-Status: designed Dec 2026, not built. Drawing (the glasses, §9) and wiring
-(the unlock logic and screens) run as separate sessions, briefed by
-briefs/drawing.md and briefs/wiring.md; this is the spec.
+Status: wiring built Dec 2026 (Built, below). The glasses are the drawing
+work (§9 Game Screen); a row whose key has no DRINKS entry yet is skipped
+everywhere, so drinks appear as they are drawn. (Designed Dec 2026 and
+built from session briefs in briefs/.)
+Built:
+- UNLOCKS, keyed by drink key: group (UNLOCK_GROUPS, the headings below),
+  lock (S Shown, H Hint, X Secret), how (the unlock), tag, hint, tw (the
+  Twist route) and test(p, x). Starters set start and have no test. It
+  sits with the stats helpers after championshipHTML, away from DRINKS.
+- drinkUnlocks() walks both modes' finished games once, in finishedAt
+  order. Per lower-cased name it keeps a running record p (games, wins,
+  runs, nights, partners, tables) and after each game runs every row's
+  test with x, that game's facts for the player. The first game to pass a
+  test unlocks the drink: got[name][key] holds the game id, byGame[id] the
+  list. Memoised in unlockMemo on the two games counts; finishIfDone
+  clears it when a finished game is re-edited.
+- unlockedFor(name): the open keys, starters included.
+- drinkPickerHTML: tiles under the group headings. Open drinks and the
+  saved pick are buttons; locked ones are inert tiles (Shown: name and
+  unlock, Hint: name and hint, Secret: ??). The click handler re-checks
+  the lock, skips the write when the pick hasn't changed, and stamps
+  drinkPickedAt: a tap within 500ms of a pick is ignored, so a double tap
+  can't open the row that slides under the finger.
+- Shelf: each glass's drink name under it on the plank (.dname, §9).
+- Player page: the Drinks fold (playerDrinksHTML, §10).
+- Winner panel: unlockCalloutHTML lists each drink the finished game
+  unlocked, by player, with glass and tagline.
+Judgement calls: place rules (2nd, last, last in a row, last in a night,
+the Lava Lamp swing) need 3+ tables, and 2-player games neither count nor
+break those runs, as in the records (§10). Whisky Sour counts at any table.
+Calendar rules use the night's date; finish-time rules (before noon, after
+midnight, after 3am) use the clock. Team names ("A+B") get nothing, and
+team games don't count for 100 Club or Championship rules. Absinthe needs
+at least one other regular.
 Rules:
 - Every drink but the two starters is earned. Unlocks are worked out from
   finished games in both modes, per lower-cased name, and never stored
@@ -865,7 +905,9 @@ Rules:
   The shelf draws whatever is saved; an unpicked player gets plain Stout.
 - Ties count: every joint winner has won (leaders().winners).
 - A night runs 6am to 6am device time, by finishedAt.
-- A regular has HOF_MIN_GAMES finished games, both modes (hofGamesByName).
+- A regular has HOF_MIN_GAMES finished games, both modes, counted up to
+  that game in the pass, so Absinthe can't be lost when a new regular
+  appears.
 - Championship unlocks use isChampionship (§5). 100 Club ones use
   HUNDRED_CLUB_SCORE and HUNDRED_CLUB_ROUNDS, team games excluded (§10).
 - An unlock comes from something done or a count reached, never from

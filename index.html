@@ -143,6 +143,8 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,7
 .pint.lead .glass{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 12px rgba(246,214,107,.65))}
 .pint .name{font-size:13px;line-height:1.2;color:var(--card);margin-bottom:auto;overflow-wrap:break-word;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis}
+.pint .dname{font-family:"Spectral";font-style:italic;font-size:11px;line-height:1.15;min-height:2.3em;margin-bottom:2px;color:rgba(255,232,196,.72);
+  overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pint .score{font-family:"Space Mono";font-size:16px;color:var(--card);line-height:1.25}
 .pint.lead .score{color:var(--gold-lite)}
 .pint .streak{font-size:12px}
@@ -288,6 +290,12 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
 .drink-opt .dg{display:block;width:44px;height:66px}
 .drink-opt .dg svg{display:block;width:100%;height:100%}
 .drink-opt[aria-pressed="true"]{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.drink-pick .dp-h{grid-column:1/-1;margin:10px 0 0;font-family:"Cinzel";font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash)}
+.drink-pick .dp-h:first-child{margin-top:0}
+.drink-opt.locked{cursor:default;border-style:dashed}
+.drink-opt.locked .dg{filter:grayscale(1);opacity:.35}
+.drink-opt .dq{display:flex;align-items:center;justify-content:center;width:44px;height:66px;font-family:"Space Mono";font-size:22px;opacity:.55}
+.drink-opt .dh{font-family:"Spectral";font-size:11.5px;font-style:italic;letter-spacing:0;text-transform:none;opacity:.75}
 
 .chart-card{background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:14px 14px 6px;margin:10px 0 16px}
 .chart-card .ctitle{font-family:"Cinzel";font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash);margin-bottom:6px}
@@ -334,6 +342,12 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
 .pl-glass svg{display:block;width:100%;height:100%}
 .pl-glass[aria-expanded="true"]{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
 .pd-glass{margin-left:auto;flex:0 0 auto}
+.dlist{list-style:none;margin:6px 0 12px;padding:0;display:grid;gap:8px}
+.dlist li{display:grid;grid-template-columns:38px minmax(0,1fr);gap:10px;align-items:center;text-align:left;font-size:14px;line-height:1.3}
+.dlist i,.dlist small{color:var(--ash)}
+.dlist.dl-locked li{grid-template-columns:minmax(0,1fr)}
+.unl{max-width:380px;margin:12px auto 0}
+.unl-h{font-family:"Cinzel";font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-dk);margin-bottom:6px}
 .pl-main{display:flex;flex-direction:column;gap:2px;min-width:0}
 .pl-main .rk{margin-right:8px;font-weight:400}
 .pl-off .nm{color:var(--ash)}
@@ -1666,8 +1680,9 @@ function shelf(g,t,ld,dr,mode){
     const sk = streak[nm]||0;
     const skTxt = sk>=2?`🔥${sk}`:sk<=-5?`❄️${Math.abs(sk)}`:'';
     return `<div class="pint${lead?' lead':''}">
-      <div class="glass">${drinkSVG(drinkFor(nm), pct, 'gc'+i)}</div>
-      <div class="name" title="${esc(nm)}">${esc(nm)}</div>
+    <div class="glass">${drinkSVG(drinkFor(nm), pct, 'gc'+i)}</div>
+    <div class="dname">${esc(drinkLabel(nm))}</div>
+    <div class="name" title="${esc(nm)}">${esc(nm)}</div>
       <div class="score">${t[i]}${skTxt?` <span class="streak">${skTxt}</span>`:''}</div>
       ${mode==="twist" ? `<div class="drinks">${dr[i]>0?`&#127866; ${dr[i]}`:''}</div>` : ''}
     </div>`;
@@ -1847,6 +1862,7 @@ function winnerPanel(g, ld, t, mode){
       <div class="sub">${ld.winners.length>1?'A shared pot — split the next round.':'Winner takes the pot.'}</div>
       ${mode==="twist" ? `<div class="sub" style="color:var(--red);margin-top:6px">&#127866; ${esc(downers)} — down your pint!</div>` : ''}
       ${club.length ? `<div class="sub" style="color:var(--gold-dk);margin-top:6px">${esc(club.join(' & '))} — into the 100 Club!</div>` : ''}
+      ${unlockCalloutHTML(g)}
       <div class="suits" aria-hidden="true"><span>&spades;&#xFE0E;</span><span class="r">&hearts;&#xFE0E;</span><span>&clubs;&#xFE0E;</span><span class="r">&diams;&#xFE0E;</span></div>
     </div>
     <ul class="standings">${li}</ul>
@@ -2107,6 +2123,7 @@ function finishIfDone(g, mode){
     state.games[mode].push(g);            // refresh cache (upsert-safe enough for view)
   } else if(g.finishedAt){
     // a finished game was re-edited: recompute + re-save
+    unlockMemo = null;
     const ld=leaders(g); g.winner=ld.winners.map(i=>g.players[i]).join(" & "); Storage.saveGame(mode,g);
     const k = state.games[mode].findIndex(x=>x.id===g.id);
     if(k>=0) state.games[mode][k] = g; else state.games[mode].push(g);
@@ -2794,8 +2811,12 @@ function playerAwardsHTML(defs, name){
    // the player. The choice fills their glass on the shelf. One on the page at a
    // time: its clip ids are per drink.
    function drinkPickerHTML(name){
-     const cur = drinkFor(name);
-     return `<div class="drink-pick" data-for="${esc(name)}">${DRINKS.map(d=>`<button type="button" class="drink-opt" data-drink="${d.key}" aria-pressed="${d.key===cur}"><span class="dg">${drinkSVG(d.key, 70, 'pk-'+d.key)}</span>${esc(d.label)}</button>`).join('')}</div>`;
+     const cur = drinkFor(name), un = unlockedFor(name), rows = unlockRows();
+     const tile = u=> un.has(u.key) || u.key===cur
+       ? `<button type="button" class="drink-opt" data-drink="${u.key}" aria-pressed="${u.key===cur}"><span class="dg">${drinkSVG(u.key, 70, 'pk-'+u.key)}</span>${esc(drinkName(u.key))}</button>`
+       : u.lock==='X' ? `<div class="drink-opt locked" aria-disabled="true"><span class="dq">??</span></div>`
+       : `<div class="drink-opt locked" aria-disabled="true"><span class="dg">${drinkSVG(u.key, 70, 'pk-'+u.key)}</span>${esc(drinkName(u.key))}<span class="dh">${esc(u.lock==='H' ? u.hint : u.how)}</span></div>`;
+     return `<div class="drink-pick" data-for="${esc(name)}">${UNLOCK_GROUPS.map(gr=>{ const us = rows.filter(u=> u.group===gr); return us.length ? `<div class="dp-h">${gr}</div>${us.map(tile).join('')}` : ''; }).join('')}</div>`;
    }
    const drinkLabel = name=> (DRINKS.find(d=>d.key===drinkFor(name)) || DRINKS[0]).label;
 
@@ -2931,6 +2952,7 @@ function playerAwardsHTML(defs, name){
        <table class="cmp sizes"><tr><th>Table</th><th>Games</th><th>Won</th><th>Win</th><th>Made</th></tr>${sizes.map(nc=>{ const g = pd.gamesByCount[nc], w = pd.winsByCount[nc]||0; return `<tr><th>${nc} players</th><td>${g}</td><td>${w}</td><td>${pct(w, g)}%</td><td>${pct(pd.contractsByCount[nc]||0, pd.roundsByCount[nc]||0)}%</td></tr>`; }).join('')}</table>
        ${foldHTML('prank', 'Where they rank', playerAwardsHTML(awardDefs, pd.name), tops ? `${tops} top spot${s(tops)}` : '')}
        ${foldHTML('precs', 'Their records', playerRecordsHTML(recDefs, pd.name), held ? `${held} held` : '')}
+       ${playerDrinksHTML(pd.name)}
        ${foldHTML('pdrink', 'Favourite drink', drinkPickerHTML(pd.name), esc(drinkLabel(pd.name)))}
      </section>`;
    }
@@ -3069,6 +3091,183 @@ function pmSegHTML(){
      const fold = body=> foldHTML('champ', `Championship ${CHAMP_ICON}`, head + body, played ? `${played} game${played===1?'':'s'}` : '');
      if(!led.length) return fold(`<div class="picker-hint">No Championship games yet. Set up a 3-player Whist game with 10 starting cards.</div>`);
      return fold(`<ul class="standings" style="max-width:none">${led.map((e,k)=>`<li${k===0?' class="win"':''}><span><span class="pos">${k+1}</span>${esc(e.name)}</span><span class="pts">${e.wins}/${e.games} won · avg ${Math.round(e.points/e.games)} · best ${e.best}${e.flawless?` · ${e.flawless} flawless`:''}</span></li>`).join('')}</ul>`);
+   }
+
+   /* ---- Drink unlocks (§15) ----
+      lock: S shown, H hint, X secret. test(p, x) runs after each game for each
+      player at the table (p their running record, x this game); the first
+      game to pass it unlocks the drink. */
+   const UNLOCK_GROUPS = ['Starters', 'Games', 'Wins', 'Nights', 'Calendar', 'In the game', 'Negatives', 'Championship'];
+   const UNLOCKS = [
+     { key:'stout', group:'Starters', lock:'S', start:true, how:'Starter', tag:'The black stuff, no frills.' },
+     { key:'lagerpint', group:'Starters', lock:'S', start:true, how:'Starter', tag:'Cold, crisp, never wrong.' },
+     { key:'ale', group:'Games', lock:'S', how:'1 game', tag:'Your first proper pint.', test:p=> p.games>=1 },
+     { key:'ipa', group:'Games', lock:'S', how:'3 games', tag:'Getting a taste for it.', test:p=> p.games>=3 },
+     { key:'amber', group:'Games', lock:'S', how:'5 games', tag:"Your mug's on the hook now.", test:p=> p.games>=5 },
+     { key:'lager', group:'Games', lock:'S', how:'10 games', tag:'Double figures. Have a stein.', test:p=> p.games>=10 },
+     { key:'wheat', group:'Games', lock:'S', how:'20 games', tag:'Your cup runneth over.', test:p=> p.games>=20 },
+     { key:'half', group:'Games', lock:'S', how:'50 games', tag:'Half a century. Half and half.', test:p=> p.games>=50 },
+     { key:'dentures', group:'Games', lock:'S', how:'100 games', tag:'A hundred games. Long in the tooth.', test:p=> p.games>=100 },
+     { key:'rumcoke', group:'Wins', lock:'S', how:'1 win', tag:'Splice the mainbrace.', test:p=> p.wins>=1 },
+     { key:'pilsner', group:'Wins', lock:'S', how:'3 wins', tag:'Put the boot in.', test:p=> p.wins>=3 },
+     { key:'maitai', group:'Wins', lock:'S', how:'5 wins', tag:'Five wins. Book the holiday.', test:p=> p.wins>=5 },
+     { key:'whisky', group:'Wins', lock:'S', how:'8 wins', tag:'Top shelf, for the top table.', test:p=> p.wins>=8 },
+     { key:'brandy', group:'Wins', lock:'S', how:'12 wins', tag:'Swirl it like you mean it.', test:p=> p.wins>=12 },
+     { key:'blackvelvet', group:'Wins', lock:'S', how:'20 wins', tag:"Stout and champagne. You've earned both.", test:p=> p.wins>=20 },
+     { key:'toddy', group:'Wins', lock:'S', how:'2 wins in a row', tag:'Warming up.', test:p=> p.winRun>=2 },
+     { key:'sambuca', group:'Wins', lock:'S', how:'3 wins in a row', tag:'On fire.', test:p=> p.winRun>=3 },
+     { key:'limesoda', group:'Nights', lock:'S', how:'2 games in a night', tag:'Pacing yourself.', test:(p,x)=> x.night.games>=2 },
+     { key:'cider', group:'Nights', lock:'S', how:'3 games in a night', tag:'Settling in.', test:(p,x)=> x.night.games>=3 },
+     { key:'hazy', group:'Nights', lock:'S', how:'5 games in a night', tag:"It's all getting a bit hazy.", test:(p,x)=> x.night.games>=5 },
+     { key:'candle', group:'Nights', lock:'H', how:'6 games in a night', hint:'A very long night.', tag:'Burning it at both ends.', test:(p,x)=> x.night.games>=6 },
+     { key:'yard', group:'Nights', lock:'H', how:'8 games in a night', tw:'6+ drinks in one hand', hint:'Longer than a long night.', tag:'Three feet of regret.', test:(p,x)=> x.night.games>=8 || x.hand6 },
+     { key:'mojito', group:'Nights', lock:'S', how:'3 wins in a night', tag:'Hat-trick. Cool as mint.', test:(p,x)=> x.night.wins>=3 },
+     { key:'water', group:'Nights', lock:'X', how:'Last in 3 games in a night', tw:'15+ drinks in one game', tag:"You've had enough.", test:(p,x)=> x.night.lasts>=3 || x.drinks>=15 },
+     { key:'bottle', group:'Nights', lock:'S', how:'A game finishing after midnight', tag:"Bar's shut. Raid the fridge.", test:(p,x)=> x.hour<6 },
+     { key:'milk', group:'Nights', lock:'X', how:'A game finishing after 3am', tag:'Go home.', test:(p,x)=> x.hour>=3 && x.hour<6 },
+     { key:'petrol', group:'Nights', lock:'H', how:'Play on 3 nights in 7 days', hint:'Make a habit of it.', tag:'Running on fumes.', test:(p,x)=> p.days.filter(d=> d>x.day-7 && d<=x.day).length>=3 },
+     { key:'bloodymary', group:'Calendar', lock:'H', how:'A game finishing before noon', hint:'Early doors.', tag:'Hair of the dog.', test:(p,x)=> x.hour>=6 && x.hour<12 },
+     { key:'mulled', group:'Calendar', lock:'S', how:'Any December game', tag:"'Tis the season.", test:(p,x)=> Math.floor(x.md/100)===12 },
+     { key:'snowglobe', group:'Calendar', lock:'H', how:'24 to 26 December', hint:'Deal on the big day.', tag:'Shake it up.', test:(p,x)=> x.md>=1224 && x.md<=1226 },
+     { key:'bucksfizz', group:'Calendar', lock:'H', how:'31 December or 1 January', hint:'Ring it in.', tag:'New year, same table.', test:(p,x)=> x.md===1231 || x.md===101 },
+     { key:'irishcoffee', group:'Calendar', lock:'H', how:'17 March', hint:'A green day.', tag:'A coffee with a kick.', test:(p,x)=> x.md===317 },
+     { key:'skull', group:'Calendar', lock:'X', how:'Friday the 13th or 31 October', tag:'Unlucky for some.', test:(p,x)=> (x.md%100===13 && x.dow===5) || x.md===1031 },
+     { key:'port', group:'Calendar', lock:'H', how:'A year since your first game', hint:'Give it time.', tag:'Vintage.', test:(p,x)=> x.at-p.first>=365*864e5 },
+     { key:'harp', group:'In the game', lock:'S', how:`Finish on exactly ${SPLIT_G}`, tag:'You split the G.', test:(p,x)=> x.t===SPLIT_G },
+     { key:'zero', group:'In the game', lock:'H', how:'6 zero bids made in one game', hint:'Say nothing. Six times.', tag:'Nothing ventured, nothing drunk.', test:(p,x)=> x.zeros>=6 },
+     { key:'champagne', group:'In the game', lock:'S', how:'The 100 Club', tag:"Pop it. You're in the club.", test:p=> p.club>=1 },
+     { key:'tower', group:'In the game', lock:'S', how:'The 100 Club three times', tag:'Three tons. Stack them high.', test:p=> p.club>=3 },
+     { key:'prosecco', group:'In the game', lock:'X', how:'A 100 Club score without the win', tag:'Champagne taste, prosecco result.', test:(p,x)=> x.club && !x.won },
+     { key:'jug', group:'In the game', lock:'H', how:'Score exactly 100', hint:'Hit the mark exactly.', tag:'Spot on.', test:(p,x)=> x.t===100 },
+     { key:'gin', group:'In the game', lock:'S', how:'A flawless game', tag:'Clean, crisp, not a drop spilled.', test:(p,x)=> x.flawless },
+     { key:'goldleaf', group:'In the game', lock:'S', how:'A flawless 10-hand game', tag:'Ten hands. Not one slip.', test:(p,x)=> x.flawless && x.hands===10 },
+     { key:'miamivice', group:'In the game', lock:'H', how:'A shared win', hint:'Share the spoils.', tag:'Two halves, one glass, two straws.', test:(p,x)=> x.won && x.joint },
+     { key:'hourglass', group:'In the game', lock:'H', how:'Win by 1 point', hint:'Win by a hair.', tag:'Just in time.', test:(p,x)=> x.margin===1 },
+     { key:'bomb', group:'In the game', lock:'H', how:'Win by 30+', tw:'handed 5+ drinks in one game', hint:'Win big.', tag:'Absolute bomb.', test:(p,x)=> x.margin>=30 || x.recv>=5 },
+     { key:'cocktail', group:'In the game', lock:'S', how:'Win from behind going into the last hand', tag:'Rise from the dark.', test:(p,x)=> x.steal },
+     { key:'pinacolada', group:'In the game', lock:'S', how:'Lead after every hand and win', tag:'Feet up from the first hand.', test:(p,x)=> x.wire },
+     { key:'longisland', group:'In the game', lock:'H', how:'Bid every card on a 5+ card hand and make it', hint:'Bid the lot and make it.', tag:'Everything in it.', test:(p,x)=> x.lot },
+     { key:'thermo', group:'In the game', lock:'H', how:'7 contracts in a row in one game', hint:'Keep making them.', tag:'Red hot.', test:(p,x)=> x.hot>=7 },
+     { key:'battery', group:'In the game', lock:'H', how:'10 contracts in a row across games', hint:"Don't miss for a while.", tag:'Fully charged.', test:p=> p.makeBest>=10 },
+     { key:'lava', group:'In the game', lock:'H', how:'Lead, fall to last, then win, in one game', hint:'Ride the swings.', tag:'Up, down, up again.', test:(p,x)=> x.lava },
+     { key:'sangria', group:'In the game', lock:'H', how:'A win at 3, 4, 5 and 6 players', hint:'Win at every size of table.', tag:'The grand tour.', test:p=> [3,4,5,6].every(k=> p.sizesWon.has(k)) },
+     { key:'absinthe', group:'In the game', lock:'H', how:'Finish above every regular at least once', hint:'Beat them all.', tag:'Giant killer.', test:(p,x)=>{ let any = false; for(const r of x.regs){ if(r===p.k) continue; if(!p.beat.has(r)) return false; any = true; } return any; } },
+     { key:'spritz', group:'In the game', lock:'S', how:'Play with 10 different people', tag:'The sociable one.', test:p=> p.partners.size>=10 },
+     { key:'pitcher', group:'In the game', lock:'H', how:'The same table 10 times', hint:'The usual crowd.', tag:'Same again for the table?', test:(p,x)=> x.sameTable>=10 },
+     { key:'fishbowl', group:'In the game', lock:'S', how:'A table of 8 or more', tag:'Straws for everyone.', test:(p,x)=> x.n>=8 },
+     { key:'whitewine', group:'In the game', lock:'S', how:'Finish 2nd', tag:'Always the bridesmaid.', test:(p,x)=> x.second },
+     { key:'wine', group:'In the game', lock:'S', how:'Finish last', tag:'Drown your sorrows.', test:(p,x)=> x.last },
+     { key:'cigarette', group:'Negatives', lock:'X', how:'Lead into the last hand and not win', tag:'Needed one after that.', test:(p,x)=> x.bottle },
+     { key:'baby', group:'Negatives', lock:'X', how:'Lose to someone winning their first-ever game', tag:'Beaten by a baby.', test:(p,x)=> x.baby },
+     { key:'cocoa', group:'Negatives', lock:'H', how:'Last 3 games in a row', hint:'Bottom three times running.', tag:'The wooden spoon, stirred in.', test:p=> p.lastRun>=3 },
+     { key:'swearjar', group:'Negatives', lock:'H', how:'10 games without a win', hint:'A long dry spell.', tag:'Language!', test:p=> p.drought>=10 },
+     { key:'snakebite', group:'Negatives', lock:'X', how:'Miss a contract by 4+', tag:'That one bit.', test:(p,x)=> x.bigMiss },
+     { key:'cracked', group:'Negatives', lock:'X', how:'Bid 0 and take 3+ tricks', tag:'Nil? Not quite.', test:(p,x)=> x.nilBust },
+     { key:'ivdrip', group:'Negatives', lock:'X', how:'Miss 6 in a row in one game', tw:'12+ drinks in one game', tag:'Life support.', test:(p,x)=> x.cold>=6 || x.drinks>=12 },
+     { key:'cone', group:'Negatives', lock:'X', how:'Finish on 99 in a 10-hand game', tag:'So close. Have an ice cream.', test:(p,x)=> x.t===99 && x.hands===10 },
+     { key:'whiskysour', group:'Negatives', lock:'X', how:'Finish 2nd by 1 point', tag:'Lost by a whisker.', test:(p,x)=> x.place===2 && x.behind===1 },
+     { key:'claret', group:'Championship', lock:'S', how:'A Championship win', tag:'Silverware.', test:p=> p.champWins>=1 },
+     { key:'cup', group:'Championship', lock:'S', how:'100+ in a Championship game', tag:'Drink from the cup.', test:(p,x)=> x.champ && x.t>=HUNDRED_CLUB_SCORE },
+     { key:'podium', group:'Championship', lock:'S', how:'3 Championship wins', tag:'Shake it and spray it.', test:p=> p.champWins>=3 },
+     { key:'plastic', group:'Championship', lock:'X', how:'Last in 3 Championship games in a row', tag:'Out to the beer garden.', test:p=> p.champLastRun>=3 }
+   ];
+   let unlockMemo = null, drinkPickedAt = 0;
+   function drinkUnlocks(){
+     const W = state.games.whist || [], T = state.games.twist || [], sig = W.length + '|' + T.length;
+     if(unlockMemo && unlockMemo.sig===sig) return unlockMemo;
+     const games = [...W, ...T].filter(g=> g && g.finishedAt && !isNaN(new Date(g.finishedAt)) && Array.isArray(g.players) && g.players.length>=2 && Array.isArray(g.rounds))
+       .sort((a,b)=> new Date(a.finishedAt) - new Date(b.finishedAt));
+     const rec = {}, got = {}, byGame = {}, regs = new Set();
+     const ok = k=> !!k && !k.includes('+');
+     games.forEach(g=>{
+       const n = g.players.length, ld = leaders(g), t = ld.totals, lo = Math.min(...t), sorted = [...t].sort((a,b)=>b-a);
+       const keys = g.players.map(nm=> String(nm||'').trim().toLowerCase()), team = keys.some(k=> k.includes('+'));
+       const ps = keys.map(k=> ok(k) ? (rec[k] || (rec[k] = { k, games:0, wins:0, winRun:0, drought:0, lastRun:0, champWins:0, champLastRun:0, club:0, makeRun:0, makeBest:0, first:0, nights:{}, days:[], partners:new Set(), beat:new Set(), sizesWon:new Set(), tables:{} })) : null);
+       const rookie = ld.winners.some(j=> ps[j] && !ps[j].games);
+       const twist = g.mode==='twist' || (g.settings && g.settings.missMult!=null);
+       const dt = twist ? drinkTotals(g) : null, mk = twist ? (g.settings.makeCount ?? 1) : 0;
+       const at = new Date(g.finishedAt), nd = new Date(at);
+       if(nd.getHours()<6) nd.setDate(nd.getDate()-1);
+       const night = nd.toDateString(), md = (nd.getMonth()+1)*100 + nd.getDate(), day = Math.round(Date.UTC(nd.getFullYear(), nd.getMonth(), nd.getDate())/864e5);
+       const champ = isChampionship(g) && !team, table = [...keys].sort().join('|');
+       const z = v=> Array(n).fill(v), cum = z(0), ledAll = z(true), swing = z(0), hot = z(0), cold = z(0), hotMax = z(0), coldMax = z(0), zeros = z(0), recv = z(0);
+       const lot = z(false), bigMiss = z(false), nilBust = z(false), hand6 = z(false);
+       g.rounds.forEach(r=>{
+         if(!r.recorded) return;
+         const rd = twist ? roundDrinks(r, g.settings) : null;
+         if(twist) (r.giveTo||[]).forEach((to, from)=>{ if(to!=null && r.bids[from]!=null && r.bids[from]===r.tricks[from]) recv[to] += mk; });
+         r.bids.forEach((bid,i)=>{
+           const tr = r.tricks[i];
+           cum[i] += roundScore(bid, tr, g.settings);
+           if(bid==null || tr==null) return;
+           const made = bid===tr;
+           hot[i] = made ? hot[i]+1 : 0; cold[i] = made ? 0 : cold[i]+1;
+           hotMax[i] = Math.max(hotMax[i], hot[i]); coldMax[i] = Math.max(coldMax[i], cold[i]);
+           if(ps[i]){ ps[i].makeRun = made ? ps[i].makeRun+1 : 0; ps[i].makeBest = Math.max(ps[i].makeBest, ps[i].makeRun); }
+           if(made && bid===0) zeros[i]++;
+           if(made && r.cards>=5 && bid===r.cards) lot[i] = true;
+           if(Math.abs(bid-tr)>=4) bigMiss[i] = true;
+           if(bid===0 && tr>=3) nilBust[i] = true;
+           if(rd && rd[i]>=6) hand6[i] = true;
+         });
+         const top = Math.max(...cum), bottom = Math.min(...cum);
+         const soleTop = cum.filter(v=> v===top).length===1, soleBottom = cum.filter(v=> v===bottom).length===1;
+         cum.forEach((v,i)=>{
+           if(v<top) ledAll[i] = false;
+           if(!swing[i] && soleTop && v===top) swing[i] = 1;
+           else if(swing[i]===1 && soleBottom && v===bottom) swing[i] = 2;
+         });
+       });
+       const last = g.rounds.length>1 ? g.rounds[g.rounds.length-1] : null;
+       const pre = last ? t.map((v,k)=> v - roundScore(last.bids[k], last.tricks[k], g.settings)) : null, preTop = pre ? Math.max(...pre) : 0;
+       g.players.forEach((nm,i)=>{
+         const p = ps[i]; if(!p) return;
+         const won = ld.winners.includes(i), joint = ld.winners.length>1, place = 1 + t.filter(v=> v>t[i]).length, big = n>=3;
+         const lastP = big && t[i]===lo && !won, club = g.rounds.length===HUNDRED_CLUB_ROUNDS && !team && t[i]>=HUNDRED_CLUB_SCORE;
+         p.games++;
+         if(won){ p.wins++; p.winRun++; p.drought = 0; p.sizesWon.add(n); } else { p.winRun = 0; p.drought++; }
+         if(big) p.lastRun = lastP ? p.lastRun+1 : 0;
+         if(champ){ if(won) p.champWins++; p.champLastRun = lastP ? p.champLastRun+1 : 0; }
+         if(club) p.club++;
+         if(!p.first) p.first = at.getTime();
+         const nt = p.nights[night] || (p.nights[night] = { games:0, wins:0, lasts:0 });
+         nt.games++; if(won) nt.wins++; if(lastP) nt.lasts++;
+         if(!p.days.includes(day)) p.days.push(day);
+         keys.forEach((o,j)=>{ if(j!==i && ok(o)){ p.partners.add(o); if(t[i]>t[j]) p.beat.add(o); } });
+         p.tables[table] = (p.tables[table]||0) + 1;
+         const x = { n, t:t[i], won, joint, place, club, champ, night:nt, day, md, dow:nd.getDay(), hour:at.getHours(), at:at.getTime(), hands:g.rounds.length,
+           margin:won && !joint ? t[i]-sorted[1] : 0, behind:sorted[0]-t[i], last:lastP, second:big && place===2,
+           flawless:g.rounds.every(r=> !r.recorded || r.bids[i]===r.tricks[i]),
+           steal:!!pre && won && pre[i]<preTop, bottle:!!pre && !won && pre[i]===preTop, wire:won && ledAll[i], lava:big && won && swing[i]===2,
+           zeros:zeros[i], lot:lot[i], hot:hotMax[i], cold:coldMax[i], bigMiss:bigMiss[i], nilBust:nilBust[i], hand6:hand6[i],
+           drinks:dt ? dt[i] : 0, recv:recv[i], sameTable:p.tables[table], regs, baby:!won && rookie };
+         const mine = got[p.k] || (got[p.k] = {});
+         UNLOCKS.forEach(u=>{ if(u.test && !mine[u.key] && u.test(p, x)){ mine[u.key] = g.id; (byGame[g.id] || (byGame[g.id] = [])).push({ name:String(nm).trim(), key:u.key }); } });
+       });
+       ps.forEach(p=>{ if(p && p.games>=HOF_MIN_GAMES) regs.add(p.k); });
+     });
+     return (unlockMemo = { sig, got, byGame });
+   }
+   function unlockedFor(name){
+     const mine = drinkUnlocks().got[String(name||'').trim().toLowerCase()] || {};
+     return new Set(UNLOCKS.filter(u=> u.start || mine[u.key]).map(u=> u.key));
+   }
+   const unlockRows = ()=> UNLOCKS.filter(u=> DRINKS.some(d=> d.key===u.key));
+   const drinkName = key=> (DRINKS.find(d=> d.key===key) || { label:key }).label;
+   const howText = u=> u.tw ? `${u.how} (Twist: ${u.tw})` : u.how;
+   function unlockCalloutHTML(g){
+     const list = (drinkUnlocks().byGame[g.id] || []).filter(e=> DRINKS.some(d=> d.key===e.key));
+     if(!list.length) return '';
+     return `<div class="unl"><div class="unl-h">Unlocked</div><ul class="dlist">${list.map((e,j)=>{ const u = UNLOCKS.find(x=> x.key===e.key); return `<li><span class="pl-glass">${drinkSVG(e.key, 80, 'un'+j)}</span><span><b>${esc(e.name)}</b> &middot; ${esc(drinkName(e.key))}<br><i>${esc(u.tag)}</i></span></li>`; }).join('')}</ul></div>`;
+   }
+   function playerDrinksHTML(name){
+     const un = unlockedFor(name), rows = unlockRows(), shut = rows.filter(u=> !un.has(u.key)), secret = shut.filter(u=> u.lock==='X').length;
+     const open = rows.filter(u=> un.has(u.key)).map(u=> `<li><span class="pl-glass">${drinkSVG(u.key, 80, 'pu-'+u.key)}</span><span><b>${esc(drinkName(u.key))}</b> <i>${esc(u.tag)}</i><br><small>${esc(howText(u))}</small></span></li>`).join('');
+     const locked = shut.filter(u=> u.lock==='S').map(u=> `<li><span><b>${esc(drinkName(u.key))}</b><br><small>${esc(u.how)}</small></span></li>`).join('')
+       + shut.filter(u=> u.lock==='H').map(u=> `<li><span><b>${esc(drinkName(u.key))}</b><br><small><i>${esc(u.hint)}</i></small></span></li>`).join('')
+       + (secret ? `<li><span><b>??</b><br><small>${secret} secret drink${secret===1?'':'s'}</small></span></li>` : '');
+     const body = `<ul class="dlist">${open}</ul>${locked ? `<h3 class="sec">Still locked</h3><ul class="dlist dl-locked">${locked}</ul>` : ''}`;
+     return foldHTML('pdrinks', 'Drinks', body, `${rows.length-shut.length} of ${rows.length}`);
    }
    function buildCardBaseline(games){
      const cardStats = {};  // cards dealt that round -> {sum of scores, n of scores}
@@ -3887,7 +4086,7 @@ function wireStats(){
   $$('#app [data-pm]').forEach(b=> b.onclick = ()=>{ state.playerMode = b.dataset.pm; state.drinkEdit=null; render(); });
   $$('#app select[data-psort]').forEach(s=> s.onchange = ()=>{ state.playerSort = s.value; render(); });
   $$('#app details[data-fold]').forEach(d=> d.addEventListener('toggle', ()=>{ state.folds[d.dataset.fold] = d.open; }));
-  $$('#app .hof-row[data-player]').forEach(li=>{ li.onclick = ()=>{ state.playerY = window.scrollY; state.playerDetail = li.dataset.player; state.compareOn=false; state.gameDetail=null; state.drinkEdit=null; render(); window.scrollTo(0,0); }; });
+  $$('#app .hof-row[data-player]').forEach(li=>{ li.onclick = ()=>{ if(Date.now()-drinkPickedAt<500) return; state.playerY = window.scrollY; state.playerDetail = li.dataset.player; state.compareOn=false; state.gameDetail=null; state.drinkEdit=null; render(); window.scrollTo(0,0); }; });
   $$('#app .hof-row[data-game]').forEach(li=>{ li.onclick = ()=>{ state.gameDetail = { mode: statDataset(), id: li.dataset.game }; state.playerDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); }; });
   $$('#app [data-award]').forEach(b=>{
     b.onclick = ()=>{ state.awardDetail = { mode: statDataset(), key: b.dataset.award, from: state.playerDetail, y: window.scrollY }; state.boardView=0; state.playerDetail=null; state.gameDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); };
@@ -3903,13 +4102,15 @@ function wireStats(){
   const moreRecent = $('#app #moreRecent');
   if(moreRecent) moreRecent.onclick = ()=>{ state.recentShown += RECENT_PAGE; render(); };
   $$('#app [data-drink]').forEach(b=>{ b.onclick = ()=>{
-    const box = b.closest('[data-for]'), nm = box ? box.dataset.for : ''; if(!nm) return;
-    state.drinks[nm.trim().toLowerCase()] = b.dataset.drink;
-    PlayerDirectory.setDrink(nm, b.dataset.drink);
+    const box = b.closest('[data-for]'), nm = box ? box.dataset.for : '', key = b.dataset.drink; if(!nm) return;
+    const cur = drinkFor(nm);
+    if(key!==cur && !unlockedFor(nm).has(key)) return;
+    drinkPickedAt = Date.now();
+    if(key!==cur){ state.drinks[nm.trim().toLowerCase()] = key; PlayerDirectory.setDrink(nm, key); }
     state.drinkEdit = null;
     render();
   }; });
-  $$('#app [data-drinkedit]').forEach(b=> b.onclick = e=>{ e.stopPropagation(); const nm = b.dataset.drinkedit; state.drinkEdit = state.drinkEdit===nm ? null : nm; render(); });
+  $$('#app [data-drinkedit]').forEach(b=> b.onclick = e=>{ e.stopPropagation(); if(Date.now()-drinkPickedAt<500) return; const nm = b.dataset.drinkedit; state.drinkEdit = state.drinkEdit===nm ? null : nm; render(); });
   const closeDetail = $('#app #closeDetail');
   if(closeDetail) closeDetail.onclick = ()=>{ const y = state.playerY || 0; state.playerDetail=null; render(); window.scrollTo(0, y); };
   const closeGameDetail = $('#app #closeGameDetail');
