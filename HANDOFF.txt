@@ -225,7 +225,7 @@ best-effort and never blocks a game starting.
 KEYWORDS: viewGame, shelf, drinkSVG, DRINKS, drinkFor, favourite drink,
 drink picker, harp, GRAVITY, stoutOver, STOUT_GLASS, beerOver, dewDrop,
 NONIC, MUG, mugLens, IPA_TULIP, WEIZEN, TANKARD, steinLens, riseCol, crown,
-crownAlways, bare, unlock glasses, LAGERPINT, TODDY_MUG, WHISKY_TUMBLER,
+crownAlways, bare, scale, straw, unlock glasses, LAGERPINT, TODDY_MUG, WHISKY_TUMBLER,
 entryPanel, focusAdvance, scorepad, winnerPanel, wireGame, wireEntry
 ════════════════════════════════════════════════════════════
 viewGame stacks the shelf (standings as glasses filling by score), then
@@ -254,9 +254,18 @@ apple, mint, pineapple, cherry) always sit inside the glass with the ice,
 drawn in inner so the glass clips them; front is only for glass decoration
 (harp, rings, handle, caps, labels, face). No garnish hangs above the
 liquid: each sits a set fraction down the drink or rests on the bottom when
-it runs low (sink, or min(sY+k, bot−radius)). Straws and the umbrella pick
-stand behind the glass in back and reach the bottom, so an empty glass shows
-nothing floating. Long-stemmed glasses (martini,
+it runs low (sink, or min(sY+k, bot−radius)). Sticks (straws, the umbrella
+pick, celery, cinnamon quills, the cocoa spoon) stand behind the glass in back
+and reach the bottom, so an empty glass shows nothing floating. Every stick
+leaves through the rim opening, never a wall, and shows about 10–12 units
+above the rim: a glass whose rim is at 4 sets scale:.92, which drinkSVG
+applies to the whole glass about its base centre (40,118), and its sticks run
+up to about y −8 in glass coordinates. The cocoa spoon's bowl rests on the
+floor under the cocoa; the umbrella's canopy and the celery leaves sit wholly
+above the rim. The Fishbowl's rim is already at 12, so it keeps full size and
+its straws fan through the neck; the absinthe spoon lies across its rim.
+(Until Dec 2026 several sticks left through a wall and showed 4 units at
+most.) Long-stemmed glasses (martini,
 margarita, wine glass) stay out on purpose: every
 glass fills one 80×120 box (xMidYMax meet), so fill levels compare at a
 glance. A DRINKS entry is its outline (also the liquid clip), the liquid band
@@ -267,7 +276,8 @@ wine bottles' floor sits at 115 with thick glass below and rises over the
 PUNT dome, which bottleDress edges in white above the dark punt hollow), a
 liquid gradient, an optional head [min, growth] that thickens with the pour,
 and back/inner/over/front extras (over draws after the head, still clipped to
-the glass; stout uses stoutOver, four beers beerOver), an optional crown
+the glass; stout uses stoutOver, four beers beerOver; front gets sY, pct and
+cid, and may add its own <cid>-* clips), an optional crown
 (drawn last, unclipped; see Spilling head) and an optional bare:true, which
 drops the glass chrome (faint glass fill, dShine outline, hl, rim ellipse,
 base tint, surface ellipse) for objects that draw their own body. Liquid edge shading is the outline stroked and
@@ -331,11 +341,15 @@ squarish (rim 60, bulge 65, base 52), the amber stein (MUG) full height
 but no wider than the old mug (about twice as tall as wide) so its handle
 fits, the conical pint wide (rim 62,
 base 46), the tankard tall and straight (body 47 wide, handle out to 79).
-Spilling head: a drink may set crown(sY), which drinkSVG draws after front,
-outside the glass clip, whenever the foam top sY is above the rim (rim[2]),
-or at every fill when the entry sets crownAlways:true. The always-on crown
-sits on the level and grows with it: the sambuca flame, candle flame,
-cigarette smoke, toddy steam, podium spray and the IV drip's chamber.
+Spilling head: a drink may set crown(sY, pct), which drinkSVG draws after
+front, outside the glass clip, whenever the foam top sY is above the rim
+(rim[2]), or at every fill when the entry sets crownAlways:true. The
+always-on crown sits on the level and grows with it: the sambuca flame,
+candle flame, cigarette smoke, toddy steam, podium spray and the IV drip's
+chamber. inner also gets pct as a fourth argument.
+fillAt: an optional entry function mapping pct to the fill drawn, for a
+drink whose level and crown run on different stretches of the score.
+Only the sambuca uses it (pct*4, capped at 100).
 The wheat beer's liquid band starts above its rim (top 1, rim 13), so from
 about 89% full its head rises out of the glass as a mushroom (weizenCrown,
 dWheatCrown) and peaks at full; the leader's glass always shows it.
@@ -354,9 +368,17 @@ cigarette's length, candle wax, thermometer column, battery charge, swear
 jar coin stack, hourglass lower bulb (band 62 to 108), petrol gauge strip,
 IV bag and the 99 cone's soft serve (bare, over an invisible dConeVoid
 liquid). Most set bare:true and draw their body in back and front.
-podiumSpray and the IV drip's crown hard-code their entry's band (27 to
-86, and 80): change the band, change them. Baby's Bottle and Podium Spray
-draw numerals with <text> in a system font. Every new id and constant is
+podiumSpray, the IV drip's crown, the cone's coneDrips and the candle's
+candleDrips hard-code their entry's band (34 to 118, 80, 4 to 76, and 20
+to 100): change the band, change them. Below full the cone melts rather
+than shrinks: the swirl squashes at full width and leans, the top curl
+goes under 85%, and coneDrips lays a melt sheet over the wafer rim with six
+drips that lengthen as it empties, kept inside the cone's sides. The
+candle's wax drips live in its crown (drawn before the flame, over the
+socket) so the edge drips can overhang the body: five runs lengthen with
+the burn and stop at the socket, where a wax pool grows after 15% burnt.
+Baby's Bottle draws numerals with <text> in
+a system font. Every new id and constant is
 prefixed by its drink key. The wine bottles' label sits at y 52 to 66,
 clear of the lower liquid; red wine's bottle glass is a lighter green;
 dLime is stronger so Lime & Soda reads at a glance.
@@ -971,9 +993,10 @@ Fixes to existing glasses: the wine bottles' label shrinks so it no longer
 covers the lower third of the liquid, and red wine's green glass lightens
 (both to B, since they are now common). Lime & Soda gets a stronger tint
 (to A).
-Flame: the sambuca's flame sits on the liquid and grows with the fill. It
-uses the crown hook, which today draws only once the foam passes the rim,
-so the hook needs an always-on option.
+Flame: the sambuca is a short, heavy-based shot glass. It is empty at 0%
+and full at 25%, with no flame yet. The flame (crown, crownAlways) then
+grows with the score: 1/3 height at 50%, 2/3 at 75%, full at 100%
+(sambucaLit). The glow in the liquid follows the flame, not the fill.
 Entries: key, Name, unlock, "tagline", Locked (Shown, Hint "line" or
 Secret), grade, glass.
 STARTERS
@@ -1000,8 +1023,8 @@ WINS (all Shown; ties count)
 - blackvelvet, Black Velvet: 20 wins. "Stout and champagne. You've earned
   both." C. FLUTE, stout under champagne.
 - toddy, Hot Toddy: 2 wins in a row. "Warming up." A. Glass mug.
-- sambuca, Flaming Sambuca: 3 wins in a row. "On fire." C. Tall shooter,
-  flame grows with the fill.
+- sambuca, Flaming Sambuca: 3 wins in a row. "On fire." C. Shot glass,
+  full by 25%, flame grows from there to full at 100%.
 NIGHTS
 - limesoda, Lime & Soda: 2 games in a night. "Pacing yourself." Shown. A.
 - cider, Cider: 3 games in a night. "Settling in." Shown. A.
@@ -1056,7 +1079,10 @@ IN THE GAME
   hair." B.
 - bomb, Bomb: win by 30+; T: handed 5+ drinks in one game. "Absolute
   bomb." Hint "Win big." A. Highball of energy drink, shot glass held
-  over the rim.
+  over the rim (bombShot). The shot tips from 10° to 130° as the glass
+  fills and pours a stream from its right lip into the drink. Its liquid
+  stays level at the lip (a <cid>-s clip of the rotated cavity), so it
+  drains as it tips and is empty and upturned at full.
 - cocktail, Sunrise: win from behind going into the last hand. "Rise from
   the dark." Shown. B.
 - pinacolada, Piña Colada: wire to wire. "Feet up from the first hand."
@@ -1107,7 +1133,12 @@ CHAMPIONSHIP (Whist: 3 players, 10 hands)
 - cup, The Cup: 100+ in a Championship game. "Drink from the cup."
   Shown. B. The champCup drawing (§11) as a vessel.
 - podium, Podium Spray: 3 Championship wins. "Shake it and spray it."
-  Shown. C.
+  Shown. C. A full-height champagne bottle (PODIUM_BOTTLE, foil neck)
+  that fills its body. Under 20% the caged cork is in; above, podiumSpray
+  draws foam at the mouth, a centre jet and two arcing streams with
+  droplets, end drips and gold glints, all growing with the fill. A faint
+  gold underlay keeps the spray visible in both themes. (Until Dec 2026 it
+  was a magnum on a 1-2-3 podium with a dot-chain spray.)
 - plastic, Plastic Pint: last in 3 Championship games in a row. "Out to
   the beer garden." Secret. A.
 (Dec 2026 drafts also had a Shandy for winning your first game, dropped
