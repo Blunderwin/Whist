@@ -238,6 +238,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 .standings li.win{border-color:var(--gold);background:rgba(232,181,44,.12)}
 .standings li .pts{font-family:"Space Mono";font-size:14px;color:var(--ink);margin-left:auto;text-align:right}
 .standings li.win .pts{color:var(--gold-dk);font-weight:700}
+.standings li .elo{flex-basis:100%;text-align:right;font-family:"Space Mono";font-size:12px;color:var(--ash)}
 
 .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:8px}
 .stat{background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:14px 12px;text-align:center;min-width:0;
@@ -361,6 +362,7 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
 .pl-figs{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px;margin-top:6px}
 .pl-figs span{display:flex;flex-direction:column;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ash);line-height:1.25}
 .pl-figs b{font-family:"Space Mono";font-size:14px;font-weight:400;letter-spacing:0;color:var(--ink)}
+.pl-figs i{font-style:normal;text-transform:none;letter-spacing:0}
 .seg.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:14px 0 16px}
 .seg.modes .segbtn{width:100%;padding:11px 4px}
 .seg.pm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0 4px}
@@ -626,6 +628,12 @@ body{background:
       </linearGradient>
       <linearGradient id="dTower" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="43" spreadMethod="repeat">
         <stop offset="0" stop-color="#fff0b8"/><stop offset=".57" stop-color="#ecc457"/><stop offset="1" stop-color="#e2b244"/>
+      </linearGradient>
+      <linearGradient id="dMartinitree" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ff86b0"/><stop offset=".5" stop-color="#ec3f78"/><stop offset="1" stop-color="#b9144f"/>
+      </linearGradient>
+      <linearGradient id="dShottreeDepth" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/>
       </linearGradient>
       <linearGradient id="dToddy" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#ffc24a" stop-opacity=".95"/><stop offset=".5" stop-color="#eb9a24" stop-opacity=".95"/><stop offset="1" stop-color="#bf6612" stop-opacity=".97"/>
@@ -2091,6 +2099,103 @@ const TOWER_GLASS = TOWER_COUPES.map(([cx,R], i)=>{
   return `<path d="M${n(cx-1.8)},${S} C${n(cx-2.5)},${S+1.4} ${n(cx-7)},${S+1.6} ${n(cx-7.6)},${S+2.4} Q${n(cx-7.8)},${S+3} ${n(cx-7)},${S+3} L${n(cx+7)},${S+3} Q${n(cx+7.8)},${S+3} ${n(cx+7.6)},${S+2.4} C${n(cx+7)},${S+1.6} ${n(cx+2.5)},${S+1.4} ${n(cx+1.8)},${S} Z" fill="rgba(255,255,255,.14)" stroke="rgba(255,255,255,.4)" stroke-width=".8"/>`
     + (i ? `<ellipse cx="${cx}" cy="${R}" rx="12.8" ry="1.5" fill="none" stroke="rgba(255,255,255,.5)" stroke-width=".9"/>` : '');
 }).join('');
+// Flowing Tower: TOWER's coupes filled top-down, one tier at a time (top to 30%, middle to 60%, bottom to 100%). Each rim edge sits over the centre of a coupe below, so the spill from a full coupe falls straight into the next tier.
+const CASCADE_BACK = `<path d="${TOWER}" fill="rgba(255,255,255,.06)"/>`;
+const cascadeTier = i=> i ? (i < 3 ? 1 : 2) : 0;
+const cascadeFill = (pct, t)=> Math.min(1, Math.max(0, t===0 ? pct/30 : t===1 ? (pct-30)/30 : (pct-60)/40));
+const cascadeLevel = (i, pct)=> TOWER_COUPES[i][1] + 20 - 20*cascadeFill(pct, cascadeTier(i));
+const cascadeInner = (sY, hY, bot, pct)=> TOWER_COUPES.map(([cx,R], i)=>{
+  if(!cascadeFill(pct, cascadeTier(i))) return '';
+  const y = cascadeLevel(i, pct), n = v=> v.toFixed(1);
+  return `<rect x="${n(cx-13)}" y="${n(y)}" width="26" height="${n(R+21-y)}" fill="url(#dTower)"/><rect x="${n(cx-13)}" y="${n(y)}" width="26" height=".8" fill="#fff" fill-opacity=".45"/>` + bubbleCol(cx, y, R+20, 5, .45);
+}).join('');
+const cascadeStream = (x0, y0, x, y1, w)=>{
+  const n = v=> +v.toFixed(1);
+  return `<path d="M${n(x0)},${n(y0)} Q${n(x)},${n(y0-.2)} ${n(x)},${n(y0+2)} L${n(x)},${n(y1)}" fill="none" stroke="#ecc457" stroke-opacity=".92" stroke-width="${w}" stroke-linecap="round"/>`
+    + `<path d="M${n(x)},${n(y0+2)} L${n(x)},${n(y1-1)}" stroke="#fff6d0" stroke-opacity=".7" stroke-width=".45"/>`
+    + `<ellipse cx="${n(x)}" cy="${n(y1)}" rx="2.2" ry=".7" fill="#fff" fill-opacity=".7"/><circle cx="${n(x-2.4)}" cy="${n(y1-1.6)}" r=".45" fill="#fff6d0"/><circle cx="${n(x+2.2)}" cy="${n(y1-2.2)}" r=".4" fill="#fff6d0"/>`;
+};
+const cascadeBrim = i=>{ const [cx,R] = TOWER_COUPES[i]; return `<ellipse cx="${cx}" cy="${R}" rx="12.6" ry="1.1" fill="#f6e39a" fill-opacity=".9"/>`; };
+const cascadeSpill = (i, a, b, pct)=>{
+  const [cx,R] = TOWER_COUPES[i];
+  return cascadeStream(cx-11.8, R-.6, cx-13.2, cascadeLevel(a, pct), 1.2) + cascadeStream(cx+11.8, R-.6, cx+13.2, cascadeLevel(b, pct), 1.2) + cascadeBrim(i);
+};
+const cascadeFront = (sY, pct, cid)=>{
+  const full = t=> cascadeFill(pct, t) === 1;
+  return `<path d="${TOWER}" fill="url(#dShine)" stroke="rgba(255,255,255,.4)" stroke-width="1.1"/><path d="${TOWER_HL}" clip-path="url(#${cid})" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="40" cy="6" rx="12.8" ry="1.5" fill="none" stroke="rgba(255,255,255,.5)" stroke-width=".9"/>`
+    + TOWER_GLASS
+    + (pct > 0 ? cascadeStream(40, -1, 40, cascadeLevel(0, pct), 1.8) : '')
+    + (full(0) ? cascadeSpill(0, 1, 2, pct) : '')
+    + (full(1) ? cascadeSpill(1, 3, 4, pct) + cascadeSpill(2, 4, 5, pct) : '')
+    + (full(2) ? [3,4,5].map(cascadeBrim).join('') : '');
+};
+// Drink trees: a chrome pole on a domed foot, an arm out to a holder under each glass. Glasses fill a tier at a time, bottom tier first.
+const treeFill = (tier, tiers, pct)=> Math.max(0, Math.min(1, (pct||0)*tiers/100 - tier));
+const treeArm = (x, y)=>{ const s = y+4; return `<path d="M40,${s} Q${x},${s} ${x},${y}" fill="none" stroke="#4d555d" stroke-width="2.4" stroke-linecap="round"/><path d="M40,${s} Q${x},${s} ${x},${y}" fill="none" stroke="#dde3e8" stroke-width="1" stroke-linecap="round"/>`; };
+const treeStand = (top, holders, w)=> `<ellipse cx="40" cy="118.2" rx="20" ry="1.4" fill="#000" fill-opacity=".3"/>`
+  + holders.map(([x, y])=> x===40 ? '' : treeArm(x, y)).join('')
+  + `<rect x="38.5" y="${top}" width="3" height="${112-top}" rx="1" fill="url(#dMilkChrome)"/>`
+  + `<path d="M24,118 C24,114.5 31,112.6 37,111 L43,111 C49,112.6 56,114.5 56,118 Z" fill="url(#dMilkChrome)" stroke="#5d656d" stroke-width=".5"/>`
+  + holders.map(([x, y])=> `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="1.3" fill="#c3cad1" stroke="#5d656d" stroke-width=".5"/>`).join('');
+// Martini Tree: five glasses [centre, rim y, tier], 2-2-1. Bowl 14 deep, stem to R+22.6, foot at R+24.
+const MARTINITREE_GLASSES = [[15,76,0],[65,76,0],[20,44,1],[60,44,1],[40,12,2]];
+const martinitreeBowl = ([cx, R])=>{ const n = v=> +v.toFixed(1); return `M${n(cx-13)},${R} L${n(cx+13)},${R} L${n(cx+1.3)},${n(R+13.2)} Q${cx},${n(R+14.4)} ${n(cx-1.3)},${n(R+13.2)} Z`; };
+const MARTINITREE = MARTINITREE_GLASSES.map(martinitreeBowl).join(' ');
+const MARTINITREE_BACK = treeStand(36.5, MARTINITREE_GLASSES.map(([cx,R])=> [cx, R+24.5]), 5.5)
+  + MARTINITREE_GLASSES.map(g=> `<path d="${martinitreeBowl(g)}" fill="rgba(255,255,255,.07)"/>`).join('');
+const MARTINITREE_GLASS = MARTINITREE_GLASSES.map(g=>{
+  const [cx, R] = g, n = v=> +v.toFixed(1);
+  return `<path d="M${cx},${n(R+14)} L${cx},${n(R+22.6)}" stroke="#fff" stroke-opacity=".55" stroke-width="1.5"/>`
+    + `<path d="M${n(cx-6.5)},${n(R+24)} Q${cx},${n(R+21.6)} ${n(cx+6.5)},${n(R+24)} Z" fill="rgba(255,255,255,.3)" stroke="rgba(255,255,255,.55)" stroke-width=".6"/>`
+    + `<path d="${martinitreeBowl(g)}" fill="url(#dShine)" stroke="rgba(255,255,255,.5)" stroke-width=".9"/>`
+    + `<path d="M${n(cx-10.4)},${n(R+2.4)} L${n(cx-3.6)},${n(R+10)}" stroke="#fff" stroke-opacity=".35" stroke-width="1.1" stroke-linecap="round"/>`
+    + `<ellipse cx="${cx}" cy="${R}" rx="13" ry="1.4" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".8"/>`;
+}).join('');
+const martinitreeInner = (sY, hY, bot, pct)=> MARTINITREE_GLASSES.map(([cx, R, t])=>{
+  const f = treeFill(t, 3, pct); if(f <= 0) return '';
+  const n = v=> v.toFixed(1), y = R + 14 - 12.6*f;
+  return `<rect x="${n(cx-13.5)}" y="${n(y)}" width="27" height="${n(R+14.6-y)}" fill="url(#dMartinitree)"/><ellipse cx="${cx}" cy="${n(y)}" rx="13" ry=".9" fill="#ffd0e0" fill-opacity=".55"/>`;
+}).join('');
+// Shot Tree: seven shots [centre, rim y, tier], 2-2-2-1, one colour per tier. Well floor at R+15, glass base at R+18.
+const SHOTTREE_SHOTS = [[14,86,0],[66,86,0],[19,60,1],[61,60,1],[24,34,2],[56,34,2],[40,8,3]];
+const SHOTTREE_COLOURS = ['#2fa84f','#2a78d4','#df2f3c','#f2b51c'];
+const shottreeWell = ([cx, R])=>{ const n = v=> +v.toFixed(1); return `M${n(cx-7)},${R} L${n(cx+7)},${R} L${n(cx+5.8)},${R+14} Q${n(cx+5.7)},${R+15} ${n(cx+4.7)},${R+15} L${n(cx-4.7)},${R+15} Q${n(cx-5.7)},${R+15} ${n(cx-5.8)},${R+14} Z`; };
+const shottreeShell = ([cx, R])=>{ const n = v=> +v.toFixed(1); return `M${n(cx-7.6)},${R} L${n(cx+7.6)},${R} L${n(cx+6.3)},${R+16.8} Q${n(cx+6.2)},${R+18} ${n(cx+5)},${R+18} L${n(cx-5)},${R+18} Q${n(cx-6.2)},${R+18} ${n(cx-6.3)},${R+16.8} Z`; };
+const SHOTTREE = SHOTTREE_SHOTS.map(shottreeWell).join(' ');
+const SHOTTREE_BACK = treeStand(26.5, SHOTTREE_SHOTS.map(([cx,R])=> [cx, R+18.5]), 5)
+  + SHOTTREE_SHOTS.map(s=> `<path d="${shottreeShell(s)}" fill="rgba(255,255,255,.07)"/>`).join('');
+const SHOTTREE_GLASS = SHOTTREE_SHOTS.map(s=>{
+  const [cx, R] = s, n = v=> +v.toFixed(1);
+  return `<path d="${shottreeShell(s)}" fill="url(#dShine)" stroke="rgba(255,255,255,.5)" stroke-width=".8"/>`
+    + `<path d="M${n(cx-5.6)},${R+15.4} Q${cx},${R+16.2} ${n(cx+5.6)},${R+15.4}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".6"/>`
+    + `<path d="M${n(cx-5.9)},${R+3} L${n(cx-5)},${R+13}" stroke="#fff" stroke-opacity=".35" stroke-width="1" stroke-linecap="round"/>`
+    + `<ellipse cx="${cx}" cy="${R}" rx="7.6" ry="1" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".7"/>`;
+}).join('');
+const shottreeInner = (sY, hY, bot, pct)=> SHOTTREE_SHOTS.map(([cx, R, t])=>{
+  const f = treeFill(t, 4, pct); if(f <= 0) return '';
+  const n = v=> v.toFixed(1), y = R + 15 - 13.4*f;
+  return `<rect x="${n(cx-8)}" y="${n(y)}" width="16" height="${n(R+15.5-y)}" fill="${SHOTTREE_COLOURS[t]}"/><rect x="${n(cx-8)}" y="${n(y)}" width="16" height="${n(R+15.5-y)}" fill="url(#dShottreeDepth)"/><ellipse cx="${cx}" cy="${n(y)}" rx="7" ry=".7" fill="#fff" fill-opacity=".45"/>`;
+}).join('');
+// Sunrise Tree: three hurricanes [centre, rim y, tier] at .42 scale, 2-1, mapped from HURRICANE. Bowl floor at R+42, foot at R+47.9.
+const SUNRISETREE_GLASSES = [[17,52,0],[63,52,0],[40,2,1]];
+const sunrisetreeAt = (d, [cx, R])=> d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (m, x, y)=> `${+(cx+(x-40)*.42).toFixed(1)},${+(R+(y-4)*.42).toFixed(1)}`);
+const SUNRISETREE = SUNRISETREE_GLASSES.map(g=> sunrisetreeAt(HURRICANE, g)).join(' ');
+const SUNRISETREE_BACK = treeStand(50.4, SUNRISETREE_GLASSES.map(([cx,R])=> [cx, R+48.4]), 6)
+  + SUNRISETREE_GLASSES.map(g=> `<path d="${sunrisetreeAt(HURRICANE, g)}" fill="rgba(255,255,255,.07)"/>`).join('');
+const SUNRISETREE_GLASS = SUNRISETREE_GLASSES.map(g=> `<path d="${sunrisetreeAt(HURRICANE, g)}" fill="url(#dShine)" stroke="rgba(255,255,255,.45)" stroke-width=".8"/>`
+  + `<path d="${sunrisetreeAt("M25,10 C26.5,18 29.5,26 29.5,36 C29.5,46 23,52 20.5,62 C18.5,72 18.5,84 22,92", g)}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1"/>`
+  + `<ellipse cx="${g[0]}" cy="${g[1]}" rx="7.6" ry=".9" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".7"/>`).join('');
+const sunrisetreeInner = (sY, hY, bot, pct)=> SUNRISETREE_GLASSES.map(([cx, R, t])=>{
+  const f = treeFill(t, 2, pct), n = v=> v.toFixed(1), y = R + 42 - 40*f, c = Math.min(y + .6*(R+42-y), R+39);
+  return (f > 0 ? `<rect x="${n(cx-12)}" y="${n(y)}" width="24" height="${n(R+42.5-y)}" fill="url(#dCocktail)"/><ellipse cx="${cx}" cy="${n(y)}" rx="11" ry=".8" fill="#fff" fill-opacity=".35"/>` : '')
+    + `<g transform="translate(${cx-1.5} ${n(c)}) scale(.55)">${cherry(0, 0)}</g>`;
+}).join('');
+// Beer Tower: tabletop tube with a frosted ice core, chrome cap, dark plinth and a tap.
+const BEERTOWER = "M25,16 L55,16 L55,96 C55,98.6 53.6,100 51,100 L29,100 C26.4,100 25,98.6 25,96 Z";
+const BEERTOWER_FRONT = `<rect x="37" y="16" width="6" height="80" rx="2" fill="#e8f2fb" fill-opacity=".3" stroke="#fff" stroke-opacity=".55" stroke-width=".6"/><path d="M38.4,20 L38.4,92" stroke="#fff" stroke-opacity=".5" stroke-width=".8" stroke-linecap="round"/>`
+  + `<path d="M23.5,17 L56.5,17 L55.6,11.4 C55.2,8.4 51,6.6 40,6.6 C29,6.6 24.8,8.4 24.4,11.4 Z" fill="url(#dMilkChrome)" stroke="#5d656d" stroke-width=".5"/><rect x="36.5" y="2.4" width="7" height="4.6" rx="1.6" fill="url(#dMilkChrome)" stroke="#5d656d" stroke-width=".5"/>`
+  + `<path d="M22,99 H58 L61,110 H19 Z" fill="#2c3035" stroke="#565d64" stroke-width=".6"/><rect x="15" y="110" width="50" height="8" rx="1.6" fill="url(#dMilkChrome)"/><path d="M22.4,100.4 H57.6" stroke="#fff" stroke-opacity=".25" stroke-width=".6"/>`
+  + `<path d="M59,102.5 H67 C69.4,102.5 70.6,103.8 70.6,106 V110 H66.8 V106.4 H59.6 Z" fill="url(#dMilkChrome)" stroke="#5d656d" stroke-width=".5"/><path d="M64,102.6 L62.6,85" stroke="#6b4020" stroke-width="3.6" stroke-linecap="round"/><path d="M63.3,101 L62.2,87" stroke="#b07a44" stroke-width="1" stroke-linecap="round"/>`;
 // Glass mug shared by the hot drinks: body centred on 36, clear D handle to the right, thick base.
 const TODDY_MUG = "M12,4 L60,4 L57.4,110 C57.3,115.6 55.4,118 51,118 L21,118 C16.6,118 14.7,115.6 14.6,110 Z";
 const TODDY_MUG_FLOOR = "M14,110 L19.5,110 C16.9,109.8 15.1,109 14.6,107 Z M58,110 L52.5,110 C55.1,109.8 56.9,109 57.4,107 Z";
@@ -2908,7 +3013,7 @@ const DRINKS = [
     path:BOMB,
     hl:"M22.5,30 L22.5,104",
     grad:"dBomb", head:[1,2], headGrad:"dLagerHead",
-    inner:(sY,hY,bot)=>{ const n = v=> v.toFixed(1); return `<svg x="0" y="${n(hY)}" width="80" height="${n(bot-hY)}" viewBox="0 ${n(hY)} 80 ${n(bot-hY)}"><path d="${BOMB}" fill="none" stroke="#8fbf12" stroke-opacity=".6" stroke-width="7" filter="url(#dSoft)"/><ellipse cx="40" cy="${n((hY+bot)/2)}" rx="15" ry="${n((bot-hY)/2)}" fill="url(#dBombGlow)"/></svg>`
+    inner:(sY,hY,bot,pct)=>{ const n = v=> v.toFixed(1), p = Math.max(0, Math.min(100, pct||0)) / 100; return `<svg x="0" y="${n(hY)}" width="80" height="${n(bot-hY)}" viewBox="0 ${n(hY)} 80 ${n(bot-hY)}" opacity="${n(1-.7*p)}"><path d="${BOMB}" fill="none" stroke="#8fbf12" stroke-opacity=".6" stroke-width="7" filter="url(#dSoft)"/><ellipse cx="40" cy="${n((hY+bot)/2)}" rx="15" ry="${n((bot-hY)/2)}" fill="url(#dBombGlow)"/></svg><rect x="0" y="${n(hY)}" width="80" height="${n(bot-hY)}" fill="#5a2a0c" fill-opacity="${(.6*p).toFixed(2)}"/>`    inner:(sY,hY,bot,pct)=>{ const n = v=> v.toFixed(1), p = Math.max(0, Math.min(100, pct||0)) / 100; return `<svg x="0" y="${n(hY)}" width="80" height="${n(bot-hY)}" viewBox="0 ${n(hY)} 80 ${n(bot-hY)}" opacity="${n(1-.7*p)}"><path d="${BOMB}" fill="none" stroke="#8fbf12" stroke-opacity=".6" stroke-width="7" filter="url(#dSoft)"/><ellipse cx="40" cy="${n((hY+bot)/2)}" rx="15" ry="${n((bot-hY)/2)}" fill="url(#dBombGlow)"/></svg><rect x="0" y="${n(hY)}" width="80" height="${n(bot-hY)}" fill="#5a2a0c" fill-opacity="${(.6*p).toFixed(2)}"/>`
       + riseCol(26,hY,bot,5,.3,.8) + riseCol(33,hY,bot-3,6,.3,.7) + riseCol(41,hY,bot-1,5,.35,.85) + riseCol(48,hY,bot-4,7,.3,.75) + riseCol(55,hY,bot-2,6,.3,.7); },
     front:bombShot },
   { key:"miamivice", label:"Miami Vice", rim:[17,63,4], top:6, bot:110, scale:.92,
@@ -2953,6 +3058,40 @@ const DRINKS = [
     grad:"dTower",
     inner:(sY,hY,bot)=> TOWER_COUPES.map(([cx,R])=> bubbleCol(cx, Math.max(sY,R), R+21, 5, .45)).join(''),
     front:()=> TOWER_GLASS },
+  { key:"cascade", label:"Flowing Tower", rim:[27.2,52.8,6], top:7, bot:114, bare:true, vol:false,
+    path:TOWER,
+    hl:"",
+    grad:"dConeVoid",
+    back:()=> CASCADE_BACK,
+    inner:cascadeInner,
+    front:cascadeFront },
+  { key:"martinitree", label:"Martini Tree", rim:[27,53,12], top:12, bot:110, bare:true, vol:false,
+    path:MARTINITREE,
+    hl:"",
+    grad:"dConeVoid",
+    back:()=> MARTINITREE_BACK,
+    inner:martinitreeInner,
+    front:()=> MARTINITREE_GLASS },
+  { key:"shottree", label:"Shot Tree", rim:[33,47,8], top:8, bot:110, bare:true, vol:false,
+    path:SHOTTREE,
+    hl:"",
+    grad:"dConeVoid",
+    back:()=> SHOTTREE_BACK,
+    inner:shottreeInner,
+    front:()=> SHOTTREE_GLASS },
+  { key:"sunrisetree", label:"Sunrise Tree", rim:[32.4,47.6,2], top:3, bot:110, bare:true, vol:false,
+    path:SUNRISETREE,
+    hl:"",
+    grad:"dConeVoid",
+    back:()=> SUNRISETREE_BACK,
+    inner:sunrisetreeInner,
+    front:()=> SUNRISETREE_GLASS },
+  { key:"beertower", label:"Beer Tower", rim:[25,55,16], top:18, bot:98,
+    path:BEERTOWER,
+    hl:"M27.6,22 L27.6,94",
+    grad:"dLager", head:[2,4], headGrad:"dLagerHead",
+    inner:(sY,hY,bot)=> bubbleCol(31,hY,bot,7,.5) + bubbleCol(49,hY,bot-4,9,.5),
+    front:()=> BEERTOWER_FRONT },
   { key:"toddy", label:"Hot Toddy", rim:[12,60,4], top:7, bot:110, scale:.92,
     path:TODDY_MUG, punt:TODDY_MUG_FLOOR,
     hl:"M15.4,10 L17.4,104",
@@ -3515,6 +3654,13 @@ function winnerPanel(g, ld, t, mode){
   const champs = ld.winners.map(i=>g.players[i]).join(" & ");
   const club = g.rounds.length===HUNDRED_CLUB_ROUNDS
     ? g.players.filter((nm,i)=> t[i]>=HUNDRED_CLUB_SCORE && !nm.includes('+')) : [];
+  let eloCh = null;
+  if(mode==="whist" && g.finishedAt){
+    const prior = (state.games.whist||[]).filter(x=>x.id!==g.id && x.finishedAt && new Date(x.finishedAt) <= new Date(g.finishedAt));
+    const pick = (r, nm)=> [...r.ranked, ...r.ranking].find(e=>e.name===nm);
+    const b = eloRatings(prior), a = eloRatings([...prior, g]);
+    eloCh = g.players.map(nm=>{ const e = pick(a, nm); return e ? { from: Math.round((pick(b, nm)||{rating:ELO_START}).rating), to: Math.round(e.rating), games: e.games } : null; });
+  }
 
   let dr=null, downers='';
   if(mode==="twist"){
@@ -3526,7 +3672,9 @@ function winnerPanel(g, ld, t, mode){
   const li = order.map((row,pos)=>{
     const win = ld.winners.includes(row.i);
     const drinkTxt = (mode==="twist" && dr[row.i]) ? ` &middot; &#127866;${dr[row.i]}` : '';
-    return `<li class="${win?'win':''}"><span><span class="pos">${pos+1}</span>${esc(row.nm)}</span><span class="pts">${row.pts}${drinkTxt}</span></li>`;
+    const ec = eloCh && eloCh[row.i];
+    const eloTxt = ec ? `<span class="elo">Rating ${ec.from} &rarr; ${ec.to} (${ec.to>ec.from?'+':ec.to<ec.from?'&minus;':'&plusmn;'}${Math.abs(ec.to-ec.from)})${ec.games<ELO_RANKING_GAMES?` · ranking game ${ec.games} of ${ELO_RANKING_GAMES}`:''}</span>` : '';
+    return `<li class="${win?'win':''}"><span><span class="pos">${pos+1}</span>${esc(row.nm)}</span><span class="pts">${row.pts}${drinkTxt}</span>${eloTxt}</li>`;
   }).join("");
 
   const recap = mode==="twist" ? roundRecapHTML(g, g.rounds.length-1) : '';
@@ -4516,11 +4664,13 @@ function playerAwardsHTML(defs, name){
        ${comparePanelHTML(mode, st, sel, scope)}`;
      const key = PLAYER_SORTS[state.playerSort] && (twist || state.playerSort!=='drinks') ? state.playerSort : 'wins';
      const rate = (a,b)=> b ? a/b : 0, pct = (a,b)=> Math.round(rate(a,b)*100);
+     const lvl = (p, key)=> p.idx && p.idx[key]!=null ? p.idx[key] : 0;
+     const vsAvg = v=>{ if(v==null) return ''; const d = Math.round((v-1)*100); return `<i>${d===0 ? 'avg' : `${d>0?'+':'&minus;'}${Math.abs(d)}% vs avg`}</i>`; };
      const by = {
        wins:   (a,b)=> b.wins-a.wins || b.normAvg-a.normAvg,
-       winPct: (a,b)=> rate(b.wins,b.games)-rate(a.wins,a.games) || b.games-a.games,
+       winPct: (a,b)=> lvl(b,'win')-lvl(a,'win') || rate(b.wins,b.games)-rate(a.wins,a.games) || b.games-a.games,
        avg:    (a,b)=> b.normAvg-a.normAvg,
-       made:   (a,b)=> rate(b.contracts,b.rounds)-rate(a.contracts,a.rounds),
+       made:   (a,b)=> lvl(b,'made')-lvl(a,'made') || rate(b.contracts,b.rounds)-rate(a.contracts,a.rounds),
        games:  (a,b)=> b.games-a.games,
        drinks: (a,b)=> rate(b.drinksDown,b.games)-rate(a.drinksDown,a.games),
        name:   ()=> 0
@@ -4533,13 +4683,13 @@ function playerAwardsHTML(defs, name){
      let k = 0;
      const glass = nm=> `<button type="button" class="pl-glass${shuffleSet(nm).length>=2 ? ' shuf' : ''}" data-drinkedit="${esc(nm)}" aria-label="Change ${esc(nm)}'s drink" aria-expanded="${state.drinkEdit===nm}">${drinkSVG(drinkFor(nm), 80, 'pl'+(k++))}</button>`;
      const pick = nm=> state.drinkEdit===nm && !state.playerDetail ? `<li class="pl-pick">${hofPickHTML(nm)}</li>` : '';
-     const fig = (v, l)=> `<span><b>${v}</b>${l}</span>`;
+     const fig = (v, l, x='')=> `<span><b>${v}</b>${l}${x}</span>`;
      const row = (p, rk)=>{
        const form = p.activeStreak>1 ? ` · won last ${p.activeStreak}` : p.activeStreak<=-5 ? ` · ${Math.abs(p.activeStreak)} without a win` : '';
        return `<li class="hof-row pl-row" data-player="${esc(p.name)}" style="cursor:pointer">${glass(p.name)}
          <span class="pl-main"><span class="nm">${rk ? `<span class="rk">${rk}</span>` : ''}${esc(p.name)}</span>
            <span class="meta">${esc(drinkLabel(p.name))}${form}</span>
-           <span class="pl-figs">${fig(p.games, 'games')}${fig(p.wins, 'wins')}${fig(pct(p.wins, p.games)+'%', 'won')}${fig(Math.round(p.normAvg), 'avg')}${fig(pct(p.contracts, p.rounds)+'%', 'made')}${twist ? fig((p.drinksDown/p.games).toFixed(1), 'drinks') : fig(p.bestGame, 'best')}</span></span>
+           <span class="pl-figs">${fig(p.games, 'games')}${fig(p.wins, 'wins')}${fig(pct(p.wins, p.games)+'%', 'won', vsAvg(p.idx && p.idx.win))}${fig(Math.round(p.normAvg), 'avg')}${fig(pct(p.contracts, p.rounds)+'%', 'made', vsAvg(p.idx && p.idx.made))}${twist ? fig((p.drinksDown/p.games).toFixed(1), 'drinks') : fig(p.bestGame, 'best', vsAvg(p.bestGameIdx))}</span></span>
          <span class="chev">&rsaquo;</span></li>${pick(p.name)}`;
      };
      const other = nm=> `<li class="pl-row pl-off">${glass(nm)}<span class="pl-main"><span class="nm">${esc(nm)}</span><span class="meta">${esc(drinkLabel(nm))}</span></span><span></span></li>${pick(nm)}`;
@@ -4572,6 +4722,8 @@ function playerAwardsHTML(defs, name){
      const fav = pd.trumpsBySuit ? Object.keys(pd.trumpsBySuit).reduce((b,k)=> pd.trumpsBySuit[k] > (b ? pd.trumpsBySuit[b] : 0) ? k : b, null) : null;
      const club = (hundredClub(state.games[mode]).find(c=>c.name===pd.name) || {count:0}).count;
      const champ = twist ? null : championshipLedger(state.games.whist).find(c=>c.name===pd.name);
+     const elo = twist ? null : eloRatings(state.games.whist), me = elo && [...elo.ranked, ...elo.ranking].find(e=>e.name===pd.name);
+     const eloPos = me ? elo.ranked.indexOf(me)+1 : 0;
      const lucky = pd.luckyCount, sd = spread(pd.normPoints, 3), imp = pd.improvement;
      const sizes = Object.keys(pd.gamesByCount).sort((a,b)=>difficultyRank(+a,0)-difficultyRank(+b,0));
      const opps = st.players.filter(o=>o.name!==pd.name).map(o=>pairRecord(st.recent, pd.name, o.name, twist)).filter(r=>r.n).sort((x,y)=> y.n-x.n || x.b.localeCompare(y.b));
@@ -4589,6 +4741,7 @@ function playerAwardsHTML(defs, name){
          ${tile(form[0], 'Current form', form[1])}
        </div>
        ${grid('Results', [
+         me && tile(Math.round(me.rating), 'Rating', eloPos ? `#${eloPos} of ${elo.ranked.length} · peak ${Math.round(me.peak)}` : `ranking game ${me.games} of ${ELO_RANKING_GAMES}`),
          tile(pd.runnerUps, 'Seconds', `${pct(pd.runnerUps, pd.games)}% of games`),
          tile(pd.spoons, 'Last places', pd.spoonGames ? `${pct(pd.spoons, pd.spoonGames)}% at 3+ tables` : 'no 3+ tables yet'),
          tile(pd.bestStreak, 'Best win streak', `game${s(pd.bestStreak)} in a row`),
@@ -4773,6 +4926,37 @@ function pmSegHTML(){
      return fold(`<ul class="standings" style="max-width:none">${led.map((e,k)=>`<li${k===0?' class="win"':''}><span><span class="pos">${k+1}</span>${esc(e.name)}</span><span class="pts">${e.wins}/${e.games} won · avg ${Math.round(e.points/e.games)} · best ${e.best}${e.flawless?` · ${e.flawless} flawless`:''}</span></li>`).join('')}</ul>`);
    }
 
+   // Elo (§10): every finished Whist game in finish order, any filter. Each
+   // pair at the table is a head-to-head (above 1, tie ½); K is split over
+   // the n−1 opponents.
+   const ELO_START = 1500, ELO_K = 32, ELO_RANKING_GAMES = 5;
+   function eloRatings(games){
+     const m = {};
+     const get = nm=> m[nm] || (m[nm] = {name:nm, rating:ELO_START, peak:null, games:0});
+     (games||[]).filter(g=>g.finishedAt && !(g.settings && g.settings.missMult!=null) && !g.players.some(p=>(p||"").includes('+')))
+       .sort((a,b)=> new Date(a.finishedAt) - new Date(b.finishedAt))
+       .forEach(g=>{
+         const n = g.players.length; if(n<2) return;
+         const t = totals(g), es = g.players.map(get), pre = es.map(e=>e.rating), k = ELO_K/(n-1);
+         es.forEach((e,i)=>{
+           let d = 0;
+           for(let j=0;j<n;j++) if(j!==i) d += k * ((t[i]>t[j] ? 1 : t[i]<t[j] ? 0 : 0.5) - 1/(1+10**((pre[j]-pre[i])/400)));
+           e.rating = pre[i] + d; e.games++;
+           if(e.games>=ELO_RANKING_GAMES && (e.peak==null || e.rating>e.peak)) e.peak = e.rating;
+         });
+       });
+     const all = Object.values(m).sort((a,b)=> b.rating-a.rating || a.name.localeCompare(b.name));
+     return { ranked: all.filter(e=>e.games>=ELO_RANKING_GAMES), ranking: all.filter(e=>e.games<ELO_RANKING_GAMES) };
+   }
+   function eloHTML(games){
+     const { ranked, ranking } = eloRatings(games);
+     const row = (e, rk, val)=> `<li class="hof-row" data-player="${esc(e.name)}" style="cursor:pointer"><span class="rk">${rk}</span><span class="nv"><span class="nm">${esc(e.name)}</span><span class="aw-v">${val}</span></span><span class="chev">&rsaquo;</span></li>`;
+     const head = `<div class="picker-hint">Elo from every finished Whist game, any table size. Finishing above someone counts as beating them, and beating stronger players earns more. Ranked after ${ELO_RANKING_GAMES} games.</div>`;
+     const body = (ranked.length ? `<ul class="hof board" style="margin-top:10px">${ranked.map((e,k)=> row(e, k+1, `${Math.round(e.rating)} · peak ${Math.round(e.peak)}`)).join('')}</ul>` : `<div class="empty">Nobody ranked yet.</div>`)
+       + (ranking.length ? `<h3 class="sec">Ranking games</h3><ul class="hof board">${ranking.map(e=> row(e, '', `${Math.round(e.rating)} · ${e.games} of ${ELO_RANKING_GAMES}`)).join('')}</ul>` : '');
+     return foldHTML('elo', 'Ratings', head + body, ranked.length ? `${ranked.length} ranked` : '');
+   }
+
    /* ---- Drink unlocks (§15) ----
       lock: S shown, H hint, X secret. test(p, x) runs after each game for each
       player at the table (p their running record, x this game); the first
@@ -4802,6 +4986,7 @@ function pmSegHTML(){
      { key:'candle', group:'Nights', lock:'H', how:'6 games in a night', hint:'A very long night.', tag:'Burning it at both ends.', test:(p,x)=> x.night.games>=6 },
      { key:'yard', group:'Nights', lock:'H', how:'8 games in a night', tw:'6+ drinks in one hand', hint:'Longer than a long night.', tag:'Three feet of regret.', test:(p,x)=> x.night.games>=8 || x.hand6 },
      { key:'mojito', group:'Nights', lock:'S', how:'3 wins in a night', tag:'Hat-trick. Cool as mint.', test:(p,x)=> x.night.wins>=3 },
+     { key:'shottree', group:'Nights', lock:'S', how:'4 wins in a night', tag:'Four in a night. Line them up.', test:(p,x)=> x.night.wins>=4 },
      { key:'water', group:'Nights', lock:'X', how:'Last in 3 games in a night', tw:'15+ drinks in one game', tag:"You've had enough.", test:(p,x)=> x.night.lasts>=3 || x.drinks>=15 },
      { key:'bottle', group:'Nights', lock:'S', how:'A game finishing after midnight', tag:"Bar's shut. Raid the fridge.", test:(p,x)=> x.hour<6 },
      { key:'milk', group:'Nights', lock:'X', how:'A game finishing after 3am', tag:'Go home.', test:(p,x)=> x.hour>=3 && x.hour<6 },
@@ -4819,14 +5004,17 @@ function pmSegHTML(){
      { key:'zero', group:'In the game', lock:'H', how:'6 zero bids made in one game', hint:'Say nothing. Six times.', tag:'Nothing ventured, nothing drunk.', test:(p,x)=> x.zeros>=6 },
      { key:'champagne', group:'In the game', lock:'S', how:'The 100 Club', tag:"Pop it. You're in the club.", test:p=> p.club>=1 },
      { key:'tower', group:'In the game', lock:'S', how:'The 100 Club three times', tag:'Three tons. Stack them high.', test:p=> p.club>=3 },
+     { key:'cascade', group:'In the game', lock:'S', how:'The 100 Club five times', tag:'Five tons. Let it flow.', test:p=> p.club>=5 },
      { key:'prosecco', group:'In the game', lock:'X', how:'A 100 Club score without the win', tag:'Champagne taste, prosecco result.', test:(p,x)=> x.club && !x.won },
      { key:'jug', group:'In the game', lock:'H', how:'Score exactly 100', hint:'Hit the mark exactly.', tag:'Spot on.', test:(p,x)=> x.t===100 },
      { key:'gin', group:'In the game', lock:'S', how:'A flawless game', tag:'Clean, crisp, not a drop spilled.', test:(p,x)=> x.flawless },
      { key:'goldleaf', group:'In the game', lock:'S', how:'A flawless 10-hand game', tag:'Ten hands. Not one slip.', test:(p,x)=> x.flawless && x.hands===10 },
+     { key:'martinitree', group:'In the game', lock:'S', how:'3 flawless games', tag:'Spotless, three times over.', test:p=> p.clean>=3 },
      { key:'miamivice', group:'In the game', lock:'H', how:'A shared win', hint:'Share the spoils.', tag:'Two halves, one glass, two straws.', test:(p,x)=> x.won && x.joint },
      { key:'hourglass', group:'In the game', lock:'H', how:'Win by 1 point', hint:'Win by a hair.', tag:'Just in time.', test:(p,x)=> x.margin===1 },
      { key:'bomb', group:'In the game', lock:'H', how:'Win by 30+', tw:'handed 5+ drinks in one game', hint:'Win big.', tag:'Absolute bomb.', test:(p,x)=> x.margin>=30 || x.recv>=5 },
      { key:'cocktail', group:'In the game', lock:'S', how:'Win from behind going into the last hand', tag:'Rise from the dark.', test:(p,x)=> x.steal },
+     { key:'sunrisetree', group:'In the game', lock:'S', how:'Win from behind going into the last hand, 3 times', tag:'Rise and rise again.', test:p=> p.steals>=3 },
      { key:'pinacolada', group:'In the game', lock:'S', how:'Lead after every hand and win', tag:'Feet up from the first hand.', test:(p,x)=> x.wire },
      { key:'longisland', group:'In the game', lock:'H', how:'Bid every card on a 5+ card hand and make it', hint:'Bid the lot and make it.', tag:'Everything in it.', test:(p,x)=> x.lot },
      { key:'thermo', group:'In the game', lock:'H', how:'7 contracts in a row in one game', hint:'Keep making them.', tag:'Red hot.', test:(p,x)=> x.hot>=7 },
@@ -4839,6 +5027,7 @@ function pmSegHTML(){
      { key:'sangria', group:'In the game', lock:'H', how:'A win at 3, 4, 5 and 6 players', hint:'Win at every size of table.', tag:'The grand tour.', test:p=> [3,4,5,6].every(k=> p.sizesWon.has(k)) },
      { key:'absinthe', group:'In the game', lock:'H', how:'Finish above every regular at least once', hint:'Beat them all.', tag:'Giant killer.', test:(p,x)=>{ let any = false; for(const r of x.regs){ if(r===p.k) continue; if(!p.beat.has(r)) return false; any = true; } return any; } },
      { key:'spritz', group:'In the game', lock:'S', how:'Play with 10 different people', tag:'The sociable one.', test:p=> p.partners.size>=10 },
+     { key:'beertower', group:'In the game', lock:'S', how:'Play with 20 different people', tag:'One for the whole pub.', test:p=> p.partners.size>=20 },
      { key:'pitcher', group:'In the game', lock:'H', how:'The same table 10 times', hint:'The usual crowd.', tag:'Same again for the table?', test:(p,x)=> x.sameTable>=10 },
      { key:'fishbowl', group:'In the game', lock:'S', how:'A table of 8 or more', tag:'Straws for everyone.', test:(p,x)=> x.n>=8 },
      { key:'whitewine', group:'In the game', lock:'S', how:'Finish 2nd', tag:'Always the bridesmaid.', test:(p,x)=> x.second },
@@ -4877,7 +5066,7 @@ function pmSegHTML(){
      games.forEach(g=>{
        const n = g.players.length, ld = leaders(g), t = ld.totals, lo = Math.min(...t), sorted = [...t].sort((a,b)=>b-a);
        const keys = g.players.map(nm=> String(nm||'').trim().toLowerCase()), team = keys.some(k=> k.includes('+'));
-       const ps = keys.map(k=> ok(k) ? (rec[k] || (rec[k] = { k, games:0, wins:0, winRun:0, drought:0, lastRun:0, champWins:0, champLastRun:0, club:0, makeRun:0, makeBest:0, first:0, nights:{}, days:[], partners:new Set(), beat:new Set(), sizesWon:new Set(), tables:{}, h2h:{}, dows:new Set() })) : null);
+       const ps = keys.map(k=> ok(k) ? (rec[k] || (rec[k] = { k, games:0, wins:0, winRun:0, drought:0, lastRun:0, champWins:0, champLastRun:0, club:0, clean:0, steals:0, makeRun:0, makeBest:0, first:0, nights:{}, days:[], partners:new Set(), beat:new Set(), sizesWon:new Set(), tables:{}, h2h:{}, dows:new Set() })) : null);
        const rookie = ld.winners.some(j=> ps[j] && !ps[j].games);
        const runIn = ps.map(p=> p ? p.winRun : 0);
        const twist = g.mode==='twist' || (g.settings && g.settings.missMult!=null);
@@ -4962,6 +5151,8 @@ function pmSegHTML(){
            sniff:sniff[i], sole:sole[i], storm:storm[i], treble:Math.max(0, ...Object.values(suits[i])), sober:won && sober[i], dry, own,
            slow:won && big && early[i]===3, rise:rise[i], blaze:won && lead[i]>=3, sting:won && big && halfLow[i], drop:drop[i],
            ext:won && runIn.some((v,j)=> j!==i && v>=2 && !ld.winners.includes(j)) };
+         if(x.flawless) p.clean++;
+         if(x.steal) p.steals++;
          const mine = got[p.k] || (got[p.k] = {});
          UNLOCKS.forEach(u=>{ if(u.test && !mine[u.key] && u.test(p, x)){ mine[u.key] = g.id; (byGame[g.id] || (byGame[g.id] = [])).push({ name:String(nm).trim(), key:u.key }); } });
        });
@@ -5139,7 +5330,7 @@ function computeStatsWhist(games, countFilter){
 
   const byName = {};
   const ensure = n => byName[n] || (byName[n]={
-    name:n, games:0, wins:0, points:0, bestGame:0, normSum:0, normN:0,
+    name:n, games:0, wins:0, points:0, bestGame:0, bestGameIdx:null, normSum:0, normN:0,
     rounds:0, contracts:0, busts:0,
     tricksWon:0, tricksAvail:0, bidSum:0, cardSum:0,
     overbids:0, minRaises:0, trumpsPicked:0, trumpsMade:0,
@@ -5185,7 +5376,7 @@ function computeStatsWhist(games, countFilter){
       const won = ld.winners.includes(i), place = 1 + t.filter(v=>v>t[i]).length;
       s.games++; s.points += t[i];
       if(won) s.wins++;
-      if(t[i] > s.bestGame){ s.bestGame = t[i]; s.bestGameTag = gameTag(g); }
+      if(t[i] > s.bestGame){ s.bestGame = t[i]; s.bestGameTag = gameTag(g); s.bestGameIdx = gExp>0 ? t[i]/gExp : null; }
       s.finishSum += place;   // standard competition ranking, ties share a place
       s.frontSum += n>1 ? (n-place)/(n-1) : 0;
       if(place === 2) s.runnerUps++;
@@ -5499,6 +5690,7 @@ function viewStatsWhist(modeSeg){
     ${modeSeg}
     ${state.statMode==='players' ? playersPageHTML('whist', st, cfLabel) : `${strip}
     ${overviewChart ? foldHTML('avg', 'Average score', overviewChart) : ''}
+    ${eloHTML(state.games.whist)}
     ${foldHTML('records', 'Records', `<div class="picker-hint">Every finished game counts. Tap a tile for the top ${RECORD_ROWS}.</div>${recordTilesHTML(recDefs)}`)}
     ${foldHTML('stats', 'Stats', `<div class="picker-hint">Tap a card for its full leaderboard. Players with ${HOF_MIN_GAMES}+ games.</div>${PAR_EXPLAIN}${awards}`)}
     ${foldHTML('pairs', 'Rivalries', pairsGrid)}

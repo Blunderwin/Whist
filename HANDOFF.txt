@@ -255,6 +255,7 @@ KEYWORDS: viewGame, shelf, drinkSVG, DRINKS, drinkFor, favourite drink,
 drink picker, harp, GRAVITY, stoutOver, STOUT_GLASS, beerOver, dewDrop,
 NONIC, MUG, mugLens, IPA_TULIP, WEIZEN, TANKARD, steinLens, riseCol, crown,
 crownAlways, bare, scale, tilt, straw, unlock glasses, LAGERPINT, TODDY_MUG, WHISKY_TUMBLER, ROCKS, SANGRIA_JUG, fillAt, sambucaLit, litFlame, flameTongue, flaming drinks,
+cascade, Flowing Tower, cascadeFill, drink trees, treeFill, treeStand, treeArm, Martini Tree, Shot Tree, Sunrise Tree, Beer Tower,
 entryPanel, focusAdvance, scorepad, winnerPanel, wireGame, wireEntry
 ════════════════════════════════════════════════════════════
 viewGame stacks the shelf (standings as glasses filling by score), then
@@ -386,7 +387,33 @@ The wheat beer's liquid band starts above its rim (top 1, rim 13), so from
 about 89% full its head rises out of the glass as a mushroom (weizenCrown,
 dWheatCrown) and peaks at full; the leader's glass always shows it.
 No brand badges or wordmarks on any glass: the repo is public.
-Unlock glasses (§15 Drink Unlocks): 64 drinks added Dec 2026 (49, then 10, then 5 flaming), appended to
+Flowing Tower (key cascade) fills top-down, unlike the Champagne Tower's
+bottom-up band. It shares TOWER, TOWER_HL and TOWER_GLASS but sets bare:true
+over the invisible dConeVoid band and draws its own chrome in cascadeFront.
+cascadeInner fills each coupe's bowl tier by tier (cascadeFill: top to 30%,
+middle to 60%, bottom to 100%). cascadeFront adds a pour from the top of the
+box into the top coupe and, once a coupe is full, a brimming meniscus and a
+stream off each rim edge. Each rim edge sits over the centre of a coupe
+below, so the streams fall straight; the two inner middle-tier streams meet
+over the bottom centre coupe. The spills test cascadeFill for "full", so the
+tier split lives in cascadeFill alone.
+Drink trees (Martini Tree, Shot Tree, Sunrise Tree) stand their glasses on a
+chrome stand, not in a pyramid: treeStand draws the pole on a domed foot, an
+arm (treeArm) out from the pole and up to a holder under each side glass,
+and a holder on the pole top for the top glass. treeFill, treeArm and
+treeStand are shared helpers, like bubbleCol, so they carry no drink-key
+prefix. Each tree is bare:true over the invisible dConeVoid band; its outline
+is the union of its glasses' wells, so the per-glass liquid in inner is
+clipped to them. Glasses fill a tier at a time, bottom tier first
+(treeFill(tier, tiers, pct) is each tier's share), so the gaps between tiers
+waste none of the level. Martini Tree is 2-2-1 martini glasses in
+cosmopolitan pink (dMartinitree); Shot Tree is 2-2-2-1 shots, one colour
+per tier (SHOTTREE_COLOURS, darkened at the foot by dShottreeDepth);
+Sunrise Tree is 2-1 hurricanes at .42 scale, mapped from HURRICANE and its
+highlight by sunrisetreeAt, in dCocktail with a cherry each. Beer Tower is a
+plain band, not a tree: a tabletop tube of dLager with a lager head, a
+frosted ice core, a chrome cap, a dark plinth and a tap (BEERTOWER_FRONT).
+Unlock glasses (§15 Drink Unlocks): 69 drinks added Dec 2026 (49, then 10, then 5 flaming, then the Flowing Tower, then the three drink trees and the Beer Tower), appended to
 DRINKS; the picker order comes from §15's groups, not DRINKS order. Shared
 outlines: LAGERPINT (straight lager glass: Lager, Snakebite), TODDY_MUG
 (glass mug: Hot Toddy, Mulled Wine, Cocoa & Spoon), ROCKS (low, wide
@@ -494,7 +521,8 @@ level, halfwayTotals, halfOf, comeback kid, game of two halves, greedy,
 head-to-head streak, never loses, middle of the road, Players page, playersPageHTML,
 PLAYER_SORTS, playerMode, statDataset, pmSegHTML, drinkEdit, player page,
 playerPageHTML, pairRecord, groupRecord, pairLine, cmpTableHTML, sgn,
-rankListHTML, .ranks, .seg.modes, top spots
+rankListHTML, .ranks, .seg.modes, top spots, vsAvg, bestGameIdx, Elo,
+ratings, eloRatings, eloHTML, ELO_K, ELO_START, ELO_RANKING_GAMES
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
 (statFilter / statFilterTwist → countFilter). Whist also has a "champ" filter
@@ -509,8 +537,9 @@ average (the avgScore board: normalised average, 5+ games, same order as
 the Average score chart) and, Twist only, Drinks poured. Best game and
 Highest average duplicate what is further down. Then every section is a
 collapsed fold (foldHTML, open state in state.folds so it survives
-re-renders): Average score (Twist: Drinks per game), Records, Stats,
-Rivalries, Championship (Whist), 100 Club, Recent games (game count in the
+re-renders): Average score (Twist: Drinks per game), Ratings (Whist),
+Records, Stats, Rivalries, Championship (Whist), 100 Club, Recent games
+(game count in the
 summary). (Until Dec 2026 the filter was a fold of buttons, Records and
 Stats were Fun facts and Table awards, streaks were awards, and Players was
 a fold near the foot of each mode. Until Nov 2026 every section was open.)
@@ -525,9 +554,16 @@ applies. Rows group into Ranked (HOF_MIN_GAMES+ in total, numbered), Under
 5 games, and No games here yet (roster names from allKnownNames with no
 game in this dataset and filter; drink only). A sort dropdown
 (select[data-psort], PLAYER_SORTS: wins, win %, average, contracts, games,
-Twist drinks, name) orders every group. Each row shows the player's glass
+Twist drinks, name) orders every group. Win % and contracts sort by the
+table-size index (p.idx.win, p.idx.made, see sizePar below), with the raw
+rate breaking ties, so 3-player regulars are neither flattered on wins nor
+punished on contracts. Each row shows the player's glass
 and drink, current form, and figures: games, wins, win %, normalised
-average, contracts made %, best game (Twist: drinks a game). Tapping the
+average, contracts made %, best game (Twist: drinks a game). Win %,
+contracts and best game keep the raw value with a "vs avg" line under it
+(vsAvg, worded like par()); best game's is that game's score ÷ the expected
+score for its hands at its table size (bestGameIdx, buildCardBaseline).
+(Until Dec 2026 these sorts and figures were raw.) Tapping the
 glass (data-drinkedit) opens the drink picker under that row
 (state.drinkEdit, one at a time; a pick closes it); tapping elsewhere
 opens the player page.
@@ -567,6 +603,25 @@ Championship standings (championshipLedger, championshipHTML): every finished
 Championship game regardless of filter, ranked by wins, win %, then average.
 Raw averages are fair because the format is fixed. Player detail shows
 Championships won.
+Ratings (eloRatings, eloHTML; Whist only): plain Elo over every finished
+Whist game in finish order, any table size and any filter; team games and
+settings.missMult games are left out. Each pair at the table is a
+head-to-head (finished above = 1, tie = ½), the expected result is
+1 / (1 + 10^((theirs − yours) / 400)), and ELO_K = 32 is split over the
+n − 1 opponents, so a big table moves nobody further than a small one.
+Everyone starts at ELO_START = 1500 and is ranked after ELO_RANKING_GAMES
+= 5 Whist games; ranking games count in full both ways. Nothing is stored:
+ratings replay from the games on every render, so editing an old game
+re-rates everyone after it. Peak counts only once ranked. Fold rows open
+the player; the Whist player page leads Results with rating, rank and
+peak. The Whist winner panel shows each player's rating going in → coming
+out (change) under their score, rated from every game finished up to that
+one, so a re-edited old game shows its own change; players still ranking
+also see their ranking-game count. Twist has no rating yet. (Dec 2026:
+double K for ranking games and
+half weight for established players against them were tried and dropped.
+Seasons are not built; soft resets that pull ratings back toward 1500 are
+the idea if they come.)
 Ranking eligibility: the Whist overview chart and every award in both
 modes only include players with at least HOF_MIN_GAMES = 5 finished games
 in total (hofGamesByName: Whist plus Twist, any table size), whatever
@@ -655,7 +710,7 @@ via data-jump. On the Players page it also carries the dataset switch; a
 dataset with no games for the player shows an empty state, not a blank
 page. Then the Hall of Fame's own look: six headline tiles (games, wins,
 normalised average, best game, table beaten with average place, current
-form), then .stat tiles under h3.sec sub-headings: Results (seconds, last
+form), then .stat tiles under h3.sec sub-headings: Results (Whist rating, seconds, last
 places, best win streak, Whist flawless games and last-hand steals, 100
 Club, Whist Championships), Bidding (contracts, busts with average miss,
 average error, bidding tendency, share of the cards bid, zero bids,
@@ -982,7 +1037,8 @@ Built:
 - drinkUnlocks() walks both modes' finished games once, in finishedAt
   order. Per lower-cased name it keeps a running record p (games, wins,
   runs, nights, partners, tables, h2h: games running above each
-  opponent, dows: weekdays played) and after each game runs every row's
+  opponent, dows: weekdays played, clean: flawless games, steals: wins
+  from behind going into the last hand) and after each game runs every row's
   test with x, that game's facts for the player. The first game to pass a
   test unlocks the drink: got[name][key] holds the game id, byGame[id] the
   list. Memoised in unlockMemo on the two games counts; finishIfDone
@@ -1104,6 +1160,8 @@ NIGHTS
 - yard, Yard of Ale: 8 games in a night; T: 6+ drinks in one hand. "Three
   feet of regret." Hint "Longer than a long night." C.
 - mojito, Mojito: 3 wins in a night. "Hat-trick. Cool as mint." Shown. C.
+- shottree, Shot Tree: 4 wins in a night. "Four in a night. Line them
+  up." Shown. B. Seven shots on a stand, 2-2-2-1, one colour per tier (§9).
 - water, Tap Water: last in 3 games in one night; T: 15+ drinks in one
   game. "You've had enough." Secret. A, tinted blue, not clear.
 - bottle, Bottled Beer: a game finishing after midnight. "Bar's shut.
@@ -1144,6 +1202,9 @@ IN THE GAME
 - tower, Champagne Tower: 100 Club three times. "Three tons. Stack them
   high." Shown. C. A pyramid of coupes, three tiers; the liquid rises
   tier by tier from the bottom.
+- cascade, Flowing Tower: 100 Club five times. "Five tons. Let it flow."
+  Shown. C. The tower's coupes filling top-down: a pour into the top coupe,
+  each full coupe spilling over both rim edges into the tier below (§9).
 - prosecco, Prosecco: 100 Club score without the win. "Champagne taste,
   prosecco result." Secret. C. FLUTE.
 - jug, Measuring Jug: score exactly 100. "Spot on." Hint "Hit the mark
@@ -1151,6 +1212,9 @@ IN THE GAME
 - gin, G&T: flawless game. "Clean, crisp, not a drop spilled." Shown. C.
 - goldleaf, Gold Leaf: flawless 10-hand game. "Ten hands. Not one slip."
   Shown. C. FLUTE with gold flakes.
+- martinitree, Martini Tree: 3 flawless games (G&T three times).
+  "Spotless, three times over." Shown. C. Five pink martini glasses on a
+  stand, 2-2-1 (§9).
 - miamivice, Miami Vice: joint winner. "Two halves, one glass, two
   straws." Hint "Share the spoils." A. Tall glass, red over white.
 - hourglass, Hourglass: win by 1 point. "Just in time." Hint "Win by a
@@ -1160,9 +1224,16 @@ IN THE GAME
   over the rim (bombShot). The shot tips from 10° to 130° as the glass
   fills and pours a stream from its right lip into the drink. Its liquid
   stays level at the lip (a <cid>-s clip of the rotated cavity), so it
-  drains as it tips and is empty and upturned at full.
+  drains as it tips and is empty and upturned at full. The drink darkens
+  with the pour: a #5a2a0c layer fades in up to .6 and the yellow glow
+  fades by up to 70%, so a full glass is murky amber. The drink darkens
+  with the pour: a #5a2a0c layer fades in up to .6 and the yellow glow
+  fades by up to 70%, so a full glass is murky amber.
 - cocktail, Sunrise: win from behind going into the last hand. "Rise from
   the dark." Shown. B.
+- sunrisetree, Sunrise Tree: win from behind going into the last hand, 3
+  times (Sunrise three times). "Rise and rise again." Shown. C. Three
+  small hurricanes on a stand, 2-1 (§9).
 - pinacolada, Piña Colada: wire to wire. "Feet up from the first hand."
   Shown. B.
 - longisland, Long Island: bid every card on a 5+ card hand and make it.
@@ -1196,6 +1267,9 @@ IN THE GAME
   killer." Hint "Beat them all." C.
 - spritz, Spritz: play with 10 different people. "The sociable one."
   Shown. B. BALLOON, short stem.
+- beertower, Beer Tower: play with 20 different people. "One for the
+  whole pub." Shown. A. Tabletop tap tube of lager (§9). Rare for a group
+  this size, but it can't be missed for good.
 - pitcher, Pitcher: the same table (same names) 10 times. "Same again for
   the table?" Hint "The usual crowd." A.
 - fishbowl, Fishbowl: a table of 8 or more. "Straws for everyone." Shown.
