@@ -2392,7 +2392,7 @@ const CUP_BODY = `<path d="M18,11 H8.5 C7,11 6.5,12 6.5,13.5 V18 C6.5,30 12,40 2
 const CUP_FRONT = `<ellipse cx="40" cy="5" rx="23" ry="2.6" fill="none" stroke="#fbe9a8" stroke-width="1.2"/><path d="M17.4,12 Q40,15.4 62.6,12 M20,62 Q40,68 60,62" fill="none" stroke="#7a5512" stroke-opacity=".6" stroke-width="1"/>`
   + `<path d="M22,12 L22,50 C22,58 25,65 29,70" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.6" stroke-linecap="round"/><path d="M59,15 L59,46" stroke="#fff" stroke-opacity=".25" stroke-width="1" stroke-linecap="round"/>`
   + `<path d="M26.5,105 H53.5 M20,113 Q40,115 60,113" fill="none" stroke="#5e3e0a" stroke-opacity=".6" stroke-width=".8"/><path d="M27,107 L23,116" stroke="#fff" stroke-opacity=".5" stroke-width=".9" stroke-linecap="round"/>`;
-// Podium spray: a full-height champagne bottle leaning right (entry tilt); a caged cork when low, then a short jet off to the right and foam piling over the lip and dripping down the low side, growing with the fill (s runs 0..1 over top 34..bot 118).
+// Champagne Spray: a full-height champagne bottle leaning right (entry tilt); a caged cork when low, then a tall jet arcing off to the right and foam piling over the lip and dripping down the low side, growing with the fill (s runs 0..1 over top 34..bot 118). The jet's end sits near the right edge of the box at full: lengthen it and it clips.
 const PODIUM = "M35.6,16 L44.4,16 L44.6,19.5 L43.8,21 C43.8,30 44.2,38 46.5,44 C49.5,51 56,54 56,64 L56,115 C56,117 55,118 53,118 L27,118 C25,118 24,117 24,115 L24,64 C24,54 30.5,51 33.5,44 C35.8,38 36.2,30 36.2,21 L35.4,19.5 Z";
 const PODIUM_BOTTLE = `<path d="${PODIUM}" fill="#0d3a1c" fill-opacity=".85"/>`;
 // Foam drips down the neck: [x, length at full, width]; heaviest on the right, the low side.
@@ -2401,15 +2401,15 @@ const PODIUM_FOIL = `<path d="M35,15.4 L45,15.4 L45.2,19.6 L44.2,21 C44.2,27 44.
 const podiumSpray = sY=>{
   const s = Math.max(0, Math.min(1, (118-sY)/84)), n = v=> v.toFixed(1);
   if(s < .2) return `<path d="M36.4,16 C36.2,12.4 37.2,10 40,10 C42.8,10 43.8,12.4 43.6,16 Z" fill="#c9a070" stroke="#7a5a30" stroke-width=".5"/><path d="M36.5,13.4 H43.5 M38.2,10.4 L37.4,16 M41.8,10.4 L42.6,16" fill="none" stroke="#b8bcc4" stroke-width=".5"/>`;
-  const w = .8 + 1.4*s, k = .55 + .45*s, lerp = (a, b, t)=> [a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t];
+  const w = 1 + 2.4*s, k = .55 + .45*s, lerp = (a, b, t)=> [a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t];
   const fall = (x, y, d)=> [x + .34*d, y + .94*d];
-  const P = [[40,14], [40 + s, 14 - 11*s], [40 + 9*s, 14 - 15*s], [40 + 17*s, 14 - 8*s]];
+  const P = [[40,14], [40 + s, 14 - 20*s], [40 + 11*s, 14 - 30*s], [40 + 19*s, 14 - 23*s]];
   const at = t=>{ const a = lerp(P[0], P[1], t), b = lerp(P[1], P[2], t), ab = lerp(a, b, t), bc = lerp(b, lerp(P[2], P[3], t), t); return [a, ab, lerp(ab, bc, t)]; };
   const [c1, c2, end] = at(.8), jet = `M40,14 C${n(c1[0])},${n(c1[1])} ${n(c2[0])},${n(c2[1])} ${n(end[0])},${n(end[1])}`;
   let drops = '', glints = '', drips = '';
-  for(let i = 0; i < 5; i++){
-    const t = .5 + i*.12, [x, y] = at(t)[2], jx = Math.sin(i*2.1 + 1)*1.6*s, jy = Math.cos(i*1.7 + 2)*1.4*s;
-    drops += `<circle cx="${n(x + jx)}" cy="${n(y + jy)}" r="${n((1.5 - t)*1.1*k)}"/>`;
+  for(let i = 0; i < 7; i++){
+    const t = .5 + i*.08, [x, y] = at(t)[2], jx = Math.sin(i*2.1 + 1)*2*s, jy = Math.cos(i*1.7 + 2)*1.8*s;
+    drops += `<circle cx="${n(x + jx)}" cy="${n(y + jy)}" r="${n((1.5 - t)*1.6*k)}"/>`;
     if(i % 2) glints += `<circle cx="${n(x - jx*.8 + 1.2)}" cy="${n(y - jy + 2)}" r="${n(.45*k)}"/>`;
   }
   for(let m = 1; m <= 3; m++){ const [x, y] = fall(P[3][0], P[3][1], 3.4*m*k); drops += `<circle cx="${n(x)}" cy="${n(y)}" r="${n((1 - .22*m)*k)}"/>`; }
@@ -3036,7 +3036,7 @@ const DRINKS = [
     inner:(sY,hY,bot)=> bubbleCol(32,sY,bot,8,.6) + bubbleCol(47,sY,bot-4,10,.5),
     over:(sY,hY,bot)=> sY < bot-1 ? `<ellipse cx="40" cy="${sY.toFixed(1)}" rx="23" ry="1.6" fill="#ffd6e2" fill-opacity=".75"/>` : '',
     front:()=> CUP_FRONT },
-  { key:"podium", label:"Podium Spray", rim:[36,44,16], top:34, bot:118, tilt:[20,40,64], scale:.86, crownAlways:true,
+  { key:"podium", label:"Champagne Spray", rim:[36,44,16], top:34, bot:118, tilt:[20,40,64], scale:.86, crownAlways:true,
     path:PODIUM,
     hl:"M27,66 L27,113",
     grad:"dPodium",
