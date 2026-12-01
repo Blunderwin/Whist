@@ -97,9 +97,10 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
 - cw_twist_games — same shape; settings carry missMult/makeCount and rounds
   carry giveTo.
 - cw_players — id, name, normalized_name (generated lower(trim(name)),
-  unique), created_at, drink (favourite drink key, nullable, §9).
+  unique), created_at, drink (favourite drink key, nullable, §9), shuffle
+  (jsonb array of drink keys, nullable: the shuffle set, §8; added Dec 2026).
   Mode-independent roster (§8). PlayerDirectory.list reads select=*, so a
-  missing drink column never breaks the roster.
+  missing drink or shuffle column never breaks the roster.
 The setup SQL is also in a comment above CONFIG in index.html (§13).
 
 ════════════════════════════════════════════════════════════
@@ -170,13 +171,15 @@ cw_tab, wake lock, syncWakeLock
 A single `state` object: tab, active{whist,twist}, games{whist,twist},
 editing, setupPlayers, stat filters, statMode (whist / twist / players),
 playerMode and playerSort (Players page, §10), knownPlayerNames, drinks
-(favourite drink per lower-cased name, §9), drinkEdit (the Players page row
-whose drink picker is open), recentShown (§10), and the drill-down fields
+(favourite drink per lower-cased name, §9), shuffles (shuffle set per
+lower-cased name, §8), drinkEdit (the Players page row whose drink picker
+is open), setupDrink ({mode, i, shuf}: the Setup row whose drink picker is
+open, §8), recentShown (§10), and the drill-down fields
 (playerDetail, playerY, gameDetail, awardDetail, h2hPair, compareOn,
 compareSel, compareSearch), folds (which Hall of Fame sections are open,
 §10), and admin (§14).
 boot loads both modes' active and finished games, then the roster and
-favourite drinks, restores
+favourite drinks and shuffle sets, restores
 the last tab (localStorage cw_tab, a UI preference, not game data), then
 renders; a storage failure starts fresh rather than blocking.
 render() is innerHTML-and-rewire: a view* function returns HTML and its
@@ -197,7 +200,9 @@ re-edit re-finished the game and pushed a duplicate into state.games.)
 ════════════════════════════════════════════════════════════
 §8  SETUP & PLAYER DIRECTORY
 KEYWORDS: viewSetup, wireSetup, PlayerDirectory, autocomplete, reorder,
-dealer, cw_players_cache, EXAMPLE_NAMES, starting cards, updateRoundsHint
+dealer, cw_players_cache, EXAMPLE_NAMES, starting cards, updateRoundsHint,
+setup drinks, shuffle set, shuffleSet, rollShuffles, setupPickHTML,
+paintSetupGlass, setupName, wireSetupDrinks, setShuffle, cw_shuffle_cache
 ════════════════════════════════════════════════════════════
 Setup collects names (reorder via wireReorder/move/up), the starting dealer
 (refreshDealerOpts) and starting cards, then startGame. Scoring can't be
@@ -219,6 +224,20 @@ Autocomplete (wireNameSuggest) draws on allKnownNames: the cw_players roster
 pooled with names from both modes' games. PlayerDirectory reads cw_players
 (cached in cw_players_cache) and upserts new names in the background. It is
 best-effort and never blocks a game starting.
+Drinks at Setup: once a row has a name, its glass (drinkFor) sits beside
+it, repainted in place as the name is typed (paintSetupGlass, no render, so
+focus stays). Tapping it opens setupPickHTML under the row (state.setupDrink,
+one at a time; typing in that row, removing a row, dragging or starting the
+game closes it), keyed to the roster casing of the name (setupName) so a
+pick never renames a roster row. Two modes: One drink (drinkPickerHTML, §9)
+and Shuffle set: tiles of the player's unlocked drinks, tap to add or
+remove. With 2+ in the set (shuffleSet drops anything not unlocked or not
+drawn) the glass gets a dashed gold border, and startGame and Rematch run
+rollShuffles: each player gets a random drink from their set, never the one
+they just had, saved as their favourite drink so the shelf follows. Picking
+one drink, here or on the Players page, empties the set. Team names ("+")
+get no shuffle. The set is stored like the drink: cw_shuffle_cache first,
+then cw_players.shuffle via PlayerDirectory.setShuffle (§3).
 
 ════════════════════════════════════════════════════════════
 §9  GAME SCREEN — SHELF, ENTRY, SCOREPAD, WINNER
@@ -280,7 +299,7 @@ the glass; stout uses stoutOver, four beers beerOver; front gets sY, pct and
 cid, and may add its own <cid>-* clips), an optional crown
 (drawn last, unclipped; see Spilling head) and an optional bare:true, which
 drops the glass chrome (faint glass fill, dShine outline, hl, rim ellipse,
-base tint, surface ellipse) for objects that draw their own body, and an optional tilt:[deg, cx, cy] that rotates the whole drawing about (cx, cy) (only the cigarette). Liquid edge shading is the outline stroked and
+base tint, surface ellipse) for objects that draw their own body, and an optional tilt:[deg, cx, cy] that rotates the whole drawing about (cx, cy) (only the podium bottle). Liquid edge shading is the outline stroked and
 softened by the shared dSoft blur, clipped to the liquid, so it follows every
 waist, shoulder and toe (vol:false skips it for clear drinks). The highlight
 (hl) is clipped to the glass too. The d* gradients and dSoft live once in the
@@ -366,9 +385,19 @@ GRAVITY (Perfect Pint, 0.0, Half & Half), BALLOON (short-stemmed snifter,
 liquid to the bowl bottom at 98, stem and foot below: Brandy, Spritz),
 HIGHBALL (Bloody Mary). (Until Dec 2026 Whisky held one big ice cube in
 the tall tumbler, Sangria shared that tumbler, and BALLOON was stemless.)
-The cigarette is seen from above: it lies across a round ashtray with its
-filter in the bottom notch, tilted 15° about the tray centre (40,64).
-(Until Dec 2026 it stood upright in a side-on ashtray.) Layered drinks (Half & Half, Miami Vice,
+The cigarette is side-on, being stubbed out: CIGARETTE_PLATE is a level
+plate drawn as a line near the foot, and cigaretteStub stands the
+cigarette tip down on it, filter up, leaning 25° right about the tip
+(CIG_TX, CIG_TY, CIG_LEAN). Its paper length is the level, and the whole
+cigarette slides down as it burns so the tip never leaves the plate; a
+crushed ash mound with embers covers the tip and the smoke rises from it.
+Because it moves, the generic band can't draw it: the entry's path is
+empty so the clipped liquid layer renders nothing. The podium bottle
+leans 20° via tilt (scale .86 keeps it in the box; its liquid surface
+tilts with it), and podiumSpray's falling drops use (.34, .94), straight
+down the screen inside that tilt: change the tilt, change them. (Until Dec
+2026 the cigarette lay across a round ashtray seen from above, tilted 15°,
+and before that stood upright in a side-on ashtray.) Layered drinks (Half & Half, Miami Vice,
 Black Velvet) split the current liquid at a fixed fraction, so both layers
 show at every fill. Non-drink objects keep their level as a height: the
 cigarette's length, candle wax, thermometer column, battery charge, swear
@@ -415,9 +444,9 @@ margin-bottom:auto keeps every score level across the shelf.
 (Until Nov 2026 every glass was the same stout pint, pintSVG.
 Nov 2026 shelf expansion: lager moved from a pilsner glass to the tankard,
 IPA and five more drinks were added, and crushed ice was dropped.)
-Favourite drink: picked on the Hall of Fame Players page (tap a player's
-glass) or in the player page's Favourite drink fold (§10), both through
-drinkPickerHTML, whose data-for names the player. Keyed by lower-cased
+Favourite drink: picked at Setup (§8), on the Hall of Fame Players page (tap
+a player's glass) or in the player page's Favourite drink fold (§10), all
+through drinkPickerHTML, whose data-for names the player. Keyed by lower-cased
 name in state.drinks. PlayerDirectory.setDrink writes
 cw_drinks_cache first, then upserts cw_players (merge-duplicates); list()
 lays server drinks over the cache at boot. Offline, or before the drink
@@ -1122,8 +1151,9 @@ IN THE GAME
   the label fix.
 NEGATIVES
 - cigarette, Cigarette: lead going into the last hand and don't win (the
-  bottle job rule, §10). "Needed one after that." Secret. A. Seen from
-  above in a round ashtray, tilted 15°; its length is the level.
+  bottle job rule, §10). "Needed one after that." Secret. A. Side-on,
+  stubbed tip down into a plate drawn as a line, filter up, leaning 25°;
+  its length is the level and it slides down to stay on the plate.
 - baby, Baby's Bottle: someone wins their first-ever game with you at the
   table. "Beaten by a baby." Secret. A. Measuring marks.
 - cocoa, Cocoa & Spoon: last place 3 games in a row. "The wooden spoon,
@@ -1145,11 +1175,14 @@ CHAMPIONSHIP (Whist: 3 players, 10 hands)
   Shown. B. The champCup drawing (§11) as a vessel.
 - podium, Podium Spray: 3 Championship wins. "Shake it and spray it."
   Shown. C. A full-height champagne bottle (PODIUM_BOTTLE, foil neck)
-  that fills its body. Under 20% the caged cork is in; above, podiumSpray
-  draws foam at the mouth, a centre jet and two arcing streams with
-  droplets, end drips and gold glints, all growing with the fill. A faint
-  gold underlay keeps the spray visible in both themes. (Until Dec 2026 it
-  was a magnum on a 1-2-3 podium with a dot-chain spray.)
+  leaning 20° right, that fills its body. Under 20% the caged cork is in;
+  above, podiumSpray draws foam piling over the lip, PODIUM_DRIPS running
+  down the neck (heaviest on the low right side, the last shedding falling
+  drops), and one short jet arcing off to the right with droplets and gold
+  glints, all growing with the fill. A faint gold underlay keeps the spray
+  visible in both themes. (Until Dec 2026 it was upright with a centre jet
+  and two arcing streams, and before that a magnum on a 1-2-3 podium with
+  a dot-chain spray.)
 - plastic, Plastic Pint: last in 3 Championship games in a row. "Out to
   the beer garden." Secret. A.
 (Dec 2026 drafts also had a Shandy for winning your first game, dropped
