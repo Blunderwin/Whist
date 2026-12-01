@@ -254,7 +254,7 @@ at Setup and on the Players page, and drinkLabel adds "shuffle of N".
 KEYWORDS: viewGame, shelf, drinkSVG, DRINKS, drinkFor, favourite drink,
 drink picker, harp, GRAVITY, stoutOver, STOUT_GLASS, beerOver, dewDrop,
 NONIC, MUG, mugLens, IPA_TULIP, WEIZEN, TANKARD, steinLens, riseCol, crown,
-crownAlways, bare, scale, tilt, straw, unlock glasses, LAGERPINT, TODDY_MUG, WHISKY_TUMBLER, ROCKS, SANGRIA_JUG,
+crownAlways, bare, scale, tilt, straw, unlock glasses, LAGERPINT, TODDY_MUG, WHISKY_TUMBLER, ROCKS, SANGRIA_JUG, fillAt, sambucaLit, litFlame, flameTongue, flaming drinks,
 entryPanel, focusAdvance, scorepad, winnerPanel, wireGame, wireEntry
 ════════════════════════════════════════════════════════════
 viewGame stacks the shelf (standings as glasses filling by score), then
@@ -378,12 +378,15 @@ candle flame, cigarette smoke, toddy steam, champagne spray and the IV drip's
 chamber. inner also gets pct as a fourth argument.
 fillAt: an optional entry function mapping pct to the fill drawn, for a
 drink whose level and crown run on different stretches of the score.
-Only the sambuca uses it (pct*4, capped at 100).
+The flaming drinks use it (pct*2, capped at 100): sambuca, bohemian,
+lamborghini, scorpion, drpepper. Blue Blazer fills on the plain score.
+Shared flame: litFlame(cx, by, s, w, h) draws glow, tongue and core on any
+point, growing with s = sambucaLit(pct); flameTongue is the bare tongue.
 The wheat beer's liquid band starts above its rim (top 1, rim 13), so from
 about 89% full its head rises out of the glass as a mushroom (weizenCrown,
 dWheatCrown) and peaks at full; the leader's glass always shows it.
 No brand badges or wordmarks on any glass: the repo is public.
-Unlock glasses (§15 Drink Unlocks): 59 drinks added Dec 2026 (49, then 10 more), appended to
+Unlock glasses (§15 Drink Unlocks): 64 drinks added Dec 2026 (49, then 10, then 5 flaming), appended to
 DRINKS; the picker order comes from §15's groups, not DRINKS order. Shared
 outlines: LAGERPINT (straight lager glass: Lager, Snakebite), TODDY_MUG
 (glass mug: Hot Toddy, Mulled Wine, Cocoa & Spoon), ROCKS (low, wide
@@ -1057,11 +1060,12 @@ covers the lower third of the liquid, and red wine's green glass lightens
 (both to B, since they are now common). Lime & Soda gets a stronger tint
 (to A).
 Flame: the sambuca is a short, heavy-based shot glass. It is empty at 0%
-and full at 25%, with no flame yet. The flame (crown, crownAlways) then
-grows with the score: 1/3 height at 50%, 2/3 at 75%, full at 100%
-(sambucaLit). Full flame is deliberately huge: its tip touches the top of
-the box and it is wider than the rim; its glow is capped at the box top.
-The glow in the liquid follows the flame, not the fill.
+and full at 50%, with no flame yet. The flame (crown, crownAlways) then
+lights and grows to full at 100% (sambucaLit). Full flame is deliberately
+huge: its tip touches the top of the box; its glow is capped at the box
+top. The glow in the liquid follows the flame, not the fill. The other
+flaming drinks (§ IN THE GAME and NEGATIVES) share that lighting curve.
+History: full by 25% and a wider flame until the 2026-12 flaming set.
 Entries: key, Name, unlock, "tagline", Locked (Shown, Hint "line" or
 Secret), grade, glass.
 STARTERS
@@ -1089,7 +1093,7 @@ WINS (all Shown; ties count)
   both." C. FLUTE, stout under champagne.
 - toddy, Hot Toddy: 2 wins in a row. "Warming up." A. Glass mug.
 - sambuca, Flaming Sambuca: 3 wins in a row. "On fire." C. Shot glass,
-  full by 25%, flame grows from there to full at 100%.
+  full by 50%, flame grows from there to full at 100%.
 NIGHTS
 - limesoda, Lime & Soda: 2 games in a night. "Pacing yourself." Shown. A.
 - cider, Cider: 3 games in a night. "Settling in." Shown. A.
@@ -1169,6 +1173,23 @@ IN THE GAME
   charged." Hint "Don't miss for a while." A.
 - lava, Lava Lamp: lead, fall to last, then win, in one game. "Up, down,
   up again." Hint "Ride the swings." B.
+- bohemian, Bohemian Absinthe: miss each of the first 3 hands, then win,
+  at a table of 3+. "Slow burn." Hint "A rough start." Grade TBC. Heavy
+  tumbler holding a measure; ABSINTHE_SPOON on the rim, sugar cube alight
+  from 50%, caramel drips falling to the level.
+- lamborghini, Flaming Lamborghini: last (joint allowed) to outright first
+  in one hand, at a table of 3+. "Nought to sixty." Hint "Put your foot
+  down." Grade TBC. Martini glass, coffee/gold/cream layers arriving bottom
+  up, black straw, flame on the surface from 50%.
+- blueblazer, Blue Blazer: take the outright lead 3 separate times and win
+  (ties count). "Playing with fire." Hint "Trade the lead." Grade TBC.
+  Silver-banded see-through lower mug is the level; upper mug tips as it
+  pours; the stream burns blue from 50%.
+- scorpion, Scorpion Bowl: last (joint allowed, not all level) after half
+  the hands, rounded down, then win, at a table of 3+. "Sting in the
+  tail." Hint "Save it for the end." Grade TBC. Teal tiki bowl seen from
+  above, punch rises up the mouth, ice, three straws, lime shell alight
+  from 50%.
 - sangria, Sangria: a win at 3, 4, 5 and 6 players. "The grand tour."
   Hint "Win at every size of table." B. SANGRIA_JUG with ice and fruit.
 - absinthe, Absinthe: finish above every regular at least once. "Giant
@@ -1209,6 +1230,10 @@ NEGATIVES
   bottle job rule, §10). "Needed one after that." Secret. A. Side-on,
   stubbed tip down into a plate drawn as a line, filter up, leaning 25°;
   its length is the level and it slides down to stay on the plate.
+- drpepper, Flaming Dr Pepper: outright first to outright last in one
+  hand, at a table of 3+. "Dropped in it." Secret. Grade TBC. Short pint
+  of lager; flaming amber shot hangs over it from 50%, drops in over the
+  last 15% and goes out under the beer (bubbles at 100%).
 - baby, Baby's Bottle: someone wins their first-ever game with you at the
   table. "Beaten by a baby." Secret. A. Measuring marks.
 - cocoa, Cocoa & Spoon: last place 3 games in a row. "The wooden spoon,
