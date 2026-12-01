@@ -261,7 +261,7 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
   color:var(--ink);background:var(--gold);border-radius:6px;padding:2px 8px;vertical-align:middle;font-weight:700}
 .champ-tag .ci{color:inherit}
 .tag-diff{font-family:"Space Mono";font-size:10.5px;letter-spacing:0;text-transform:none;color:var(--blue);white-space:nowrap}
-.stat.is-live,.hof li.is-live,.standings li.is-live{box-shadow:inset 3px 0 0 var(--gold);background-color:rgba(232,181,44,.1)}
+.stat.is-live,.hof li.is-live,.standings li.is-live,.ranks li.is-live{box-shadow:inset 3px 0 0 var(--gold);background-color:rgba(232,181,44,.1)}
 .ci{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.18em;color:var(--gold-dk)}
 .cm{display:inline-block;width:1.25em;text-align:right}
 .seg .segbtn[aria-pressed="true"] .ci{color:var(--gold-lite)}
@@ -325,6 +325,7 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
 .pl-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 6px}
 .pl-tools h3.sec{margin:0}
 .pl-tools select{width:auto;flex:0 1 auto;min-width:0;font-size:16px;padding:6px 12px;border-radius:999px}
+.pl-tools .btn{flex:0 0 auto;white-space:nowrap}
 .plist li{grid-template-columns:38px minmax(0,1fr) 10px;align-items:start}
 .plist li.pl-pick{display:block;padding:2px 0 10px}
 .plist .chev{align-self:center}
@@ -339,8 +340,21 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
 .pl-figs{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px;margin-top:6px}
 .pl-figs span{display:flex;flex-direction:column;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ash);line-height:1.25}
 .pl-figs b{font-family:"Space Mono";font-size:14px;font-weight:400;letter-spacing:0;color:var(--ink)}
-.seg.pm{align-items:center;margin-top:6px}
-.pm-lbl{font-family:"Cinzel";font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ash)}
+.seg.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:14px 0 16px}
+.seg.modes .segbtn{width:100%;padding:11px 4px}
+.seg.pm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0 4px}
+.seg.pm .segbtn{width:100%}
+.pm-lbl{grid-column:1/-1;font-family:"Cinzel";font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ash)}
+.ranks{list-style:none;padding:0;margin:0}
+.ranks li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:2px 12px;padding:9px 12px;margin-bottom:7px;
+  border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer}
+.ranks li:hover{border-color:var(--blue)}
+.ranks .rr-lbl{font-weight:600;overflow-wrap:break-word}
+.ranks .rr-rk{font-family:"Space Mono";font-size:14px;color:var(--ink);white-space:nowrap}
+.ranks .rr-rk small{font-size:11px;color:var(--ash)}
+.ranks .rr-val{grid-column:1/-1;font-family:"Space Mono";font-size:12px;color:var(--ash);line-height:1.35}
+.ranks li.top{border-color:var(--gold);background:rgba(232,181,44,.14)}
+.ranks li.top .rr-rk,.ranks .cr{color:var(--gold-dk);font-weight:700}
 
 .seg{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
 .seg .segbtn{flex:0 0 auto}
@@ -2523,15 +2537,20 @@ function awardBoardHTML(a, scope){
   </section>`;
 }
 
-// Player detail: where this player sits on every award board they rank on.
-// Pair awards (player null) are left out. Rows open that award's board.
+// Player page folds (Where they rank, Their records): top spots first, gold
+// with a crown, then the rest by rank. Rows open that board via data-award.
+function rankListHTML(items, empty){
+  const rows = items.filter(Boolean).sort((x,y)=> (y.top-x.top) || x.i-y.i).map(x=>
+    `<li class="${x.top ? 'top' : ''}${x.live ? ' is-live' : ''}" data-award="${x.key}"${x.live ? ' title="Still going"' : ''}><span class="rr-lbl">${x.top ? '<span class="cr">&#9819;</span> ' : ''}${x.label}</span><span class="rr-rk">#${x.i+1}<small> of ${x.n}</small></span><span class="rr-val">${x.val}</span></li>`).join('');
+  return rows ? `<ul class="ranks">${rows}</ul>` : `<div class="picker-hint">${empty}</div>`;
+}
+// Where this player sits on every award board they rank on. Pair awards
+// (player null) are left out.
 function playerAwardsHTML(defs, name){
-  const rows = defs.map(a=>{
+  return rankListHTML(defs.map(a=>{
     const i = a.rows.findIndex(r=>r.player===name);
-    if(i<0) return '';
-    return `<li data-award="${a.key}" style="cursor:pointer"><span>${i===0 && a.rows[0].lead ? '&#9819; ' : ''}${a.label}</span><span class="pts">#${i+1} of ${a.rows.length} · ${a.rows[i].val}</span></li>`;
-  }).join('');
-  return `<ul class="standings" style="max-width:none;margin-top:0">${rows || `<li style="color:var(--ash)">Ranks from ${HOF_MIN_GAMES} games</li>`}</ul>`;
+    return i<0 ? null : {key:a.key, label:a.label, i, n:a.rows.length, top:i===0 && !!a.rows[0].lead, val:a.rows[i].val};
+  }), `Ranks from ${HOF_MIN_GAMES} games`);
 }
 
 /* ---- Game records: the fun-fact tiles and their tap-through boards ----
@@ -2751,13 +2770,12 @@ function playerAwardsHTML(defs, name){
    }
    // Player detail: this player's best entry on every player record.
    function playerRecordsHTML(defs, name){
-     const rows = defs.filter(d=>d.per).map(d=>{
+     return rankListHTML(defs.filter(d=>d.per).map(d=>{
        const i = d.each.findIndex(x=>d.per(x)===name);
-       if(i<0) return '';
+       if(i<0) return null;
        const x = d.each[i];
-       return `<li class="${x.live ? 'is-live' : ''}" data-award="${d.key}" style="cursor:pointer"${x.live ? ' title="Still going"' : ''}><span>${i===0 ? '&#9819; ' : ''}${d.tile}</span><span class="pts">#${i+1} of ${d.each.length} · ${d.val(x)}${d.sub(x)}</span></li>`;
-     }).join('');
-     return `<ul class="standings" style="max-width:none;margin-top:0">${rows || `<li style="color:var(--ash)">No records yet</li>`}</ul>`;
+       return {key:d.key, label:d.tile, i, n:d.each.length, top:i===0, live:x.live, val:`${d.val(x)}${d.sub(x)}`};
+     }), 'No records yet');
    }
    // Top strip: the headline numbers, outside the folds. Best game and Highest
    // average duplicate their boards further down.
@@ -2790,7 +2808,7 @@ function playerAwardsHTML(defs, name){
      const twist = mode==='twist';
      const sel = state.compareSel.filter(n=> st.players.some(p=>p.name===n));
      if(sel.length!==state.compareSel.length) state.compareSel = sel;
-     const cmpBtn = st.players.length>=2 ? `<button class="btn ghost sm" id="cmpToggle">${state.compareOn ? 'Back to list' : 'Compare players'}</button>` : '';
+     const cmpBtn = st.players.length>=2 ? `<button class="btn ghost sm" id="cmpToggle">${state.compareOn ? 'Back to list' : 'Compare'}</button>` : '';
      if(state.compareOn) return `<div class="pl-tools"><h3 class="sec">Compare players</h3>${cmpBtn}</div>
        <div class="picker-hint">Pick two for their head-to-head, or up to ${COMPARE_MAX} for the group and every pair.</div>
        ${comparePickerHTML(st.players, sel, state.compareSearch)}
@@ -2963,7 +2981,7 @@ function gameDetailHTML(g, mode){
 
 function viewStats(){
   const sm = state.statMode || "whist";
-  const modeSeg = `<div class="seg">
+  const modeSeg = `<div class="seg modes">
     <button class="btn sm ghost segbtn" data-sm="whist" aria-pressed="${sm==='whist'}">Whist</button>
     <button class="btn sm ghost segbtn" data-sm="twist" aria-pressed="${sm==='twist'}">Twist</button>
     <button class="btn sm ghost segbtn" data-sm="players" aria-pressed="${sm==='players'}">Players</button>

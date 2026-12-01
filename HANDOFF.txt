@@ -382,14 +382,16 @@ playerRecordsHTML, table size dropdown, data-size, data-jump, tally,
 level, halfwayTotals, halfOf, comeback kid, game of two halves, greedy,
 head-to-head streak, never loses, middle of the road, Players page, playersPageHTML,
 PLAYER_SORTS, playerMode, statDataset, pmSegHTML, drinkEdit, player page,
-playerPageHTML, pairRecord, groupRecord, pairLine, cmpTableHTML, sgn
+playerPageHTML, pairRecord, groupRecord, pairLine, cmpTableHTML, sgn,
+rankListHTML, .ranks, .seg.modes, top spots
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
 (statFilter / statFilterTwist → countFilter). Whist also has a "champ" filter
 that keeps only Championship games (§5).
 Layout: the table-size filter is a dropdown (select[data-size]) at the top
 right of the "Hall of Fame" heading (.hof-head). The page switch under it is
-Whist | Twist | Players (state.statMode). On Whist and Twist the top strip
+Whist | Twist | Players (state.statMode), three equal full-width buttons
+(.seg.modes) with a 16px gap before the strip. On Whist and Twist the top strip
 follows (hofStripHTML, never folded): Games played (opens Recent
 games via data-jump), Hands dealt, Best game (the rec:high board), Highest
 average (the avgScore board: normalised average, 5+ games, same order as
@@ -403,7 +405,8 @@ Stats were Fun facts and Table awards, streaks were awards, and Players was
 a fold near the foot of each mode. Until Nov 2026 every section was open.)
 Players page (playersPageHTML): its own page, not a fold. It reads one
 dataset, picked by a "Stats from" Whist games | Twist games switch
-(pmSegHTML, state.playerMode); statDataset() names the dataset behind
+(pmSegHTML, state.playerMode: label above two equal buttons, so it never
+wraps); statDataset() names the dataset behind
 whatever is showing, so viewStats routes the Players page through
 viewStatsWhist or viewStatsTwist and every drill-down keeps working.
 Opening Players from Twist starts it on Twist. The table-size filter
@@ -555,16 +558,20 @@ hardest first. Three folds close the page: Where they rank
 (playerAwardsHTML; note = top spots held), Their records
 (playerRecordsHTML; note = records held) and Favourite drink.
 playerRecordsHTML lists the player's best entry on every player record
-(rank among each player's best, value, live highlight, crown at #1);
-playerAwardsHTML lists every Stats board they rank on (rank, value, crown
-if they hold it). Both read straight from recDefs / awardDefs, so new ones
+(rank among each player's best, value, live highlight);
+playerAwardsHTML lists every Stats board they rank on. Both render through
+rankListHTML (ul.ranks): label and "#N of M" on one line, the value under
+it. Top spots (boards they hold: a record at #1, an award whose #1 is
+lead) come first, gold-tinted with a crown, then the rest by rank. Both
+read straight from recDefs / awardDefs, so new ones
 appear without wiring. Pair awards, head-to-head streaks and table records
 are left out. A
 row opens that board through the shared data-award handler, which clears
 the player. Opening a player saves the scroll (state.playerY); Back
 restores it. (Until Dec 2026 player detail was two loose tile rows, the
 drink picker open mid-page and thirteen rows under Bidding & play; Twist
-had no head-to-head.)
+had no head-to-head; the rank folds were .standings rows in board order
+with the rank and value right-aligned, which wrapped mid-phrase.)
 100 Club (hundredClub, hundredClubHTML): a player who scored 100+
 (HUNDRED_CLUB_SCORE) in a finished game of exactly 10 rounds
 (HUNDRED_CLUB_ROUNDS) — 13-round and short-table games don't count. Per mode,
