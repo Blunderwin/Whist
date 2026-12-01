@@ -173,7 +173,8 @@ editing, setupPlayers, stat filters, statMode (whist / twist / players),
 playerMode and playerSort (Players page, §10), knownPlayerNames, drinks
 (favourite drink per lower-cased name, §9), shuffles (shuffle set per
 lower-cased name, §8), drinkEdit (the Players page row whose drink picker
-is open), setupDrink ({mode, i, shuf}: the Setup row whose drink picker is
+is open), drinkShuf ({name, on}: One drink or Shuffle set in the Hall of
+Fame picker, §8), setupDrink ({mode, i, shuf}: the Setup row whose drink picker is
 open, §8), recentShown (§10), and the drill-down fields
 (playerDetail, playerY, gameDetail, awardDetail, h2hPair, compareOn,
 compareSel, compareSearch), folds (which Hall of Fame sections are open,
@@ -202,7 +203,8 @@ re-edit re-finished the game and pushed a duplicate into state.games.)
 KEYWORDS: viewSetup, wireSetup, PlayerDirectory, autocomplete, reorder,
 dealer, cw_players_cache, EXAMPLE_NAMES, starting cards, updateRoundsHint,
 setup drinks, shuffle set, shuffleSet, rollShuffles, setupPickHTML,
-paintSetupGlass, setupName, wireSetupDrinks, setShuffle, cw_shuffle_cache
+paintSetupGlass, setupName, wireSetupDrinks, setShuffle, cw_shuffle_cache,
+toggleShuffle, hofPickHTML, drinkShuf, Hall of Fame shuffle
 ════════════════════════════════════════════════════════════
 Setup collects names (reorder via wireReorder/move/up), the starting dealer
 (refreshDealerOpts) and starting cards, then startGame. Scoring can't be
@@ -238,6 +240,14 @@ they just had, saved as their favourite drink so the shelf follows. Picking
 one drink, here or on the Players page, empties the set. Team names ("+")
 get no shuffle. The set is stored like the drink: cw_shuffle_cache first,
 then cw_players.shuffle via PlayerDirectory.setShuffle (§3).
+Hall of Fame: the Players page row picker and the player page's Favourite
+drink fold (§10) show the same picker through hofPickHTML, so a shuffle set
+can be a player's standing drink without opening Setup. Its mode is
+state.drinkShuf, defaulting to Shuffle set when the player has 2+; opening a
+row's picker resets it. toggleShuffle is the one tile handler for both
+places. A set of 2+ draws the glass with the dashed gold border (.pl-glass.shuf)
+at Setup and on the Players page, and drinkLabel adds "shuffle of N".
+(Until Dec 2026 the shuffle set could only be built at Setup.)
 
 ════════════════════════════════════════════════════════════
 §9  GAME SCREEN — SHELF, ENTRY, SCOREPAD, WINNER
@@ -976,16 +986,19 @@ Built:
   clears it when a finished game is re-edited.
 - unlockedFor(name): the open keys, starters included.
 - drinkPickerHTML: tiles under the group headings. Open drinks and the
-  saved pick are buttons showing glass, name and tagline; locked ones are
+  saved pick are buttons showing glass, name, tagline and unlock
+  (drinkInfoHTML, shared with the shuffle set tiles, §8); locked ones are
   inert tiles (Shown: name and unlock, Hint: name and hint, Secret: ??).
-  Tagline, hint and unlock share the .dh line style. The click handler re-checks
+  Taglines and a locked tile's hint or unlock use the .dh line style; an
+  open drink's unlock (howText, with its Twist route) sits under its tagline
+  in the plainer .du. The click handler re-checks
   the lock, skips the write when the pick hasn't changed, and stamps
   drinkPickedAt: a tap within 500ms of a pick is ignored, so a double tap
   can't open the row that slides under the finger.
 - Shelf: each glass's drink name under it on the plank (.dname, §9).
 - Player page: the Drinks fold (playerDrinksHTML, §10).
 - Winner panel: unlockCalloutHTML lists each drink the finished game
-  unlocked, by player, with glass and tagline.
+  unlocked, by player, with glass, tagline and unlock.
 Judgement calls: place rules (2nd, last, last in a row, last in a night,
 the Lava Lamp swing) need 3+ tables, and 2-player games neither count nor
 break those runs, as in the records (§10). Whisky Sour counts at any table.
@@ -1023,9 +1036,11 @@ Rules:
 - Non-drink vessels are rare by design; common unlocks get A-grade glasses.
 - Thresholds are set for a group with about 48 games in total.
 Screens: the picker groups drinks under the headings below. An open drink
-shows its tagline under its name. A locked drink shows by its Locked value:
-Shown names the unlock, Hint shows the hint line, Secret shows "??". (Taglines
-were added to the picker in Dec 2026.) The player page lists every unlocked drink with
+shows its tagline and unlock under its name, in the picker, the shuffle set
+tiles, the player page and the winner panel alike. A locked drink shows by
+its Locked value: Shown names the unlock, Hint shows the hint line, Secret
+shows "??". (Taglines were added to the picker in Dec 2026, then the unlock
+to every view of an open drink.) The player page lists every unlocked drink with
 name, tagline and unlock. The shelf shows each glass's drink name under
 it. The winner panel calls out any drink the finished game unlocked.
 Readability grade: A reads at a glance at phone size (66×99); B reads with

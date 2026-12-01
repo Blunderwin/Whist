@@ -116,7 +116,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,7
 .player-edit .draghandle{width:38px}
 .player-edit .sg{width:34px;height:46px;padding:2px 3px;border-color:var(--navy);background:radial-gradient(120% 100% at 50% 0%,var(--navy-2),var(--navy))}
 .player-edit .sg.off{visibility:hidden}
-.player-edit .sg.shuf{border-style:dashed;border-color:var(--gold)}
+.pl-glass.shuf{border-style:dashed;border-color:var(--gold)}
 .setup-pick{margin:0 0 12px}
 .seg.sp-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 8px}
 .seg.sp-mode .segbtn{width:100%}
@@ -302,6 +302,7 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
 .drink-opt.locked .dg{filter:grayscale(1);opacity:.35}
 .drink-opt .dq{display:flex;align-items:center;justify-content:center;width:44px;height:66px;font-family:"Space Mono";font-size:22px;opacity:.55}
 .drink-opt .dh{font-family:"Spectral";font-size:11.5px;font-style:italic;letter-spacing:0;text-transform:none;opacity:.75}
+.drink-opt .du{font-family:"Spectral";font-size:10.5px;letter-spacing:0;text-transform:none;opacity:.6}
 
 .chart-card{background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:14px 14px 6px;margin:10px 0 16px}
 .chart-card .ctitle{font-family:"Cinzel";font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash);margin-bottom:6px}
@@ -1401,6 +1402,7 @@ function drinkTotals(g){
      playerMode: "whist",           // dataset behind the Players page, player page and compare (statDataset)
      playerSort: "wins",            // Players page order (PLAYER_SORTS)
      drinkEdit: null,               // name whose drink picker is open on the Players page
+     drinkShuf: null,               // {name, on}: One drink / Shuffle set in the Hall of Fame picker
      setupDrink: null,              // {mode, i, shuf}: the Setup row whose drink picker is open
      playerY: 0,                    // scroll position Back from a player returns to
      knownPlayerNames: [],          // shared roster, from cw_players (or cache)
@@ -1576,6 +1578,13 @@ function wireSetup(mode){
     const t = String(name||"").trim(), v = state.shuffles[t.toLowerCase()], un = unlockedFor(t);
     return Array.isArray(v) ? [...new Set(v)].filter(d=> un.has(d) && DRINKS.some(x=> x.key===d)) : [];
   }
+  function toggleShuffle(box, key){
+    const nm = box ? box.dataset.for : "";
+    if(!nm || !unlockedFor(nm).has(key)) return;
+    const set = shuffleSet(nm), next = set.includes(key) ? set.filter(d=> d!==key) : [...set, key];
+    state.shuffles[nm.toLowerCase()] = next; PlayerDirectory.setShuffle(nm, next);
+    render();
+  }
   // Typing repaints the row's glass in place (no render, so focus stays) and closes its picker.
   function paintSetupGlass(mode, i){
     const b = $(`#app [data-sg="${i}"]`); if(!b) return;
@@ -1587,7 +1596,7 @@ function wireSetup(mode){
   }
   function setupPickHTML(name, shuf){
     const team = name.includes("+"), set = shuffleSet(name), un = unlockedFor(name);
-    const tiles = unlockRows().filter(u=> un.has(u.key)).map(u=> `<button type="button" class="drink-opt" data-shuf="${u.key}" aria-pressed="${set.includes(u.key)}"><span class="dg">${drinkSVG(u.key, 70, "ps-"+u.key)}</span>${esc(drinkName(u.key))}</button>`).join("");
+    const tiles = unlockRows().filter(u=> un.has(u.key)).map(u=> `<button type="button" class="drink-opt" data-shuf="${u.key}" aria-pressed="${set.includes(u.key)}"><span class="dg">${drinkSVG(u.key, 70, "ps-"+u.key)}</span>${esc(drinkName(u.key))}${drinkInfoHTML(u)}</button>`).join("");
     const seg = team ? "" : `<div class="seg sp-mode"><button type="button" class="btn sm ghost segbtn" data-spmode="one" aria-pressed="${!shuf}">One drink</button><button type="button" class="btn sm ghost segbtn" data-spmode="shuffle" aria-pressed="${shuf}">Shuffle set</button></div>`;
     const body = shuf && !team
       ? `<div class="picker-hint">${set.length>=2 ? `${set.length} in the set: a random one each game, never the same twice running.` : "Tap two or more you've unlocked. Each game deals one at random."}</div><div class="drink-pick">${tiles}</div>`
@@ -1613,13 +1622,7 @@ function wireSetup(mode){
       state.setupDrink = null;
       render();
     });
-    $$('#app .setup-pick [data-shuf]').forEach(b=> b.onclick = ()=>{
-      const box = b.closest("[data-for]"), nm = box ? box.dataset.for : "", key = b.dataset.shuf;
-      if(!nm || !unlockedFor(nm).has(key)) return;
-      const set = shuffleSet(nm), next = set.includes(key) ? set.filter(d=> d!==key) : [...set, key];
-      state.shuffles[nm.toLowerCase()] = next; PlayerDirectory.setShuffle(nm, next);
-      render();
-    });
+    $$('#app .setup-pick [data-shuf]').forEach(b=> b.onclick = ()=> toggleShuffle(b.closest("[data-for]"), b.dataset.shuf));
   }
   // Each player with 2+ drinks in their shuffle set gets a random one for the game,
   // never the one they just had. Saved as their drink, so the shelf just follows.
@@ -4312,12 +4315,13 @@ function playerAwardsHTML(defs, name){
    function drinkPickerHTML(name){
      const cur = drinkFor(name), un = unlockedFor(name), rows = unlockRows();
      const tile = u=> un.has(u.key) || u.key===cur
-       ? `<button type="button" class="drink-opt" data-drink="${u.key}" aria-pressed="${u.key===cur}"><span class="dg">${drinkSVG(u.key, 70, 'pk-'+u.key)}</span>${esc(drinkName(u.key))}<span class="dh">${esc(u.tag)}</span></button>`
+       ? `<button type="button" class="drink-opt" data-drink="${u.key}" aria-pressed="${u.key===cur}"><span class="dg">${drinkSVG(u.key, 70, 'pk-'+u.key)}</span>${esc(drinkName(u.key))}${drinkInfoHTML(u)}</button>`
        : u.lock==='X' ? `<div class="drink-opt locked" aria-disabled="true"><span class="dq">??</span></div>`
        : `<div class="drink-opt locked" aria-disabled="true"><span class="dg">${drinkSVG(u.key, 70, 'pk-'+u.key)}</span>${esc(drinkName(u.key))}<span class="dh">${esc(u.lock==='H' ? u.hint : u.how)}</span></div>`;
      return `<div class="drink-pick" data-for="${esc(name)}">${UNLOCK_GROUPS.map(gr=>{ const us = rows.filter(u=> u.group===gr); return us.length ? `<div class="dp-h">${gr}</div>${us.map(tile).join('')}` : ''; }).join('')}</div>`;
    }
-   const drinkLabel = name=> (DRINKS.find(d=>d.key===drinkFor(name)) || DRINKS[0]).label;
+   const drinkLabel = name=>{ const n = shuffleSet(name).length; return (DRINKS.find(d=>d.key===drinkFor(name)) || DRINKS[0]).label + (n>=2 ? ` · shuffle of ${n}` : ''); };
+   const hofPickHTML = name=>{ const ds = state.drinkShuf; return setupPickHTML(name, ds && ds.name===name ? ds.on : shuffleSet(name).length>=2); };
 
    // Players page: everyone in the dataset showing (statDataset), grouped
    // ranked / under HOF_MIN_GAMES / roster names with no games here, each with
@@ -4350,8 +4354,8 @@ function playerAwardsHTML(defs, name){
      const seen = new Set(st.players.map(p=>p.name.toLowerCase()));
      const others = allKnownNames().filter(n=>!seen.has(n.toLowerCase()));
      let k = 0;
-     const glass = nm=> `<button type="button" class="pl-glass" data-drinkedit="${esc(nm)}" aria-label="Change ${esc(nm)}'s drink" aria-expanded="${state.drinkEdit===nm}">${drinkSVG(drinkFor(nm), 80, 'pl'+(k++))}</button>`;
-     const pick = nm=> state.drinkEdit===nm && !state.playerDetail ? `<li class="pl-pick">${drinkPickerHTML(nm)}</li>` : '';
+     const glass = nm=> `<button type="button" class="pl-glass${shuffleSet(nm).length>=2 ? ' shuf' : ''}" data-drinkedit="${esc(nm)}" aria-label="Change ${esc(nm)}'s drink" aria-expanded="${state.drinkEdit===nm}">${drinkSVG(drinkFor(nm), 80, 'pl'+(k++))}</button>`;
+     const pick = nm=> state.drinkEdit===nm && !state.playerDetail ? `<li class="pl-pick">${hofPickHTML(nm)}</li>` : '';
      const fig = (v, l)=> `<span><b>${v}</b>${l}</span>`;
      const row = (p, rk)=>{
        const form = p.activeStreak>1 ? ` · won last ${p.activeStreak}` : p.activeStreak<=-5 ? ` · ${Math.abs(p.activeStreak)} without a win` : '';
@@ -4452,7 +4456,7 @@ function playerAwardsHTML(defs, name){
        ${foldHTML('prank', 'Where they rank', playerAwardsHTML(awardDefs, pd.name), tops ? `${tops} top spot${s(tops)}` : '')}
        ${foldHTML('precs', 'Their records', playerRecordsHTML(recDefs, pd.name), held ? `${held} held` : '')}
        ${playerDrinksHTML(pd.name)}
-       ${foldHTML('pdrink', 'Favourite drink', drinkPickerHTML(pd.name), esc(drinkLabel(pd.name)))}
+       ${foldHTML('pdrink', 'Favourite drink', hofPickHTML(pd.name), esc(drinkLabel(pd.name)))}
      </section>`;
    }
 
@@ -4780,10 +4784,11 @@ function pmSegHTML(){
    const unlockRows = ()=> UNLOCKS.filter(u=> DRINKS.some(d=> d.key===u.key));
    const drinkName = key=> (DRINKS.find(d=> d.key===key) || { label:key }).label;
    const howText = u=> u.tw ? `${u.how} (Twist: ${u.tw})` : u.how;
+   const drinkInfoHTML = u=> `<span class="dh">${esc(u.tag)}</span><span class="du">${esc(howText(u))}</span>`;
    function unlockCalloutHTML(g){
      const list = (drinkUnlocks().byGame[g.id] || []).filter(e=> DRINKS.some(d=> d.key===e.key));
      if(!list.length) return '';
-     return `<div class="unl"><div class="unl-h">Unlocked</div><ul class="dlist">${list.map((e,j)=>{ const u = UNLOCKS.find(x=> x.key===e.key); return `<li><span class="pl-glass">${drinkSVG(e.key, 80, 'un'+j)}</span><span><b>${esc(e.name)}</b> &middot; ${esc(drinkName(e.key))}<br><i>${esc(u.tag)}</i></span></li>`; }).join('')}</ul></div>`;
+     return `<div class="unl"><div class="unl-h">Unlocked</div><ul class="dlist">${list.map((e,j)=>{ const u = UNLOCKS.find(x=> x.key===e.key); return `<li><span class="pl-glass">${drinkSVG(e.key, 80, 'un'+j)}</span><span><b>${esc(e.name)}</b> &middot; ${esc(drinkName(e.key))}<br><i>${esc(u.tag)}</i><br><small>${esc(howText(u))}</small></span></li>`; }).join('')}</ul></div>`;
    }
    function playerDrinksHTML(name){
      const un = unlockedFor(name), rows = unlockRows(), shut = rows.filter(u=> !un.has(u.key)), secret = shut.filter(u=> u.lock==='X').length;
@@ -5637,7 +5642,9 @@ function wireStats(){
     state.drinkEdit = null;
     render();
   }; });
-  $$('#app [data-drinkedit]').forEach(b=> b.onclick = e=>{ e.stopPropagation(); if(Date.now()-drinkPickedAt<500) return; const nm = b.dataset.drinkedit; state.drinkEdit = state.drinkEdit===nm ? null : nm; render(); });
+  $$('#app [data-drinkedit]').forEach(b=> b.onclick = e=>{ e.stopPropagation(); if(Date.now()-drinkPickedAt<500) return; const nm = b.dataset.drinkedit; state.drinkEdit = state.drinkEdit===nm ? null : nm; state.drinkShuf = null; render(); });
+  $$('#app [data-spmode]').forEach(b=> b.onclick = ()=>{ const box = b.closest('[data-for]'); if(!box) return; state.drinkShuf = { name: box.dataset.for, on: b.dataset.spmode==='shuffle' }; render(); });
+  $$('#app [data-shuf]').forEach(b=> b.onclick = ()=> toggleShuffle(b.closest('[data-for]'), b.dataset.shuf));
   const closeDetail = $('#app #closeDetail');
   if(closeDetail) closeDetail.onclick = ()=>{ const y = state.playerY || 0; state.playerDetail=null; render(); window.scrollTo(0, y); };
   const closeGameDetail = $('#app #closeGameDetail');
