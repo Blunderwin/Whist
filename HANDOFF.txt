@@ -27,6 +27,7 @@ SECTION INDEX
 §12  Tooling: bolitho, git, surfaces
 §13  Open Items
 §14  Admin Mode
+§15  Drink Unlocks
 
 ════════════════════════════════════════════════════════════
 §0  GLOBAL INVARIANTS
@@ -67,7 +68,9 @@ KEYWORDS: clone, remote, history, whist.html
 Clone at ~/Whist, remote git@github-personal:Blunderwin/Whist.git (§12).
 History is GitHub web uploads of index.html; an earlier whist.html was renamed
 into it. Nothing besides the app, the icons (icon.svg, apple-touch-icon.png),
-this file, CLAUDE.md, .gitignore and .claude/settings.json is tracked.
+this file, CLAUDE.md, .gitignore, .claude/settings.json and briefs/ is
+tracked. briefs/ holds session briefs for open work (§15); each brief is
+deleted once its work lands.
 
 ════════════════════════════════════════════════════════════
 §3  STORAGE ADAPTER & SUPABASE
@@ -837,3 +840,193 @@ Gated features:
   finished game drops the edit. Games in progress stay editable for
   everyone; Hall of Fame game detail was already read-only.
 It is a UI lock, not security (§13).
+
+════════════════════════════════════════════════════════════
+§15  DRINK UNLOCKS
+KEYWORDS: unlocks, unlockable drinks, UNLOCKS, locked, hint, secret,
+tagline, milestone, night, Perfect Pint, harp, Stein, Twist route, drink
+name on shelf, picker groups, unlocked callout, readability grade
+════════════════════════════════════════════════════════════
+Status: designed Dec 2026, not built. Drawing (the glasses, §9) and wiring
+(the unlock logic and screens) run as separate sessions, briefed by
+briefs/drawing.md and briefs/wiring.md; this is the spec.
+Rules:
+- Every drink but the two starters is earned. Unlocks are worked out from
+  finished games in both modes, per lower-cased name, and never stored
+  (§0 rule 5).
+- A saved pick is never taken away: the lock applies only in the picker.
+  The shelf draws whatever is saved; an unpicked player gets plain Stout.
+- Ties count: every joint winner has won (leaders().winners).
+- A night runs 6am to 6am device time, by finishedAt.
+- A regular has HOF_MIN_GAMES finished games, both modes (hofGamesByName).
+- Championship unlocks use isChampionship (§5). 100 Club ones use
+  HUNDRED_CLUB_SCORE and HUNDRED_CLUB_ROUNDS, team games excluded (§10).
+- An unlock comes from something done or a count reached, never from
+  holding a record, so it can't be lost when a record changes hands.
+- No unlock may become impossible once missed (a win-your-first-game
+  unlock was dropped for that).
+- Twist adds a second route to four drinks (marked T). Every drink can be
+  earned in Whist.
+- Non-drink vessels are rare by design; common unlocks get A-grade glasses.
+- Thresholds are set for a group with about 48 games in total.
+Screens: the picker groups drinks under the headings below. A locked drink
+shows by its Locked value: Shown names the unlock, Hint shows the hint
+line, Secret shows "??". The player page lists every unlocked drink with
+name, tagline and unlock. The shelf shows each glass's drink name under
+it. The winner panel calls out any drink the finished game unlocked.
+Readability grade: A reads at a glance at phone size (66×99); B reads with
+one quirk; C is hard and goes on rare unlocks only. drinkSVG fills by
+height between top and bot, so straight sides, a tall band and an opaque
+liquid read best; waists, bulbs, necks, heels and anything drawn over the
+liquid don't.
+Keys: "stout" stays the plain default and loses HARP, which moves to the
+new "harp" drink. "lager" keeps the tankard, relabelled Stein, so saved
+picks keep it; "lagerpint" is the starter lager. "spritz" is relabelled
+Spritz (no brand names).
+Fixes to existing glasses: the wine bottles' label shrinks so it no longer
+covers the lower third of the liquid, and red wine's green glass lightens
+(both to B, since they are now common). Lime & Soda gets a stronger tint
+(to A).
+Flame: the sambuca's flame sits on the liquid and grows with the fill. It
+uses the crown hook, which today draws only once the foam passes the rim,
+so the hook needs an always-on option.
+Entries: key, Name, unlock, "tagline", Locked (Shown, Hint "line" or
+Secret), grade, glass.
+STARTERS
+- stout, Stout: default glass. "The black stuff, no frills." A. GRAVITY,
+  no harp.
+- lagerpint, Lager: starter. "Cold, crisp, never wrong." A. New straight
+  lager glass, not the tankard.
+GAMES (all Shown)
+- ale, Best Bitter: 1 game. "Your first proper pint." A.
+- ipa, IPA: 3 games. "Getting a taste for it." A.
+- amber, Amber Ale: 5 games. "Your mug's on the hook now." A.
+- lager, Stein: 10 games. "Double figures. Have a stein." A.
+- wheat, Wheat Beer: 20 games. "Your cup runneth over." B.
+- half, Half & Half: 50 games. "Half a century. Half and half." A. Stout
+  glass, stout over ale.
+- dentures, Dentures: 100 games. "A hundred games. Long in the tooth." B.
+  Tumbler of tinted water, teeth on the bottom.
+WINS (all Shown; ties count)
+- rumcoke, Rum & Coke: 1 win. "Splice the mainbrace." A.
+- pilsner, Pilsner: 3 wins. "Put the boot in." B.
+- maitai, Mai Tai: 5 wins. "Five wins. Book the holiday." B.
+- whisky, Whisky: 8 wins. "Top shelf, for the top table." C. Tumbler.
+- brandy, Brandy: 12 wins. "Swirl it like you mean it." B. BALLOON.
+- blackvelvet, Black Velvet: 20 wins. "Stout and champagne. You've earned
+  both." C. FLUTE, stout under champagne.
+- toddy, Hot Toddy: 2 wins in a row. "Warming up." A. Glass mug.
+- sambuca, Flaming Sambuca: 3 wins in a row. "On fire." C. Tall shooter,
+  flame grows with the fill.
+NIGHTS
+- limesoda, Lime & Soda: 2 games in a night. "Pacing yourself." Shown. A.
+- cider, Cider: 3 games in a night. "Settling in." Shown. A.
+- hazy, Hazy IPA: 5 games in a night. "It's all getting a bit hazy."
+  Shown. A.
+- candle, Candle: 6 games in a night. "Burning it at both ends." Hint "A
+  very long night." A. Wax height is the level.
+- yard, Yard of Ale: 8 games in a night; T: 6+ drinks in one hand. "Three
+  feet of regret." Hint "Longer than a long night." C.
+- mojito, Mojito: 3 wins in a night. "Hat-trick. Cool as mint." Shown. C.
+- water, Tap Water: last in 3 games in one night; T: 15+ drinks in one
+  game. "You've had enough." Secret. A, tinted blue, not clear.
+- bottle, Bottled Beer: a game finishing after midnight. "Bar's shut.
+  Raid the fridge." Shown. B.
+- milk, Milk Bottle: a game finishing after 3am. "Go home." Secret. B.
+- petrol, Petrol Can: play on 3 nights in 7 days. "Running on fumes."
+  Hint "Make a habit of it." B. See-through gauge strip.
+CALENDAR
+- bloodymary, Bloody Mary: a game finishing before noon. "Hair of the
+  dog." Hint "Early doors." A.
+- mulled, Mulled Wine: any December game. "'Tis the season." Shown. A.
+  Glass mug.
+- snowglobe, Snow Globe: 24 to 26 December. "Shake it up." Hint "Deal on
+  the big day." B.
+- bucksfizz, Bucks Fizz: 31 Dec or 1 Jan. "New year, same table." Hint
+  "Ring it in." C. FLUTE.
+- irishcoffee, Irish Coffee: 17 March. "A coffee with a kick." Hint "A
+  green day." B. Footed glass, cream head.
+- skull, Skull: Friday the 13th or 31 October. "Unlucky for some."
+  Secret. B.
+- port, Port Decanter: a year since your first game. "Vintage." Hint
+  "Give it time." C.
+IN THE GAME
+- harp, Perfect Pint: finish on exactly SPLIT_G. "You split the G."
+  Shown. A. GRAVITY with HARP.
+- zero, 0.0: 6 zero bids made in one game. "Nothing ventured, nothing
+  drunk." Hint "Say nothing. Six times." A. Stout glass, blue "0.0".
+- champagne, Champagne: 100 Club. "Pop it. You're in the club." Shown. C.
+- tower, Champagne Tower: 100 Club three times. "Three tons. Stack them
+  high." Shown. C. A pyramid of coupes, three tiers; the liquid rises
+  tier by tier from the bottom.
+- prosecco, Prosecco: 100 Club score without the win. "Champagne taste,
+  prosecco result." Secret. C. FLUTE.
+- jug, Measuring Jug: score exactly 100. "Spot on." Hint "Hit the mark
+  exactly." A.
+- gin, G&T: flawless game. "Clean, crisp, not a drop spilled." Shown. C.
+- goldleaf, Gold Leaf: flawless 10-hand game. "Ten hands. Not one slip."
+  Shown. C. FLUTE with gold flakes.
+- miamivice, Miami Vice: joint winner. "Two halves, one glass, two
+  straws." Hint "Share the spoils." A. Tall glass, red over white.
+- hourglass, Hourglass: win by 1 point. "Just in time." Hint "Win by a
+  hair." B.
+- bomb, Bomb: win by 30+; T: handed 5+ drinks in one game. "Absolute
+  bomb." Hint "Win big." A. Highball of energy drink, shot glass held
+  over the rim.
+- cocktail, Sunrise: win from behind going into the last hand. "Rise from
+  the dark." Shown. B.
+- pinacolada, Piña Colada: wire to wire. "Feet up from the first hand."
+  Shown. B.
+- longisland, Long Island: bid every card on a 5+ card hand and make it.
+  "Everything in it." Hint "Bid the lot and make it." A.
+- thermo, Thermometer: 7 contracts made in a row in one game. "Red hot."
+  Hint "Keep making them." A.
+- battery, Battery: 10 contracts made in a row across games. "Fully
+  charged." Hint "Don't miss for a while." A.
+- lava, Lava Lamp: lead, fall to last, then win, in one game. "Up, down,
+  up again." Hint "Ride the swings." B.
+- sangria, Sangria: a win at 3, 4, 5 and 6 players. "The grand tour."
+  Hint "Win at every size of table." B. Stemless tumbler with fruit.
+- absinthe, Absinthe: finish above every regular at least once. "Giant
+  killer." Hint "Beat them all." C.
+- spritz, Spritz: play with 10 different people. "The sociable one."
+  Shown. B.
+- pitcher, Pitcher: the same table (same names) 10 times. "Same again for
+  the table?" Hint "The usual crowd." A.
+- fishbowl, Fishbowl: a table of 8 or more. "Straws for everyone." Shown.
+  B.
+- whitewine, White Wine: first 2nd place. "Always the bridesmaid." Shown.
+  B after the label fix.
+- wine, Red Wine: first last place. "Drown your sorrows." Shown. B after
+  the label fix.
+NEGATIVES
+- cigarette, Cigarette: lead going into the last hand and don't win (the
+  bottle job rule, §10). "Needed one after that." Secret. A. Upright in
+  an ashtray; its length is the level.
+- baby, Baby's Bottle: someone wins their first-ever game with you at the
+  table. "Beaten by a baby." Secret. A. Measuring marks.
+- cocoa, Cocoa & Spoon: last place 3 games in a row. "The wooden spoon,
+  stirred in." Hint "Bottom three times running." A. Glass mug.
+- swearjar, Swear Jar: 10 games without a win. "Language!" Hint "A long
+  dry spell." A. The coin stack is the level.
+- snakebite, Snakebite: miss a contract by 4+. "That one bit." Secret. A.
+- cracked, Cracked Pint: bid 0 and take 3+ tricks. "Nil? Not quite."
+  Secret. A.
+- ivdrip, IV Drip: miss 6 in a row in one game; T: 12+ drinks in one
+  game. "Life support." Secret. B.
+- cone, 99 Cone: finish on 99 in a 10-hand game. "So close. Have an ice
+  cream." Secret. C.
+- whiskysour, Whisky Sour: finish 2nd by 1 point. "Lost by a whisker."
+  Secret. C.
+CHAMPIONSHIP (Whist: 3 players, 10 hands)
+- claret, Claret Jug: first Championship win. "Silverware." Shown. B.
+- cup, The Cup: 100+ in a Championship game. "Drink from the cup."
+  Shown. B. The champCup drawing (§11) as a vessel.
+- podium, Podium Spray: 3 Championship wins. "Shake it and spray it."
+  Shown. C.
+- plastic, Plastic Pint: last in 3 Championship games in a row. "Out to
+  the beer garden." Secret. A.
+(Dec 2026 drafts also had a Shandy for winning your first game, dropped
+because it could never be earned once missed, a Lava Lamp for coming back
+after 3 months away, dropped because it rewarded playing less, and a
+Paloma for making every hand you dealt, dropped as too common.)
