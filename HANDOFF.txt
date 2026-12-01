@@ -225,7 +225,7 @@ best-effort and never blocks a game starting.
 KEYWORDS: viewGame, shelf, drinkSVG, DRINKS, drinkFor, favourite drink,
 drink picker, harp, GRAVITY, stoutOver, STOUT_GLASS, beerOver, dewDrop,
 NONIC, MUG, mugLens, IPA_TULIP, WEIZEN, TANKARD, steinLens, riseCol, crown,
-crownAlways, bare, scale, straw, unlock glasses, LAGERPINT, TODDY_MUG, WHISKY_TUMBLER,
+crownAlways, bare, scale, tilt, straw, unlock glasses, LAGERPINT, TODDY_MUG, WHISKY_TUMBLER, ROCKS, SANGRIA_JUG,
 entryPanel, focusAdvance, scorepad, winnerPanel, wireGame, wireEntry
 ════════════════════════════════════════════════════════════
 viewGame stacks the shelf (standings as glasses filling by score), then
@@ -246,7 +246,7 @@ the fill still compares), the highball drinks G&T, rum & coke, lime & soda
 (both with a striped straw) and mojito (shared HIGHBALL outline), Long
 Island (COLLINS), Mai Tai (BARREL mug with hoops and a face, no ice so the
 face stays clear, lime, mint and a cherry spread through the drink at set
-fractions of its depth, umbrella), Spritz (stemless BALLOON; no brand
+fractions of its depth, umbrella), Spritz (short-stemmed BALLOON; no brand
 name) and the HURRICANE drinks Piña Colada and Sunrise (key "cocktail",
 kept so saved picks survive the rename), plus the 49 unlock drinks (see
 Unlock glasses below). Garnishes (citrus,
@@ -280,7 +280,7 @@ the glass; stout uses stoutOver, four beers beerOver; front gets sY, pct and
 cid, and may add its own <cid>-* clips), an optional crown
 (drawn last, unclipped; see Spilling head) and an optional bare:true, which
 drops the glass chrome (faint glass fill, dShine outline, hl, rim ellipse,
-base tint, surface ellipse) for objects that draw their own body. Liquid edge shading is the outline stroked and
+base tint, surface ellipse) for objects that draw their own body, and an optional tilt:[deg, cx, cy] that rotates the whole drawing about (cx, cy) (only the cigarette). Liquid edge shading is the outline stroked and
 softened by the shared dSoft blur, clipped to the liquid, so it follows every
 waist, shoulder and toe (vol:false skips it for clear drinks). The highlight
 (hl) is clipped to the glass too. The d* gradients and dSoft live once in the
@@ -357,11 +357,18 @@ No brand badges or wordmarks on any glass: the repo is public.
 Unlock glasses (§15 Drink Unlocks): 49 drinks added Dec 2026, appended to
 DRINKS; the picker order comes from §15's groups, not DRINKS order. Shared
 outlines: LAGERPINT (straight lager glass: Lager, Snakebite), TODDY_MUG
-(glass mug: Hot Toddy, Mulled Wine, Cocoa & Spoon), WHISKY_TUMBLER (tall
-double-rocks: Whisky and Whisky Sour on a heavy base, Dentures and Sangria
-on a thin one), FLUTE (Prosecco, Gold Leaf, Bucks Fizz, Black Velvet),
-NONIC (Cracked Pint), GRAVITY (Perfect Pint, 0.0, Half & Half), BALLOON
-(Brandy), HIGHBALL (Bloody Mary). Layered drinks (Half & Half, Miami Vice,
+(glass mug: Hot Toddy, Mulled Wine, Cocoa & Spoon), ROCKS (low, wide
+old-fashioned on a heavy fluted base, rim at 36: Whisky – Neat, no ice, and
+Whisky Sour), WHISKY_TUMBLER (tall double-rocks on a thin base: Dentures),
+SANGRIA_JUG (round-bellied glass jug with a loop handle: Sangria), FLUTE
+(Prosecco, Gold Leaf, Bucks Fizz, Black Velvet), NONIC (Cracked Pint),
+GRAVITY (Perfect Pint, 0.0, Half & Half), BALLOON (short-stemmed snifter,
+liquid to the bowl bottom at 98, stem and foot below: Brandy, Spritz),
+HIGHBALL (Bloody Mary). (Until Dec 2026 Whisky held one big ice cube in
+the tall tumbler, Sangria shared that tumbler, and BALLOON was stemless.)
+The cigarette is seen from above: it lies across a round ashtray with its
+filter in the bottom notch, tilted 15° about the tray centre (40,64).
+(Until Dec 2026 it stood upright in a side-on ashtray.) Layered drinks (Half & Half, Miami Vice,
 Black Velvet) split the current liquid at a fixed fraction, so both layers
 show at every fill. Non-drink objects keep their level as a height: the
 cigarette's length, candle wax, thermometer column, battery charge, swear
@@ -370,7 +377,9 @@ IV bag and the 99 cone's soft serve (bare, over an invisible dConeVoid
 liquid). Most set bare:true and draw their body in back and front.
 podiumSpray, the IV drip's crown, the cone's coneDrips and the candle's
 candleDrips hard-code their entry's band (34 to 118, 80, 4 to 76, and 20
-to 100): change the band, change them. Below full the cone melts rather
+to 100), as do candleTop and the candle crown's lit test: change the band,
+change them. The candle's flame and the glow on its wax go out below 25%
+(sY past 80), leaving the wick and a wisp of smoke. Below full the cone melts rather
 than shrinks: the swirl squashes at full width and leans, the top curl
 goes under 85%, and coneDrips lays a melt sheet over the wafer rim with six
 drips that lengthen as it empties, kept inside the cone's sides. The
@@ -996,7 +1005,9 @@ covers the lower third of the liquid, and red wine's green glass lightens
 Flame: the sambuca is a short, heavy-based shot glass. It is empty at 0%
 and full at 25%, with no flame yet. The flame (crown, crownAlways) then
 grows with the score: 1/3 height at 50%, 2/3 at 75%, full at 100%
-(sambucaLit). The glow in the liquid follows the flame, not the fill.
+(sambucaLit). Full flame is deliberately huge: its tip touches the top of
+the box and it is wider than the rim; its glow is capped at the box top.
+The glow in the liquid follows the flame, not the fill.
 Entries: key, Name, unlock, "tagline", Locked (Shown, Hint "line" or
 Secret), grade, glass.
 STARTERS
@@ -1018,8 +1029,8 @@ WINS (all Shown; ties count)
 - rumcoke, Rum & Coke: 1 win. "Splice the mainbrace." A.
 - pilsner, Pilsner: 3 wins. "Put the boot in." B.
 - maitai, Mai Tai: 5 wins. "Five wins. Book the holiday." B.
-- whisky, Whisky: 8 wins. "Top shelf, for the top table." C. Tumbler.
-- brandy, Brandy: 12 wins. "Swirl it like you mean it." B. BALLOON.
+- whisky, Whisky – Neat: 8 wins. "Top shelf, for the top table." C. ROCKS, no ice.
+- brandy, Brandy: 12 wins. "Swirl it like you mean it." B. BALLOON, short stem.
 - blackvelvet, Black Velvet: 20 wins. "Stout and champagne. You've earned
   both." C. FLUTE, stout under champagne.
 - toddy, Hot Toddy: 2 wins in a row. "Warming up." A. Glass mug.
@@ -1031,7 +1042,7 @@ NIGHTS
 - hazy, Hazy IPA: 5 games in a night. "It's all getting a bit hazy."
   Shown. A.
 - candle, Candle: 6 games in a night. "Burning it at both ends." Hint "A
-  very long night." A. Wax height is the level.
+  very long night." A. Wax height is the level; the flame goes out below 25%.
 - yard, Yard of Ale: 8 games in a night; T: 6+ drinks in one hand. "Three
   feet of regret." Hint "Longer than a long night." C.
 - mojito, Mojito: 3 wins in a night. "Hat-trick. Cool as mint." Shown. C.
@@ -1096,11 +1107,11 @@ IN THE GAME
 - lava, Lava Lamp: lead, fall to last, then win, in one game. "Up, down,
   up again." Hint "Ride the swings." B.
 - sangria, Sangria: a win at 3, 4, 5 and 6 players. "The grand tour."
-  Hint "Win at every size of table." B. Stemless tumbler with fruit.
+  Hint "Win at every size of table." B. SANGRIA_JUG with ice and fruit.
 - absinthe, Absinthe: finish above every regular at least once. "Giant
   killer." Hint "Beat them all." C.
 - spritz, Spritz: play with 10 different people. "The sociable one."
-  Shown. B.
+  Shown. B. BALLOON, short stem.
 - pitcher, Pitcher: the same table (same names) 10 times. "Same again for
   the table?" Hint "The usual crowd." A.
 - fishbowl, Fishbowl: a table of 8 or more. "Straws for everyone." Shown.
@@ -1111,8 +1122,8 @@ IN THE GAME
   the label fix.
 NEGATIVES
 - cigarette, Cigarette: lead going into the last hand and don't win (the
-  bottle job rule, §10). "Needed one after that." Secret. A. Upright in
-  an ashtray; its length is the level.
+  bottle job rule, §10). "Needed one after that." Secret. A. Seen from
+  above in a round ashtray, tilted 15°; its length is the level.
 - baby, Baby's Bottle: someone wins their first-ever game with you at the
   table. "Beaten by a baby." Secret. A. Measuring marks.
 - cocoa, Cocoa & Spoon: last place 3 games in a row. "The wooden spoon,
@@ -1127,7 +1138,7 @@ NEGATIVES
 - cone, 99 Cone: finish on 99 in a 10-hand game. "So close. Have an ice
   cream." Secret. C.
 - whiskysour, Whisky Sour: finish 2nd by 1 point. "Lost by a whisker."
-  Secret. C.
+  Secret. C. ROCKS.
 CHAMPIONSHIP (Whist: 3 players, 10 hands)
 - claret, Claret Jug: first Championship win. "Silverware." Shown. B.
 - cup, The Cup: 100+ in a Championship game. "Drink from the cup."
