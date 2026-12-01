@@ -165,9 +165,11 @@ KEYWORDS: state, boot, render, view/wire pattern, editing, finishIfDone,
 cw_tab, wake lock, syncWakeLock
 ════════════════════════════════════════════════════════════
 A single `state` object: tab, active{whist,twist}, games{whist,twist},
-editing, setupPlayers, stat filters and mode, knownPlayerNames, drinks
-(favourite drink per lower-cased name, §9), recentShown (§10), and the
-drill-down fields (playerDetail, gameDetail, awardDetail, h2hPair, compareOn,
+editing, setupPlayers, stat filters, statMode (whist / twist / players),
+playerMode and playerSort (Players page, §10), knownPlayerNames, drinks
+(favourite drink per lower-cased name, §9), drinkEdit (the Players page row
+whose drink picker is open), recentShown (§10), and the drill-down fields
+(playerDetail, playerY, gameDetail, awardDetail, h2hPair, compareOn,
 compareSel, compareSearch), folds (which Hall of Fame sections are open,
 §10), and admin (§14).
 boot loads both modes' active and finished games, then the roster and
@@ -344,8 +346,10 @@ margin-bottom:auto keeps every score level across the shelf.
 (Until Nov 2026 every glass was the same stout pint, pintSVG.
 Nov 2026 shelf expansion: lager moved from a pilsner glass to the tankard,
 IPA and five more drinks were added, and crushed ice was dropped.)
-Favourite drink: picked in player detail, both modes (drinkPickerHTML),
-keyed by lower-cased name in state.drinks. PlayerDirectory.setDrink writes
+Favourite drink: picked on the Hall of Fame Players page (tap a player's
+glass) or in the player page's Favourite drink fold (§10), both through
+drinkPickerHTML, whose data-for names the player. Keyed by lower-cased
+name in state.drinks. PlayerDirectory.setDrink writes
 cw_drinks_cache first, then upserts cw_players (merge-duplicates); list()
 lays server drinks over the cache at boot. Offline, or before the drink
 column exists, a pick stays device-local.
@@ -369,26 +373,47 @@ compare, anyDrillIn, head-to-head, game detail, recent
 games, RECENT_PAGE, gameRecords, recordDefs, record boards, RECORD_ROWS,
 records, SPLIT_G, split the G, foldHTML, folds, PAR_EXPLAIN, vs average,
 rivalries, RIVAL_MIN, win difference, one-sided, nil streak, name wrapping,
-RECORD_GROUPS, STAT_GROUPS, PAIR_GROUPS, runLog, RUN_MIN, live badge,
-recAll, best each, hofStripHTML, top strip, avgScore, playerRecordsHTML,
-table size dropdown, data-size, data-jump
+RECORD_GROUPS, STAT_GROUPS, PAIR_GROUPS, runLog, RUN_MIN, live, is-live,
+boardView, views, best each, hofStripHTML, top strip, avgScore,
+playerRecordsHTML, table size dropdown, data-size, data-jump, tally,
+level, halfwayTotals, halfOf, comeback kid, game of two halves, greedy,
+head-to-head streak, never loses, middle of the road, Players page, playersPageHTML,
+PLAYER_SORTS, playerMode, statDataset, pmSegHTML, drinkEdit, player page,
+playerPageHTML, pairRecord, groupRecord, pairLine, cmpTableHTML, sgn
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
 (statFilter / statFilterTwist → countFilter). Whist also has a "champ" filter
 that keeps only Championship games (§5).
 Layout: the table-size filter is a dropdown (select[data-size]) at the top
-right of the "Hall of Fame" heading (.hof-head). Under the mode switch sits
-the top strip (hofStripHTML, never folded): Games played (opens Recent
+right of the "Hall of Fame" heading (.hof-head). The page switch under it is
+Whist | Twist | Players (state.statMode). On Whist and Twist the top strip
+follows (hofStripHTML, never folded): Games played (opens Recent
 games via data-jump), Hands dealt, Best game (the rec:high board), Highest
 average (the avgScore board: normalised average, 5+ games, same order as
 the Average score chart) and, Twist only, Drinks poured. Best game and
 Highest average duplicate what is further down. Then every section is a
 collapsed fold (foldHTML, open state in state.folds so it survives
 re-renders): Average score (Twist: Drinks per game), Records, Stats,
-Rivalries, Championship (Whist), 100 Club, Players, Recent games (game
-count in the summary). (Until Dec 2026 the filter was a fold of buttons,
-Records and Stats were Fun facts and Table awards, and streaks were awards.
-Until Nov 2026 every section was open.)
+Rivalries, Championship (Whist), 100 Club, Recent games (game count in the
+summary). (Until Dec 2026 the filter was a fold of buttons, Records and
+Stats were Fun facts and Table awards, streaks were awards, and Players was
+a fold near the foot of each mode. Until Nov 2026 every section was open.)
+Players page (playersPageHTML): its own page, not a fold. It reads one
+dataset, picked by a "Stats from" Whist games | Twist games switch
+(pmSegHTML, state.playerMode); statDataset() names the dataset behind
+whatever is showing, so viewStats routes the Players page through
+viewStatsWhist or viewStatsTwist and every drill-down keeps working.
+Opening Players from Twist starts it on Twist. The table-size filter
+applies. Rows group into Ranked (HOF_MIN_GAMES+ in total, numbered), Under
+5 games, and No games here yet (roster names from allKnownNames with no
+game in this dataset and filter; drink only). A sort dropdown
+(select[data-psort], PLAYER_SORTS: wins, win %, average, contracts, games,
+Twist drinks, name) orders every group. Each row shows the player's glass
+and drink, current form, and figures: games, wins, win %, normalised
+average, contracts made %, best game (Twist: drinks a game). Tapping the
+glass (data-drinkedit) opens the drink picker under that row
+(state.drinkEdit, one at a time; a pick closes it); tapping elsewhere
+opens the player page.
 No emoji in the Hall of Fame: streaks and drinks are words, Championship is
 the cup icon (§11). Names wrap only between words (overflow-wrap:break-word,
 never anywhere; a single word splits only if it can't fit the card). Award
@@ -414,9 +439,9 @@ Small tables make fewer contracts, so this stops 3-player regulars being
 ranked down for playing the harder game. (Until Nov 2026 it was hand size
 only.)
 Difficulty tags (§5): best game, best hand, closest game, blowout, comeback,
-recent games and game detail show their format. Flawless game lists every
-perfect game, hardest table first. The 100 Club ranks by each member's
-hardest table, then by count. Player detail's By table size shows contract %
+recent games and game detail show their format. Hardest flawless lists
+perfect games hardest table first. The 100 Club ranks by best score, then
+hardest table, then count. Player detail's By table size shows contract %
 per size, hardest first. Stats opens with a collapsed "What vs average
 means" explainer (PAR_EXPLAIN; see table-size levelling below).
 Wins are tagged, never difficulty-ranked:
@@ -425,11 +450,11 @@ Championship standings (championshipLedger, championshipHTML): every finished
 Championship game regardless of filter, ranked by wins, win %, then average.
 Raw averages are fair because the format is fixed. Player detail shows
 Championships won.
-Ranking eligibility: the Whist Players list and overview chart, and every
-award in both modes, only include players with at least HOF_MIN_GAMES = 5
-finished games in total (hofGamesByName: Whist plus Twist, any table size),
-whatever filter is showing. The Twist Players list is ungated. Compare,
-player detail and head-to-head still see everyone.
+Ranking eligibility: the Whist overview chart and every award in both
+modes only include players with at least HOF_MIN_GAMES = 5 finished games
+in total (hofGamesByName: Whist plus Twist, any table size), whatever
+filter is showing. The Players page lists everyone but numbers only the
+ranked group. Compare, the player page and head-to-head see everyone.
 Stats and Rivalries are declared per view as {key, label, rows}
 (awardDefs); awardRows ranks the eligible players and awardsGridHTML shows
 each as a card under sub-headings from STAT_GROUPS (Drinks, Bidding,
@@ -467,54 +492,84 @@ old reliable and rollercoaster use normPoints: each game's score ÷ the
 expected score for its hands at that table size (buildCardBaseline),
 scaled to the standard game, so table size and length don't move them.
 Not levelled: big talker, sandbagger, dealer's curse, suit specialist
-(hand size matters more there) and every record (all streaks, flawless
-game, rough night, the pair awards). (Until Nov 2026 rates mixed sizes
-raw with a note saying so; before that awards ranked raw counts.)
-Whist Stats (33): Bidding (bold bidder = share of the cards bid, ghost =
-bids zero, most overbids, spite raises, big talker, sandbagger), Trumps
-(trump hog, wallflower, trump closer, suit specialist), Contracts
-(sharpest, accurate, bust-prone, near miss = missed by one, car crash =
-average miss, nil merchant, trick hoover), Situations (dealer's curse,
-hook dodger = made while dealing, opening gambit = made bidding first,
-one-card wonder, big-hand master = 8+ cards), Results (top dog, best
-average finish = share of the table finished above, bridesmaid, spoon),
-How games go (fast starter = sole leader after hand 1, wire to wire = led
-or shared the lead after every hand and won, last-hand thief, bottle job =
-led into the last hand and didn't win), Form (most improved, old reliable,
-rollercoaster = spread of normPoints). Whist Rivalries (3): biggest
-rivalry, biggest win difference, most one-sided. Twist Stats (18): Drinks
-(heaviest pour, designated driver, most generous, target practice = drinks
-handed to you, driest) plus the shared bidding, trumps, contract, results
-and form ones. Twist Rivalries (1): grudge match (st.grudges) ranks
-giver→target pairs with 3+ games together and 3+ drinks by drinks handed
-over ÷ fair share (each hand-off gives 1/(players−1) of a fair share to
-every other player).
+(hand size matters more there), the pair awards and every record except
+the four table-size ones under Records (tightest, widest, sharpest,
+bloodbath). (Until Nov 2026 rates mixed sizes raw with a note saying so;
+before that awards ranked raw counts.)
+Whist Stats (36): Bidding (bold bidder = share of the cards bid, ghost =
+bids zero, greedy = bids every card on 2+ card hands, most overbids, spite
+raises, big talker, sandbagger), Trumps (trump hog, wallflower, trump
+closer, suit specialist), Contracts (sharpest, accurate, bust-prone, near
+miss = missed by one, car crash = average miss, nil merchant, trick
+hoover), Situations (dealer's curse, hook dodger = made while dealing,
+opening gambit = made bidding first, one-card wonder, big-hand master = 8+
+cards), Results (top dog, best average finish = share of the table
+finished above, comeback kid = share of wins from behind at halfway,
+bridesmaid, spoon), How games go (fast starter = sole leader after hand 1,
+wire to wire = led or shared the lead after every hand and won, last-hand
+thief, bottle job = led into the last hand and didn't win), Form (most
+improved, old reliable, rollercoaster = spread of normPoints, game of two
+halves). Whist Rivalries (3): biggest rivalry, biggest win difference, most
+one-sided. Twist Stats (21): Drinks (heaviest pour, designated driver, most
+generous, target practice = drinks handed to you, driest) plus the shared
+bidding, trumps, contract, results and form ones. Twist Rivalries (1):
+grudge match (st.grudges) ranks giver→target pairs with 3+ games together
+and 3+ drinks by drinks handed over ÷ fair share (each hand-off gives
+1/(players−1) of a fair share to every other player).
+Halfway: halfwayTotals gives the running totals after floor(hands ÷ 2)
+recorded hands. Comeback kid counts a win as from behind when the winner
+was below the top total then (a shared lead isn't behind); it is levelled
+like the other rates (tal 'kid', one chance per win, MING wins). Game of
+two halves scores each hand as rs ÷ expectedScore for its hand and table
+size (p.halves), averaged over the first and the last floor(hands ÷ 2)
+hands; the middle hand of an odd game is left out. halfOf reads it once
+both halves have MIN hands; 1.00 = an average player. Its board has a
+First half | Second half toggle (views), and every row shows both.
 Streaks are records, not stats (see Records). runLog keeps every
 cross-game run from the date-ordered chron pass: win streak and drought
-from the win loop, and crossGameStreaks per game for hot / cold hand
-(contracts made / missed in a row), nil streak (zero bids made in a row;
-only a missed zero bid breaks it), spoon streak (last places in a row, 3+
-tables only; 2-player games neither count nor break it) and, Twist only,
-thirsty streak and never-misses streak (hands in a row with / without a
-drink). A run still unbroken at the end of the games showing is live, so
-live follows the table-size filter. Runs under RUN_MIN (2 for win and
-spoon streaks, 3 for the rest) aren't listed. curStreak still feeds
-activeStreak (Players list, Current form).
-Player detail: the older stats show as rows under Bidding & play; below
-them playerRecordsHTML lists the player's best entry on every player record
-(rank among each player's best, value, live badge, crown at #1), then
+from the win loop, the rest from crossGameStreaks (its comment and Records
+below give the rules). A run still unbroken at the end of the games
+showing is live, so live follows the table-size filter. Runs under RUN_MIN
+aren't listed. curStreak still feeds activeStreak (Players page, Current
+form).
+Player page (playerPageHTML, both modes; state.playerDetail holds the
+name): Back, the name, and the player's glass, which opens the drink fold
+via data-jump. On the Players page it also carries the dataset switch; a
+dataset with no games for the player shows an empty state, not a blank
+page. Then the Hall of Fame's own look: six headline tiles (games, wins,
+normalised average, best game, table beaten with average place, current
+form), then .stat tiles under h3.sec sub-headings: Results (seconds, last
+places, best win streak, Whist flawless games and last-hand steals, 100
+Club, Whist Championships), Bidding (contracts, busts with average miss,
+average error, bidding tendency, share of the cards bid, zero bids,
+overbids), Tricks & trumps (tricks won, top bidder and made rate; Whist
+adds favourite trump and dealing), Drinks (Twist), Form (lucky table,
+improvement, swing, score sparkline). Head to head lists every opponent
+they've shared a game with (pairRecord, pairLine), most games first; a row
+opens compare on that pair (data-cmpa / data-cmpb, which also switches to
+the Players page). By table size is a table (games, won, win %, made %),
+hardest first. Three folds close the page: Where they rank
+(playerAwardsHTML; note = top spots held), Their records
+(playerRecordsHTML; note = records held) and Favourite drink.
+playerRecordsHTML lists the player's best entry on every player record
+(rank among each player's best, value, live highlight, crown at #1);
 playerAwardsHTML lists every Stats board they rank on (rank, value, crown
 if they hold it). Both read straight from recDefs / awardDefs, so new ones
-appear without wiring. Pair awards and whole-table records are left out. A
+appear without wiring. Pair awards, head-to-head streaks and table records
+are left out. A
 row opens that board through the shared data-award handler, which clears
-the player.
+the player. Opening a player saves the scroll (state.playerY); Back
+restores it. (Until Dec 2026 player detail was two loose tile rows, the
+drink picker open mid-page and thirteen rows under Bidding & play; Twist
+had no head-to-head.)
 100 Club (hundredClub, hundredClubHTML): a player who scored 100+
 (HUNDRED_CLUB_SCORE) in a finished game of exactly 10 rounds
 (HUNDRED_CLUB_ROUNDS) — 13-round and short-table games don't count. Per mode,
 any table size regardless of filter, team games excluded. Shown as a section
 after the awards (count, best score, hardest table as players only — no round
 marker, since every entry is 10 rounds), as a tile in player detail, and on
-the winner panel.
+the winner panel. Members rank by best score, then hardest table, then count.
+(Hardest table first until Dec 2026.)
 Drill-downs: player detail, game detail (findGameById, gameDetailHTML), award
 leaderboard (state.awardDetail, awardBoardHTML) and head-to-head. anyDrillIn
 hides the main Hall of Fame panel while one is open. Player detail wins over
@@ -528,42 +583,84 @@ first, RECENT_PAGE (10) at a time; Show more adds another 10
 (state.recentShown, reset by any filter or mode change).
 Records are things that happened, so one player can hold many entries;
 Stats are one value per player. recordDefs declares each record once
-({key, group, per, list, label, tile, big, name, val, sub}) from
-gameRecords (every game, hand and player-game in the filtered set) and
-st.records.streaks (runLog). recordTilesHTML shows the tiles under
+({key, group, per, run, open, tally, list, label, tile, big, name, val,
+sub}) from gameRecords (every game, hand and player-game in the filtered
+set) and st.records.streaks (runLog). recordTilesHTML shows the tiles under
 RECORD_GROUPS sub-headings; a tile only shows once its list has an entry.
-- Streaks: win streak, drought, hot hand, cold hand, nil streak, spoon
-  streak, thirsty streak (T), never-misses streak (T), hot game and cold
-  game (made / missed in a row within one game).
+- Game streaks (cross-game): win streak, drought, spoon streak, never
+  loses (not last), middle of the road (neither first nor last) — those
+  three need 3+ tables; 2-player games neither count nor break them — form
+  / slump (games above / below the expected score for their hands), and
+  head-to-head (games in a row one player finished above another; games
+  without both don't count, a tie breaks it; rows open the leader).
+- Bidding streaks (cross-game): nils made (only zero bids count; a missed
+  one breaks it), ghost streak (zero bids, made or not), bid streak (bids
+  of 1+) and greedy streak (bidding every card) — those two skip 1-card
+  hands — trump streak and trumpless (picking trumps or not).
+- Contract streaks: hot / cold hand, closer streak (made after picking
+  trumps), hook dodger streak (made while dealing), big-hand streak (made
+  on 8+ cards) — only the qualifying hands count — plus hot and cold game
+  (made / missed in a row within one game).
+- Drink streaks (T): thirsty, never misses (no drink), target streak
+  (handed a drink).
 - Player games: best game, rock bottom, cheapest win (scaled to a
-  NORM_STANDARD_CARDS-hand game by hand size only; gameRecords takes the
-  buildCardBaseline result, and the board also shows the real score when
-  the game wasn't 10 hands), unluckiest loser (highest score that didn't
-  win), flawless game (made every contract; hardest table first, the tile
-  counts them), nil spree, split the G (finished on exactly SPLIT_G = 69;
-  the tile counts them, the board is newest first), rough night (T).
-- Whole games: closest game, biggest blowout, biggest comeback, lead
-  changes (sole leader changing hands), highest table average (the table's
-  points ÷ players, so table size doesn't decide it), pub crawl (T).
-- Single hands: best hand, biggest miss, carnage hand (most busts in one
-  hand), thirstiest hand (T).
+  NORM_STANDARD_CARDS-hand game by hand size only; the board also shows the
+  real score when the game wasn't 10 hands), unluckiest loser, biggest
+  comeback, biggest lead blown (biggest lead held in a game not won),
+  hardest flawless (every contract made; the big number is the table size,
+  hardest first), nil spree, most tricks, trump hog game, car crash game
+  (most misses), greediest game (2+ card hands bidding every card), rough
+  night (T), most handed out (T).
+- The table (no single player): closest game, biggest blowout, lead
+  changes, highest and lowest table average (points ÷ players), tightest
+  table and widest spread (first-to-last gap, 3+ tables), sharpest table
+  and bloodbath (share of contracts made), pub crawl (T), and three tallies
+  (tally: the tile counts them and names the latest; the board is newest
+  first): flawless games, split the G (finished on exactly SPLIT_G = 69),
+  dead heats (shared wins).
+- Single hands: best hand, biggest miss, carnage hand (most busts),
+  overbooked / underbooked (bids over / under the cards dealt; the hook
+  means only a final hand can be level), thirstiest hand (T).
 (T) = Twist only: a game is Twist if g.mode is twist or settings.missMult
-is set. Records are absolute, have no games gate, and carry their table
-tag. Tapping a tile opens its board (top RECORD_ROWS = 20) through the same
-awardDetail drill-down. A record with per (one player behind each entry:
-all but split the G and the whole-table ones other than comeback) opens on
-Best each, each player's best only, with an All toggle (state.recAll,
-reset whenever a board opens) listing every entry. A streak still going
-shows a gold "live" badge (.live) on its row and tile, in both views.
-Streak rows open the player (a run spans games); other rows open game
-detail, which wins over the board, so Back lands on the board again.
+is set. Records have no games gate and carry their table tag. Tightest,
+widest, sharpest and bloodbath depend on table size, so level() in
+gameRecords ranks them by the game's figure ÷ the average at its table size
+(par wording); every other record is as it happened. Tapping a tile opens
+its board (top RECORD_ROWS = 20) through the same awardDetail drill-down. A
+record with per opens on Best each, with an All view (views,
+state.boardView, reset whenever a board opens). A run still going is live:
+a faint gold tint and a gold bar on the left edge of its tile and rows
+(.is-live, title "Still going"), and its board says highlighted runs are
+still going. No badge, so nothing shifts. Run rows open the player; other
+rows open game detail, which wins over the board, so Back lands on the
+board again.
 (Four records until Nov 2026. Biggest bid made was dropped in Nov 2026: it
 always matched best hand. Until Dec 2026 streaks, flawless game and rough
-night were one-row-per-player awards, and Twist had no flawless game.)
-Compare is not a drill-down: it swaps the Players list for a picker inside
-that panel, so anyDrillIn must never include compareOn (it once did, which
-hid the picker and blanked the page). Compare takes up to COMPARE_MAX = 4
-players coloured by COMPARE_SWATCHES. Charts: barChartSVG, sparklineSVG.
+night were one-row-per-player awards, Twist had no flawless game, and live
+was a text badge. Clean sweep (everyone made) was dropped: the hook allows
+it only on a final hand. Biggest nil was dropped as too common.)
+Compare is not a drill-down: it swaps the Players page list for a picker
+inside that panel, so anyDrillIn must never include compareOn (it once did,
+which hid the picker and blanked the page). Compare takes up to
+COMPARE_MAX = 4 players coloured by COMPARE_SWATCHES; names not in the
+dataset showing are pruned from compareSel. comparePanelHTML works over
+the filtered games:
+- Two players: Head to head from pairRecord. The finished-above record is
+  the headline, with games together, levels and the current run, then a
+  table: finished above, games won outright, margin a game and a hand,
+  biggest win, average score, contracts made, Twist drinks handed to each
+  other and drinks a game, and the last five results from each side.
+- Three or four: All N at one table (groupRecord: games with every one of
+  them) shows top of the group, games won, average place within the group,
+  average score, contracts made and Twist drinks a game. Then Every pair
+  (pairLine, from the first name's side); a pair opens its head-to-head.
+- Then Side by side: every figure in one table (cmpTableHTML) under
+  Results, Scoring, Bidding, Tricks & trumps and, Twist, Drinks; rows a
+  mode lacks hide. The best value in a row is blue where higher or lower is
+  clearly better. Rates are raw, not levelled by table size.
+(Until Dec 2026 compare was five bar charts and a card of the same five
+figures per player.) Charts: barChartSVG (overview), sparklineSVG (player
+page).
 
 ════════════════════════════════════════════════════════════
 §11  LOOK & FEEL
@@ -710,7 +807,8 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
 - Score records other than cheapest win (best game, rock bottom,
   unluckiest loser) aren't scaled for game length, so 13-hand games still
   favour them.
-- Twist keeps no head-to-head, so it has no pair awards (§10).
+- Twist has no pair awards (§10); its head-to-head shows only in compare
+  and on the player page.
 - Admin mode is client-side only (§14): state.admin can be set from the
   console, and RLS still lets the anon key update any game. Making it real
   needs a server-side code check plus RLS that refuses anon updates to
