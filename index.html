@@ -63,6 +63,7 @@ header.top{text-align:center;padding:10px 0 12px}
 .idx .pip{display:block;width:.75em;height:.94em;margin:.1em auto 0;fill:currentColor}
 .idx.br{top:auto;left:auto;bottom:3px;right:2.5px;transform:rotate(180deg)}
 .eyebrow{font-family:"Cinzel";font-size:11px;font-weight:600;letter-spacing:.42em;padding-left:.42em;color:var(--blue);text-transform:uppercase}
+.admin-tag{font-family:"Cinzel";font-size:11px;font-weight:700;letter-spacing:.3em;padding-left:.3em;color:var(--red);text-transform:uppercase;margin-top:10px}
 header.top h1{font-size:clamp(30px,8vw,44px);color:var(--ink);margin:4px 0}
 .tagline{color:var(--ash);font-style:italic;font-size:15px}
 .suits{display:flex;align-items:center;justify-content:center;gap:12px;max-width:280px;margin:14px auto 0;font-size:15px;line-height:1;color:var(--ink);font-variant-emoji:text}
@@ -84,6 +85,8 @@ nav.tabs button[aria-selected="true"]{background:var(--ink);color:var(--card)}
 .panel.ace .idx.br{top:auto;left:auto;bottom:14px;right:16px}
 .panel h2{font-size:17px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink)}
 .panel .sub{color:var(--ash);font-size:14px;margin-top:2px}
+.hof-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hof-head select{width:auto;flex:0 0 auto;font-size:16px;padding:6px 12px;border-radius:999px}
 
 label.fld{display:block;margin:14px 0 6px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ash)}
 input[type=text],input[type=number],select{
@@ -258,6 +261,8 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
   color:var(--ink);background:var(--gold);border-radius:6px;padding:2px 8px;vertical-align:middle;font-weight:700}
 .champ-tag .ci{color:inherit}
 .tag-diff{font-family:"Space Mono";font-size:10.5px;letter-spacing:0;text-transform:none;color:var(--blue);white-space:nowrap}
+.live{display:inline-block;font-family:"Space Mono";font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  color:#15161b;background:var(--gold);border-radius:999px;padding:1px 6px;vertical-align:1px;white-space:nowrap}
 .ci{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.18em;color:var(--gold-dk)}
 .cm{display:inline-block;width:1.25em;text-align:right}
 .seg .segbtn[aria-pressed="true"] .ci{color:var(--gold-lite)}
@@ -512,7 +517,7 @@ body{background:
 </svg>
 <div class="wrap">
   <header class="top">
-      <div class="hand" aria-hidden="true">
+      <div class="hand" id="hand" role="button" aria-label="Admin mode">
           <span class="pc"><span class="idx">10<svg class="pip"><use href="#pip"/></svg></span></span>
           <span class="pc court"><span class="idx">J<svg class="pip"><use href="#pip"/></svg></span></span>
           <span class="pc court"><span class="idx">Q<svg class="pip"><use href="#pip"/></svg></span></span>
@@ -523,6 +528,7 @@ body{background:
       <h1>Contract Whist</h1>
       <div class="tagline">Bids in. Pints poured. Twist optional.</div>
       <div class="suits" aria-hidden="true"><span>&spades;&#xFE0E;</span><span class="r">&hearts;&#xFE0E;</span><span>&clubs;&#xFE0E;</span><span class="r">&diams;&#xFE0E;</span></div>
+      <div class="admin-tag" id="adminTag" hidden>Admin mode</div>
   </header>
 
   <nav class="tabs" id="tabs">
@@ -938,6 +944,7 @@ function drinkTotals(g){
      active: { whist:null, twist:null },
      games:  { whist:[], twist:[] },
      editing: null,
+     admin: false,                  // admin mode (toggleAdmin); memory only, a reload ends it
      setupPlayers: { whist:["","","",""], twist:["","","",""] },
      statFilter: "all",
      statFilterTwist: "all",
@@ -946,6 +953,7 @@ function drinkTotals(g){
      playerDetail: null,            // name string while drilling into a player
      gameDetail: null,              // {mode, id} while drilling into a single past game
      awardDetail: null,             // {mode, key, from, y} while drilling into an award's leaderboard; from/y = where Back returns
+     recAll: false,                 // record board showing every entry, not each player's best
      h2hPair: null,                 // {a, b} for head-to-head lookup overlay
      compareOn: false,              // whether the "Compare players" picker is open
      compareSel: [],                // names selected for comparison (per current dataset)
@@ -971,6 +979,7 @@ async function boot(){
   const savedTab = LS.get(TAB_KEY);
   if(["whist","twist","stats"].includes(savedTab)) state.tab = savedTab;
   wireTabs();
+  $("#hand").onclick = toggleAdmin;
   document.addEventListener("visibilitychange", syncWakeLock);
   render();
 }
@@ -979,6 +988,33 @@ function wireTabs(){
   $$("#tabs button").forEach(b=> b.onclick = ()=>{ state.tab=b.dataset.view; state.editing=null; LS.set(TAB_KEY, state.tab); render(); });
 }
 function setTab(){ $$("#tabs button").forEach(b=> b.setAttribute("aria-selected", b.dataset.view===state.tab)); }
+
+const ADMIN_HASH = "330822d1027ff694f7ade91732ba32a746480af31211557eec0d0413b06ddd34";
+async function sha256Hex(s){
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+let adminBusy = false;
+async function toggleAdmin(){
+  if(adminBusy) return;
+  adminBusy = true;
+  try{
+    if(state.admin){
+      if(!confirm("Leave admin mode?")) return;
+      state.admin = false;
+      const g = state.tab!=="stats" ? state.active[state.tab] : null;
+      if(g && g.finishedAt) state.editing = null;
+    } else {
+      if(!window.crypto || !crypto.subtle){ alert("Admin mode needs the live site (https)."); return; }
+      const code = prompt("Admin code");
+      if(code===null || !code.trim()) return;
+      if(await sha256Hex(code.trim()) !== ADMIN_HASH){ alert("Wrong code."); return; }
+      state.admin = true;
+    }
+    $("#adminTag").hidden = !state.admin;
+    render();
+  } finally { adminBusy = false; }
+}
 
 // Keep the phone awake while a hand is in play. No-op where unsupported.
 let wakeLock = null, wakeBusy = false;
@@ -1711,6 +1747,7 @@ function entryPanel(g, mode){
 
 function scorepad(g,t,mode){
   const n = g.players.length;
+  const canEdit = !g.finishedAt || state.admin;
   const head = `<tr><th>Rnd</th>${g.players.map(p=>`<th>${esc(p)}</th>`).join("")}</tr>`;
   const body = g.rounds.map((r,ri)=>{
     if(!r.recorded && ri!==state.editing) return ""; // only show played (or being-edited) rounds
@@ -1723,13 +1760,13 @@ function scorepad(g,t,mode){
       return `<td class="sc"><span class="${made?'made':''}">${sc}</span><br><small style="color:var(--ash)">bid ${bidTxt}/${r.tricks[pi]??'·'}</small>${note}</td>`;
     }).join("");
     const cls = ri===state.editing?'editing':'';
-    return `<tr class="editable ${cls}" data-edit="${ri}"><td class="rh">${r.cards}c</td>${cells}</tr>`;
+    return `<tr class="${canEdit?'editable ':''}${cls}"${canEdit?` data-edit="${ri}"`:''}><td class="rh">${r.cards}c</td>${cells}</tr>`;
   }).join("");
   const foot = `<tr>${[''].concat(t).map((v,i)=> i===0?`<td>Total</td>`:`<td>${v}</td>`).join("")}</tr>`;
   return `<div class="pad">
     <h3>Scorepad</h3>
     <table><thead>${head}</thead><tbody>${body||`<tr><td colspan="${n+1}" class="rh" style="color:var(--ash);text-align:center">No hands played yet</td></tr>`}</tbody><tfoot>${foot}</tfoot></table>
-    <div class="tap">Tap any played hand to fix a mis-score.</div>
+    <div class="tap">${canEdit ? 'Tap any played hand to fix a mis-score.' : 'Game over: hands are locked.'}</div>
   </div>`;
 }
 
@@ -2176,6 +2213,7 @@ function findGameById(mode, id){
      drought:    "Most games in a row without a win.",
      spoonStreak:"Most last places in a row.",
      wetStreak:  "Most hands in a row taking a drink.",
+     avgScore:   "Average score per game, scaled to a 10-hand game.",
      'rec:hand':     "Highest score in a single hand.",
      'rec:closest':  "Closest finish between first and second.",
      'rec:blowout':  "Biggest winning margin.",
@@ -2220,16 +2258,34 @@ const spread = (a, min)=>{
 function foldHTML(key, title, body, note){
   return `<details class="fold" data-fold="${key}"${state.folds[key]?' open':''}><summary><span>${title}</span>${note?`<span class="sv">${note}</span>`:''}</summary><div class="fold-body">${body}</div></details>`;
 }
-function awardsGridHTML(defs){
-  const cards = defs.map(a=>{
+// Stats and Rivalries sub-headings. An award key in neither list never shows;
+// a key the mode doesn't have is skipped.
+const STAT_GROUPS = [
+  ['Drinks',       ['heaviest','sober','generous','target','driest']],
+  ['Bidding',      ['bold','ghost','overbids','spite','bigTalker','sandbagger']],
+  ['Trumps',       ['trumpHog','wallflower','closer','suit']],
+  ['Contracts',    ['sharp','accurate','bust','nearMiss','carCrash','nil','hoover']],
+  ['Situations',   ['dealer','hookDodger','opener','oneCard','bigHand']],
+  ['Results',      ['topDog','front','bridesmaid','spoon']],
+  ['How games go', ['fastStart','wire','thief','bottle']],
+  ['Form',         ['improved','steady','rollercoaster']]
+];
+const PAIR_GROUPS = [['', ['rivalry','winDiff','oneSided','grudge']]];
+function awardsGridHTML(defs, groups, empty){
+  const card = a=>{
     const top = a.rows[0];
     if(!top || !top.lead) return '';
     return `<div class="award tap" role="button" tabindex="0" data-award="${a.key}"><div class="aw-lbl">${a.label}</div><span class="aw-who">${esc(top.name)} <span class="chev">&rsaquo;</span></span><div class="aw-val">${top.val}</div></div>`;
+  };
+  const html = groups.map(([title, keys])=>{
+    const cards = keys.map(k=> defs.find(a=>a.key===k)).filter(Boolean).map(card).join('');
+    return cards ? `${title ? `<h3 class="sec">${title}</h3>` : ''}<div class="awards">${cards}</div>` : '';
   }).join('');
-  return cards ? `<div class="awards">${cards}</div>` : `<div class="picker-hint">No awards yet — they go to players with ${HOF_MIN_GAMES}+ games.</div>`;
+  return html || `<div class="picker-hint">${empty}</div>`;
 }
 function awardBoardHTML(a, scope){
-  const rows = a.rows.map((r,i)=>{
+  const list = state.recAll && a.allRows ? a.allRows : a.rows;
+  const rows = list.map((r,i)=>{
     const tap = r.player ? `class="hof-row" data-player="${esc(r.player)}" style="cursor:pointer"`
       : r.game ? `class="hof-row" data-game="${esc(r.game)}" style="cursor:pointer"` : '';
     return `<li ${tap}><span class="rk">${i+1}</span><span class="nv"><span class="nm">${esc(r.name)}</span><span class="aw-v">${r.val}</span></span>${tap?'<span class="chev">&rsaquo;</span>':'<span></span>'}</li>`;
@@ -2241,6 +2297,7 @@ function awardBoardHTML(a, scope){
     </div>
     <div class="sub">${esc(scope)} · ${a.note || `players with ${HOF_MIN_GAMES}+ games`}</div>
     ${AWARD_DESC[a.key] ? `<div class="picker-hint" style="margin-top:8px">${AWARD_DESC[a.key]}</div>` : ''}
+    ${a.allRows ? `<div class="seg"><button class="btn sm ghost segbtn" data-recall="0" aria-pressed="${!state.recAll}">Best each</button><button class="btn sm ghost segbtn" data-recall="1" aria-pressed="${!!state.recAll}">All</button></div>` : ''}
     ${rows ? `<ul class="hof board" style="margin-top:10px">${rows}</ul>` : `<div class="empty">Nobody qualifies yet.</div>`}
   </section>`;
 }
@@ -2253,7 +2310,7 @@ function playerAwardsHTML(defs, name){
     if(i<0) return '';
     return `<li data-award="${a.key}" style="cursor:pointer"><span>${i===0 && a.rows[0].lead ? '&#9819; ' : ''}${a.label}</span><span class="pts">#${i+1} of ${a.rows.length} · ${a.rows[i].val}</span></li>`;
   }).join('');
-  return `<h3 style="font-family:'Cinzel';font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash);margin:14px 0 6px">Table awards</h3>
+  return `<h3 class="sec">Stats</h3>
         <ul class="standings" style="max-width:none">${rows || `<li style="color:var(--ash)">Ranks from ${HOF_MIN_GAMES} games</li>`}</ul>`;
 }
 
@@ -2265,13 +2322,14 @@ function playerAwardsHTML(defs, name){
    const RECORD_ROWS = 20;
    const SPLIT_G = 69;   // "split the G": finishing a game on exactly 69
    function gameRecords(fin, base){
-     const games = [], comebacks = [], hands = [], scores = [], rounds = [], runs = [];
+     const games = [], comebacks = [], hands = [], scores = [], rounds = [], runs = [], flawless = [], nights = [];
      fin.forEach(g=>{
        const t = totals(g), n = g.players.length, tag = gameTag(g);
        // norm scales a score to a standard NORM_STANDARD_CARDS-hand game (hand sizes only).
        const gStd = base ? g.rounds.reduce((a,r)=> a + (r.recorded ? base.expectedScore(r.cards) : 0), 0) : 0;
        const norm = v=> gStd>0 ? v*base.standardTotal/gStd : v;
        const twist = g.mode==='twist' || (g.settings && g.settings.missMult!=null);
+       const dt = twist ? drinkTotals(g) : null;
        const sorted = [...t].sort((a,b)=>b-a), won = leaders(g).winners;
        const cum = Array(n).fill(0), maxDef = Array(n).fill(0), worstLeader = Array(n).fill(null);
        const hot = Array(n).fill(0), cold = Array(n).fill(0), hotBest = Array(n).fill(0), coldBest = Array(n).fill(0), nils = Array(n).fill(0);
@@ -2301,6 +2359,8 @@ function playerAwardsHTML(defs, name){
        g.players.forEach((name,i)=>{
          scores.push({ g, tag, name, val:t[i], norm:norm(t[i]), won:won.includes(i) });
          runs.push({ g, tag, name, hot:hotBest[i], cold:coldBest[i], nils:nils[i] });
+         if(g.rounds.every(r=>!r.recorded || r.bids[i]===r.tricks[i])) flawless.push({ g, tag, name, rank:difficultyRank(n, g.rounds.length) });
+         if(dt && dt[i]>0) nights.push({ g, tag, name, drinks:dt[i] });
        });
        if(n>=2){
          games.push({ g, tag, margin:sorted[0]-sorted[1],
@@ -2330,43 +2390,96 @@ function playerAwardsHTML(defs, name){
        cold:     by(runs.filter(x=>x.cold>0), x=>x.cold),
        nils:     by(runs.filter(x=>x.nils>0), x=>x.nils),
        thirst:   by(hands.filter(x=>x.drinks>0), x=>x.drinks),
-       crawl:    by(games.filter(x=>x.drinks>0), x=>x.drinks)
+       crawl:    by(games.filter(x=>x.drinks>0), x=>x.drinks),
+       flawless: by(flawless, x=>x.rank, true),
+       nights:   by(nights, x=>x.drinks)
      };
    }
+   // per names the player behind an entry: boards open on each player's best
+   // (each) with an All toggle (allRows). Streak runs (rec.streaks, from
+   // runLog) open the player, since a run spans games.
+   const RECORD_GROUPS = ['Streaks', 'Player games', 'Whole games', 'Single hands'];
    function recordDefs(rec){
      const note = `top ${RECORD_ROWS}, every finished game`;
      const T = x=> ` <span class="tag-diff">${x.tag}</span>`;
      const H = x=> ` <span class="tag-diff">${x.cards}c · ${x.players}p</span>`;
+     const L = x=> x.live ? ' <span class="live">live</span>' : '';
      const who = x=> x.name;
      const pint = v=> `${v} drink${v===1?'':'s'}`;
+     const streaks = rec.streaks || {};
+     const S = 'Streaks', P = 'Player games', W = 'Whole games', N = 'Single hands';
+     const run = (key, label, tile, what)=>({ key, group:S, per:who, run:true, list:streaks[key]||[], label, tile, big:x=>x.len, name:who, val:x=>`${x.len} ${what}`, sub:L, note:`top ${RECORD_ROWS}, runs across games` });
      const defs = [
-       { key:'rec:hand',     list:rec.hands,    label:'Best hands',             tile:'Best hand',             big:x=>x.val,     name:who, val:x=>x.val, sub:H },
-       { key:'rec:closest',  list:rec.closest,  label:'Closest games',          tile:'Closest game',          big:x=>x.margin,  name:x=> x.margin ? `${x.champ} v ${x.runner}` : `${x.champ} (tied)`, val:x=>`${x.margin} · ${x.champScore}&ndash;${x.runnerScore}`, sub:T },
-       { key:'rec:blowout',  list:rec.blowout,  label:'Biggest blowouts',       tile:'Biggest blowout',       big:x=>x.margin,  name:x=>`${x.champ} over ${x.runner}`, val:x=>`${x.margin} · ${x.champScore}&ndash;${x.runnerScore}`, sub:T },
-       { key:'rec:comeback', list:rec.comeback, label:'Biggest comebacks',      tile:'Biggest comeback',      big:x=>x.val,     name:x=>`${x.who} ran down ${x.leader}`, val:x=>x.val, sub:T },
-       { key:'rec:split',    list:rec.split,    label:'Split the G',            tile:'Split the G',           big:(x,l)=>`${l.length}&times;`, name:who, val:()=>SPLIT_G, sub:T, note:`every ${SPLIT_G}, newest first` },
-       { key:'rec:high',     list:rec.high,     label:'Best games',             tile:'Best game',             big:x=>x.val,     name:who, val:x=>x.val, sub:T },
-       { key:'rec:low',      list:rec.low,      label:'Rock bottom',            tile:'Rock bottom',           big:x=>x.val,     name:who, val:x=>x.val, sub:T },
-       { key:'rec:lowWin',   list:rec.lowWin,   label:'Cheapest wins',          tile:'Cheapest win',          big:x=>Math.round(x.norm), name:who, val:x=> x.g.rounds.length===NORM_STANDARD_CARDS ? x.val : `${Math.round(x.norm)} · scored ${x.val} over ${x.g.rounds.length}`, sub:T },
-       { key:'rec:highLoss', list:rec.highLoss, label:'Unluckiest losers',      tile:'Unluckiest loser',      big:x=>x.val,     name:who, val:x=>x.val, sub:T },
-       { key:'rec:table',    list:rec.table,    label:'Highest table averages', tile:'Highest table average', big:x=>Math.round(x.total/x.g.players.length), name:x=>`won by ${x.champ}`, val:x=>`${(x.total/x.g.players.length).toFixed(1)} a player · ${x.total} in all`, sub:T },
-       { key:'rec:swings',   list:rec.swings,   label:'Most lead changes',      tile:'Lead changes',          big:x=>x.changes, name:x=>`won by ${x.champ}`, val:x=>`${x.changes} changes`, sub:T },
-       { key:'rec:carnage',  list:rec.carnage,  label:'Carnage hands',          tile:'Carnage hand',          big:x=>x.val,     name:x=>`${x.val} of ${x.players} bust`, val:x=>x.val, sub:H },
-       { key:'rec:miss',     list:rec.miss,     label:'Biggest misses',         tile:'Biggest miss',          big:x=>x.off,     name:who, val:x=>`${x.off} off · bid ${x.bid}, took ${x.tr}`, sub:H },
-       { key:'rec:hot',      list:rec.hot,      label:'Hot games',              tile:'Hot game',              big:x=>x.hot,     name:who, val:x=>`${x.hot} made in a row`, sub:T },
-       { key:'rec:cold',     list:rec.cold,     label:'Cold games',             tile:'Cold game',             big:x=>x.cold,    name:who, val:x=>`${x.cold} missed in a row`, sub:T },
-       { key:'rec:nils',     list:rec.nils,     label:'Nil sprees',             tile:'Nil spree',             big:x=>x.nils,    name:who, val:x=>`${x.nils} zero bids made`, sub:T },
-       { key:'rec:thirst',   list:rec.thirst,   label:'Thirstiest hands',       tile:'Thirstiest hand',       big:x=>x.drinks,  name:who, val:x=>pint(x.drinks), sub:H },
-       { key:'rec:crawl',    list:rec.crawl,    label:'Pub crawls',             tile:'Pub crawl',             big:x=>x.drinks,  name:x=>`won by ${x.champ}`, val:x=>pint(x.drinks), sub:T }
+       run('streak',      'Longest win streaks',  'Win streak',          'won in a row'),
+       run('drought',     'Longest droughts',     'Drought',             'games without a win'),
+       run('hotHand',     'Hot hands',            'Hot hand',            'made in a row'),
+       run('coldHand',    'Cold hands',           'Cold hand',           'missed in a row'),
+       run('nilStreak',   'Nil streaks',          'Nil streak',          'zero bids made in a row'),
+       run('spoonStreak', 'Spoon streaks',        'Spoon streak',        'lasts in a row'),
+       run('wetStreak',   'Thirsty streaks',      'Thirsty streak',      'hands in a row drinking'),
+       run('dryStreak',   'Never misses streaks', 'Never misses streak', 'straight dry'),
+       { key:'rec:hot',      group:S, per:who,       list:rec.hot,      label:'Hot games',              tile:'Hot game',              big:x=>x.hot,     name:who, val:x=>`${x.hot} made in a row`, sub:T },
+       { key:'rec:cold',     group:S, per:who,       list:rec.cold,     label:'Cold games',             tile:'Cold game',             big:x=>x.cold,    name:who, val:x=>`${x.cold} missed in a row`, sub:T },
+       { key:'rec:high',     group:P, per:who,       list:rec.high,     label:'Best games',             tile:'Best game',             big:x=>x.val,     name:who, val:x=>x.val, sub:T },
+       { key:'rec:low',      group:P, per:who,       list:rec.low,      label:'Rock bottom',            tile:'Rock bottom',           big:x=>x.val,     name:who, val:x=>x.val, sub:T },
+       { key:'rec:lowWin',   group:P, per:who,       list:rec.lowWin,   label:'Cheapest wins',          tile:'Cheapest win',          big:x=>Math.round(x.norm), name:who, val:x=> x.g.rounds.length===NORM_STANDARD_CARDS ? x.val : `${Math.round(x.norm)} · scored ${x.val} over ${x.g.rounds.length}`, sub:T },
+       { key:'rec:highLoss', group:P, per:who,       list:rec.highLoss, label:'Unluckiest losers',      tile:'Unluckiest loser',      big:x=>x.val,     name:who, val:x=>x.val, sub:T },
+       { key:'flawless',     group:P, per:who,       list:rec.flawless, label:'Flawless games',         tile:'Flawless game',         big:(x,l)=>`${l.length}&times;`, name:who, val:()=>'every contract', sub:T, note:`top ${RECORD_ROWS}, hardest first` },
+       { key:'rec:nils',     group:P, per:who,       list:rec.nils,     label:'Nil sprees',             tile:'Nil spree',             big:x=>x.nils,    name:who, val:x=>`${x.nils} zero bids made`, sub:T },
+       { key:'rec:split',    group:P,                list:rec.split,    label:'Split the G',            tile:'Split the G',           big:(x,l)=>`${l.length}&times;`, name:who, val:()=>SPLIT_G, sub:T, note:`every ${SPLIT_G}, newest first` },
+       { key:'rough',        group:P, per:who,       list:rec.nights,   label:'Rough nights',           tile:'Rough night',           big:x=>x.drinks,  name:who, val:x=>pint(x.drinks), sub:T },
+       { key:'rec:closest',  group:W,                list:rec.closest,  label:'Closest games',          tile:'Closest game',          big:x=>x.margin,  name:x=> x.margin ? `${x.champ} v ${x.runner}` : `${x.champ} (tied)`, val:x=>`${x.margin} · ${x.champScore}&ndash;${x.runnerScore}`, sub:T },
+       { key:'rec:blowout',  group:W,                list:rec.blowout,  label:'Biggest blowouts',       tile:'Biggest blowout',       big:x=>x.margin,  name:x=>`${x.champ} over ${x.runner}`, val:x=>`${x.margin} · ${x.champScore}&ndash;${x.runnerScore}`, sub:T },
+       { key:'rec:comeback', group:W, per:x=>x.who,  list:rec.comeback, label:'Biggest comebacks',      tile:'Biggest comeback',      big:x=>x.val,     name:x=>`${x.who} ran down ${x.leader}`, val:x=>x.val, sub:T },
+       { key:'rec:swings',   group:W,                list:rec.swings,   label:'Most lead changes',      tile:'Lead changes',          big:x=>x.changes, name:x=>`won by ${x.champ}`, val:x=>`${x.changes} changes`, sub:T },
+       { key:'rec:table',    group:W,                list:rec.table,    label:'Highest table averages', tile:'Highest table average', big:x=>Math.round(x.total/x.g.players.length), name:x=>`won by ${x.champ}`, val:x=>`${(x.total/x.g.players.length).toFixed(1)} a player · ${x.total} in all`, sub:T },
+       { key:'rec:crawl',    group:W,                list:rec.crawl,    label:'Pub crawls',             tile:'Pub crawl',             big:x=>x.drinks,  name:x=>`won by ${x.champ}`, val:x=>pint(x.drinks), sub:T },
+       { key:'rec:hand',     group:N, per:who,       list:rec.hands,    label:'Best hands',             tile:'Best hand',             big:x=>x.val,     name:who, val:x=>x.val, sub:H },
+       { key:'rec:miss',     group:N, per:who,       list:rec.miss,     label:'Biggest misses',         tile:'Biggest miss',          big:x=>x.off,     name:who, val:x=>`${x.off} off · bid ${x.bid}, took ${x.tr}`, sub:H },
+       { key:'rec:carnage',  group:N,                list:rec.carnage,  label:'Carnage hands',          tile:'Carnage hand',          big:x=>x.val,     name:x=>`${x.val} of ${x.players} bust`, val:x=>x.val, sub:H },
+       { key:'rec:thirst',   group:N, per:who,       list:rec.thirst,   label:'Thirstiest hands',       tile:'Thirstiest hand',       big:x=>x.drinks,  name:who, val:x=>pint(x.drinks), sub:H }
      ];
-     return defs.map(d=>({ ...d, note:d.note || note,
-       rows:d.list.slice(0, RECORD_ROWS).map(x=>({ name:d.name(x), player:null, game:x.g.id, val:`${d.val(x)}${d.sub(x)}`, lead:true })) }));
+     const bestEach = (list, per)=>{ const seen = new Set(); return list.filter(x=>{ const k = per(x); if(seen.has(k)) return false; seen.add(k); return true; }); };
+     const row = d=> x=>({ name:d.name(x), player:d.run ? x.name : null, game:d.run ? null : x.g.id, val:`${d.val(x)}${d.sub(x)}`, lead:true });
+     return defs.map(d=>{
+       const each = d.per ? bestEach(d.list, d.per) : d.list;
+       return { ...d, note:d.note || note, each,
+         rows:each.slice(0, RECORD_ROWS).map(row(d)),
+         allRows:d.per ? d.list.slice(0, RECORD_ROWS).map(row(d)) : null };
+     });
    }
-   function recordTilesHTML(rec){
-     return recordDefs(rec).map(d=>{
-       const x = d.list[0];
-       return x ? `<div class="stat tap" role="button" tabindex="0" data-award="${d.key}"><div class="big">${d.big(x, d.list)}</div><div class="lbl">${d.tile}</div><div class="who">${esc(d.name(x))}${d.sub(x)}</div></div>` : '';
+   function recordTileHTML(d){
+     const x = d.list[0];
+     return x ? `<div class="stat tap" role="button" tabindex="0" data-award="${d.key}"><div class="big">${d.big(x, d.list)}</div><div class="lbl">${d.tile}</div><div class="who">${esc(d.name(x))}${d.sub(x)}</div></div>` : '';
+   }
+   function recordTilesHTML(defs){
+     return RECORD_GROUPS.map(gr=>{
+       const tiles = defs.filter(d=>d.group===gr).map(recordTileHTML).join('');
+       return tiles ? `<h3 class="sec">${gr}</h3><div class="stat-grid">${tiles}</div>` : '';
      }).join('');
+   }
+   // Player detail: this player's best entry on every player record.
+   function playerRecordsHTML(defs, name){
+     const rows = defs.filter(d=>d.per).map(d=>{
+       const i = d.each.findIndex(x=>d.per(x)===name);
+       if(i<0) return '';
+       const x = d.each[i];
+       return `<li data-award="${d.key}" style="cursor:pointer"><span>${i===0 ? '&#9819; ' : ''}${d.tile}</span><span class="pts">#${i+1} of ${d.each.length} · ${d.val(x)}${d.sub(x)}</span></li>`;
+     }).join('');
+     return `<h3 class="sec">Records</h3>
+        <ul class="standings" style="max-width:none">${rows || `<li style="color:var(--ash)">No records yet</li>`}</ul>`;
+   }
+   // Top strip: the headline numbers, outside the folds. Best game and Highest
+   // average duplicate their boards further down.
+   function hofStripHTML(st, recDefs, avgDef, extra){
+     const hi = recDefs.find(d=>d.key==='rec:high'), top = avgDef.rows[0];
+     return `<div class="stat-grid">
+       <div class="stat tap" role="button" tabindex="0" data-jump="recent"><div class="big">${st.gamesPlayed}</div><div class="lbl">Games played</div></div>
+       <div class="stat"><div class="big">${st.totalRounds}</div><div class="lbl">Hands dealt</div></div>
+       ${hi ? recordTileHTML(hi) : ''}
+       ${top ? `<div class="stat tap" role="button" tabindex="0" data-award="${avgDef.key}"><div class="big">${top.val}</div><div class="lbl">Highest average</div><div class="who">${esc(top.name)}</div></div>` : ''}
+       ${extra || ''}
+     </div>`;
    }
 
 // Favourite-drink picker for player detail — the choice fills their glass on the shelf.
@@ -2568,30 +2681,48 @@ function sizePar(){
   return { tal, finish };
 }
 
-/* ---- Cross-game streaks, walked in date order (chron) ----
-Contracts made / missed in a row, zero bids made in a row (only a missed
-zero bid breaks it), last places in a row (3+ tables) and, for Twist,
-hands in a row with a drink. Runs carry across games. */
-function crossGameStreaks(g, ensure, twist){
+/* ---- Cross-game streak runs, walked in date order (chron) ----
+runLog keeps every run, not just each player's best: step(kind, name, on, g)
+extends the open run when on, else closes it. done() adds the runs still
+open as live, drops runs shorter than RUN_MIN and sorts longest first,
+then earliest start. */
+const RUN_MIN = { streak:2, drought:3, hotHand:3, coldHand:3, nilStreak:3, spoonStreak:2, wetStreak:3, dryStreak:3 };
+function runLog(){
+  const open = {}, runs = {};
+  const add = (kind, r, live)=> (runs[kind] || (runs[kind] = [])).push({ ...r, live });
+  return {
+    step(kind, name, on, g){
+      const o = open[kind] || (open[kind] = Object.create(null));
+      if(!on){ if(o[name]){ add(kind, o[name], false); delete o[name]; } return; }
+      const r = o[name] || (o[name] = { name, len:0, from:g });
+      r.len++; r.to = g;
+    },
+    done(){
+      Object.keys(open).forEach(kind=> Object.values(open[kind]).forEach(r=> add(kind, r, true)));
+      Object.keys(runs).forEach(kind=>{
+        runs[kind] = runs[kind].filter(r=> r.len >= (RUN_MIN[kind]||1))
+          .sort((a,b)=> b.len-a.len || new Date(a.from.finishedAt) - new Date(b.from.finishedAt));
+      });
+      return runs;
+    }
+  };
+}
+// Contracts made / missed in a row, zero bids made in a row (only a missed
+// zero bid breaks it), last places in a row (3+ tables) and, for Twist,
+// hands in a row with and without a drink.
+function crossGameStreaks(g, log, twist){
   const n = g.players.length, t = totals(g), low = Math.min(...t);
-  const best = (s, k, v)=>{ if(v > (s[k]||0)) s[k] = v; };
-  if(n>=3) g.players.forEach((nm,i)=>{
-    const s = ensure(nm);
-    s._spoon = t[i]===low ? (s._spoon||0)+1 : 0;
-    best(s, 'spoonStreak', s._spoon);
-  });
+  if(n>=3) g.players.forEach((nm,i)=> log.step('spoonStreak', nm, t[i]===low, g));
   g.rounds.forEach(r=>{
     if(!r.recorded) return;
     const rd = twist ? roundDrinks(r, g.settings) : null;
     g.players.forEach((nm,i)=>{
       if(r.bids[i]==null || r.tricks[i]==null) return;
-      const s = ensure(nm), made = r.bids[i]===r.tricks[i];
-      s._hot = made ? (s._hot||0)+1 : 0;
-      s._cold = made ? 0 : (s._cold||0)+1;
-      best(s, 'hotHand', s._hot);
-      best(s, 'coldHand', s._cold);
-      if(r.bids[i]===0){ s._nil = made ? (s._nil||0)+1 : 0; best(s, 'nilStreak', s._nil); }
-      if(rd){ s._wet = rd[i]>0 ? (s._wet||0)+1 : 0; best(s, 'wetStreak', s._wet); }
+      const made = r.bids[i]===r.tricks[i];
+      log.step('hotHand', nm, made, g);
+      log.step('coldHand', nm, !made, g);
+      if(r.bids[i]===0) log.step('nilStreak', nm, made, g);
+      if(rd){ log.step('wetStreak', nm, rd[i]>0, g); log.step('dryStreak', nm, rd[i]===0, g); }
     });
   });
 }
@@ -2760,11 +2891,14 @@ function computeStatsWhist(games, countFilter){
   // Longest win streak — needs chronological order, so a separate pass.
   const chron = [...fin].sort((a,b)=> new Date(a.finishedAt) - new Date(b.finishedAt));
   const curStreak = {};   // positive = current win streak, negative = loss streak
+  const log = runLog();   // every cross-game run, for the streak records
   chron.forEach(g=>{
     const ld = leaders(g);
     const winSet = new Set(ld.winners.map(i=>g.players[i]));
     g.players.forEach(nm=>{
       const s = ensure(nm);
+      log.step('streak', nm, winSet.has(nm), g);
+      log.step('drought', nm, !winSet.has(nm), g);
       if(winSet.has(nm)){
         curStreak[nm] = (curStreak[nm]||0) > 0 ? curStreak[nm]+1 : 1;
         if(curStreak[nm] > s.bestStreak) s.bestStreak = curStreak[nm];
@@ -2773,8 +2907,9 @@ function computeStatsWhist(games, countFilter){
         if(-curStreak[nm] > (s.drought||0)) s.drought = -curStreak[nm];
       }
     });
-    crossGameStreaks(g, ensure, false);
+    crossGameStreaks(g, log, false);
   });
+  records.streaks = log.done();
   // Attach the live active streak to each player object
   Object.values(byName).forEach(p=>{ p.activeStreak = curStreak[p.name] || 0; });
 
@@ -2834,15 +2969,12 @@ function viewStatsWhist(modeSeg){
 
   // table-size filter (only shows splits that actually exist in the data)
   const allCounts = computeStatsWhist(state.games.whist, "all").counts;
-  const seg = `<div class="seg">
-    <button class="btn sm ghost segbtn" data-cf="all" aria-pressed="${cf==='all'}">All tables</button>
-    ${allCounts.map(c=>`<button class="btn sm ghost segbtn" data-cf="${c}" aria-pressed="${cf===String(c)}">${c}-player</button>`).join("")}
-    <button class="btn sm ghost segbtn" data-cf="champ" aria-pressed="${cf==='champ'}">Championship ${CHAMP_ICON}</button>
-  </div>`;
+  const opt = (v, label)=> `<option value="${v}"${cf===String(v)?' selected':''}>${label}</option>`;
+  const head = `<div class="hof-head"><h2>Hall of Fame</h2><select data-size="whist" aria-label="Table size">${opt('all', 'All tables')}${allCounts.map(c=>opt(c, `${c}-player`)).join('')}${opt('champ', 'Championship')}</select></div>`;
   const cfLabel = cf==='all' ? 'every table' : cf==='champ' ? 'Championship games' : cf+'-player games';
 
   if(st.gamesPlayed===0){
-    return `<section class="panel"><h2>Hall of Fame</h2>${modeSeg}${seg}
+    return `<section class="panel">${head}${modeSeg}
       <div class="empty">No games on the books${cf!=='all'?` for ${cfLabel}`:''} yet.<br>Finish a game and your table's all-time record fills in here.</div>
     </section>`;
   }
@@ -2855,13 +2987,8 @@ function viewStatsWhist(modeSeg){
     return best ? {suit:best, picks:bv, made:(p.trumpsMadeBySuit&&p.trumpsMadeBySuit[best])||0} : null;
   };
 
-  // Fun-fact tiles — each opens its record board (recordDefs).
+  // Records — grouped tiles, each opens its board (recordDefs).
   const recDefs = recordDefs(st.records);
-  const stats = `<div class="stat-grid">
-    <div class="stat"><div class="big">${st.gamesPlayed}</div><div class="lbl">Games played</div></div>
-    <div class="stat"><div class="big">${st.totalRounds}</div><div class="lbl">Hands dealt</div></div>
-    ${recordTilesHTML(st.records)}
-  </div>`;
 
   // Table awards — each headline holder taps through to that award's full
   // leaderboard. Rate-based awards need MIN (8) rounds so one lucky early
@@ -2912,17 +3039,14 @@ function viewStatsWhist(modeSeg){
     {key:'improved',   label:'Most improved',         rows:R(p=>p.improvement, v=>`${v>0?'+':'&minus;'}${Math.abs(v).toFixed(1)} pts recent`, {lead:v=>v>0.5})},
     {key:'steady',     label:'Old reliable',          rows:R(p=>spread(p.normPoints, MING), v=>`&plusmn;${v.toFixed(1)} pts a game`, {asc:true, lead:()=>true})},
     {key:'rollercoaster', label:'Rollercoaster',      rows:R(p=>spread(p.normPoints, MING), v=>`&plusmn;${v.toFixed(1)} pts a game`)},
-    {key:'streak',     label:'Longest win streak',    rows:R(p=>p.bestStreak||0, v=>`${v} in a row`, {lead:v=>v>1})},
-    {key:'drought',    label:'Longest drought',       rows:R(p=>p.drought||0, v=>`${v} games without a win`, {lead:v=>v>2})},
-    {key:'hotHand',    label:'Hot hand',              rows:R(p=>p.hotHand||0, v=>`${v} made in a row`, {lead:v=>v>2})},
-    {key:'coldHand',   label:'Cold hand',             rows:R(p=>p.coldHand||0, v=>`${v} missed in a row`, {lead:v=>v>2})},
-    {key:'spoonStreak',label:'Spoon streak',          rows:R(p=>p.spoonStreak||0, v=>`${v} lasts in a row`, {lead:v=>v>1})},
-    {key:'nilStreak',  label:'Nil streak',            rows:R(p=>p.nilStreak||0, v=>`${v} zero bids made in a row`, {lead:v=>v>2})},
-    {key:'flawless',   label:'Flawless game',         rows:R(p=>p.hardestPerfect ? p.perfectGames : null, (v,p)=>`<span class="tag-diff">${p.hardestPerfect.tag}</span>${v>1?` · ${v} in all`:''}`, {cmp:(a,b)=> a.hardestPerfect.rank-b.hardestPerfect.rank || b.perfectGames-a.perfectGames, lead:()=>true})},
     {key:'bridesmaid', label:'Always the bridesmaid', rows:R(parOf('second',MING), (v,p)=>`${pct(p.runnerUps,p.games)}% second · ${par(v)}`)},
     {key:'spoon',      label:'Wooden spoon',          rows:R(parOf('spoon',MING), (v,p)=>`${pct(p.spoons,p.spoonGames)}% last · ${par(v)}`)}
   ];
-  const awards = awardsGridHTML(awardDefs);
+  const awards = awardsGridHTML(awardDefs, STAT_GROUPS, `No stats yet — they go to players with ${HOF_MIN_GAMES}+ games.`);
+  const pairsGrid = awardsGridHTML(awardDefs, PAIR_GROUPS, 'No rivalries yet.');
+  // Highest average: the top-strip tile and its board, same order as the Average score chart.
+  const avgDef = {key:'avgScore', label:'Highest average score', rows:R(p=>p.normN ? p.normAvg : null, v=>String(Math.round(v)), {lead:()=>true})};
+  const strip = hofStripHTML(st, recDefs, avgDef);
 
   // Overview graph — ranks every qualifying player by average score per game,
   // so the shape of the table is visible at a glance. Normalised to a standard
@@ -3058,6 +3182,7 @@ function viewStatsWhist(modeSeg){
           <li><span>Last-hand steals</span><span class="pts">${pd.lastHandSteals}</span></li>
         </ul>
 
+        ${playerRecordsHTML(recDefs, pd.name)}
         ${playerAwardsHTML(awardDefs, pd.name)}
 
         <h3 style="font-family:'Cinzel';font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash);margin:14px 0 6px">By table size</h3>
@@ -3075,7 +3200,7 @@ function viewStatsWhist(modeSeg){
   }
   let awardSection = '';
   if(state.awardDetail && state.awardDetail.mode==='whist' && !state.playerDetail && !state.gameDetail){
-    const ad = [...awardDefs, ...recDefs].find(a=>a.key===state.awardDetail.key);
+    const ad = [...awardDefs, ...recDefs, avgDef].find(a=>a.key===state.awardDetail.key);
     if(ad) awardSection = awardBoardHTML(ad, cfLabel);
   }
   const anyDrillIn = state.playerDetail || gameDetailSection || awardSection;
@@ -3084,13 +3209,14 @@ function viewStatsWhist(modeSeg){
     ${gameDetailSection}
     ${awardSection}
     ${detailSection}
-    <section class="panel" ${anyDrillIn?'style="display:none"':''}><h2>Hall of Fame</h2>
+    <section class="panel" ${anyDrillIn?'style="display:none"':''}>${head}
     <div class="sub">All-time record · ${cfLabel}.</div>
     ${modeSeg}
-    ${foldHTML('tables', 'Table size', seg, cf==='all' ? 'All tables' : cf==='champ' ? 'Championship' : `${cf}-player`)}
+    ${strip}
     ${overviewChart ? foldHTML('avg', 'Average score', overviewChart) : ''}
-    ${foldHTML('facts', 'Fun facts', stats)}
-    ${foldHTML('awards', 'Table awards', `<div class="picker-hint">Tap a card for its full leaderboard. Players with ${HOF_MIN_GAMES}+ games.</div>${PAR_EXPLAIN}${awards}`)}
+    ${foldHTML('records', 'Records', `<div class="picker-hint">Every finished game counts. Tap a tile for the top ${RECORD_ROWS}.</div>${recordTilesHTML(recDefs)}`)}
+    ${foldHTML('stats', 'Stats', `<div class="picker-hint">Tap a card for its full leaderboard. Players with ${HOF_MIN_GAMES}+ games.</div>${PAR_EXPLAIN}${awards}`)}
+    ${foldHTML('pairs', 'Rivalries', pairsGrid)}
     ${championshipHTML(state.games.whist)}
     ${hundredClubHTML(state.games.whist)}
     ${foldHTML('players', 'Players', playersBlock)}
@@ -3226,11 +3352,14 @@ function computeStatsTwist(games, countFilter){
 
   const chron = [...fin].sort((a,b)=> new Date(a.finishedAt) - new Date(b.finishedAt));
   const curStreak = {};
+  const log = runLog();   // every cross-game run, for the streak records
   chron.forEach(g=>{
     const ld = leaders(g);
     const winSet = new Set(ld.winners.map(i=>g.players[i]));
     g.players.forEach(nm=>{
       const s = ensure(nm);
+      log.step('streak', nm, winSet.has(nm), g);
+      log.step('drought', nm, !winSet.has(nm), g);
       if(winSet.has(nm)){
         curStreak[nm] = (curStreak[nm]||0) > 0 ? curStreak[nm]+1 : 1;
         if(curStreak[nm] > s.bestStreak) s.bestStreak = curStreak[nm];
@@ -3239,8 +3368,9 @@ function computeStatsTwist(games, countFilter){
         if(-curStreak[nm] > (s.drought||0)) s.drought = -curStreak[nm];
       }
     });
-    crossGameStreaks(g, ensure, true);
+    crossGameStreaks(g, log, true);
   });
+  records.streaks = log.done();
   Object.values(byName).forEach(p=>{ p.activeStreak = curStreak[p.name] || 0; });
 
   // Most improved
@@ -3284,25 +3414,17 @@ function viewStatsTwist(modeSeg){
   const cf = state.statFilterTwist || "all";
   const st = computeStatsTwist(state.games.twist, cf);
   const allCounts = computeStatsTwist(state.games.twist, "all").counts;
-  const seg = `<div class="seg">
-    <button class="btn sm ghost segbtn" data-cft="all" aria-pressed="${cf==='all'}">All tables</button>
-    ${allCounts.map(c=>`<button class="btn sm ghost segbtn" data-cft="${c}" aria-pressed="${cf===String(c)}">${c}-player</button>`).join("")}
-  </div>`;
+  const opt = (v, label)=> `<option value="${v}"${cf===String(v)?' selected':''}>${label}</option>`;
+  const head = `<div class="hof-head"><h2>Hall of Fame</h2><select data-size="twist" aria-label="Table size">${opt('all', 'All tables')}${allCounts.map(c=>opt(c, `${c}-player`)).join('')}</select></div>`;
 
   if(st.gamesPlayed===0){
-    return `<section class="panel"><h2>Hall of Fame</h2>${modeSeg}${seg}
+    return `<section class="panel">${head}${modeSeg}
       <div class="empty">No Twist games${cf!=='all'?` for ${cf}-player tables`:''} on the books yet.<br>Finish a game and the drink tally fills in here.</div>
     </section>`;
   }
 
   const pct = (a,b)=> b? Math.round(a/b*100) : 0;
   const recDefs = recordDefs(st.records);
-  const stats = `<div class="stat-grid">
-    <div class="stat"><div class="big">${st.gamesPlayed}</div><div class="lbl">Games played</div></div>
-    <div class="stat"><div class="big">${st.totalRounds}</div><div class="lbl">Hands dealt</div></div>
-    <div class="stat"><div class="big">${st.totalDrinks}</div><div class="lbl">Drinks poured</div></div>
-    ${recordTilesHTML(st.records)}
-  </div>`;
 
   // Table awards — same card + leaderboard treatment as Whist (awardRows).
   const MIN = 8;
@@ -3328,22 +3450,16 @@ function viewStatsTwist(modeSeg){
     {key:'bust',       label:'Bust-prone',            rows:R(parOf('bust',MIN), (v,p)=>`${pct(p.busts,p.rounds)}% busted · ${par(v)}`)},
     {key:'nil',        label:'Nil merchant',          rows:R(parOf('nil',5), (v,p)=>`${pct(p.nilMade,p.nilBids)}% of zero bids made · ${par(v)}`)},
     {key:'driest',     label:'Driest player',         rows:R(parOf('dry',MIN), (v,p)=>`${pct(p.dryRounds,p.rounds)}% dry hands · ${par(v)}`)},
-    {key:'dryStreak',  label:'Never misses streak',   rows:R(p=>p.bestDryStreak||0, v=>`${v} straight dry`, {lead:v=>v>2})},
     {key:'topDog',     label:'Top dog',               rows:R(parOf('win',MING), (v,p)=>`${pct(p.wins,p.games)}% won · ${par(v)}`, {lead:v=>v>1})},
     {key:'front',      label:'Best average finish',   rows:R(p=>p.games>=MING ? p.frontSum/p.games*100 : null, v=>`beats ${Math.round(v)}% of the table`)},
     {key:'improved',   label:'Most improved',         rows:R(p=>p.improvement, v=>`${v>0?'+':'&minus;'}${Math.abs(v).toFixed(1)} pts recent`, {lead:v=>v>0.5})},
-    {key:'streak',     label:'Longest win streak',    rows:R(p=>p.bestStreak||0, v=>`${v} in a row`, {lead:v=>v>1})},
-    {key:'drought',    label:'Longest drought',       rows:R(p=>p.drought||0, v=>`${v} games without a win`, {lead:v=>v>2})},
-    {key:'hotHand',    label:'Hot hand',              rows:R(p=>p.hotHand||0, v=>`${v} made in a row`, {lead:v=>v>2})},
-    {key:'coldHand',   label:'Cold hand',             rows:R(p=>p.coldHand||0, v=>`${v} missed in a row`, {lead:v=>v>2})},
-    {key:'spoonStreak',label:'Spoon streak',          rows:R(p=>p.spoonStreak||0, v=>`${v} lasts in a row`, {lead:v=>v>1})},
-    {key:'nilStreak',  label:'Nil streak',            rows:R(p=>p.nilStreak||0, v=>`${v} zero bids made in a row`, {lead:v=>v>2})},
-    {key:'wetStreak',  label:'Thirsty streak',        rows:R(p=>p.wetStreak||0, v=>`${v} hands in a row drinking`, {lead:v=>v>2})},
-    {key:'rough',      label:'Rough night',           rows:R(p=>p.roughNight, v=>`${v} drinks in one game`)},
     {key:'bridesmaid', label:'Always the bridesmaid', rows:R(parOf('second',MING), (v,p)=>`${pct(p.runnerUps,p.games)}% second · ${par(v)}`)},
     {key:'spoon',      label:'Wooden spoon',          rows:R(parOf('spoon',MING), (v,p)=>`${pct(p.spoons,p.spoonGames)}% last · ${par(v)}`)}
   ];
-  const awards = awardsGridHTML(awardDefs);
+  const awards = awardsGridHTML(awardDefs, STAT_GROUPS, `No stats yet — they go to players with ${HOF_MIN_GAMES}+ games.`);
+  const pairsGrid = awardsGridHTML(awardDefs, PAIR_GROUPS, 'No rivalries yet.');
+  const avgDef = {key:'avgScore', label:'Highest average score', rows:R(p=>p.normN ? p.normAvg : null, v=>String(Math.round(v)), {lead:()=>true})};
+  const strip = hofStripHTML(st, recDefs, avgDef, `<div class="stat"><div class="big">${st.totalDrinks}</div><div class="lbl">Drinks poured</div></div>`);
 
   // Overview graph — drinks poured per game, the signature Twist number.
   const overviewItems = [...st.players]
@@ -3455,6 +3571,7 @@ function viewStatsTwist(modeSeg){
           <li><span>Roughest night</span><span class="pts">${pd.roughNight} drinks in one game</span></li>
         </ul>
 
+        ${playerRecordsHTML(recDefs, pd.name)}
         ${playerAwardsHTML(awardDefs, pd.name)}
 
         <h3 style="font-family:'Cinzel';font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash);margin:14px 0 6px">By table size</h3>
@@ -3471,7 +3588,7 @@ function viewStatsTwist(modeSeg){
   const scopeT = cf==='all' ? 'every table' : cf+'-player games';
   let awardSection = '';
   if(state.awardDetail && state.awardDetail.mode==='twist' && !state.playerDetail && !state.gameDetail){
-    const ad = [...awardDefs, ...recDefs].find(a=>a.key===state.awardDetail.key);
+    const ad = [...awardDefs, ...recDefs, avgDef].find(a=>a.key===state.awardDetail.key);
     if(ad) awardSection = awardBoardHTML(ad, scopeT);
   }
   const anyDrillIn = state.playerDetail || gameDetailSection || awardSection;
@@ -3480,13 +3597,14 @@ function viewStatsTwist(modeSeg){
     ${gameDetailSection}
     ${awardSection}
     ${detailSection}
-    <section class="panel" ${anyDrillIn?'style="display:none"':''}><h2>Hall of Fame</h2>
+    <section class="panel" ${anyDrillIn?'style="display:none"':''}>${head}
     <div class="sub">All-time record · Contract Twist (tracked separately from Whist) · ${scopeT}.</div>
     ${modeSeg}
-    ${foldHTML('tables', 'Table size', seg, cf==='all' ? 'All tables' : `${cf}-player`)}
+    ${strip}
     ${foldHTML('avg', 'Drinks per game', overviewChart)}
-    ${foldHTML('facts', 'Fun facts', stats)}
-    ${foldHTML('awards', 'Table awards', `<div class="picker-hint">Tap a card for its full leaderboard. Players with ${HOF_MIN_GAMES}+ games.</div>${PAR_EXPLAIN}${awards}`)}
+    ${foldHTML('records', 'Records', `<div class="picker-hint">Every finished game counts. Tap a tile for the top ${RECORD_ROWS}.</div>${recordTilesHTML(recDefs)}`)}
+    ${foldHTML('stats', 'Stats', `<div class="picker-hint">Tap a card for its full leaderboard. Players with ${HOF_MIN_GAMES}+ games.</div>${PAR_EXPLAIN}${awards}`)}
+    ${foldHTML('pairs', 'Rivalries', pairsGrid)}
     ${hundredClubHTML(state.games.twist)}
     ${foldHTML('players', 'Players', playersBlock)}
     ${foldHTML('recent', 'Recent games', `<ul class="hof">${recent}</ul>${recentMore}`, `${st.recent.length} game${st.recent.length===1?'':'s'}`)}
@@ -3495,15 +3613,19 @@ function viewStatsTwist(modeSeg){
 
 function wireStats(){
   const resetDrill = ()=>{ state.playerDetail=null; state.compareOn=false; state.compareSel=[]; state.gameDetail=null; state.awardDetail=null; state.recentShown=RECENT_PAGE; };
-  $$('#app [data-cf]').forEach(b=> b.onclick = ()=>{ state.statFilter = b.dataset.cf; resetDrill(); render(); });
-  $$('#app [data-cft]').forEach(b=> b.onclick = ()=>{ state.statFilterTwist = b.dataset.cft; resetDrill(); render(); });
+  $$('#app select[data-size]').forEach(s=> s.onchange = ()=>{ if(s.dataset.size==='twist') state.statFilterTwist = s.value; else state.statFilter = s.value; resetDrill(); render(); });
   $$('#app [data-sm]').forEach(b=> b.onclick = ()=>{ state.statMode = b.dataset.sm; resetDrill(); render(); });
   $$('#app details[data-fold]').forEach(d=> d.addEventListener('toggle', ()=>{ state.folds[d.dataset.fold] = d.open; }));
   $$('#app .hof-row[data-player]').forEach(li=>{ li.onclick = ()=>{ state.playerDetail = li.dataset.player; state.compareOn=false; state.gameDetail=null; render(); }; });
   $$('#app .hof-row[data-game]').forEach(li=>{ li.onclick = ()=>{ state.gameDetail = { mode: state.statMode||'whist', id: li.dataset.game }; state.playerDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); }; });
   $$('#app [data-award]').forEach(b=>{
-    b.onclick = ()=>{ state.awardDetail = { mode: state.statMode||'whist', key: b.dataset.award, from: state.playerDetail, y: window.scrollY }; state.playerDetail=null; state.gameDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); };
+    b.onclick = ()=>{ state.awardDetail = { mode: state.statMode||'whist', key: b.dataset.award, from: state.playerDetail, y: window.scrollY }; state.recAll=false; state.playerDetail=null; state.gameDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); };
     if(b.tagName!=='BUTTON') b.onkeydown = e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); b.onclick(); } };
+  });
+  $$('#app [data-recall]').forEach(b=> b.onclick = ()=>{ state.recAll = b.dataset.recall==='1'; render(); });
+  $$('#app [data-jump]').forEach(b=>{
+    b.onclick = ()=>{ const k = b.dataset.jump; state.folds[k] = true; render(); const f = $(`#app details[data-fold="${k}"]`); if(f) f.scrollIntoView({behavior:'smooth', block:'start'}); };
+    b.onkeydown = e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); b.onclick(); } };
   });
   const closeAward = $('#app #closeAward');
   if(closeAward) closeAward.onclick = ()=>{ const ad = state.awardDetail; state.awardDetail=null; state.playerDetail = ad.from || null; render(); window.scrollTo(0, ad.y || 0); };
