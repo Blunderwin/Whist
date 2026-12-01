@@ -4296,7 +4296,16 @@ function findGameById(mode, id){
      'rec:cold':     "Most contracts missed in a row in one game.",
      'rec:nils':     "Most zero bids made in one game.",
      'rec:thirst':   "Most drinks taken in a single hand.",
-     'rec:crawl':    "Most drinks poured by the whole table in one game."
+     'rec:crawl':    "Most drinks poured by the whole table in one game.",
+     'rec:breaks':   "Wins that ended another player's winning run.",
+     'rec:recv':     "Most drinks handed to one player in a single game.",
+     'rec:takes':    "Most times taking the outright lead in a single game.",
+     'rec:nightGames':"Most games played in one night.",
+     'rec:nightWins':"Most wins in one night.",
+     'rec:nightLasts':"Most last places in one night.",
+     'rec:rise':     "Hands where a player went from last to outright first.",
+     'rec:fall':     "Hands where a player went from outright first to outright last.",
+     'rec:alone':    "Hands where only one player at the table made their contract."
    };
 function awardRows(players, gt, fn, fmt, opts={}){
   const sorter = opts.cmp ? (x,y)=>opts.cmp(x.p,y.p) : opts.asc ? (x,y)=>x.v-y.v : (x,y)=>y.v-x.v;
@@ -4404,8 +4413,10 @@ function playerAwardsHTML(defs, name){
    always its board's #1. Boards show the top RECORD_ROWS; rows open the game. */
    const RECORD_ROWS = 20;
    const SPLIT_G = 69;   // "split the G": finishing a game on exactly 69
+   // A night runs to 6am: a game finishing before then counts to the evening before.
+   const nightOf = at=>{ const d = new Date(at); if(d.getHours()<6) d.setDate(d.getDate()-1); return { key:d.toDateString(), label:d.toLocaleDateString(undefined,{weekday:'short', day:'numeric', month:'short', year:'numeric'}) }; };
    function gameRecords(fin, base){
-     const games = [], comebacks = [], hands = [], scores = [], rounds = [], runs = [], flawless = [], nights = [], pg = [], blown = [];
+     const games = [], comebacks = [], hands = [], scores = [], rounds = [], runs = [], flawless = [], nights = [], pg = [], blown = [], rise = [], fall = [], alone = [];
      fin.forEach(g=>{
        const t = totals(g), n = g.players.length, tag = gameTag(g);
        // norm scales a score to a standard NORM_STANDARD_CARDS-hand game (hand sizes only).
@@ -4417,13 +4428,14 @@ function playerAwardsHTML(defs, name){
        const cum = Array(n).fill(0), maxDef = Array(n).fill(0), worstLeader = Array(n).fill(null);
        const hot = Array(n).fill(0), cold = Array(n).fill(0), hotBest = Array(n).fill(0), coldBest = Array(n).fill(0), nils = Array(n).fill(0);
        let lead = null, changes = 0, madeN = 0, seatN = 0;
-       const tk = Array(n).fill(0), pk = Array(n).fill(0), bs = Array(n).fill(0), gr = Array(n).fill(0), gv = Array(n).fill(0), maxLead = Array(n).fill(0);
+       const tk = Array(n).fill(0), pk = Array(n).fill(0), bs = Array(n).fill(0), gr = Array(n).fill(0), gv = Array(n).fill(0), maxLead = Array(n).fill(0), takes = Array(n).fill(0), rv = Array(n).fill(0);
        g.rounds.forEach(r=>{
          if(!r.recorded) return;
          const rd = twist ? roundDrinks(r, g.settings) : null;
          const hb = highestBidder(g, r);
-         if(twist) (r.giveTo||[]).forEach((target, giver)=>{ if(target!=null && r.bids[giver]!=null && r.bids[giver]===r.tricks[giver]) gv[giver] += g.settings.makeCount ?? 1; });
+         if(twist) (r.giveTo||[]).forEach((target, giver)=>{ if(target!=null && r.bids[giver]!=null && r.bids[giver]===r.tricks[giver]){ const k = g.settings.makeCount ?? 1; gv[giver] += k; rv[target] += k; } });
          let busts = 0;
+         const was = [...cum];
          r.bids.forEach((_,i)=>{
            const bid = r.bids[i], tr = r.tricks[i];
            const rs = roundScore(bid, tr, g.settings);
@@ -4441,11 +4453,17 @@ function playerAwardsHTML(defs, name){
          });
          const sumBid = r.bids.reduce((a,b)=> a + (b||0), 0);
          rounds.push({ g, val:busts, cards:r.cards, players:n, over:sumBid - r.cards, under:r.cards - sumBid });
+         if(n>=5 && n-busts===1 && r.bids.every((b,k)=> b!=null && r.tricks[k]!=null)){ const a = r.bids.findIndex((b,k)=> b===r.tricks[k]); alone.push({ g, tag, name:g.players[a], cards:r.cards, players:n }); }
          if(n>=2) cum.forEach((v,i)=>{ const ahead = v - Math.max(...cum.filter((_,k)=>k!==i)); if(ahead > maxLead[i]) maxLead[i] = ahead; });
          const curMax = Math.max(...cum), leadIdx = cum.indexOf(curMax);
          cum.forEach((v,i)=>{ const d = curMax - v; if(d > maxDef[i]){ maxDef[i] = d; worstLeader[i] = g.players[leadIdx]; } });
          const sole = cum.filter(v=>v===curMax).length===1 ? leadIdx : null;
-         if(sole!=null){ if(lead!=null && sole!==lead) changes++; lead = sole; }
+         if(sole!=null){ if(lead!=null && sole!==lead) changes++; if(sole!==lead) takes[sole]++; lead = sole; }
+         if(n>=3){
+           const wTop = Math.max(...was), wBot = Math.min(...was), curMin = Math.min(...cum), fi = cum.indexOf(curMin);
+           if(sole!=null && was[sole]===wBot && wBot<wTop) rise.push({ g, tag, name:g.players[sole], cards:r.cards, players:n });
+           if(cum.filter(v=>v===curMin).length===1 && was.filter(v=>v===wTop).length===1 && was[fi]===wTop) fall.push({ g, tag, name:g.players[fi], cards:r.cards, players:n });
+         }
        });
        won.forEach(wi=>{ if(maxDef[wi]>0) comebacks.push({ g, tag, val:maxDef[wi], who:g.players[wi], leader:worstLeader[wi] }); });
        g.players.forEach((name,i)=>{
@@ -4453,7 +4471,7 @@ function playerAwardsHTML(defs, name){
          runs.push({ g, tag, name, hot:hotBest[i], cold:coldBest[i], nils:nils[i] });
          if(g.rounds.every(r=>!r.recorded || r.bids[i]===r.tricks[i])) flawless.push({ g, tag, name, rank:difficultyRank(n, g.rounds.length) });
          if(dt && dt[i]>0) nights.push({ g, tag, name, drinks:dt[i] });
-         pg.push({ g, tag, name, tricks:tk[i], picks:pk[i], busts:bs[i], greedy:gr[i], gave:gv[i] });
+         pg.push({ g, tag, name, tricks:tk[i], picks:pk[i], busts:bs[i], greedy:gr[i], gave:gv[i], takes:takes[i], recv:rv[i] });
          if(maxLead[i]>0 && !won.includes(i)) blown.push({ g, tag, name, val:maxLead[i] });
        });
        if(n>=2){
@@ -4465,6 +4483,24 @@ function playerAwardsHTML(defs, name){
            drinks: twist ? drinkTotals(g).reduce((a,v)=>a+v,0) : 0 });
        }
      });
+     // Date-ordered pass: each player's nights, and wins that ended another player's run of 2+ wins.
+     const nightMap = {}, breaks = [], runIn = {};
+     [...fin].sort((a,b)=> new Date(a.finishedAt) - new Date(b.finishedAt)).forEach(g=>{
+       const t = totals(g), n = g.players.length, lo = Math.min(...t), won = leaders(g).winners, nt = nightOf(g.finishedAt);
+       g.players.forEach((name,i)=>{
+         const e = nightMap[name+'|'+nt.key] || (nightMap[name+'|'+nt.key] = { name, tag:nt.label, games:0, wins:0, lasts:0 });
+         e.g = g; e.games++;
+         if(won.includes(i)) e.wins++;
+         else if(n>=3 && t[i]===lo) e.lasts++;
+       });
+       won.forEach(wi=>{
+         let len = 0, victim = null;
+         g.players.forEach((nm,j)=>{ if(!won.includes(j) && (runIn[nm]||0)>len){ len = runIn[nm]; victim = nm; } });
+         if(len>=2) breaks.push({ g, tag:gameTag(g), name:g.players[wi], victim, len });
+       });
+       g.players.forEach((nm,i)=>{ runIn[nm] = won.includes(i) ? (runIn[nm]||0)+1 : 0; });
+     });
+     const nightList = Object.values(nightMap).filter(x=> x.games>=2);
      const by = (list, f, asc)=> [...list].sort((a,b)=> asc ? f(a)-f(b) : f(b)-f(a));
      const newest = list=> [...list].sort((a,b)=> new Date(b.g.finishedAt) - new Date(a.g.finishedAt));
      // Table-size levelling: x[key] = the game's figure ÷ the average at its table size.
@@ -4511,14 +4547,23 @@ function playerAwardsHTML(defs, name){
        flawlessAll: newest(flawless),
        heats:    newest(games.filter(x=>x.ties>1)),
        over:     by(rounds.filter(x=>x.over>0), x=>x.over),
-       under:    by(rounds.filter(x=>x.under>0), x=>x.under)
+       under:    by(rounds.filter(x=>x.under>0), x=>x.under),
+       takes:    by(pg.filter(x=>x.takes>1), x=>x.takes),
+       recv:     by(pg.filter(x=>x.recv>0), x=>x.recv),
+       breaks:   by(breaks, x=>x.len),
+       nightGames: by(nightList, x=>x.games),
+       nightWins:  by(nightList.filter(x=>x.wins>=2), x=>x.wins),
+       nightLasts: by(nightList.filter(x=>x.lasts>=2), x=>x.lasts),
+       rise:     newest(rise),
+       fall:     newest(fall),
+       alone:    newest(alone)
      };
    }
    // per names the player behind an entry: boards open on each player's best
    // with an All view (views). Runs (rec.streaks, from runLog) open the player,
    // since a run spans games; open names who to open instead (head-to-head
    // opens the leader). A tally's tile counts its list and names the latest.
-   const RECORD_GROUPS = ['Game streaks', 'Bidding streaks', 'Contract streaks', 'Drink streaks', 'Player games', 'The table', 'Single hands'];
+   const RECORD_GROUPS = ['Game streaks', 'Bidding streaks', 'Contract streaks', 'Drink streaks', 'Player games', 'Nights', 'The table', 'Single hands'];
    function recordDefs(rec){
      const note = `top ${RECORD_ROWS}, every finished game`;
      const newest = 'every one, newest first';
@@ -4530,7 +4575,7 @@ function playerAwardsHTML(defs, name){
      const avg = x=> x.total/x.g.players.length;
      const pctMade = x=> Math.round(x.made/x.seats*100);
      const streaks = rec.streaks || {};
-     const G = 'Game streaks', B = 'Bidding streaks', C = 'Contract streaks', D = 'Drink streaks', P = 'Player games', W = 'The table', N = 'Single hands';
+     const G = 'Game streaks', B = 'Bidding streaks', C = 'Contract streaks', D = 'Drink streaks', P = 'Player games', W = 'The table', N = 'Single hands', NI = 'Nights';
      const run = (group, key, label, tile, what)=>({ key, group, per:who, run:true, list:streaks[key]||[], label, tile, big:x=>x.len, name:who, val:x=>`${x.len} ${what}`, sub:none, note:`top ${RECORD_ROWS}, runs across games` });
      const defs = [
        run(G, 'streak',       'Longest win streaks',  'Win streak',          'won in a row'),
@@ -4541,6 +4586,7 @@ function playerAwardsHTML(defs, name){
        run(G, 'form',         'Form streaks',         'Form streak',         'games above average'),
        run(G, 'slump',        'Slumps',               'Slump',               'games below average'),
        { ...run(G, 'h2h',     'Head-to-head streaks', 'Head-to-head streak', 'games in a row'), name:x=> x.name.replace('\u2192', ' over '), open:x=> x.name.split('\u2192')[0] },
+       { key:'rec:breaks',   group:G, per:who,      list:rec.breaks,      label:'Streaks broken',         tile:'Streak breaker',        big:x=>x.len,     name:x=>`${x.name} stopped ${x.victim}`, val:x=>`ended a run of ${x.len}`, sub:T },
        run(B, 'nilStreak',    'Nils made in a row',   'Nils made',           'zero bids made in a row'),
        run(B, 'ghostStreak',  'Ghost streaks',        'Ghost streak',        'zero bids in a row'),
        run(B, 'bidStreak',    'Bid streaks',          'Bid streak',          'bids of 1+ in a row'),
@@ -4571,6 +4617,11 @@ function playerAwardsHTML(defs, name){
        { key:'rec:greedy',   group:P, per:who,      list:rec.greedy,      label:'Greediest games',        tile:'Greediest game',        big:x=>x.greedy,  name:who, val:x=>`${x.greedy} hands bidding every card`, sub:T },
        { key:'rough',        group:P, per:who,      list:rec.nights,      label:'Rough nights',           tile:'Rough night',           big:x=>x.drinks,  name:who, val:x=>pint(x.drinks), sub:T },
        { key:'rec:gave',     group:P, per:who,      list:rec.gave,        label:'Most handed out',        tile:'Most handed out',       big:x=>x.gave,    name:who, val:x=>`${pint(x.gave)} handed out`, sub:T },
+       { key:'rec:recv',     group:P, per:who,      list:rec.recv,        label:'Biggest targets',        tile:'Biggest target',        big:x=>x.recv,    name:who, val:x=>`${pint(x.recv)} handed to them`, sub:T },
+       { key:'rec:takes',    group:P, per:who,      list:rec.takes,       label:'Most lead takes',        tile:'Lead taker',            big:x=>x.takes,   name:who, val:x=>`took the outright lead ${x.takes} times`, sub:T },
+       { key:'rec:nightGames', group:NI, per:who,   list:rec.nightGames,  label:'Longest nights',         tile:'Longest night',         big:x=>x.games,   name:who, val:x=>`${x.games} games`, sub:T },
+       { key:'rec:nightWins',  group:NI, per:who,   list:rec.nightWins,   label:'Best nights',            tile:'Best night',            big:x=>x.wins,    name:who, val:x=>`${x.wins} wins from ${x.games}`, sub:T },
+       { key:'rec:nightLasts', group:NI, per:who,   list:rec.nightLasts,  label:'Worst nights',           tile:'Worst night',           big:x=>x.lasts,   name:who, val:x=>`${x.lasts} last places from ${x.games}`, sub:T },
        { key:'rec:closest',  group:W,               list:rec.closest,     label:'Closest games',          tile:'Closest game',          big:x=>x.margin,  name:x=> x.margin ? `${x.champ} v ${x.runner}` : `${x.champ} (tied)`, val:x=>`${x.margin} · ${x.champScore}&ndash;${x.runnerScore}`, sub:T },
        { key:'rec:blowout',  group:W,               list:rec.blowout,     label:'Biggest blowouts',       tile:'Biggest blowout',       big:x=>x.margin,  name:x=>`${x.champ} over ${x.runner}`, val:x=>`${x.margin} · ${x.champScore}&ndash;${x.runnerScore}`, sub:T },
        { key:'rec:swings',   group:W,               list:rec.swings,      label:'Most lead changes',      tile:'Lead changes',          big:x=>x.changes, name:x=>`won by ${x.champ}`, val:x=>`${x.changes} changes`, sub:T },
@@ -4589,6 +4640,9 @@ function playerAwardsHTML(defs, name){
        { key:'rec:carnage',  group:N,               list:rec.carnage,     label:'Carnage hands',          tile:'Carnage hand',          big:x=>x.val,     name:x=>`${x.val} of ${x.players} bust`, val:x=>x.val, sub:H },
        { key:'rec:over',     group:N,               list:rec.over,        label:'Overbooked hands',       tile:'Overbooked',            big:x=>x.over,    name:x=>`${x.cards+x.over} bid on ${x.cards} cards`, val:x=>`${x.over} over`, sub:H },
        { key:'rec:under',    group:N,               list:rec.under,       label:'Underbooked hands',      tile:'Underbooked',           big:x=>x.under,   name:x=>`${x.cards-x.under} bid on ${x.cards} cards`, val:x=>`${x.under} short`, sub:H },
+       { key:'rec:rise',     group:N, tally:true,   list:rec.rise,        label:'Last to first',          tile:'Last to first',         big:(x,l)=>`${l.length}&times;`, name:who, val:()=>'last to outright first in one hand', sub:H, note:newest },
+       { key:'rec:fall',     group:N, tally:true,   list:rec.fall,        label:'First to last',          tile:'First to last',         big:(x,l)=>`${l.length}&times;`, name:who, val:()=>'outright first to outright last in one hand', sub:H, note:newest },
+       { key:'rec:alone',    group:N, tally:true,   list:rec.alone,       label:'Last one standing',      tile:'Last one standing',     big:(x,l)=>`${l.length}&times;`, name:who, val:()=>'the only one to make it', sub:H, note:newest },
        { key:'rec:thirst',   group:N, per:who,      list:rec.thirst,      label:'Thirstiest hands',       tile:'Thirstiest hand',       big:x=>x.drinks,  name:who, val:x=>pint(x.drinks), sub:H }
      ];
      const bestEach = (list, per)=>{ const seen = new Set(); return list.filter(x=>{ const k = per(x); if(seen.has(k)) return false; seen.add(k); return true; }); };
@@ -4729,6 +4783,10 @@ function playerAwardsHTML(defs, name){
      const opps = st.players.filter(o=>o.name!==pd.name).map(o=>pairRecord(st.recent, pd.name, o.name, twist)).filter(r=>r.n).sort((x,y)=> y.n-x.n || x.b.localeCompare(y.b));
      const tops = awardDefs.filter(a=>a.rows[0] && a.rows[0].lead && a.rows[0].player===pd.name).length;
      const held = recDefs.filter(d=>d.per && d.each[0] && d.per(d.each[0])===pd.name).length;
+     const mine = st.recent.filter(g=> g.players.includes(pd.name)), first = mine.length ? new Date(mine[mine.length-1].finishedAt) : null;
+     const nightsN = new Set(mine.map(g=> nightOf(g.finishedAt).key)).size;
+     const lineups = {}; mine.forEach(g=>{ const k = [...g.players].sort().join('|'); lineups[k] = (lineups[k]||0) + 1; });
+     const usual = Object.entries(lineups).sort((a,b)=> b[1]-a[1])[0];
      return `<section class="panel" id="playerDetail">${head}
        <div class="sub">${twist ? 'Twist' : 'Whist'} · ${esc(scope)}</div>
        ${pm}
@@ -4749,6 +4807,11 @@ function playerAwardsHTML(defs, name){
          pd.lastHandSteals!=null && tile(pd.lastHandSteals, 'Last-hand steals', 'won from behind'),
          tile(club, '100 Club', `${HUNDRED_CLUB_SCORE}+ in ${HUNDRED_CLUB_ROUNDS} hands`),
          !twist && tile(champ ? champ.wins : 0, `Championships ${CHAMP_ICON}`, champ ? `won of ${champ.games} played` : 'none played')
+       ])}
+       ${grid('At the table', [
+         first && tile(first.toLocaleDateString(undefined,{month:'short', year:'numeric'}), 'Playing since', `${nightsN} night${s(nightsN)} at the table`),
+         tile(opps.length, `${opps.length===1 ? 'Person' : 'People'} played with`, opps.length ? `most with ${esc(opps[0].b)}` : 'nobody yet'),
+         usual && usual[1]>=2 && tile(`${usual[1]}&times;`, 'Usual table', esc(usual[0].split('|').filter(x=> x!==pd.name).join(', ')))
        ])}
        ${grid('Bidding', [
          tile(`${pct(pd.contracts, pd.rounds)}%`, 'Contracts made', `${pd.contracts} of ${pd.rounds}`),

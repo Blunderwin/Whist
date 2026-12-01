@@ -521,7 +521,9 @@ level, halfwayTotals, halfOf, comeback kid, game of two halves, greedy,
 head-to-head streak, never loses, middle of the road, Players page, playersPageHTML,
 PLAYER_SORTS, playerMode, statDataset, pmSegHTML, drinkEdit, player page,
 playerPageHTML, pairRecord, groupRecord, pairLine, cmpTableHTML, sgn,
-rankListHTML, .ranks, .seg.modes, top spots, vsAvg, bestGameIdx, Elo,
+rankListHTML, .ranks, .seg.modes, top spots, vsAvg, bestGameIdx, nightOf,
+nights, longest night, streak breaker, lead takes, biggest target, last to
+first, first to last, last one standing, At the table, usual table, Elo,
 ratings, eloRatings, eloHTML, ELO_K, ELO_START, ELO_RANKING_GAMES
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
@@ -712,7 +714,10 @@ page. Then the Hall of Fame's own look: six headline tiles (games, wins,
 normalised average, best game, table beaten with average place, current
 form), then .stat tiles under h3.sec sub-headings: Results (Whist rating, seconds, last
 places, best win streak, Whist flawless games and last-hand steals, 100
-Club, Whist Championships), Bidding (contracts, busts with average miss,
+Club, Whist Championships), At the table (playing since with nights
+played, people played with and the most-played opponent, usual table = the
+most-played exact line-up, 2+ games; all within the dataset and filter
+showing), Bidding (contracts, busts with average miss,
 average error, bidding tendency, share of the cards bid, zero bids,
 overbids), Tricks & trumps (tricks won, top bidder and made rate; Whist
 adds favourite trump and dealing), Drinks (Twist), Form (lucky table,
@@ -771,6 +776,8 @@ RECORD_GROUPS sub-headings; a tile only shows once its list has an entry.
   / slump (games above / below the expected score for their hands), and
   head-to-head (games in a row one player finished above another; games
   without both don't count, a tie breaks it; rows open the leader).
+  Streaks broken is not a run: a win that ended another player's run of 2+
+  wins in the games showing, ranked by the run ended; rows open the game.
 - Bidding streaks (cross-game): nils made (only zero bids count; a missed
   one breaks it), ghost streak (zero bids, made or not), bid streak (bids
   of 1+) and greedy streak (bidding every card) — those two skip 1-card
@@ -788,7 +795,14 @@ RECORD_GROUPS sub-headings; a tile only shows once its list has an entry.
   hardest flawless (every contract made; the big number is the table size,
   hardest first), nil spree, most tricks, trump hog game, car crash game
   (most misses), greediest game (2+ card hands bidding every card), rough
-  night (T), most handed out (T).
+  night (T), most handed out (T), biggest target (T: drinks handed to
+  them), most lead takes (each time a player becomes the sole leader when
+  someone else, or no one, led before; 2+).
+- Nights (nightOf: a night runs to 6am, so a game finishing before then
+  counts to the evening before; per dataset and filter): longest night
+  (games), best night (wins), worst night (last places at 3+ tables), each
+  2+. The tag is the date; rows open that night's last game. drinkUnlocks
+  keeps its own copy of the night rule (§15 Drink Unlocks): keep them in step.
 - The table (no single player): closest game, biggest blowout, lead
   changes, highest and lowest table average (points ÷ players), tightest
   table and widest spread (first-to-last gap, 3+ tables), sharpest table
@@ -798,7 +812,10 @@ RECORD_GROUPS sub-headings; a tile only shows once its list has an entry.
   dead heats (shared wins).
 - Single hands: best hand, biggest miss, carnage hand (most busts),
   overbooked / underbooked (bids over / under the cards dealt; the hook
-  means only a final hand can be level), thirstiest hand (T).
+  means only a final hand can be level), thirstiest hand (T), and three
+  tallies: last to first and first to last (3+ tables; judged as the
+  lamborghini and drpepper unlocks judge them) and last one standing (the
+  only one to make a hand at a table of 5+).
 (T) = Twist only: a game is Twist if g.mode is twist or settings.missMult
 is set. Records have no games gate and carry their table tag. Tightest,
 widest, sharpest and bloodbath depend on table size, so level() in
