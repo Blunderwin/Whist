@@ -524,14 +524,15 @@ playerPageHTML, pairRecord, groupRecord, pairLine, cmpTableHTML, sgn,
 rankListHTML, .ranks, .seg.modes, top spots, vsAvg, bestGameIdx, nightOf,
 nights, longest night, streak breaker, lead takes, biggest target, last to
 first, first to last, last one standing, At the table, usual table, Elo,
-ratings, eloRatings, eloHTML, ELO_K, ELO_START, ELO_RANKING_GAMES
+ratings, Ratings page, eloRatings, eloDefs, eloPageHTML, ELO_GROUPS, ELO_K,
+ELO_START, ELO_RANKING_GAMES, upset, toughest table, rating graph, Top rating
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
 (statFilter / statFilterTwist → countFilter). Whist also has a "champ" filter
 that keeps only Championship games (§5).
 Layout: the table-size filter is a dropdown (select[data-size]) at the top
 right of the "Hall of Fame" heading (.hof-head). The page switch under it is
-Whist | Twist | Players (state.statMode), three equal full-width buttons
+Whist | Twist | Players | Ratings (state.statMode), four equal full-width buttons
 (.seg.modes) with a 16px gap before the strip. On Whist and Twist the top strip
 follows (hofStripHTML, never folded): Games played (opens Recent
 games via data-jump), Hands dealt, Best game (the rec:high board), Highest
@@ -539,9 +540,8 @@ average (the avgScore board: normalised average, 5+ games, same order as
 the Average score chart) and, Twist only, Drinks poured. Best game and
 Highest average duplicate what is further down. Then every section is a
 collapsed fold (foldHTML, open state in state.folds so it survives
-re-renders): Average score (Twist: Drinks per game), Ratings (Whist),
-Records, Stats, Rivalries, Championship (Whist), 100 Club, Recent games
-(game count in the
+re-renders): Average score (Twist: Drinks per game), Records, Stats,
+Rivalries, Championship (Whist), 100 Club, Recent games (game count in the
 summary). (Until Dec 2026 the filter was a fold of buttons, Records and
 Stats were Fun facts and Table awards, streaks were awards, and Players was
 a fold near the foot of each mode. Until Nov 2026 every section was open.)
@@ -605,25 +605,42 @@ Championship standings (championshipLedger, championshipHTML): every finished
 Championship game regardless of filter, ranked by wins, win %, then average.
 Raw averages are fair because the format is fixed. Player detail shows
 Championships won.
-Ratings (eloRatings, eloHTML; Whist only): plain Elo over every finished
-Whist game in finish order, any table size and any filter; team games and
-settings.missMult games are left out. Each pair at the table is a
-head-to-head (finished above = 1, tie = ½), the expected result is
-1 / (1 + 10^((theirs − yours) / 400)), and ELO_K = 32 is split over the
-n − 1 opponents, so a big table moves nobody further than a small one.
-Everyone starts at ELO_START = 1500 and is ranked after ELO_RANKING_GAMES
-= 5 Whist games; ranking games count in full both ways. Nothing is stored:
-ratings replay from the games on every render, so editing an old game
-re-rates everyone after it. Peak counts only once ranked. Fold rows open
-the player; the Whist player page leads Results with rating, rank and
-peak. The Whist winner panel shows each player's rating going in → coming
-out (change) under their score, rated from every game finished up to that
-one, so a re-edited old game shows its own change; players still ranking
-also see their ranking-game count. Twist has no rating yet. (Dec 2026:
-double K for ranking games and
-half weight for established players against them were tried and dropped.
-Seasons are not built; soft resets that pull ratings back toward 1500 are
-the idea if they come.)
+Ratings (eloRatings; Whist only): plain Elo over every finished Whist game
+in finish order, any table size; team games and settings.missMult games are
+left out. Each pair at the table is a head-to-head (finished above = 1,
+tie = ½), the expected result is 1 / (1 + 10^((theirs − yours) / 400)), and
+ELO_K = 32 is split over the n − 1 opponents, so a big table moves nobody
+further than a small one. Everyone starts at ELO_START = 1500 and is ranked
+after ELO_RANKING_GAMES = 5 Whist games; ranking games count in full both
+ways. Nothing is stored: ratings replay from the games on every render, so
+editing an old game re-rates everyone after it. Peak counts only once
+ranked. eloRatings also keeps per player hist (rating after each game), opp
+(opponents' average going in, ranking players at their actual rating), exp
+/ act (expected / actual share of the table beaten) and upsets (wins with an
+expected share under ½), plus log (per game: average and spread going in,
+the winner with the lowest expected share, each player's change).
+Ratings page (state.statMode 'elo', eloPageHTML): the fourth Hall of Fame
+switch. statDataset() reads it as Whist, so every drill-down routes through
+viewStatsWhist; the table-size dropdown is hidden and the page forces the
+'all' filter. Leaderboard (ranked, then Ranking games; rows open the
+player), then stat cards under ELO_GROUPS from eloDefs, each opening its
+board through awardDetail (scope "every Whist game"): Players (highest
+peak, biggest climb = last 5 games, overachiever / underachiever = actual
+minus expected share of the table, toughest / softest opposition, giant
+killer), Tables (toughest / softest = average going in, widest spread,
+tightest field at 3+ tables), Games (biggest upset = winner's expected
+share, biggest gain / drop). Table and game rows open game detail, top
+RECORD_ROWS. The Whist top strip ends with a Top rating tile (data-sm
+opens the page). The Whist player page leads Results with rating, rank and
+peak, and has a Rating by game sparkline under Score by game. The Whist
+winner panel shows each player's rating going in → coming out (change)
+under their score, rated from every game finished up to that one, so a
+re-edited old game shows its own change; players still ranking also see
+their ranking-game count. Twist has no rating yet. (Dec 2026: Ratings was a
+fold on the Whist overview before it got its own page; double K for ranking
+games and half weight for established players against them were tried and
+dropped. Seasons are not built; soft resets that pull ratings back toward
+1500 are the idea if they come.)
 Ranking eligibility: the Whist overview chart and every award in both
 modes only include players with at least HOF_MIN_GAMES = 5 finished games
 in total (hofGamesByName: Whist plus Twist, any table size), whatever
