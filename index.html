@@ -263,6 +263,8 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 .elo-card.sm.s-X b{display:none}
 .elo-card.sm.s-X i{font-size:12px}
 .elo-card.sm.s-N{font-size:8px}
+.pl-card{flex:0 0 18px;display:flex;justify-content:center}
+.pl-card .elo-card.sm,.entry .pl .elo-card.sm{margin-left:0}
 .elo-card.big{width:56px;height:78px;font-size:26px;border-radius:7px}
 .elo-card.big i{font-size:22px;margin-top:2px}
 .elo-card.big.s-C{box-shadow:0 0 0 1px rgba(21,22,27,.28),0 6px 12px -4px rgba(21,22,27,.55)}
@@ -282,6 +284,8 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 .card-ladder small{font-family:"Space Mono";font-size:10px;color:var(--ash)}
 .est{white-space:nowrap;font-family:"Space Mono";font-size:12px;color:var(--ash)}
 .est + .est{margin-left:10px}
+.est .sg{font-family:"Cinzel";font-size:14px;font-weight:700;color:var(--ink);margin-left:3px}
+.est .sg.r{color:var(--red)}
 .ladder{list-style:none;margin:4px 0 12px;padding:0}
 .ladder li{display:flex;align-items:center;gap:8px;min-height:28px;padding:3px 0}
 .ladder li.su{border-top:1px solid var(--line-2)}
@@ -303,7 +307,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 .stat.tap:hover,.stat.tap:focus-visible{border-color:var(--blue)}
 .stat.tap .lbl::after{content:"\00a0\203A";color:var(--blue)}
 .stat .who .tag-diff{display:block;margin-top:2px}
-.stat .who .elo-card.sm{vertical-align:middle}
+.stat > .big:has(.elo-card){display:flex;align-items:center;gap:8px}
 .hof li{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;gap:10px;align-items:center;
   list-style:none;padding:10px 6px;border-bottom:1px solid var(--line)}
 .hof{padding:0;margin:0}
@@ -1676,6 +1680,7 @@ function viewSetup(mode){
   const maxP = maxPlayersFor(mode);
   const max = (n)=> Math.min(MAX_START_CARDS, Math.floor(52 / Math.max(2,n)));
   const sp = state.setupDrink, open = i=> !!(sp && sp.mode===mode && sp.i===i && (p[i]||"").trim());
+  const elo = mode==="whist" ? eloRatings(state.games.whist) : null;
   const rows = p.map((nm,i)=>{ const t = (nm||"").trim(); return `
     <div class="player-edit">
       <button type="button" class="draghandle" aria-label="Drag to reorder">&#9776;</button>
@@ -1684,6 +1689,7 @@ function viewSetup(mode){
         <input type="text" class="nameinput" data-pi="${i}" value="${esc(nm)}" placeholder="${esc(EXAMPLE_NAMES[i]||("Player "+(i+1)))}" maxlength="16" autocomplete="off"/>
         <div class="suggest" data-sug="${i}" hidden></div>
       </div>
+      ${elo ? `<span class="pl-card" data-sc="${i}">${eloChipHTML(elo, setupName(t))}</span>` : ""}
       <button type="button" class="pl-glass sg${t ? "" : " off"}${t && shuffleSet(t).length>=2 ? " shuf" : ""}" data-sg="${i}" aria-label="Drink" aria-expanded="${open(i)}">${t ? drinkSVG(drinkFor(t), 80, "sg"+i) : ""}</button>
       <button data-rm="${i}" ${p.length<=2?"disabled":""} aria-label="Remove">&times;</button>
     </div>${open(i) ? setupPickHTML(setupName(t), sp.shuf) : ""}`; }).join("");
@@ -1760,6 +1766,7 @@ function wireSetup(mode){
     b.classList.toggle("off", !t);
     b.classList.toggle("shuf", !!t && shuffleSet(t).length>=2);
     b.innerHTML = t ? drinkSVG(drinkFor(t), 80, "sg"+i) : "";
+    const c = $(`#app [data-sc="${i}"]`); if(c) c.innerHTML = eloChipHTML(eloRatings(state.games.whist), setupName(t));
   }
   function setupPickHTML(name, shuf){
     const team = name.includes("+"), set = shuffleSet(name), un = unlockedFor(name);
@@ -3871,7 +3878,7 @@ function shelf(g,t,ld,dr,mode){
     const skTxt = sk>=2?`🔥${sk}`:sk<=-5?`❄️${Math.abs(sk)}`:'';
     return `<div class="pint${lead?' lead':''}">
     <div class="glass">${drinkSVG(drinkFor(nm), pct, 'gc'+i)}</div>
-    <div class="dname">${esc(drinkLabel(nm))}</div>
+    <div class="dname">${esc(drinkName(drinkFor(nm)))}</div>
     <div class="name" title="${esc(nm)}">${esc(nm)}</div>
       <div class="score">${t[i]}${skTxt?` <span class="streak">${skTxt}</span>`:''}</div>
       ${mode==="twist" ? `<div class="drinks">${dr[i]>0?`&#127866; ${dr[i]}`:''}</div>` : ''}
@@ -3898,13 +3905,14 @@ function entryPanel(g, mode){
   const isLast = idx === g.rounds.length-1;
   const firstBidder = order[0];
   const phase = r.bidsLocked ? "play" : "bid";
+  const elo = mode==="whist" ? eloRatings(state.games.whist) : null, card = pi=> elo ? eloChipHTML(elo, g.players[pi]) : '';
 
   // --- Phase 1: bidding (dealer hooked) — identical for both modes ---
   const rowsBid = order.map(pi=>{
     const isDealer = pi===r.dealerIndex, isFirst = pi===firstBidder;
     return `<div class="entry bidphase" data-row="${pi}">
       <div class="pl">
-        <span class="nm">${esc(g.players[pi])}</span>
+        <span class="nm">${esc(g.players[pi])}</span>${card(pi)}
         ${isDealer?'<span class="badge deal">Dealer</span>':''}
         ${isFirst?'<span class="badge first">Bids 1st</span>':''}
         ${isDealer?'<span class="hint" data-hint></span>':''}
@@ -3925,7 +3933,7 @@ function entryPanel(g, mode){
     const rowsPlay = order.map(pi=>{
       const isDealer = pi===r.dealerIndex;
       return `<div class="entry playphase" data-row="${pi}">
-        <div class="pl"><span class="nm">${esc(g.players[pi])}</span>${isDealer?'<span class="badge deal">Dealer</span>':''}</div>
+        <div class="pl"><span class="nm">${esc(g.players[pi])}</span>${card(pi)}${isDealer?'<span class="badge deal">Dealer</span>':''}</div>
         <div class="lockchip" title="bid">${r.bids[pi]??0}</div>
         <input class="trk" inputmode="numeric" type="number" min="0" max="${r.cards}" data-trk="${pi}" value="${r.tricks[pi]??''}" placeholder="–"/>
       </div>`;
@@ -4708,8 +4716,8 @@ function findGameById(mode, id){
      eloUnder:   "How much less of the table this player finishes above than their rating predicts.",
      eloTough:   "The average rating of the opponents this player has faced, going into each game.",
      eloSoft:    "The lowest average rating of the opponents this player has faced, going into each game.",
-     eloGiant:   "Wins as the outright lowest-rated player at the table, 40 or more below the opponents' average.",
-     eloFallen:  "Last places as the outright highest-rated player at the table, 40 or more above the opponents' average.",
+     eloGiant:   "Wins at a table of 4+ as the outright lowest-rated player, 40 or more below the opponents' average.",
+     eloFallen:  "Last places at a table of 4+ as the outright highest-rated player, 40 or more above the opponents' average.",
      eloToughT:  "Games with the highest average rating at the table going in.",
      eloSoftT:   "Games with the lowest average rating at the table going in.",
      eloWide:    "Games with the biggest gap between the highest and lowest rated player going in.",
@@ -5414,19 +5422,21 @@ function pmSegHTML(){
    // summed), upsets and falls; log holds one entry per game for the table records.
    function eloRatings(games){
      const m = {}, log = [];
-     const get = nm=> m[nm] || (m[nm] = {name:nm, rating:ELO_START, peak:null, low:null, games:0, hist:[], opp:0, exp:0, act:0, upsets:0, falls:0});
+     const get = nm=> m[nm] || (m[nm] = {name:nm, rating:ELO_START, peak:null, low:null, games:0, hist:[], rg:0, opp:0, exp:0, act:0, upsets:0, falls:0});
      (games||[]).filter(g=>g.finishedAt && !(g.settings && g.settings.missMult!=null) && !g.players.some(p=>(p||"").includes('+')))
        .sort((a,b)=> new Date(a.finishedAt) - new Date(b.finishedAt))
        .forEach(g=>{
          const n = g.players.length; if(n<2) return;
          const t = totals(g), es = g.players.map(get), pre = es.map(e=>e.rating), k = ELO_K/(n-1)*Math.sqrt(g.rounds.length/NORM_STANDARD_CARDS);
-         const top = Math.max(...t), lo = Math.min(...t), sum = pre.reduce((a,b)=>a+b, 0), sh = [], d = [], gn = es.map(e=> e.games);
+         const top = Math.max(...t), lo = Math.min(...t), sum = pre.reduce((a,b)=>a+b, 0), sh = [], d = [], gn = es.map(e=> e.games), rk = gn.map(v=> v>=ELO_RANKING_GAMES);
          es.forEach((e,i)=>{
            let ex = 0, ac = 0;
            for(let j=0;j<n;j++) if(j!==i){ ex += 1/(1+10**((pre[j]-pre[i])/400)); ac += t[i]>t[j] ? 1 : t[i]<t[j] ? 0 : 0.5; }
            const oa = (sum-pre[i])/(n-1);
            d[i] = k*(ac-ex); sh[i] = ex/(n-1);
-           e.exp += sh[i]; e.act += ac/(n-1); e.opp += oa;
+           if(!rk[i]) return;
+           e.rg++; e.exp += sh[i]; e.act += ac/(n-1); e.opp += oa;
+           if(n<4) return;
            if(t[i]===top && pre.every((p,j)=> j===i || p>pre[i]) && oa-pre[i]>=ELO_UPSET_GAP) e.upsets++;
            if(t[i]===lo && t[i]!==top && pre.every((p,j)=> j===i || p<pre[i]) && pre[i]-oa>=ELO_UPSET_GAP) e.falls++;
          });
@@ -5463,6 +5473,11 @@ function pmSegHTML(){
      const ix = size==='big' && c.suit!=='N' && c.suit!=='X' ? `<span class="ix">${c.face}${pip}</span>` : '';
      return `<span class="${cls} s-${c.suit}" role="img" aria-label="${c.name}" title="${c.name}">${ix}<b>${c.face}</b>${pip}${ix}</span>`;
    }
+   function eloChipHTML(elo, name){
+     const t = String(name||"").trim(); if(!t || t.includes('+')) return '';
+     const e = [...elo.ranked, ...elo.ranking].find(x=> x.name===t);
+     return eloCardHTML(e && e.games>=ELO_RANKING_GAMES ? eloCard(e.rating) : null, 'sm');
+   }
    function suitCalloutHTML(order, eloCh){
      const moves = eloCh ? order.map(row=>({ nm: row.nm, c: eloCh[row.i] })).filter(({c})=> c && c.ct && (c.placed || c.cf.suit!==c.ct.suit)) : [];
      if(!moves.length) return '';
@@ -5470,8 +5485,10 @@ function pmSegHTML(){
      return `<div class="unl"><div class="unl-h">New suit</div><ul class="dlist">${moves.map(({nm, c})=> `<li>${eloCardHTML(c.ct)}<span><b>${esc(nm)}</b> &middot; ${what(c)}<br><small>${c.ct.name} &middot; ${c.to}</small></span></li>`).join('')}</ul></div>`;
    }
    function eloStepsHTML(rating){
-     const r = Math.round(rating), c = eloCard(r) || ELO_CARDS[0], k = ELO_CARDS.indexOf(c), up = ELO_CARDS[k+1], dn = ELO_CARDS[k-1];
-     return `<span class="est" title="${up ? `${up.min-r} to ${up.name}` : 'Top card'}">${up ? `&uarr;${up.min-r}${eloCardHTML(up, 'sm')}` : 'top card'}</span><span class="est" title="${dn ? `${r-c.min+1} to drop to ${dn.name}` : 'The floor'}">${dn ? `&darr;${r-c.min+1}${eloCardHTML(dn, 'sm')}` : 'the floor'}</span>`;
+     const r = Math.round(rating), c = eloCard(r) || ELO_CARDS[0], k = ELO_CARDS.indexOf(c);
+     const up = ELO_CARDS.slice(k+1).find(x=> x.suit!==c.suit), base = ELO_CARDS.find(x=> x.suit===c.suit), dn = ELO_CARDS[ELO_CARDS.indexOf(base)-1];
+     const sg = x=> `<span class="sg${x.red ? ' r' : ''}">${x.suit==='N' ? 'NT' : ELO_SUITS[x.suit][1]}</span>`;
+     return `<span class="est" title="${up ? `${up.min-r} to ${up.suitName}` : 'Top suit'}">${up ? `&uarr;${up.min-r}${sg(up)}` : 'top suit'}</span><span class="est" title="${dn ? `${r-base.min+1} to drop to ${dn.suitName}` : 'The floor'}">${dn ? `&darr;${r-base.min+1}${sg(dn)}` : 'the floor'}</span>`;
    }
    function eloLadderHTML(elo, me){
      const at = ELO_CARDS.map(()=> []);
@@ -5493,24 +5510,25 @@ function pmSegHTML(){
      const G = (list, fn, row, asc)=> list.map(x=>({x, v:fn(x)})).sort((a,b)=> asc ? a.v-b.v : b.v-a.v)
        .slice(0, RECORD_ROWS).map(({x,v})=>({ ...row(x, v), game:x.g.id, lead:true }));
      const who = x=> x.g.players[x.win];
-     const swings = elo.log.flatMap(x=> x.d.map((d,i)=>({ g:x.g, d, nm:x.g.players[i] })));
-     const pl = `ranked players (${ELO_RANKING_GAMES}+ Whist games)`, gm = `top ${RECORD_ROWS}`;
-     const over = e=> (e.act-e.exp)/e.games*100;
+     const swings = elo.log.flatMap(x=> x.d.map((d,i)=>({ g:x.g, d, nm:x.g.players[i], rk:x.gn[i]>=ELO_RANKING_GAMES }))).filter(s=> s.rk);
+     const rl = elo.log.filter(x=> x.gn.every(v=> v>=ELO_RANKING_GAMES));
+     const pl = `ranked players (${ELO_RANKING_GAMES}+ Whist games)`, gm = `top ${RECORD_ROWS} · ranked players only`;
+     const over = e=> e.rg ? (e.act-e.exp)/e.rg*100 : null;
      return [
        {key:'eloPeak',   label:'Highest peak',        note:pl, rows:P(e=>e.peak, (v,e)=>`${r(v)} · now ${r(e.rating)}`)},
        {key:'eloLow',    label:'Lowest floor',        note:pl, rows:P(e=>e.low, (v,e)=>`${r(v)} · now ${r(e.rating)}`, {asc:true})},
        {key:'eloClimb',  label:'Biggest climb',       note:pl, rows:P(e=> e.hist.length>5 ? e.rating - e.hist[e.hist.length-6] : null, v=>`${sg(v)} over the last 5 games`, {lead:v=>v>0})},
        {key:'eloOver',   label:'Overachiever',        note:pl, rows:P(over, v=>`${sg(v)}% of the table vs expected`, {lead:v=>v>0})},
        {key:'eloUnder',  label:'Underachiever',       note:pl, rows:P(over, v=>`${sg(v)}% of the table vs expected`, {asc:true, lead:v=>v<0})},
-       {key:'eloTough',  label:'Toughest opposition', note:pl, rows:P(e=>e.opp/e.games, v=>`opponents average ${r(v)}`)},
-       {key:'eloSoft',   label:'Softest opposition',  note:pl, rows:P(e=>e.opp/e.games, v=>`opponents average ${r(v)}`, {asc:true})},
+       {key:'eloTough',  label:'Toughest opposition', note:pl, rows:P(e=> e.rg ? e.opp/e.rg : null, v=>`opponents average ${r(v)}`)},
+       {key:'eloSoft',   label:'Softest opposition',  note:pl, rows:P(e=> e.rg ? e.opp/e.rg : null, v=>`opponents average ${r(v)}`, {asc:true})},
        {key:'eloGiant',  label:'Giant killer',        note:pl, rows:P(e=>e.upsets||null, v=>`${v} upset win${v===1?'':'s'}`)},
        {key:'eloFallen', label:'Fallen favourite',    note:pl, rows:P(e=>e.falls||null, v=>`${v} last place${v===1?'':'s'} as favourite`)},
-       {key:'eloToughT', label:'Toughest table',      note:gm, rows:G(elo.log, x=>x.mean, (x,v)=>({ name:tag(x.g), val:`average ${r(v)} · ${esc(who(x))} won` }))},
-       {key:'eloSoftT',  label:'Softest table',       note:gm, rows:G(elo.log, x=>x.mean, (x,v)=>({ name:tag(x.g), val:`average ${r(v)} · ${esc(who(x))} won` }), true)},
-       {key:'eloWide',   label:'Widest spread',       note:gm, rows:G(elo.log, x=>x.spread, (x,v)=>({ name:tag(x.g), val:`${r(v)} points top to bottom · ${esc(who(x))} won` }))},
-       {key:'eloTight',  label:'Tightest field',      note:gm, rows:G(elo.log.filter(x=>x.g.players.length>=3), x=>x.spread, (x,v)=>({ name:tag(x.g), val:`${r(v)} points top to bottom · ${esc(who(x))} won` }), true)},
-       {key:'eloUpset',  label:'Biggest upset',       note:gm, rows:G(elo.log, x=>x.winSh, (x,v)=>({ name:who(x), val:`expected to beat ${Math.round(v*100)}% · ${tag(x.g)}` }), true)},
+       {key:'eloToughT', label:'Toughest table',      note:gm, rows:G(rl, x=>x.mean, (x,v)=>({ name:tag(x.g), val:`average ${r(v)} · ${esc(who(x))} won` }))},
+       {key:'eloSoftT',  label:'Softest table',       note:gm, rows:G(rl, x=>x.mean, (x,v)=>({ name:tag(x.g), val:`average ${r(v)} · ${esc(who(x))} won` }), true)},
+       {key:'eloWide',   label:'Widest spread',       note:gm, rows:G(rl, x=>x.spread, (x,v)=>({ name:tag(x.g), val:`${r(v)} points top to bottom · ${esc(who(x))} won` }))},
+       {key:'eloTight',  label:'Tightest field',      note:gm, rows:G(rl.filter(x=>x.g.players.length>=3), x=>x.spread, (x,v)=>({ name:tag(x.g), val:`${r(v)} points top to bottom · ${esc(who(x))} won` }), true)},
+       {key:'eloUpset',  label:'Biggest upset',       note:gm, rows:G(rl, x=>x.winSh, (x,v)=>({ name:who(x), val:`expected to beat ${Math.round(v*100)}% · ${tag(x.g)}` }), true)},
        {key:'eloGain',   label:'Biggest gain',        note:gm, rows:G(swings, x=>x.d, (x,v)=>({ name:x.nm, val:`${sg(v)} · ${tag(x.g)}` }))},
        {key:'eloDrop',   label:'Biggest drop',        note:gm, rows:G(swings, x=>x.d, (x,v)=>({ name:x.nm, val:`${sg(v)} · ${tag(x.g)}` }), true)}
      ];
@@ -6242,7 +6260,7 @@ function viewStatsWhist(modeSeg){
   // Highest average: the top-strip tile and its board, same order as the Average score chart.
   const avgDef = {key:'avgScore', label:'Highest average score', rows:R(p=>p.normN ? p.normAvg : null, v=>String(Math.round(v)), {lead:()=>true})};
   const elo = eloRatings(state.games.whist), eloD = eloDefs(elo), eloTop = elo.ranked[0];
-  const strip = hofStripHTML(st, recDefs, avgDef, eloTop ? `<div class="stat tap" role="button" tabindex="0" data-sm="elo"><div class="big">${Math.round(eloTop.rating)}</div><div class="lbl">Top rating</div><div class="who">${esc(eloTop.name)}${eloCardHTML(eloCard(eloTop.rating), 'sm')}</div></div>` : '');
+  const strip = hofStripHTML(st, recDefs, avgDef, eloTop ? `<div class="stat tap" role="button" tabindex="0" data-sm="elo"><div class="big">${Math.round(eloTop.rating)}${eloCardHTML(eloCard(eloTop.rating))}</div><div class="lbl">Top rating</div><div class="who">${esc(eloTop.name)}</div></div>` : '');
 
   // Overview graph — ranks every qualifying player by average score per game,
   // so the shape of the table is visible at a glance. Normalised to a standard

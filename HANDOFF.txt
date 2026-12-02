@@ -246,7 +246,8 @@ can be a player's standing drink without opening Setup. Its mode is
 state.drinkShuf, defaulting to Shuffle set when the player has 2+; opening a
 row's picker resets it. toggleShuffle is the one tile handler for both
 places. A set of 2+ draws the glass with the dashed gold border (.pl-glass.shuf)
-at Setup and on the Players page, and drinkLabel adds "shuffle of N".
+at Setup and on the Players page, and drinkLabel adds "shuffle of N" there
+(Players page and player page only; the shelf's .dname shows the plain name).
 (Until Dec 2026 the shuffle set could only be built at Setup.)
 
 ════════════════════════════════════════════════════════════
@@ -654,14 +655,16 @@ most.) Everyone starts at ELO_START = 1500 and is ranked
 after ELO_RANKING_GAMES = 5 Whist games; ranking games count in full both
 ways. Nothing is stored: ratings replay from the games on every render, so
 editing an old game re-rates everyone after it. Peak and low count only
-once ranked. eloRatings also keeps per player hist (rating after each game), opp
-(opponents' average going in, ranking players at their actual rating), exp
-/ act (expected / actual share of the table beaten), upsets (wins as the
-outright lowest-rated at the table, ELO_UPSET_GAP = 40 or more below the
-opponents' average) and falls (last place, not a joint winner, as the
-outright highest-rated, 40 or more above it; until Dec 2026 an upset was
-any win with an expected share under ½, which counted near-1500 coin flips),
-plus log (per game: average and spread going in,
+once ranked. eloRatings also keeps per player hist (rating after each game)
+and, from games the player was already ranked going into only: rg (their
+count), opp (opponents' average going in, ranking players at their actual
+rating), exp / act (expected / actual share of the table beaten), and at
+4+ tables upsets (wins as the outright lowest-rated, ELO_UPSET_GAP = 40 or
+more below the opponents' average) and falls (last place, not a joint
+winner, as the outright highest-rated, 40 or more above it). Until Dec 2026
+these counted every game and an upset was any win with an expected share
+under ½, which counted near-1500 coin flips. It also keeps log (per game:
+average and spread going in,
 the winner with the lowest expected share, each player's change d, pre:
 each player's rating going in, gn: their rated games before it;
 drinkUnlocks reads d, pre and gn, §15 Drink Unlocks).
@@ -676,7 +679,9 @@ peak, lowest floor, biggest climb = last 5 games, overachiever / underachiever =
 minus expected share of the table, toughest / softest opposition, giant
 killer, fallen favourite), Tables (toughest / softest = average going in, widest spread,
 tightest field at 3+ tables), Games (biggest upset = winner's expected
-share, biggest gain / drop). Table and game rows open game detail, top
+share, biggest gain / drop). Tables and biggest upset count only games where
+every player was ranked going in; gain / drop only the player's own ranked
+games. Table and game rows open game detail, top
 RECORD_ROWS. The Whist top strip ends with a Top rating tile (data-sm
 opens the page). The Whist player page leads Results with rating and rank,
 the card, then Peak and Floor tiles (ranked only, each naming its card),
@@ -710,9 +715,15 @@ Ratings leaderboard (ranking rows face down), in a Cards explainer with
 the full ladder on the Ratings page, on the Whist Top rating tile, as a
 Card tile after Rating on the Whist player page (face down with games to
 go while ranking; once ranked eloStepsHTML adds the points up to the next
-card and the points to lose before dropping one, each with that card
-small; "top card" on No Trumps, "the floor" on the Joker), and as a small
-card on every winner-panel rating line.
+suit and the points to lose before dropping out of the current one, each
+with that suit's mark only, not a card: the pip, "NT" for No Trumps, the
+star for the Joker, red on Hearts and Diamonds; "top suit" on No Trumps,
+"the floor" on the Joker. Was next card up and down, one step each, shown
+as a small card), as a small card on every winner-panel rating line, and
+(eloChipHTML, Whist only) as a small card beside each name on the setup
+rows (repainted as the name is typed, face down for new or ranking names,
+none for teams) and on the bid and won rows of the entry panel. These show
+the current rating, not the rating going into the game.
 Where the cards fall (eloLadderHTML): every card from No Trumps down to the
 Joker, one row each with its threshold, a rule between suits, empty cards
 faded, and each ranked player as a chip with their rating. Ranking players
@@ -1131,6 +1142,13 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   console, and RLS still lets the anon key update any game. Making it real
   needs a server-side code check plus RLS that refuses anon updates to
   finished games.
+- Animations, not built. render() rebuilds the page on every tap, so CSS
+  animations restart each render. Shelf: tween fill levels by redrawing a
+  changed glass's drinkSVG over ~400ms from the last pct per game and slot;
+  permanent loops (flame flicker via litFlame, fizz, steam) on unlock glasses
+  (§15). Winner panel: entrance animation played once, from a one-shot flag
+  set by finishIfDone on first finish only. All behind
+  prefers-reduced-motion:no-preference, like elo-shine.
 
 ════════════════════════════════════════════════════════════
 §14  ADMIN MODE
