@@ -554,6 +554,7 @@ first, first to last, last one standing, At the table, usual table, Elo,
 ratings, Ratings page, eloRatings, eloDefs, eloPageHTML, ELO_GROUPS, ELO_K,
 ELO_START, ELO_RANKING_GAMES, upset, toughest table, rating graph, Top rating,
 cards, ELO_CARDS, eloCard, eloCardHTML, suitCalloutHTML, New suit, No Trumps,
+eloStepsHTML, eloLadderHTML, Where the cards fall, next card, majors, mh, ms,
 Joker
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
@@ -664,7 +665,8 @@ Ratings page (state.statMode 'elo', eloPageHTML): the fourth Hall of Fame
 switch. statDataset() reads it as Whist, so every drill-down routes through
 viewStatsWhist; the table-size dropdown is hidden and the page forces the
 'all' filter. Leaderboard (ranked, then Ranking games; rows open the
-player), then stat cards under ELO_GROUPS from eloDefs, each opening its
+player), Where the cards fall (see Cards below), then stat cards under
+ELO_GROUPS from eloDefs, each opening its
 board through awardDetail (scope "every Whist game"): Players (highest
 peak, biggest climb = last 5 games, overachiever / underachiever = actual
 minus expected share of the table, toughest / softest opposition, giant
@@ -686,27 +688,48 @@ Cards (ELO_CARDS, eloCard, eloCardHTML, suitCalloutHTML; "rank" already
 means leaderboard position, so the UI says Card): every player's card is
 face down (card back) through their ELO_RANKING_GAMES ranking games and
 is neither shown nor announced until then. Once ranked, the rounded
-rating maps to a card, 12 points a step: the Joker below 1433 (the floor,
-min 0, and its own suit), then Jack to Ace of Clubs from 1433, Diamonds
-from 1481, Hearts from 1529 and Spades from 1577; No Trumps from 1625 is
-the top card. A new player starts at 1500, the Queen of Diamonds. The
-thresholds also gate the Ratings drinks, which drinkUnlocks replays, so
-raising one can re-lock a drink (§15 Drink Unlocks). (Dec 2026: was 15 a
-step from 1385 with No Trumps at 1625; the early field sat in Diamonds and
-Hearts with Clubs empty, so the steps narrowed on launch day.) Shown on the
+rating maps to a card, keyed from ELO_START: Diamonds from 1500, so
+everyone below the starting rating is in Clubs. Step widths follow the
+field: Clubs 20 a card (Jack 1420 to Ace 1480), since few drop far;
+Diamonds 8, where the field bunches just above the start; Hearts 10;
+Spades 12, as ratings thin out at the top. The Joker below 1420 (the
+floor, min 0, and its own suit), Diamonds from 1500, Hearts from 1532 and
+Spades from 1572; No Trumps from 1620 is the top card. A new player starts
+at 1500, the Jack of Diamonds (face down until ranked). The thresholds
+also gate the Ratings drinks, which drinkUnlocks replays, so raising one
+can re-lock a drink (§15 Drink Unlocks). (Dec 2026: was 15 a step from
+1385, then 12 a step from 1433 with No Trumps at 1625; that put ten of
+thirteen ranked players in Diamonds, so the ladder was re-keyed on 1500
+with graded steps. The re-key re-locked Diamond Fizz for three players.) Shown on the
 Ratings leaderboard (ranking rows face down), in a Cards explainer with
 the full ladder on the Ratings page, on the Whist Top rating tile, as a
 Card tile after Rating on the Whist player page (face down with games to
-go while ranking), and as a small card on every winner-panel rating line.
+go while ranking; once ranked eloStepsHTML adds the points up to the next
+card and the points to lose before dropping one, each with that card
+small; "top card" on No Trumps, "the floor" on the Joker), and as a small
+card on every winner-panel rating line.
+Where the cards fall (eloLadderHTML): every card from No Trumps down to the
+Joker, one row each with its threshold, a rule between suits, empty cards
+faded, and each ranked player as a chip with their rating. Ranking players
+are left off, since their cards are face down. Always shown on the Ratings
+page after the leaderboard; on the Whist player page it is a fold (pcards,
+closed until opened, remembered like the other folds) with that player's
+chip gold. The winner panel and leaderboard don't show distances.
 Only a change of suit is announced, never a change of face: the winner
 panel's New suit callout (after Unlocked) lists players who moved up or
 down a suit (to or off the Joker included), or whose card turned up on
 their fifth game. .elo-card: white playing card, red for Hearts /
-Diamonds; the majors (Hearts, Spades; class mj) add an inset frame, a
-faint corner sheen and a soft glow in the suit colour so they read apart
-from the minors; gold glowing face for No Trumps, navy JKR with a red star for
-the Joker, sizes sm / big; it stays white in dark mode, like the header
-hand. Twist has no cards.
+Diamonds. The majors (Hearts, Spades; class mj plus mh / ms) add an inset
+frame, a faint corner sheen and a glow in the icon's court-card colours, so
+the ladder climbs: minors plain, Hearts a red frame and red glow, Spades a
+gold frame inside a royal-blue edge with a blue glow, then No Trumps' gold
+glowing face. Navy JKR with a red star for the Joker; sizes sm / big; it
+stays white in dark mode, like the header hand. In a .stat tile only the
+direct .big child takes the tile figure style (.stat > .big), so a big card
+keeps its own colour and font. (Dec 2026: .stat .big also matched the big
+card, turning red cards ink with a black glow on the player page; the
+majors glowed in their own suit colour, so Spades glowed black.) Twist has
+no cards.
 Ranking eligibility: the Whist overview chart and every award in both
 modes only include players with at least HOF_MIN_GAMES = 5 finished games
 in total (hofGamesByName: Whist plus Twist, any table size), whatever
@@ -1187,14 +1210,22 @@ places at 4+ tables only. G&T and Martini Tree count flawless games of 7+
 hands. Fruit Cup counts made bids, in either mode. Baby's Bottle skips a
 player in their own first game. The Ratings drinks are Whist only, since
 eloRatings skips Twist, team and missMult games, and have no Twist route.
-Suit drinks open on the rating after a game, once ranked, against
-ELO_CARDS (eloSuitMin), so they follow the card ladder and stay open when
-the card drops. Fallen Angel needs the outright top rating at the table
+Suit drinks open on the rating after a game, once ranked, on reaching
+that suit (eloSuitMin against ELO_CARDS), so they follow the card ladder
+and stay open when the card drops. Clubs sits just under the 1500 start,
+so Club Soda is in effect the reward for the ranking games (only a card
+that turns up as the Joker waits for it), and Diamond Fizz goes to anyone
+who comes out of them at or above where they started. A card can turn up
+anywhere, so a player who ranks high opens several at once. (Dec 2026:
+opening each at its suit's Ace was tried briefly and dropped when the
+ladder was re-keyed on 1500.) Fallen Angel needs the outright top rating at the table
 going in; Dark Horse needs to be 25+ below every other player going in.
 (Dec 2026 rebalance: the win ladder was 8/12/20, Petrol 3 nights, Fruit Cup
 a 4pm to 6pm finish, Irish Coffee 17 March, G&T and Martini Tree any
 length, Absinthe every regular, Fishbowl any 8+ table, White and Red Wine
-the first 2nd or last, Storm bid 3+, Champagne Spray 3 wins.)
+the first 2nd or last, Storm bid 3+, Champagne Spray 3 wins. Amber Ale,
+Stein and Wheat Beer were 5, 10 and 20 games until reaching Clubs became
+the reward for the ranking games.)
 Rules:
 - Every drink but the two starters is earned. Unlocks are worked out from
   finished games in both modes, per lower-cased name, and never stored
@@ -1254,9 +1285,9 @@ STARTERS
 GAMES (all Shown)
 - ale, Best Bitter: 1 game. "Your first proper pint." A.
 - ipa, IPA: 3 games. "Getting a taste for it." A.
-- amber, Amber Ale: 5 games. "Your mug's on the hook now." A.
-- lager, Stein: 10 games. "Double figures. Have a stein." A.
-- wheat, Wheat Beer: 20 games. "Your cup runneth over." B.
+- amber, Amber Ale: 10 games. "Your mug's on the hook now." A.
+- lager, Stein: 20 games. "Twenty games. Have a stein." A.
+- wheat, Wheat Beer: 30 games. "Your cup runneth over." B.
 - half, Half & Half: 50 games. "Half a century. Half and half." A. Stout
   glass, stout over ale.
 - dentures, Dentures: 100 games. "A hundred games. Long in the tooth." B.

@@ -244,8 +244,10 @@ table{border-collapse:collapse;width:100%;font-size:14px}
   font-family:"Cinzel",serif;font-weight:700;font-size:11px;line-height:1;letter-spacing:0;text-transform:none;vertical-align:middle;font-variant-emoji:text}
 .elo-card i{font-style:normal;font-size:10px;margin-top:2px}
 .elo-card.r{color:var(--red)}
-.elo-card.mj{background:linear-gradient(160deg,var(--card) 45%,color-mix(in srgb,currentColor 9%,var(--card)) 100%);
-  box-shadow:inset 0 0 0 1.5px var(--card),inset 0 0 0 2.25px color-mix(in srgb,currentColor 45%,transparent),0 0 0 1px var(--line-2),0 0 7px color-mix(in srgb,currentColor 30%,transparent)}
+.elo-card.mj{background:linear-gradient(160deg,var(--card) 45%,color-mix(in srgb,var(--mj) 10%,var(--card)) 100%);
+  box-shadow:inset 0 0 0 1.5px var(--card),inset 0 0 0 2.5px var(--mj-in),0 0 0 1px color-mix(in srgb,var(--mj) 70%,transparent),0 0 8px color-mix(in srgb,var(--mj) 40%,transparent)}
+.elo-card.mh{--mj:var(--red);--mj-in:color-mix(in srgb,var(--red) 55%,transparent)}
+.elo-card.ms{--mj:var(--blue);--mj-in:var(--gold)}
 .elo-card.jk{color:var(--navy)}
 .elo-card.jk b{font-size:.72em;letter-spacing:-.02em}
 .elo-card.jk i{color:var(--red)}
@@ -263,11 +265,23 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 .card-ladder{display:flex;flex-wrap:wrap;gap:8px 6px;margin-top:8px}
 .card-ladder .cl{display:flex;flex-direction:column;align-items:center;gap:3px}
 .card-ladder small{font-family:"Space Mono";font-size:10px;color:var(--ash)}
+.est{white-space:nowrap;font-family:"Space Mono";font-size:12px;color:var(--ash)}
+.est + .est{margin-left:10px}
+.ladder{list-style:none;margin:4px 0 12px;padding:0}
+.ladder li{display:flex;align-items:center;gap:8px;min-height:28px;padding:3px 0}
+.ladder li.su{border-top:1px solid var(--line-2)}
+.ladder .ld-m{flex:0 0 38px;text-align:right;font-family:"Space Mono";font-size:10px;color:var(--ash)}
+.ladder .elo-card.sm{margin-left:0;vertical-align:middle}
+.ladder li.ld-x .elo-card{opacity:.4}
+.ladder .ld-p{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+.ladder .ld-n{font-size:12px;line-height:1.5;padding:0 7px;border-radius:10px;background:var(--card-2);border:1px solid var(--line);white-space:nowrap}
+.ladder .ld-n small{font-family:"Space Mono";font-size:10px;color:var(--ash);margin-left:4px}
+.ladder .ld-n.me{border-color:var(--gold);background:rgba(232,181,44,.14);font-weight:600}
 
 .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:8px}
 .stat{background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:14px 12px;text-align:center;min-width:0;
   display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:0;justify-items:center;align-items:start;align-content:start}
-.stat .big{font-family:"Space Mono";font-size:26px;line-height:1.15;color:var(--ink)}
+.stat > .big{font-family:"Space Mono";font-size:26px;line-height:1.15;color:var(--ink)}
 .stat .lbl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ash);margin-top:4px}
 .stat .who{font-size:13px;color:var(--ink);margin-top:4px;line-height:1.35;overflow-wrap:break-word}
 .stat.tap{cursor:pointer;transition:border-color .15s}
@@ -5178,7 +5192,7 @@ function playerAwardsHTML(defs, name){
        </div>
        ${grid('Results', [
          me && tile(Math.round(me.rating), 'Rating', eloPos ? `#${eloPos} of ${elo.ranked.length} · peak ${Math.round(me.peak)}` : `ranking game ${me.games} of ${ELO_RANKING_GAMES}`),
-         me && tile(eloCardHTML(myCard, 'big'), 'Card', myCard ? myCard.name : `face down · ${ELO_RANKING_GAMES-me.games} more game${s(ELO_RANKING_GAMES-me.games)}`),
+         me && tile(eloCardHTML(myCard, 'big'), 'Card', myCard ? `${myCard.name}<br>${eloStepsHTML(me.rating)}` : `face down · ${ELO_RANKING_GAMES-me.games} more game${s(ELO_RANKING_GAMES-me.games)}`),
          tile(pd.runnerUps, 'Seconds', `${pct(pd.runnerUps, pd.games)}% of games`),
          tile(pd.spoons, 'Last places', pd.spoonGames ? `${pct(pd.spoons, pd.spoonGames)}% at 3+ tables` : 'no 3+ tables yet'),
          tile(pd.bestStreak, 'Best win streak', `game${s(pd.bestStreak)} in a row`),
@@ -5226,6 +5240,7 @@ function playerAwardsHTML(defs, name){
        ${opps.length ? `<div class="picker-hint">Finished above&ndash;below, then points margin. Tap one for the full comparison.</div><ul class="hof pairs">${opps.map(r=>`<li class="hof-row" data-cmpa="${esc(r.a)}" data-cmpb="${esc(r.b)}" style="cursor:pointer"><span class="nv"><span class="nm">${esc(r.b)}</span><span class="aw-v">${pairLine(r)}</span></span><span class="chev">&rsaquo;</span></li>`).join('')}</ul>` : `<div class="picker-hint">No shared games yet.</div>`}
        <h3 class="sec">By table size</h3>
        <table class="cmp sizes"><tr><th>Table</th><th>Games</th><th>Won</th><th>Win</th><th>Made</th></tr>${sizes.map(nc=>{ const g = pd.gamesByCount[nc], w = pd.winsByCount[nc]||0; return `<tr><th>${nc} players</th><td>${g}</td><td>${w}</td><td>${pct(w, g)}%</td><td>${pct(pd.contractsByCount[nc]||0, pd.roundsByCount[nc]||0)}%</td></tr>`; }).join('')}</table>
+       ${elo && elo.ranked.length ? foldHTML('pcards', 'Where the cards fall', eloLadderHTML(elo, pd.name), myCard ? myCard.name : 'face down') : ''}
        ${foldHTML('prank', 'Where they rank', playerAwardsHTML(awardDefs, pd.name), tops ? `${tops} top spot${s(tops)}` : '')}
        ${foldHTML('precs', 'Their records', playerRecordsHTML(recDefs, pd.name), held ? `${held} held` : '')}
        ${playerDrinksHTML(pd.name)}
@@ -5408,11 +5423,11 @@ function pmSegHTML(){
    const ELO_FACES = { J:'Jack', Q:'Queen', K:'King', A:'Ace' };
    const ELO_CARDS = [
      [0,'JKR','X'],
-     [1433,'J','C'], [1445,'Q','C'], [1457,'K','C'], [1469,'A','C'],
-     [1481,'J','D'], [1493,'Q','D'], [1505,'K','D'], [1517,'A','D'],
-     [1529,'J','H'], [1541,'Q','H'], [1553,'K','H'], [1565,'A','H'],
-     [1577,'J','S'], [1589,'Q','S'], [1601,'K','S'], [1613,'A','S'],
-     [1625,'NT','N']
+     [1420,'J','C'], [1440,'Q','C'], [1460,'K','C'], [1480,'A','C'],
+     [1500,'J','D'], [1508,'Q','D'], [1516,'K','D'], [1524,'A','D'],
+     [1532,'J','H'], [1542,'Q','H'], [1552,'K','H'], [1562,'A','H'],
+     [1572,'J','S'], [1584,'Q','S'], [1596,'K','S'], [1608,'A','S'],
+     [1620,'NT','N']
    ].map(([min, face, suit])=>({ min, face, suit, red: suit==='H' || suit==='D', suitName: ELO_SUITS[suit][0], name: suit==='N' ? 'No Trumps' : suit==='X' ? 'Joker' : `${ELO_FACES[face]} of ${ELO_SUITS[suit][0]}` }));
    function eloCard(rating){
      const r = Math.round(rating);
@@ -5421,13 +5436,23 @@ function pmSegHTML(){
    function eloCardHTML(c, size=''){
      const cls = `elo-card${size ? ' '+size : ''}`;
      if(!c) return `<span class="${cls} back" role="img" aria-label="Face down until ranked" title="Face down until ranked"></span>`;
-     return `<span class="${cls}${c.red ? ' r' : ''}${c.suit==='H' || c.suit==='S' ? ' mj' : ''}${c.suit==='N' ? ' nt' : ''}${c.suit==='X' ? ' jk' : ''}" role="img" aria-label="${c.name}" title="${c.name}"><b>${c.face}</b>${c.suit==='N' ? '' : `<i>${ELO_SUITS[c.suit][1]}</i>`}</span>`;
+     return `<span class="${cls}${c.red ? ' r' : ''}${c.suit==='H' ? ' mj mh' : c.suit==='S' ? ' mj ms' : ''}${c.suit==='N' ? ' nt' : ''}${c.suit==='X' ? ' jk' : ''}" role="img" aria-label="${c.name}" title="${c.name}"><b>${c.face}</b>${c.suit==='N' ? '' : `<i>${ELO_SUITS[c.suit][1]}</i>`}</span>`;
    }
    function suitCalloutHTML(order, eloCh){
      const moves = eloCh ? order.map(row=>({ nm: row.nm, c: eloCh[row.i] })).filter(({c})=> c && c.ct && (c.placed || c.cf.suit!==c.ct.suit)) : [];
      if(!moves.length) return '';
      const what = c=> c.placed ? `turned up: ${c.ct.suitName}` : c.to>c.from ? `up to ${c.ct.suitName}` : `down to ${c.ct.suitName}`;
      return `<div class="unl"><div class="unl-h">New suit</div><ul class="dlist">${moves.map(({nm, c})=> `<li>${eloCardHTML(c.ct)}<span><b>${esc(nm)}</b> &middot; ${what(c)}<br><small>${c.ct.name} &middot; ${c.to}</small></span></li>`).join('')}</ul></div>`;
+   }
+   function eloStepsHTML(rating){
+     const r = Math.round(rating), c = eloCard(r) || ELO_CARDS[0], k = ELO_CARDS.indexOf(c), up = ELO_CARDS[k+1], dn = ELO_CARDS[k-1];
+     return `<span class="est" title="${up ? `${up.min-r} to ${up.name}` : 'Top card'}">${up ? `&uarr;${up.min-r}${eloCardHTML(up, 'sm')}` : 'top card'}</span><span class="est" title="${dn ? `${r-c.min+1} to drop to ${dn.name}` : 'The floor'}">${dn ? `&darr;${r-c.min+1}${eloCardHTML(dn, 'sm')}` : 'the floor'}</span>`;
+   }
+   function eloLadderHTML(elo, me){
+     const at = ELO_CARDS.map(()=> []);
+     elo.ranked.forEach(e=> at[ELO_CARDS.indexOf(eloCard(e.rating) || ELO_CARDS[0])].push(e));
+     const rows = ELO_CARDS.map((c,k)=>({ c, k, ps:at[k] })).reverse();
+     return `<ul class="ladder">${rows.map(({c, k, ps}, j)=> `<li class="${[ps.length ? '' : 'ld-x', j && rows[j-1].c.suit!==c.suit ? 'su' : ''].filter(Boolean).join(' ')}"><span class="ld-m">${k ? c.min : `&lt;${ELO_CARDS[1].min}`}</span>${eloCardHTML(c, 'sm')}<span class="ld-p">${ps.map(e=> `<span class="ld-n${e.name===me ? ' me' : ''}">${esc(e.name)}<small>${Math.round(e.rating)}</small></span>`).join('')}</span></li>`).join('')}</ul>`;
    }
    const ELO_GROUPS = [
      ['Players', ['eloPeak','eloClimb','eloOver','eloUnder','eloTough','eloSoft','eloGiant']],
@@ -5470,7 +5495,7 @@ function pmSegHTML(){
      const cards = `<details class="explain"><summary>Cards</summary><p>Every player's card stays face down through their ${ELO_RANKING_GAMES} ranking games, then turns up from their rating: the Joker under ${ELO_CARDS[1].min}, then Clubs, Diamonds, Hearts and Spades, Jack to Ace, up to No Trumps from ${ELO_CARDS[ELO_CARDS.length-1].min}. Moving up or down a suit, the Joker included, is announced at the end of the game.</p><div class="card-ladder"><span class="cl">${eloCardHTML(null)}<small>new</small></span>${ELO_CARDS.map((c,k)=>`<span class="cl">${eloCardHTML(c)}<small>${k ? c.min : `&lt;${ELO_CARDS[1].min}`}</small></span>`).join('')}</div></details>`;
      const board = (ranked.length ? `<h3 class="sec">Leaderboard</h3><ul class="hof board">${ranked.map((e,k)=> row(e, k+1, `${Math.round(e.rating)} · peak ${Math.round(e.peak)}`, eloCardHTML(eloCard(e.rating)))).join('')}</ul>` : `<div class="empty">Nobody ranked yet.</div>`)
        + (ranking.length ? `<h3 class="sec">Ranking games</h3><ul class="hof board">${ranking.map(e=> row(e, '', `${Math.round(e.rating)} · ${e.games} of ${ELO_RANKING_GAMES}`, eloCardHTML(null))).join('')}</ul>` : '');
-     return head + cards + board + awardsGridHTML(defs, ELO_GROUPS, 'No rating stats yet.');
+     return head + cards + board + (ranked.length ? `<h3 class="sec">Where the cards fall</h3>${eloLadderHTML(elo, null)}` : '') + awardsGridHTML(defs, ELO_GROUPS, 'No rating stats yet.');
    }
 
    /* ---- Drink unlocks (§15) ----
@@ -5484,9 +5509,9 @@ function pmSegHTML(){
      { key:'lagerpint', group:'Starters', lock:'S', start:true, how:'Starter', tag:'Cold, crisp, never wrong.' },
      { key:'ale', group:'Games', lock:'S', how:'1 game', tag:'Your first proper pint.', test:p=> p.games>=1 },
      { key:'ipa', group:'Games', lock:'S', how:'3 games', tag:'Getting a taste for it.', test:p=> p.games>=3 },
-     { key:'amber', group:'Games', lock:'S', how:'5 games', tag:"Your mug's on the hook now.", test:p=> p.games>=5 },
-     { key:'lager', group:'Games', lock:'S', how:'10 games', tag:'Double figures. Have a stein.', test:p=> p.games>=10 },
-     { key:'wheat', group:'Games', lock:'S', how:'20 games', tag:'Your cup runneth over.', test:p=> p.games>=20 },
+     { key:'amber', group:'Games', lock:'S', how:'10 games', tag:"Your mug's on the hook now.", test:p=> p.games>=10 },
+     { key:'lager', group:'Games', lock:'S', how:'20 games', tag:'Twenty games. Have a stein.', test:p=> p.games>=20 },
+     { key:'wheat', group:'Games', lock:'S', how:'30 games', tag:'Your cup runneth over.', test:p=> p.games>=30 },
      { key:'half', group:'Games', lock:'S', how:'50 games', tag:'Half a century. Half and half.', test:p=> p.games>=50 },
      { key:'dentures', group:'Games', lock:'S', how:'100 games', tag:'A hundred games. Long in the tooth.', test:p=> p.games>=100 },
      { key:'rumcoke', group:'Wins', lock:'S', how:'1 win', tag:'Splice the mainbrace.', test:p=> p.wins>=1 },
