@@ -4867,23 +4867,7 @@ function playerAwardsHTML(defs, name){
        { key:'rec:blowout',  group:W,               list:rec.blowout,     label:'Biggest blowouts',       tile:'Biggest blowout',       big:x=>x.margin,  name:x=>`${x.champ} over ${x.runner}`, val:x=>`${x.margin} · ${x.champScore}&ndash;${x.runnerScore}`, sub:T },
        { key:'rec:swings',   group:W,               list:rec.swings,      label:'Most lead changes',      tile:'Lead changes',          big:x=>x.changes, name:x=>`won by ${x.champ}`, val:x=>`${x.changes} changes`, sub:T },
        { key:'rec:table',    group:W,               list:rec.table,       label:'Highest table averages', tile:'Highest table average', big:x=>Math.round(avg(x)), name:x=>`won by ${x.champ}`, val:x=>`${avg(x).toFixed(1)} a player · ${x.total} in all`, sub:T },
-       { key:'rec:lowTable', group:W,               list:rec.lowTable,    label:'Lowest table averages',  tile:'Lowest table average',  big:x=>Math.round(x.avgNorm), name:x=>`won by ${x.champ}`, val:x=> x.g.rounds.length===NORM_STANDARD_CARDS ? `${avg(x).toFixed(1)} a player · ${x.total} in all` : `${x.avgNorm.toFixed(1)} a player · scored ${avg(x).toFixed(1)} over ${x.g.rounds.length}`, sub:T },     const known = Object.keys(cardStats).map(Number).sort((a,b)=>a-b);
-       const sizes = [...new Set(games.map(g=>g.players.length))];
-       const rawAvg = c => cardStats[c] ? cardStats[c].sum / cardStats[c].n : null;
-       // Same hand size at the same table size once there are TABLE_BASELINE_MIN
-       // player-hands of it; otherwise the nearest table size that has that many
-       // (ties to the bigger table); otherwise all tables; otherwise the nearest
-       // hand size that has data (e.g. a table that only plays 5-round games has no 7-card data).
-       const TABLE_BASELINE_MIN = 20;
-       const expectedScore = (c, np)=>{
-         const ts = np!=null ? tableStats[np+'|'+c] : null;
-         if(ts && ts.n>=TABLE_BASELINE_MIN) return ts.sum/ts.n;
-         if(np!=null){
-           const near = sizes.filter(p=> (tableStats[p+'|'+c]||{n:0}).n>=TABLE_BASELINE_MIN)
-             .sort((a,b)=> Math.abs(a-np)-Math.abs(b-np) || b-a)[0];
-           if(near!=null){ const ns = tableStats[near+'|'+c]; return ns.sum/ns.n; }
-         }
-         const direct = rawAvg(c);
+       { key:'rec:lowTable', group:W,               list:rec.lowTable,    label:'Lowest table averages',  tile:'Lowest table average',  big:x=>Math.round(x.avgNorm), name:x=>`won by ${x.champ}`, val:x=> x.g.rounds.length===NORM_STANDARD_CARDS ? `${avg(x).toFixed(1)} a player · ${x.total} in all` : `${x.avgNorm.toFixed(1)} a player · scored ${avg(x).toFixed(1)} over ${x.g.rounds.length}`, sub:T },
        { key:'rec:tight',    group:W,               list:rec.tight,       label:'Tightest tables',        tile:'Tightest table',        big:x=>x.spread,  name:x=>`won by ${x.champ}`, val:x=>`${x.spread} first to last · ${par(x.spreadIdx)}`, sub:T },
        { key:'rec:wide',     group:W,               list:rec.wide,        label:'Widest spreads',         tile:'Widest spread',         big:x=>x.spread,  name:x=>`won by ${x.champ}`, val:x=>`${x.spread} first to last · ${par(x.spreadIdx)}`, sub:T },
        { key:'rec:sharp',    group:W,               list:rec.sharp,       label:'Sharpest tables',        tile:'Sharpest table',        big:x=>`${pctMade(x)}%`, name:x=>`won by ${x.champ}`, val:x=>`${x.made} of ${x.seats} made · ${par(x.madeIdx)}`, sub:T },
@@ -5599,14 +5583,21 @@ function pmSegHTML(){
        });
      });
      const known = Object.keys(cardStats).map(Number).sort((a,b)=>a-b);
+     const sizes = [...new Set(games.map(g=>g.players.length))];
      const rawAvg = c => cardStats[c] ? cardStats[c].sum / cardStats[c].n : null;
      // Same hand size at the same table size once there are TABLE_BASELINE_MIN
-     // player-hands of it; otherwise all tables; otherwise the nearest hand size
-     // that has data (e.g. a table that only plays 5-round games has no 7-card data).
+     // player-hands of it; otherwise the nearest table size that has that many
+     // (ties to the bigger table); otherwise all tables; otherwise the nearest
+     // hand size that has data (e.g. a table that only plays 5-round games has no 7-card data).
      const TABLE_BASELINE_MIN = 20;
      const expectedScore = (c, np)=>{
        const ts = np!=null ? tableStats[np+'|'+c] : null;
        if(ts && ts.n>=TABLE_BASELINE_MIN) return ts.sum/ts.n;
+       if(np!=null){
+         const near = sizes.filter(p=> (tableStats[p+'|'+c]||{n:0}).n>=TABLE_BASELINE_MIN)
+           .sort((a,b)=> Math.abs(a-np)-Math.abs(b-np) || b-a)[0];
+         if(near!=null){ const ns = tableStats[near+'|'+c]; return ns.sum/ns.n; }
+       }
        const direct = rawAvg(c);
     if(direct!=null) return direct;
     if(!known.length) return 0;
