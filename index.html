@@ -5416,8 +5416,8 @@ function pmSegHTML(){
    }
 
    // Elo (§10): every finished Whist game in finish order, any filter. Each
-   // pair at the table is a head-to-head (above 1, tie ½); K is split over
-   // the n−1 opponents.
+   // pair at the table is a head-to-head (above 1, tie ½); K is shared over
+   // √(n−1), scaled by game length and by the share of the table who deal.
    const ELO_START = 1500, ELO_K = 32, ELO_RANKING_GAMES = 5, ELO_UPSET_GAP = 40;
    // Each player keeps hist (rating after every game), opp (opponents' average
    // going in, summed), exp / act (expected / actual share of the table beaten,
@@ -5429,7 +5429,7 @@ function pmSegHTML(){
        .sort((a,b)=> new Date(a.finishedAt) - new Date(b.finishedAt))
        .forEach(g=>{
          const n = g.players.length; if(n<2) return;
-         const t = totals(g), es = g.players.map(get), pre = es.map(e=>e.rating), k = ELO_K/(n-1)*Math.sqrt(g.rounds.length/NORM_STANDARD_CARDS);
+         const t = totals(g), es = g.players.map(get), pre = es.map(e=>e.rating), k = ELO_K/Math.sqrt(n-1)*Math.sqrt(g.rounds.length/NORM_STANDARD_CARDS)*Math.min(1, g.rounds.length/n);
          const top = Math.max(...t), lo = Math.min(...t), sum = pre.reduce((a,b)=>a+b, 0), sh = [], d = [], gn = es.map(e=> e.games), rk = gn.map(v=> v>=ELO_RANKING_GAMES);
          es.forEach((e,i)=>{
            let ex = 0, ac = 0;
@@ -5460,9 +5460,9 @@ function pmSegHTML(){
      [0,'JKR','X'],
      [1420,'J','C'], [1440,'Q','C'], [1460,'K','C'], [1480,'A','C'],
      [1500,'J','D'], [1508,'Q','D'], [1516,'K','D'], [1524,'A','D'],
-     [1532,'J','H'], [1542,'Q','H'], [1552,'K','H'], [1562,'A','H'],
-     [1572,'J','S'], [1584,'Q','S'], [1596,'K','S'], [1608,'A','S'],
-     [1620,'NT','N']
+     [1532,'J','H'], [1544,'Q','H'], [1556,'K','H'], [1568,'A','H'],
+     [1580,'J','S'], [1595,'Q','S'], [1610,'K','S'], [1625,'A','S'],
+     [1640,'NT','N']
    ].map(([min, face, suit])=>({ min, face, suit, red: suit==='H' || suit==='D', suitName: ELO_SUITS[suit][0], name: suit==='N' ? 'No Trumps' : suit==='X' ? 'Joker' : `${ELO_FACES[face]} of ${ELO_SUITS[suit][0]}` }));
    function eloCard(rating){
      const r = Math.round(rating);
@@ -5538,7 +5538,7 @@ function pmSegHTML(){
    function eloPageHTML(elo, defs){
      const { ranked, ranking } = elo;
      const row = (e, rk, val, card='')=> `<li class="hof-row" data-player="${esc(e.name)}" style="cursor:pointer"><span class="rk">${rk}</span><span class="nv">${card}<span class="nm">${esc(e.name)}</span><span class="aw-v">${val}</span></span><span class="chev">&rsaquo;</span></li>`;
-     const head = `<div class="picker-hint">Elo from every finished Whist game, any table size. Finishing above someone counts as beating them, and beating stronger players earns more. Longer games count for more: a ${NORM_STANDARD_CARDS}-round game in full, shorter ones a little less. Ranked after ${ELO_RANKING_GAMES} games. Tap a player for their rating graph.</div>`;
+     const head = `<div class="picker-hint">Elo from every finished Whist game, any table size. Finishing above someone counts as beating them, and beating stronger players earns more. Longer games count for more: a ${NORM_STANDARD_CARDS}-round game in full, shorter ones a little less. With fewer rounds than players, so not everyone deals, a game counts for less again. Ranked after ${ELO_RANKING_GAMES} games. Tap a player for their rating graph.</div>`;
      const cards = `<details class="explain"><summary>Cards</summary><p>Every player's card stays face down through their ${ELO_RANKING_GAMES} ranking games, then turns up from their rating: the Joker under ${ELO_CARDS[1].min}, then Clubs, Diamonds, Hearts and Spades, Jack to Ace, up to No Trumps from ${ELO_CARDS[ELO_CARDS.length-1].min}. Moving up or down a suit, the Joker included, is announced at the end of the game.</p><div class="card-ladder"><span class="cl">${eloCardHTML(null)}<small>new</small></span>${ELO_CARDS.map((c,k)=>`<span class="cl">${eloCardHTML(c)}<small>${k ? c.min : `&lt;${ELO_CARDS[1].min}`}</small></span>`).join('')}</div></details>`;
      const board = (ranked.length ? `<h3 class="sec">Leaderboard</h3><ul class="hof board">${ranked.map((e,k)=> row(e, k+1, `${Math.round(e.rating)} · peak ${Math.round(e.peak)}`, eloCardHTML(eloCard(e.rating)))).join('')}</ul>` : `<div class="empty">Nobody ranked yet.</div>`)
        + (ranking.length ? `<h3 class="sec">Ranking games</h3><ul class="hof board">${ranking.map(e=> row(e, '', `${Math.round(e.rating)} · ${e.games} of ${ELO_RANKING_GAMES}`, eloCardHTML(null))).join('')}</ul>` : '');

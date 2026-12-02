@@ -556,7 +556,7 @@ ratings, Ratings page, eloRatings, eloDefs, eloPageHTML, ELO_GROUPS, ELO_K,
 ELO_START, ELO_RANKING_GAMES, upset, toughest table, rating graph, Top rating,
 cards, ELO_CARDS, eloCard, eloCardHTML, suitCalloutHTML, New suit, No Trumps,
 eloStepsHTML, eloLadderHTML, Where the cards fall, next card, majors, mh, ms,
-Joker
+Joker, rating formula, k factor, table size weight, deal share, hook
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
 (statFilter / statFilterTwist → countFilter). Whist also has a "champ" filter
@@ -642,18 +642,46 @@ Championship standings (championshipLedger, championshipHTML): every finished
 Championship game regardless of filter, ranked by wins, win %, then average.
 Raw averages are fair because the format is fixed. Player detail shows
 Championships won.
-Ratings (eloRatings; Whist only): plain Elo over every finished Whist game
-in finish order, any table size; team games and settings.missMult games are
-left out. Each pair at the table is a head-to-head (finished above = 1,
-tie = ½), the expected result is 1 / (1 + 10^((theirs − yours) / 400)), and
-ELO_K = 32 is split over the n − 1 opponents, so a big table moves nobody
-further than a small one, then scaled by √(rounds ÷ NORM_STANDARD_CARDS): a
-10-round game counts in full, a 6-round game about 0.77. Short games are the
-big tables, where more contracts are made and finishing order is more luck.
-(Unscaled until Dec 2026; the switch moved every rating once, by 11 at
-most.) Everyone starts at ELO_START = 1500 and is ranked
-after ELO_RANKING_GAMES = 5 Whist games; ranking games count in full both
-ways. Nothing is stored: ratings replay from the games on every render, so
+Ratings (eloRatings; Whist only): Elo over every finished Whist game in
+finish order, any table size; team games and settings.missMult games are
+left out. Everyone starts at ELO_START = 1500.
+How one game is rated. Each pair at the table is a head-to-head: finishing
+above someone scores 1 against them, a tie ½, below 0. Actual is the sum
+over the n − 1 opponents; expected is the sum of
+1 / (1 + 10^((theirs − yours) / 400)) over the same opponents. Each
+player's change is k × (actual − expected), from ratings going in. Every
+pair is mirrored, so a game is zero-sum and the field always averages 1500.
+A favourite gains little for a win and loses a lot for a loss; a player
+only climbs by beating what their rating expects, so a leader settles
+where their results match it rather than running away.
+k = ELO_K (32) ÷ √(n − 1) × √(rounds ÷ NORM_STANDARD_CARDS)
+× min(1, rounds ÷ n). One factor per reason:
+- ÷ √(n − 1), table size. Beating more people is more evidence, so a
+  bigger table can move a player further. But results at one table share
+  the same deals and luck, so they are not n − 1 separate matches: the
+  stake grows with the square root of the opponents, not in step with them.
+- √(rounds ÷ 10), game length. Fewer hands, more luck: 10 rounds count in
+  full, 8 about 0.89, 7 about 0.84, 5 about 0.71.
+- min(1, rounds ÷ n), deal share. Rounds run from the starting cards down
+  to 1 and newGame caps the start at 52 ÷ players (§4 Game Data Model), so
+  at 8 players (6 rounds) two never deal and at 9 (5 rounds) four never
+  deal. The dealer carries the hook (§5 House Rules & Scoring), so in a
+  short game one forced bid can sink a player, and only part of the table
+  has to face it. The factor is the share of the table that deals: 1 up
+  to 7 players at the cap, 0.75 at 8, 0.56 at 9. It also discounts any
+  game set up with fewer rounds than players.
+Last place at a table of equal ratings costs: 3 players / 10 rounds 23,
+5 / 10 32, 6 / 8 32, 8 / 6 25, 9 / 5 18.
+(Dec 2026: K was first split over n − 1 with no other scaling; the length
+factor was added, moving ratings by 11 at most; then ÷ (n − 1) became
+÷ √(n − 1) with the deal share. The old split cut big short tables twice,
+once for size and again for length, and left the middle of the field
+bunched near 1500, eight ranked players on two cards. The switch moved
+ratings by up to 45 and unlocked Ratings drinks without re-locking any.
+Rejected at the same time: an Elo scale of 300, which only shrank the
+leader's number, and a bigger K for new players, which breaks zero-sum.)
+Ranked after ELO_RANKING_GAMES = 5 Whist games; ranking games count in full
+both ways. Nothing is stored: ratings replay from the games on every render, so
 editing an old game re-rates everyone after it. Peak and low count only
 once ranked. eloRatings also keeps per player hist (rating after each game)
 and, from games the player was already ranked going into only: rg (their
@@ -700,17 +728,21 @@ face down (card back) through their ELO_RANKING_GAMES ranking games and
 is neither shown nor announced until then. Once ranked, the rounded
 rating maps to a card, keyed from ELO_START: Diamonds from 1500, so
 everyone below the starting rating is in Clubs. Step widths follow the
-field: Clubs 20 a card (Jack 1420 to Ace 1480), since few drop far;
-Diamonds 8, where the field bunches just above the start; Hearts 10;
-Spades 12, as ratings thin out at the top. The Joker below 1420 (the
-floor, min 0, and its own suit), Diamonds from 1500, Hearts from 1532 and
-Spades from 1572; No Trumps from 1620 is the top card. A new player starts
-at 1500, the Jack of Diamonds (face down until ranked). The thresholds
-also gate the Ratings drinks, which drinkUnlocks replays, so raising one
-can re-lock a drink (§15 Drink Unlocks). (Dec 2026: was 15 a step from
-1385, then 12 a step from 1433 with No Trumps at 1625; that put ten of
-thirteen ranked players in Diamonds, so the ladder was re-keyed on 1500
-with graded steps. The re-key re-locked Diamond Fizz for three players.) Shown on the
+field, widening up the ladder as ratings thin out at the top: Clubs 20 a
+card (Jack 1420 to Ace 1480), since few drop far; Diamonds 8 (1500 to
+1524), where the field bunches just above the start; Hearts 12 (1532 to
+1568); Spades 15 (1580 to 1625). The Joker below 1420 is the floor (min 0,
+and its own suit). No Trumps from 1640 is the top card, set just above
+where the leader settles, so it marks a hot run rather than a permanent
+seat. A new player starts at 1500, the Jack of Diamonds (face down until
+ranked). The thresholds also gate the Ratings drinks, which drinkUnlocks
+replays, so raising one can re-lock a drink (§15 Drink Unlocks).
+(Dec 2026: was 15 a step from 1385, then 12 a step from 1433 with No
+Trumps at 1625; that put ten of thirteen ranked players in Diamonds, so the
+ladder was re-keyed on 1500 with graded steps, Hearts 10, Spades 12 and No
+Trumps 1620, which re-locked Diamond Fizz for three players. Re-keyed again
+with the √(n − 1) change to Hearts 12, Spades 15 and No Trumps 1640, so the
+leader moves in and out of No Trumps; no drink re-locked.) Shown on the
 Ratings leaderboard (ranking rows face down), in a Cards explainer with
 the full ladder on the Ratings page, on the Whist Top rating tile, as a
 Card tile after Rating on the Whist player page (face down with games to
