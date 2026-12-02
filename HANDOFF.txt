@@ -175,7 +175,7 @@ playerMode and playerSort (Players page, §10), knownPlayerNames, drinks
 lower-cased name, §8), drinkEdit (the Players page row whose drink picker
 is open), drinkShuf ({name, on}: One drink or Shuffle set in the Hall of
 Fame picker, §8), setupDrink ({mode, i, shuf}: the Setup row whose drink picker is
-open, §8), recentShown (§10), and the drill-down fields
+open, §8), recentShown and histShown (§10), and the drill-down fields
 (playerDetail, playerY, gameDetail, awardDetail, h2hPair, compareOn,
 compareSel, compareSearch), folds (which Hall of Fame sections are open,
 §10), and admin (§14).
@@ -556,7 +556,8 @@ ratings, Ratings page, eloRatings, eloDefs, eloPageHTML, ELO_GROUPS, ELO_K,
 ELO_START, ELO_RANKING_GAMES, upset, toughest table, rating graph, Top rating,
 cards, ELO_CARDS, eloCard, eloCardHTML, suitCalloutHTML, New suit, No Trumps,
 eloStepsHTML, eloLadderHTML, Where the cards fall, next card, majors, mh, ms,
-Joker, rating formula, k factor, table size weight, deal share, hook
+Joker, rating formula, k factor, table size weight, deal share, hook,
+match history, histShown, phist
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
 (statFilter / statFilterTwist → countFilter). Whist also has a "champ" filter
@@ -887,7 +888,13 @@ improvement, swing, score sparkline). Head to head lists every opponent
 they've shared a game with (pairRecord, pairLine), most games first; a row
 opens compare on that pair (data-cmpa / data-cmpb, which also switches to
 the Players page). By table size is a table (games, won, win %, made %),
-hardest first. Four folds close the page: Where they rank
+hardest first. Five folds close the page: Match history (phist; every game
+of theirs in the dataset and filter showing, newest first, RECENT_PAGE at a
+time via Show more; state.histShown = {name, n}, so another player starts
+at 10 again; each row: place with = on a tie, Won / Shared win / "Nth of
+M", table tag, Twist drinks taken, the others at the table, their score,
+date; a row opens game detail; note = games), Where the cards fall (Whist,
+see Cards), Where they rank
 (playerAwardsHTML; note = top spots held), Their records
 (playerRecordsHTML; note = records held), Drinks (playerDrinksHTML: every
 drink they've unlocked, then the locked ones; note = how many; §15 Drink
@@ -922,7 +929,11 @@ an open leaderboard, so Back from a player reached through a leaderboard
 lands on it again. Opening a leaderboard records where it came from
 (awardDetail.from = the open player, awardDetail.y = scroll position); Back
 reopens that player, if any, and restores the scroll, so you land on the
-card or tile you tapped. Rate labels read "+N% vs avg" (par).
+card or tile you tapped. Game detail does the same (gameDetail.from /
+gameDetail.y): Back from a game opened on a player page reopens that
+player, and from Recent games or a board lands on the row tapped. (Until
+Dec 2026 Back from game detail cleared the player and reset the scroll.)
+Rate labels read "+N% vs avg" (par).
 Recent games (fold key 'recent', last in the panel) lists every game newest
 first, RECENT_PAGE (10) at a time; Show more adds another 10
 (state.recentShown, reset by any filter or mode change).

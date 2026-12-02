@@ -1587,6 +1587,7 @@ function drinkTotals(g){
      compareSel: [],                // names selected for comparison (per current dataset)
      compareSearch: "",             // filter text for the compare-picker search box
      recentShown: RECENT_PAGE,      // how many Recent games rows are showing
+     histShown: null,               // {name, n}: Match history rows showing on that player's page
      drinks: {},                    // favourite drink key per lower-cased name
      shuffles: {},                  // shuffle set (drink keys) per lower-cased name
      folds: {}                      // Hall of Fame sections the user has opened (foldHTML)
@@ -5207,6 +5208,16 @@ function playerAwardsHTML(defs, name){
      const nightsN = new Set(mine.map(g=> nightOf(g.finishedAt).key)).size;
      const lineups = {}; mine.forEach(g=>{ const k = [...g.players].sort().join('|'); lineups[k] = (lineups[k]||0) + 1; });
      const usual = Object.entries(lineups).sort((a,b)=> b[1]-a[1])[0];
+     const histN = state.histShown && state.histShown.name===pd.name ? state.histShown.n : RECENT_PAGE;
+     const ord = n=> n + (n%100>10 && n%100<14 ? 'th' : ['th','st','nd','rd'][n%10] || 'th');
+     const hist = mine.slice(0, histN).map(g=>{
+       const t = totals(g), i = g.players.indexOf(pd.name), place = t.filter(v=> v>t[i]).length + 1, tie = t.filter(v=> v===t[i]).length>1;
+       const res = place===1 ? (tie ? 'Shared win' : 'Won') : `${tie ? 'Joint ' : ''}${ord(place)} of ${g.players.length}`;
+       const dr = twist ? drinkTotals(g)[i] : null;
+       return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">${tie ? '=' : ''}${place}</span><span><span class="nm">${res}</span><br><span class="meta">${gameTag(g)}${dr!=null ? ` · ${dr} drink${s(dr)}` : ''} · with ${esc(g.players.filter(x=> x!==pd.name).join(', '))}</span></span><span class="w">${t[i]}</span><span class="meta">${new Date(g.finishedAt).toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
+     }).join('');
+     const histLeft = mine.length - histN;
+     const histMore = histLeft>0 ? `<button class="btn ghost sm" id="moreHist" style="margin-top:12px">Show ${Math.min(RECENT_PAGE, histLeft)} more &middot; ${histLeft} left</button>` : '';
      return `<section class="panel" id="playerDetail">${head}
        <div class="sub">${twist ? 'Twist' : 'Whist'} · ${esc(scope)}</div>
        ${pm}
@@ -5270,6 +5281,7 @@ function playerAwardsHTML(defs, name){
        ${opps.length ? `<div class="picker-hint">Finished above&ndash;below, then points margin. Tap one for the full comparison.</div><ul class="hof pairs">${opps.map(r=>`<li class="hof-row" data-cmpa="${esc(r.a)}" data-cmpb="${esc(r.b)}" style="cursor:pointer"><span class="nv"><span class="nm">${esc(r.b)}</span><span class="aw-v">${pairLine(r)}</span></span><span class="chev">&rsaquo;</span></li>`).join('')}</ul>` : `<div class="picker-hint">No shared games yet.</div>`}
        <h3 class="sec">By table size</h3>
        <table class="cmp sizes"><tr><th>Table</th><th>Games</th><th>Won</th><th>Win</th><th>Made</th></tr>${sizes.map(nc=>{ const g = pd.gamesByCount[nc], w = pd.winsByCount[nc]||0; return `<tr><th>${nc} players</th><td>${g}</td><td>${w}</td><td>${pct(w, g)}%</td><td>${pct(pd.contractsByCount[nc]||0, pd.roundsByCount[nc]||0)}%</td></tr>`; }).join('')}</table>
+       ${foldHTML('phist', 'Match history', `<ul class="hof">${hist}</ul>${histMore}`, `${mine.length} game${s(mine.length)}`)}
        ${elo && elo.ranked.length ? foldHTML('pcards', 'Where the cards fall', eloLadderHTML(elo, pd.name), myCard ? myCard.name : 'face down') : ''}
        ${foldHTML('prank', 'Where they rank', playerAwardsHTML(awardDefs, pd.name), tops ? `${tops} top spot${s(tops)}` : '')}
        ${foldHTML('precs', 'Their records', playerRecordsHTML(recDefs, pd.name), held ? `${held} held` : '')}
@@ -6617,7 +6629,7 @@ function wireStats(){
   $$('#app select[data-psort]').forEach(s=> s.onchange = ()=>{ state.playerSort = s.value; render(); });
   $$('#app details[data-fold]').forEach(d=> d.addEventListener('toggle', ()=>{ state.folds[d.dataset.fold] = d.open; }));
   $$('#app .hof-row[data-player]').forEach(li=>{ li.onclick = ()=>{ if(Date.now()-drinkPickedAt<500) return; state.playerY = window.scrollY; state.playerDetail = li.dataset.player; state.compareOn=false; state.gameDetail=null; state.drinkEdit=null; render(); window.scrollTo(0,0); }; });
-  $$('#app .hof-row[data-game]').forEach(li=>{ li.onclick = ()=>{ state.gameDetail = { mode: statDataset(), id: li.dataset.game }; state.playerDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); }; });
+  $$('#app .hof-row[data-game]').forEach(li=>{ li.onclick = ()=>{ state.gameDetail = { mode: statDataset(), id: li.dataset.game, from: state.playerDetail, y: window.scrollY }; state.playerDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); }; });
   $$('#app [data-award]').forEach(b=>{
     b.onclick = ()=>{ state.awardDetail = { mode: statDataset(), key: b.dataset.award, from: state.playerDetail, y: window.scrollY }; state.boardView=0; state.playerDetail=null; state.gameDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); };
     if(b.tagName!=='BUTTON') b.onkeydown = e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); b.onclick(); } };
@@ -6631,6 +6643,8 @@ function wireStats(){
   if(closeAward) closeAward.onclick = ()=>{ const ad = state.awardDetail; state.awardDetail=null; state.playerDetail = ad.from || null; render(); window.scrollTo(0, ad.y || 0); };
   const moreRecent = $('#app #moreRecent');
   if(moreRecent) moreRecent.onclick = ()=>{ state.recentShown += RECENT_PAGE; render(); };
+  const moreHist = $('#app #moreHist');
+  if(moreHist) moreHist.onclick = ()=>{ const nm = state.playerDetail, cur = state.histShown && state.histShown.name===nm ? state.histShown.n : RECENT_PAGE; state.histShown = { name: nm, n: cur + RECENT_PAGE }; render(); };
   $$('#app [data-drink]').forEach(b=>{ b.onclick = ()=>{
     const box = b.closest('[data-for]'), nm = box ? box.dataset.for : '', key = b.dataset.drink; if(!nm) return;
     const cur = drinkFor(nm);
@@ -6648,7 +6662,7 @@ function wireStats(){
   const closeDetail = $('#app #closeDetail');
   if(closeDetail) closeDetail.onclick = ()=>{ const y = state.playerY || 0; state.playerDetail=null; render(); window.scrollTo(0, y); };
   const closeGameDetail = $('#app #closeGameDetail');
-  if(closeGameDetail) closeGameDetail.onclick = ()=>{ state.gameDetail=null; render(); };
+  if(closeGameDetail) closeGameDetail.onclick = ()=>{ const gd = state.gameDetail; state.gameDetail=null; state.playerDetail = gd.from || null; render(); window.scrollTo(0, gd.y || 0); };
   const cmpToggle = $('#app #cmpToggle');
   if(cmpToggle) cmpToggle.onclick = ()=>{ state.compareOn = !state.compareOn; state.playerDetail=null; state.compareSearch=''; state.drinkEdit=null; render(); };
   // A pair row (player page head-to-head, compare's Every pair) opens compare
