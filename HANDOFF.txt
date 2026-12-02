@@ -432,7 +432,7 @@ SANGRIA_JUG (round-bellied glass jug with a loop handle: Sangria), FLUTE
 (Prosecco, Gold Leaf, Bucks Fizz, Black Velvet), NONIC (Cracked Pint),
 GRAVITY (Perfect Pint, 0.0, Half & Half), BALLOON (short-stemmed snifter,
 liquid to the bowl bottom at 98, stem and foot below: Brandy, Spritz),
-HIGHBALL (Bloody Mary, Shirley Temple), COLLINS (Storm, sharing Long
+HIGHBALL (Bloody Mary, Shirley Temple), COLLINS (Dark and Stormy, sharing Long
 Island's glass). (Until Dec 2026 Whisky held one big ice cube in
 the tall tumbler, Sangria shared that tumbler, and BALLOON was stemless.)
 The cigarette is side-on, being stubbed out: CIGARETTE_PLATE is a level
@@ -553,7 +553,8 @@ nights, longest night, streak breaker, lead takes, biggest target, last to
 first, first to last, last one standing, At the table, usual table, Elo,
 ratings, Ratings page, eloRatings, eloDefs, eloPageHTML, ELO_GROUPS, ELO_K,
 ELO_START, ELO_RANKING_GAMES, upset, toughest table, rating graph, Top rating,
-cards, ELO_CARDS, eloCard, eloCardHTML, suitCalloutHTML, New suit, No Trumps
+cards, ELO_CARDS, eloCard, eloCardHTML, suitCalloutHTML, New suit, No Trumps,
+Joker
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
 (statFilter / statFilterTwist → countFilter). Whist also has a "champ" filter
@@ -652,7 +653,9 @@ ranked. eloRatings also keeps per player hist (rating after each game), opp
 (opponents' average going in, ranking players at their actual rating), exp
 / act (expected / actual share of the table beaten) and upsets (wins with an
 expected share under ½), plus log (per game: average and spread going in,
-the winner with the lowest expected share, each player's change).
+the winner with the lowest expected share, each player's change d, pre:
+each player's rating going in, gn: their rated games before it;
+drinkUnlocks reads d, pre and gn, §15 Drink Unlocks).
 Ratings page (state.statMode 'elo', eloPageHTML): the fourth Hall of Fame
 switch. statDataset() reads it as Whist, so every drill-down routes through
 viewStatsWhist; the table-size dropdown is hidden and the page forces the
@@ -676,21 +679,30 @@ games and half weight for established players against them were tried and
 dropped. Seasons are not built; soft resets that pull ratings back toward
 1500 are the idea if they come.)
 Cards (ELO_CARDS, eloCard, eloCardHTML, suitCalloutHTML; "rank" already
-means leaderboard position, so the UI says Card): a ranked player's
-rounded rating maps to a playing card, 15 points a step, Jack to Ace in
-every suit: Clubs from 1385, Diamonds from 1445, Hearts from 1505, Spades
-from 1565; No Trumps from 1625 is the top card. Below 1385 the card is
-face down (card back). A new player starts at 1500, the Ace of Diamonds,
-once ranked. (Dec 2026: Clubs and Diamonds moved down 15 so Diamonds
-has an Ace.) Shown on the Ratings leaderboard, in a Cards explainer with the
-full ladder on the Ratings page, as a Card tile after Rating on the Whist
-player page, and as a small card on each ranked player's winner-panel
-rating line. Only a change of suit is announced, never a change of face:
-the winner panel's New suit callout (after Unlocked) lists players who
-moved up or down a suit, turned face down, or were placed on their fifth
-game. .elo-card: white playing card, red for Hearts / Diamonds, gold
-glowing face for No Trumps, sizes sm / big; it stays white in dark mode,
-like the header hand. Twist has no cards.
+means leaderboard position, so the UI says Card): every player's card is
+face down (card back) through their ELO_RANKING_GAMES ranking games and
+is neither shown nor announced until then. Once ranked, the rounded
+rating maps to a card, 12 points a step: the Joker below 1433 (the floor,
+min 0, and its own suit), then Jack to Ace of Clubs from 1433, Diamonds
+from 1481, Hearts from 1529 and Spades from 1577; No Trumps from 1625 is
+the top card. A new player starts at 1500, the Queen of Diamonds. The
+thresholds also gate the Ratings drinks, which drinkUnlocks replays, so
+raising one can re-lock a drink (§15 Drink Unlocks). (Dec 2026: was 15 a
+step from 1385 with No Trumps at 1625; the early field sat in Diamonds and
+Hearts with Clubs empty, so the steps narrowed on launch day.) Shown on the
+Ratings leaderboard (ranking rows face down), in a Cards explainer with
+the full ladder on the Ratings page, on the Whist Top rating tile, as a
+Card tile after Rating on the Whist player page (face down with games to
+go while ranking), and as a small card on every winner-panel rating line.
+Only a change of suit is announced, never a change of face: the winner
+panel's New suit callout (after Unlocked) lists players who moved up or
+down a suit (to or off the Joker included), or whose card turned up on
+their fifth game. .elo-card: white playing card, red for Hearts /
+Diamonds; the majors (Hearts, Spades; class mj) add an inset frame, a
+faint corner sheen and a soft glow in the suit colour so they read apart
+from the minors; gold glowing face for No Trumps, navy JKR with a red star for
+the Joker, sizes sm / big; it stays white in dark mode, like the header
+hand. Twist has no cards.
 Ranking eligibility: the Whist overview chart and every award in both
 modes only include players with at least HOF_MIN_GAMES = 5 finished games
 in total (hofGamesByName: Whist plus Twist, any table size), whatever
@@ -923,7 +935,10 @@ the filtered games:
   clearly better. Rates are raw, not levelled by table size.
 (Until Dec 2026 compare was five bar charts and a card of the same five
 figures per player.) Charts: barChartSVG (overview), sparklineSVG (player
-page).
+page: Score by game and Rating by game). The sparkline labels peak (above),
+trough (below), start and finish (on the side away from the line) with
+their rounded value; a label that would collide on the same side is
+dropped, in priority peak, trough, finish, start.
 
 ════════════════════════════════════════════════════════════
 §11  LOOK & FEEL
@@ -1108,7 +1123,8 @@ KEYWORDS: unlocks, unlockable drinks, UNLOCKS, UNLOCK_GROUPS, drinkUnlocks,
 unlockedFor, unlockMemo, unlockCalloutHTML, playerDrinksHTML, drinkPickedAt,
 locked, hint, secret, tagline, milestone, night, Perfect Pint, harp, Stein,
 Twist route, drink name on shelf, .dname, picker groups, unlocked callout,
-readability grade, table unlock, trump picker, runIn, h2h, dows
+readability grade, table unlock, trump picker, runIn, h2h, dows, Ratings
+drinks, eloBy, eloSuitMin, suit drinks, SUIT_PIP, suitEtch
 ════════════════════════════════════════════════════════════
 Status: wiring built Dec 2026 (Built, below). The glasses are the drawing
 work (§9 Game Screen); a row whose key has no DRINKS entry yet is skipped
@@ -1127,7 +1143,11 @@ Built:
   test with x, that game's facts for the player. The first game to pass a
   test unlocks the drink: got[name][key] holds the game id, byGame[id] the
   list. Memoised in unlockMemo on the two games counts; finishIfDone
-  clears it when a finished game is re-edited.
+  clears it when a finished game is re-edited. The Ratings drinks read
+  eloBy, the eloRatings log keyed by game object (§10): x.card is the
+  rounded rating after the game once ranked, x.fallen and x.darkHorse
+  the 4+ table upsets; p.eloUp, p.eloDn and p.eloHist count only games
+  the player was already ranked going into.
 - unlockedFor(name): the open keys, starters included.
 - drinkPickerHTML: tiles under the group headings. Open drinks and the
   saved pick are buttons showing glass, name, tagline and unlock
@@ -1153,7 +1173,7 @@ regulars beaten, each a regular as of the game judged. Kettle is a table unlock:
 whole game (a fully recorded hand nobody made, at a table of 4+), so every
 player at the table passes it together. Hip Flask needs a table of 5+.
 The trump picker is highestBidder; trumps are only recorded in Whist, so
-Storm and Trebles are Whist-only, and Trebles counts no trumps as a call.
+Dark and Stormy and Trebles are Whist-only, and Trebles counts no trumps as a call.
 Fire Extinguisher reads each player's win run from before the game
 (runIn), across both modes, so it can differ from the shelf's per-mode
 streak mark. Moonshine counts only games both players played; a tie
@@ -1161,7 +1181,12 @@ resets it. Pill Organiser uses the night's date. Irish Coffee needs a game
 on the previous night (6am to 6am). White and Red Wine count 2nd and last
 places at 4+ tables only. G&T and Martini Tree count flawless games of 7+
 hands. Fruit Cup counts made bids, in either mode. Baby's Bottle skips a
-player in their own first game.
+player in their own first game. The Ratings drinks are Whist only, since
+eloRatings skips Twist, team and missMult games, and have no Twist route.
+Suit drinks open on the rating after a game, once ranked, against
+ELO_CARDS (eloSuitMin), so they follow the card ladder and stay open when
+the card drops. Fallen Angel needs the outright top rating at the table
+going in; Dark Horse needs to be 25+ below every other player going in.
 (Dec 2026 rebalance: the win ladder was 8/12/20, Petrol 3 nights, Fruit Cup
 a 4pm to 6pm finish, Irish Coffee 17 March, G&T and Martini Tree any
 length, Absinthe every regular, Fishbowl any 8+ table, White and Red Wine
@@ -1316,11 +1341,10 @@ IN THE GAME
   over the rim (bombShot). The shot tips from 10° to 130° as the glass
   fills and pours a stream from its right lip into the drink. Its liquid
   stays level at the lip (a <cid>-s clip of the rotated cavity), so it
-  drains as it tips and is empty and upturned at full. The drink darkens
-  with the pour: a #5a2a0c layer fades in up to .6 and the yellow glow
-  fades by up to 70%, so a full glass is murky amber. The drink darkens
-  with the pour: a #5a2a0c layer fades in up to .6 and the yellow glow
-  fades by up to 70%, so a full glass is murky amber.
+  drains as it tips and is empty and upturned at full. The drink starts
+  murky amber (a #5a2a0c layer at .6, the yellow glow at 30%) and darkens
+  with the pour: the layer rises to .85 and the glow fades out. (Until Dec
+  2026 it started bright yellow-green and only reached amber at full.)
 - cocktail, Sunrise: win from behind going into the last hand. "Rise from
   the dark." Shown. B.
 - sunrisetree, Sunrise Tree: win from behind going into the last hand, 3
@@ -1379,7 +1403,7 @@ IN THE GAME
   bridesmaid." Shown. B after the label fix.
 - wine, Red Wine: last 3 times at a table of 4+. "Drown your sorrows."
   Shown. B after the label fix.
-- storm, Storm: pick no trumps, bid 4+ and make it. "No trumps. No
+- storm, Dark and Stormy: pick no trumps, bid 4+ and make it. "No trumps. No
   shelter." Hint "Bid big, no trumps." A. COLLINS, dark rum over ginger
   beer (top 40% of the current liquid), lime wedge, no straw.
 - trebles, Trebles: pick the same trumps 3 times in one game, no trumps
@@ -1438,6 +1462,34 @@ NEGATIVES
   gets it. "Nobody made it. Kettle's on." Hint "Nobody makes it." B.
   Glass kettle, periwinkle water lit from a blue base, steam from the
   spout growing with the fill.
+RATINGS (Whist only; the suits are the §10 Cards ladder)
+- clubsoda, Club Soda: reach Clubs. "Welcome to the club." Shown. A.
+  HIGHBALL, pale green soda, ice, white club pip (suitEtch).
+- diamondfizz, Diamond Fizz: reach Diamonds. "A cut above." Shown. A.
+  COLLINS, gin fizz with a froth head, lemon wheel, red diamond pip.
+- rose, Rosé: reach Hearts. "Playing from the heart." Shown. B. ROCKS,
+  pink, red heart pip.
+- kirroyale, Kir Royale: reach Spades. "Call a spade a spade. A royal
+  one." Shown. C. FLUTE, blackcurrant, a blackberry, spade pip.
+- goblet, Golden Goblet: reach No Trumps. "Nothing trumps it." Shown. B.
+  GOBLET: straight crystal bowl of red, gold rim, stem and foot, three
+  kinds of jewel.
+- espressotree, Espresso Martini Tree: rating up 5 ranked games running.
+  "Wired. Five up and buzzing." Shown. C. The Martini Tree's stand and
+  glasses, coffee with a crema head, three beans on each full glass.
+- icebucket, Ice Bucket: rating down 5 ranked games running. "Cooling
+  off." Hint "Five down." B. Clear bucket, chrome rim and ring handles;
+  the ice pile is the level; a champagne neck out of the top.
+- spiritlevel, Spirit Level: rating within 25 points over 10 ranked
+  games. "Dead level." Hint "Hold steady." B. Upright yellow level; the
+  vial fills green and an air bubble rides the surface.
+- fallenangel, Fallen Angel: top-rated at a table of 4+ and finish last.
+  "Top seed, bottom finish." Secret. A. ROCKS, pale mint, ice, a gold
+  halo on the floor.
+- darkhorse, Dark Horse: 25+ below everyone at a table of 4+, and win.
+  "Nobody had you down for that." Hint "Win from the bottom of the
+  ratings." A. Stout glass with a gold horseshoe where the harp goes
+  (drafted as a stirrup cup, which doesn't read at phone size).
 CHAMPIONSHIP (Whist: 3 players, 10 hands)
 - claret, Claret Jug: first Championship win. "Silverware." Shown. B.
 - cup, The Cup: 100+ in a Championship game. "Drink from the cup."
