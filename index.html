@@ -258,6 +258,25 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 .card-ladder{display:flex;flex-wrap:wrap;gap:8px 6px;margin-top:8px}
 .card-ladder .cl{display:flex;flex-direction:column;align-items:center;gap:3px}
 .card-ladder small{font-family:"Space Mono";font-size:10px;color:var(--ash)}
+.elo-card{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;flex:0 0 auto;width:22px;height:30px;border-radius:4px;
+  background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line-2),0 2px 4px -2px rgba(21,22,27,.5);
+  font-family:"Cinzel",serif;font-weight:700;font-size:11px;line-height:1;letter-spacing:0;text-transform:none;vertical-align:middle;font-variant-emoji:text}
+.elo-card i{font-style:normal;font-size:10px;margin-top:2px}
+.elo-card.r{color:var(--red)}
+.elo-card.nt{background:linear-gradient(150deg,var(--card) 0%,var(--gold-lite) 30%,var(--gold) 75%);color:var(--ink);font-size:9.5px;
+  box-shadow:0 0 0 1px rgba(138,98,0,.55),0 0 10px rgba(232,181,44,.6)}
+.elo-card.back{background:repeating-linear-gradient(45deg,var(--blue) 0 1.5px,var(--card) 1.5px 4px);box-shadow:inset 0 0 0 2px var(--card),0 0 0 1px var(--line-2)}
+.elo-card.sm{width:15px;height:20px;font-size:7.5px;border-radius:3px;margin-left:6px;vertical-align:-6px}
+.elo-card.sm i{font-size:7px;margin-top:1px}
+.elo-card.sm.nt{font-size:6.5px}
+.elo-card.big{width:44px;height:60px;font-size:20px;border-radius:6px}
+.elo-card.big i{font-size:20px;margin-top:3px}
+.elo-card.big.nt{font-size:17px}
+.hof .nv .elo-card{align-self:center;margin-right:-4px}
+.dlist > .elo-card{justify-self:center}
+.card-ladder{display:flex;flex-wrap:wrap;gap:8px 6px;margin-top:8px}
+.card-ladder .cl{display:flex;flex-direction:column;align-items:center;gap:3px}
+.card-ladder small{font-family:"Space Mono";font-size:10px;color:var(--ash)}
 
 .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:8px}
 .stat{background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:14px 12px;text-align:center;min-width:0;
@@ -443,7 +462,7 @@ body{background:
     repeating-linear-gradient(-45deg,rgba(122,162,255,.04) 0 1px,transparent 1px 18px),
     radial-gradient(130% 70% at 50% 0%,#1c1d23 0%,var(--paper) 55%,var(--paper-2) 100%) fixed,
     var(--paper)}
-.hand{--card:#ffffff; --ink:#15161b; --red:#c8102e; --blue:#1d46a0}
+.hand,.elo-card{--card:#ffffff; --ink:#15161b; --red:#c8102e; --blue:#1d46a0}
 .panel{box-shadow:inset 0 0 0 6px var(--card),inset 0 0 0 7px rgba(122,162,255,.28),0 0 0 1px var(--line),var(--shadow)}
 .pad{box-shadow:inset 0 0 0 5px var(--card),inset 0 0 0 6px rgba(122,162,255,.28),0 0 0 1px var(--line),var(--shadow)}
 .pint .name,.pint .score,.drink-opt{color:#ffffff}
@@ -3862,7 +3881,11 @@ function winnerPanel(g, ld, t, mode){
     const prior = (state.games.whist||[]).filter(x=>x.id!==g.id && x.finishedAt && new Date(x.finishedAt) <= new Date(g.finishedAt));
     const pick = (r, nm)=> [...r.ranked, ...r.ranking].find(e=>e.name===nm);
     const b = eloRatings(prior), a = eloRatings([...prior, g]);
-    eloCh = g.players.map(nm=>{ const e = pick(a, nm); return e ? { from: Math.round((pick(b, nm)||{rating:ELO_START}).rating), to: Math.round(e.rating), games: e.games } : null; });
+    eloCh = g.players.map(nm=>{
+      const e = pick(a, nm), p = pick(b, nm); if(!e) return null;
+      const from = Math.round((p||{rating:ELO_START}).rating), to = Math.round(e.rating), was = p ? p.games : 0;
+      return { from, to, games: e.games, cf: was>=ELO_RANKING_GAMES ? eloCard(from) : null, ct: e.games>=ELO_RANKING_GAMES ? eloCard(to) : null, placed: was<ELO_RANKING_GAMES && e.games>=ELO_RANKING_GAMES };
+    });
   }
 
   let dr=null, downers='';
@@ -3876,7 +3899,7 @@ function winnerPanel(g, ld, t, mode){
     const win = ld.winners.includes(row.i);
     const drinkTxt = (mode==="twist" && dr[row.i]) ? ` &middot; &#127866;${dr[row.i]}` : '';
     const ec = eloCh && eloCh[row.i];
-    const eloTxt = ec ? `<span class="elo">Rating ${ec.from} &rarr; ${ec.to} (${ec.to>ec.from?'+':ec.to<ec.from?'&minus;':'&plusmn;'}${Math.abs(ec.to-ec.from)})${ec.games<ELO_RANKING_GAMES?` · ranking game ${ec.games} of ${ELO_RANKING_GAMES}`:''}</span>` : '';
+    const eloTxt = ec ? `<span class="elo">Rating ${ec.from} &rarr; ${ec.to} (${ec.to>ec.from?'+':ec.to<ec.from?'&minus;':'&plusmn;'}${Math.abs(ec.to-ec.from)})${ec.games<ELO_RANKING_GAMES?` · ranking game ${ec.games} of ${ELO_RANKING_GAMES}`:eloCardHTML(ec.ct, 'sm')}</span>` : '';
     return `<li class="${win?'win':''}"><span><span class="pos">${pos+1}</span>${esc(row.nm)}</span><span class="pts">${row.pts}${drinkTxt}</span>${eloTxt}</li>`;
   }).join("");
 
@@ -3893,6 +3916,7 @@ function winnerPanel(g, ld, t, mode){
       ${mode==="twist" ? `<div class="sub" style="color:var(--red);margin-top:6px">&#127866; ${esc(downers)} — down your pint!</div>` : ''}
       ${club.length ? `<div class="sub" style="color:var(--gold-dk);margin-top:6px">${esc(club.join(' & '))} — into the 100 Club!</div>` : ''}
       ${unlockCalloutHTML(g)}
+      ${suitCalloutHTML(order, eloCh)}
       <div class="suits" aria-hidden="true"><span>&spades;&#xFE0E;</span><span class="r">&hearts;&#xFE0E;</span><span>&clubs;&#xFE0E;</span><span class="r">&diams;&#xFE0E;</span></div>
     </div>
     <ul class="standings">${li}</ul>
@@ -5010,7 +5034,7 @@ function playerAwardsHTML(defs, name){
      const club = (hundredClub(state.games[mode]).find(c=>c.name===pd.name) || {count:0}).count;
      const champ = twist ? null : championshipLedger(state.games.whist).find(c=>c.name===pd.name);
      const elo = twist ? null : eloRatings(state.games.whist), me = elo && [...elo.ranked, ...elo.ranking].find(e=>e.name===pd.name);
-     const eloPos = me ? elo.ranked.indexOf(me)+1 : 0;
+     const eloPos = me ? elo.ranked.indexOf(me)+1 : 0, myCard = eloPos ? eloCard(me.rating) : null;
      const lucky = pd.luckyCount, sd = spread(pd.normPoints, 3), imp = pd.improvement;
      const sizes = Object.keys(pd.gamesByCount).sort((a,b)=>difficultyRank(+a,0)-difficultyRank(+b,0));
      const opps = st.players.filter(o=>o.name!==pd.name).map(o=>pairRecord(st.recent, pd.name, o.name, twist)).filter(r=>r.n).sort((x,y)=> y.n-x.n || x.b.localeCompare(y.b));
@@ -5033,6 +5057,7 @@ function playerAwardsHTML(defs, name){
        </div>
        ${grid('Results', [
          me && tile(Math.round(me.rating), 'Rating', eloPos ? `#${eloPos} of ${elo.ranked.length} · peak ${Math.round(me.peak)}` : `ranking game ${me.games} of ${ELO_RANKING_GAMES}`),
+         eloPos && tile(eloCardHTML(myCard, 'big'), 'Card', myCard ? myCard.name : `face down · below ${ELO_CARDS[0].min}`),
          tile(pd.runnerUps, 'Seconds', `${pct(pd.runnerUps, pd.games)}% of games`),
          tile(pd.spoons, 'Last places', pd.spoonGames ? `${pct(pd.spoons, pd.spoonGames)}% at 3+ tables` : 'no 3+ tables yet'),
          tile(pd.bestStreak, 'Best win streak', `game${s(pd.bestStreak)} in a row`),
@@ -5257,6 +5282,32 @@ function pmSegHTML(){
      const all = Object.values(m).sort((a,b)=> b.rating-a.rating || a.name.localeCompare(b.name));
      return { ranked: all.filter(e=>e.games>=ELO_RANKING_GAMES), ranking: all.filter(e=>e.games<ELO_RANKING_GAMES), log };
    }
+   // Cards (§10): a ranked player's rating as a card; below the first, face down.
+   const ELO_SUITS = { C:['Clubs','&clubs;&#xFE0E;'], D:['Diamonds','&diams;&#xFE0E;'], H:['Hearts','&hearts;&#xFE0E;'], S:['Spades','&spades;&#xFE0E;'], N:['No Trumps',''] };
+   const ELO_FACES = { J:'Jack', Q:'Queen', K:'King', A:'Ace' };
+   const ELO_CARDS = [
+     [1385,'J','C'], [1400,'Q','C'], [1415,'K','C'], [1430,'A','C'],
+     [1445,'J','D'], [1460,'Q','D'], [1475,'K','D'], [1490,'A','D'],
+     [1505,'J','H'], [1520,'Q','H'], [1535,'K','H'], [1550,'A','H'],
+     [1565,'J','S'], [1580,'Q','S'], [1595,'K','S'], [1610,'A','S'],
+     [1625,'NT','N']
+   ].map(([min, face, suit])=>({ min, face, suit, red: suit==='H' || suit==='D', suitName: ELO_SUITS[suit][0], name: suit==='N' ? 'No Trumps' : `${ELO_FACES[face]} of ${ELO_SUITS[suit][0]}` }));
+   function eloCard(rating){
+     const r = Math.round(rating);
+     return ELO_CARDS.reduce((c, x)=> r>=x.min ? x : c, null);
+   }
+   function eloCardHTML(c, size=''){
+     const cls = `elo-card${size ? ' '+size : ''}`;
+     if(!c) return `<span class="${cls} back" role="img" aria-label="Face down" title="Face down"></span>`;
+     return `<span class="${cls}${c.red ? ' r' : ''}${c.suit==='N' ? ' nt' : ''}" role="img" aria-label="${c.name}" title="${c.name}"><b>${c.face}</b>${c.suit==='N' ? '' : `<i>${ELO_SUITS[c.suit][1]}</i>`}</span>`;
+   }
+   function suitCalloutHTML(order, eloCh){
+     const suitOf = c=> c ? c.suit : '';
+     const moves = eloCh ? order.map(row=>({ nm: row.nm, c: eloCh[row.i] })).filter(({c})=> c && (c.placed ? c.ct : suitOf(c.cf)!==suitOf(c.ct))) : [];
+     if(!moves.length) return '';
+     const what = c=> c.placed ? `ranked in ${c.ct.suitName}` : !c.ct ? 'turned face down' : c.to>c.from ? `up to ${c.ct.suitName}` : `down to ${c.ct.suitName}`;
+     return `<div class="unl"><div class="unl-h">New suit</div><ul class="dlist">${moves.map(({nm, c})=> `<li>${eloCardHTML(c.ct)}<span><b>${esc(nm)}</b> &middot; ${what(c)}<br><small>${c.ct ? c.ct.name : `below ${ELO_CARDS[0].min}`} &middot; ${c.to}</small></span></li>`).join('')}</ul></div>`;
+   }
    const ELO_GROUPS = [
      ['Players', ['eloPeak','eloClimb','eloOver','eloUnder','eloTough','eloSoft','eloGiant']],
      ['Tables',  ['eloToughT','eloSoftT','eloWide','eloTight']],
@@ -5293,11 +5344,12 @@ function pmSegHTML(){
    }
    function eloPageHTML(elo, defs){
      const { ranked, ranking } = elo;
-     const row = (e, rk, val)=> `<li class="hof-row" data-player="${esc(e.name)}" style="cursor:pointer"><span class="rk">${rk}</span><span class="nv"><span class="nm">${esc(e.name)}</span><span class="aw-v">${val}</span></span><span class="chev">&rsaquo;</span></li>`;
+     const row = (e, rk, val, card='')=> `<li class="hof-row" data-player="${esc(e.name)}" style="cursor:pointer"><span class="rk">${rk}</span><span class="nv">${card}<span class="nm">${esc(e.name)}</span><span class="aw-v">${val}</span></span><span class="chev">&rsaquo;</span></li>`;
      const head = `<div class="picker-hint">Elo from every finished Whist game, any table size. Finishing above someone counts as beating them, and beating stronger players earns more. Longer games count for more: a ${NORM_STANDARD_CARDS}-round game in full, shorter ones a little less. Ranked after ${ELO_RANKING_GAMES} games. Tap a player for their rating graph.</div>`;
-     const board = (ranked.length ? `<h3 class="sec">Leaderboard</h3><ul class="hof board">${ranked.map((e,k)=> row(e, k+1, `${Math.round(e.rating)} · peak ${Math.round(e.peak)}`)).join('')}</ul>` : `<div class="empty">Nobody ranked yet.</div>`)
+     const cards = `<details class="explain"><summary>Cards</summary><p>Every ranked player holds a card from their rating: the Jack of Clubs from ${ELO_CARDS[0].min}, up through Diamonds, Hearts and Spades to No Trumps from ${ELO_CARDS[ELO_CARDS.length-1].min}. Below ${ELO_CARDS[0].min} the card is face down. Moving up or down a suit is announced at the end of the game.</p><div class="card-ladder">${ELO_CARDS.map(c=>`<span class="cl">${eloCardHTML(c)}<small>${c.min}</small></span>`).join('')}</div></details>`;
+     const board = (ranked.length ? `<h3 class="sec">Leaderboard</h3><ul class="hof board">${ranked.map((e,k)=> row(e, k+1, `${Math.round(e.rating)} · peak ${Math.round(e.peak)}`, eloCardHTML(eloCard(e.rating)))).join('')}</ul>` : `<div class="empty">Nobody ranked yet.</div>`)
        + (ranking.length ? `<h3 class="sec">Ranking games</h3><ul class="hof board">${ranking.map(e=> row(e, '', `${Math.round(e.rating)} · ${e.games} of ${ELO_RANKING_GAMES}`)).join('')}</ul>` : '');
-     return head + board + awardsGridHTML(defs, ELO_GROUPS, 'No rating stats yet.');
+     return head + cards + board + awardsGridHTML(defs, ELO_GROUPS, 'No rating stats yet.');
    }
 
    /* ---- Drink unlocks (§15) ----
