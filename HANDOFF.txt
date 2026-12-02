@@ -653,11 +653,13 @@ big tables, where more contracts are made and finishing order is more luck.
 most.) Everyone starts at ELO_START = 1500 and is ranked
 after ELO_RANKING_GAMES = 5 Whist games; ranking games count in full both
 ways. Nothing is stored: ratings replay from the games on every render, so
-editing an old game re-rates everyone after it. Peak counts only once
-ranked. eloRatings also keeps per player hist (rating after each game), opp
+editing an old game re-rates everyone after it. Peak and low count only
+once ranked. eloRatings also keeps per player hist (rating after each game), opp
 (opponents' average going in, ranking players at their actual rating), exp
 / act (expected / actual share of the table beaten) and upsets (wins with an
-expected share under ½), plus log (per game: average and spread going in,
+expected share under ELO_UPSET = 0.4, about 70 below the table; under ½
+until Dec 2026, which counted near-1500 coin flips), plus log (per game:
+average and spread going in,
 the winner with the lowest expected share, each player's change d, pre:
 each player's rating going in, gn: their rated games before it;
 drinkUnlocks reads d, pre and gn, §15 Drink Unlocks).
@@ -668,14 +670,15 @@ viewStatsWhist; the table-size dropdown is hidden and the page forces the
 player), Where the cards fall (see Cards below), then stat cards under
 ELO_GROUPS from eloDefs, each opening its
 board through awardDetail (scope "every Whist game"): Players (highest
-peak, biggest climb = last 5 games, overachiever / underachiever = actual
+peak, lowest floor, biggest climb = last 5 games, overachiever / underachiever = actual
 minus expected share of the table, toughest / softest opposition, giant
 killer), Tables (toughest / softest = average going in, widest spread,
 tightest field at 3+ tables), Games (biggest upset = winner's expected
 share, biggest gain / drop). Table and game rows open game detail, top
 RECORD_ROWS. The Whist top strip ends with a Top rating tile (data-sm
-opens the page). The Whist player page leads Results with rating, rank and
-peak, and has a Rating by game sparkline under Score by game. The Whist
+opens the page). The Whist player page leads Results with rating and rank,
+the card, then Peak and Floor tiles (ranked only, each naming its card),
+and has a Rating by game sparkline under Score by game. The Whist
 winner panel shows each player's rating going in → coming out (change)
 under their score, rated from every game finished up to that one, so a
 re-edited old game shows its own change; players still ranking also see
@@ -718,17 +721,24 @@ chip gold. The winner panel and leaderboard don't show distances.
 Only a change of suit is announced, never a change of face: the winner
 panel's New suit callout (after Unlocked) lists players who moved up or
 down a suit (to or off the Joker included), or whose card turned up on
-their fifth game. .elo-card: white playing card, red for Hearts /
-Diamonds. The majors (Hearts, Spades; class mj plus mh / ms) add an inset
-frame, a faint corner sheen and a glow in the icon's court-card colours, so
-the ladder climbs: minors plain, Hearts a red frame and red glow, Spades a
-gold frame inside a royal-blue edge with a blue glow, then No Trumps' gold
-glowing face. Navy JKR with a red star for the Joker; sizes sm / big; it
-stays white in dark mode, like the header hand. In a .stat tile only the
+their fifth game. .elo-card carries one suit class (s-X / s-C / s-D / s-H /
+s-S / s-N) and each tier changes material, so the ladder reads at a glance:
+the Joker a white card on a faint harlequin check, navy JKR and a red star;
+Clubs plain white, ink; Diamonds white, red, with a red hairline frame;
+Hearts a solid red face, white letters inside a white frame, red glow;
+Spades a royal-blue face, gold letters inside a gold frame, blue glow; No
+Trumps gold foil with a light sweep every few seconds (still under reduced
+motion). Face down is a blue back with a gold lattice. Colours are fixed,
+not theme tokens, so cards look the same in dark mode, like the header hand.
+Sizes: sm (18x25: inline lines and the ladder; the Joker shows only its
+star), default (24x33: leaderboard, New suit, Cards explainer) and big
+(56x78: the player page Card tile), which adds corner indices (face over
+pip, the lower one turned) on the four suits. In a .stat tile only the
 direct .big child takes the tile figure style (.stat > .big), so a big card
-keeps its own colour and font. (Dec 2026: .stat .big also matched the big
-card, turning red cards ink with a black glow on the player page; the
-majors glowed in their own suit colour, so Spades glowed black.) Twist has
+keeps its own colour and font. (Dec 2026: the cards were all white, with
+mj / mh / ms frames and glows on the majors and a stacked face and pip at
+15x20 / 22x30 / 44x60; restyled so suits differ by fill, not just ink.
+.stat .big once matched the big card and turned red cards ink.) Twist has
 no cards.
 Ranking eligibility: the Whist overview chart and every award in both
 modes only include players with at least HOF_MIN_GAMES = 5 finished games
