@@ -263,8 +263,9 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 .elo-card.sm.s-X b{display:none}
 .elo-card.sm.s-X i{font-size:12px}
 .elo-card.sm.s-N{font-size:8px}
-.pl-card{flex:0 0 18px;display:flex;justify-content:center}
-.pl-card .elo-card.sm,.entry .pl .elo-card.sm{margin-left:0}
+.pl-card{flex:0 0 auto;display:flex;align-items:center;justify-content:center;min-width:18px;padding-right:8px;border-right:1px solid var(--line-2)}
+.pl-card:empty{border-right-color:transparent}
+.pl-card .elo-card.sm{margin-left:0}
 .elo-card.big{width:56px;height:78px;font-size:26px;border-radius:7px}
 .elo-card.big i{font-size:22px;margin-top:2px}
 .elo-card.big.s-C{box-shadow:0 0 0 1px rgba(21,22,27,.28),0 6px 12px -4px rgba(21,22,27,.55)}
@@ -1685,11 +1686,11 @@ function viewSetup(mode){
     <div class="player-edit">
       <button type="button" class="draghandle" aria-label="Drag to reorder">&#9776;</button>
       <span class="num">${i+1}</span>
+      ${elo ? `<span class="pl-card" data-sc="${i}">${eloChipHTML(elo, setupName(t))}</span>` : ""}
       <div class="namebox">
         <input type="text" class="nameinput" data-pi="${i}" value="${esc(nm)}" placeholder="${esc(EXAMPLE_NAMES[i]||("Player "+(i+1)))}" maxlength="16" autocomplete="off"/>
         <div class="suggest" data-sug="${i}" hidden></div>
       </div>
-      ${elo ? `<span class="pl-card" data-sc="${i}">${eloChipHTML(elo, setupName(t))}</span>` : ""}
       <button type="button" class="pl-glass sg${t ? "" : " off"}${t && shuffleSet(t).length>=2 ? " shuf" : ""}" data-sg="${i}" aria-label="Drink" aria-expanded="${open(i)}">${t ? drinkSVG(drinkFor(t), 80, "sg"+i) : ""}</button>
       <button data-rm="${i}" ${p.length<=2?"disabled":""} aria-label="Remove">&times;</button>
     </div>${open(i) ? setupPickHTML(setupName(t), sp.shuf) : ""}`; }).join("");
@@ -3905,14 +3906,15 @@ function entryPanel(g, mode){
   const isLast = idx === g.rounds.length-1;
   const firstBidder = order[0];
   const phase = r.bidsLocked ? "play" : "bid";
-  const elo = mode==="whist" ? eloRatings(state.games.whist) : null, card = pi=> elo ? eloChipHTML(elo, g.players[pi]) : '';
+  const elo = mode==="whist" ? eloRatings(state.games.whist) : null;
+  const card = pi=>{ const c = elo ? eloChipHTML(elo, g.players[pi]) : ''; return c ? `<span class="pl-card">${c}</span>` : ''; };
 
   // --- Phase 1: bidding (dealer hooked) — identical for both modes ---
   const rowsBid = order.map(pi=>{
     const isDealer = pi===r.dealerIndex, isFirst = pi===firstBidder;
     return `<div class="entry bidphase" data-row="${pi}">
       <div class="pl">
-        <span class="nm">${esc(g.players[pi])}</span>${card(pi)}
+        ${card(pi)}<span class="nm">${esc(g.players[pi])}</span>
         ${isDealer?'<span class="badge deal">Dealer</span>':''}
         ${isFirst?'<span class="badge first">Bids 1st</span>':''}
         ${isDealer?'<span class="hint" data-hint></span>':''}
@@ -3933,7 +3935,7 @@ function entryPanel(g, mode){
     const rowsPlay = order.map(pi=>{
       const isDealer = pi===r.dealerIndex;
       return `<div class="entry playphase" data-row="${pi}">
-        <div class="pl"><span class="nm">${esc(g.players[pi])}</span>${card(pi)}${isDealer?'<span class="badge deal">Dealer</span>':''}</div>
+        <div class="pl">${card(pi)}<span class="nm">${esc(g.players[pi])}</span>${isDealer?'<span class="badge deal">Dealer</span>':''}</div>
         <div class="lockchip" title="bid">${r.bids[pi]??0}</div>
         <input class="trk" inputmode="numeric" type="number" min="0" max="${r.cards}" data-trk="${pi}" value="${r.tricks[pi]??''}" placeholder="–"/>
       </div>`;
