@@ -255,7 +255,8 @@ KEYWORDS: viewGame, shelf, drinkSVG, DRINKS, drinkFor, favourite drink,
 drink picker, harp, GRAVITY, stoutOver, STOUT_GLASS, beerOver, dewDrop,
 NONIC, MUG, mugLens, IPA_TULIP, WEIZEN, TANKARD, steinLens, riseCol, crown,
 crownAlways, bare, scale, tilt, straw, unlock glasses, LAGERPINT, TODDY_MUG, WHISKY_TUMBLER, ROCKS, SANGRIA_JUG, fillAt, sambucaLit, litFlame, flameTongue, flaming drinks,
-cascade, Flowing Tower, cascadeFill, drink trees, treeFill, treeStand, treeArm, Martini Tree, Shot Tree, Sunrise Tree, Beer Tower,
+cascade, Flowing Tower, cascadeFill, drink trees, treeFill, treeStand, treeArm, treeCollar, treeCup, Martini Tree, Shot Tree, Sunrise Tree, Beer Tower,
+PODIUM_TILT, PODIUM_LABEL, PETROL_TILT, petrolLevel, petrolPour, coneFront, extinguisherJet, cupInner, cupOver, RAKI, Albanian Raki,
 entryPanel, focusAdvance, scorepad, winnerPanel, wireGame, wireEntry
 ════════════════════════════════════════════════════════════
 viewGame stacks the shelf (standings as glasses filling by score), then
@@ -293,7 +294,7 @@ applies to the whole glass about its base centre (40,118), and its sticks run
 up to about y −8 in glass coordinates. The cocoa spoon's bowl rests on the
 floor under the cocoa; the umbrella's canopy and the celery leaves sit wholly
 above the rim. The Fishbowl's rim is already at 12, so it keeps full size and
-its straws fan through the neck; the absinthe spoon lies across its rim.
+its straws fan through the neck.
 (Until Dec 2026 several sticks left through a wall and showed 4 units at
 most.) Long-stemmed glasses (martini,
 margarita, wine glass) stay out on purpose: every
@@ -310,7 +311,7 @@ the glass; stout uses stoutOver, four beers beerOver; front gets sY, pct and
 cid, and may add its own <cid>-* clips), an optional crown
 (drawn last, unclipped; see Spilling head) and an optional bare:true, which
 drops the glass chrome (faint glass fill, dShine outline, hl, rim ellipse,
-base tint, surface ellipse) for objects that draw their own body, and an optional tilt:[deg, cx, cy] that rotates the whole drawing about (cx, cy) (only the podium bottle). Liquid edge shading is the outline stroked and
+base tint, surface ellipse) for objects that draw their own body, and an optional tilt:[deg, cx, cy] that rotates the whole drawing about (cx, cy) (the podium bottle, PODIUM_TILT, and the petrol can, PETROL_TILT; each helper that undoes the tilt reads the same constant). Liquid edge shading is the outline stroked and
 softened by the shared dSoft blur, clipped to the liquid, so it follows every
 waist, shoulder and toe (vol:false skips it for clear drinks). The highlight
 (hl) is clipped to the glass too. The d* gradients and dSoft live once in the
@@ -367,16 +368,17 @@ single-stroke handle with a dark core and no beer finish. A draft with foam
 lacing rings above the beer was dropped: against the dimples they read as
 stripes.)
 Each outline keeps its real glass's proportions inside the box: the nonic is
-squarish (rim 60, bulge 65, base 52), the amber stein (MUG) full height
-but no wider than the old mug (about twice as tall as wide) so its handle
-fits, the conical pint wide (rim 62,
+squarish (rim 60, bulge 65, base 52), the amber dimple mug (MUG) rim at 26,
+58 wide at the bulge and 92 tall (about 1.6 to 1, a real pint dimple mug)
+with its handle inside the box, the conical pint wide (rim 62,
 base 46), the tankard tall and straight (body 47 wide, handle out to 79).
 Spilling head: a drink may set crown(sY, pct), which drinkSVG draws after
 front, outside the glass clip, whenever the foam top sY is above the rim
 (rim[2]), or at every fill when the entry sets crownAlways:true. The
 always-on crown sits on the level and grows with it: the sambuca flame,
-candle flame, cigarette smoke, toddy steam, champagne spray and the IV drip's
-chamber. inner also gets pct as a fourth argument.
+candle flame, cigarette smoke, toddy steam, champagne spray, the fire
+extinguisher's jet (extinguisherJet), the petrol pour (petrolPour, from 90%)
+and the IV drip's chamber. inner also gets pct as a fourth argument.
 fillAt: an optional entry function mapping pct to the fill drawn, for a
 drink whose level and crown run on different stretches of the score.
 The flaming drinks use it (pct*2, capped at 100): sambuca, bohemian,
@@ -398,19 +400,26 @@ below, so the streams fall straight; the two inner middle-tier streams meet
 over the bottom centre coupe. The spills test cascadeFill for "full", so the
 tier split lives in cascadeFill alone.
 Drink trees (Martini Tree, Shot Tree, Sunrise Tree) stand their glasses on a
-chrome stand, not in a pyramid: treeStand draws the pole on a domed foot, an
-arm (treeArm) out from the pole and up to a holder under each side glass,
-and a holder on the pole top for the top glass. treeFill, treeArm and
-treeStand are shared helpers, like bubbleCol, so they carry no drink-key
+chrome bar stand, not in a pyramid: treeStand draws a weighted base (dark
+side band dTreeBase, polished top face, domed collar), a dTreeChrome pole,
+a three-stroke tube arm (treeArm) out through a chrome ring (treeCollar) to
+a cupped holder (treeCup) under each glass. treeFill, treeArm, treeCollar,
+treeCup, treeStand and dTreeChrome, dTreeBase and dTreeSheen (horizontal
+rounding over the liquid) are shared helpers, like bubbleCol, so they carry no drink-key
 prefix. Each tree is bare:true over the invisible dConeVoid band; its outline
 is the union of its glasses' wells, so the per-glass liquid in inner is
 clipped to them. Glasses fill a tier at a time, bottom tier first
 (treeFill(tier, tiers, pct) is each tier's share), so the gaps between tiers
 waste none of the level. Martini Tree is 2-2-1 martini glasses in
-cosmopolitan pink (dMartinitree); Shot Tree is 2-2-2-1 shots, one colour
+cosmopolitan pink (dMartinitree), the liquid drawn as the cone itself with
+a lit surface, tapered stems and foot discs; martinitreeFront adds an orange
+twist to each full glass. Shot Tree is 2-2-2-1 thick-based shots, one colour
 per tier (SHOTTREE_COLOURS, darkened at the foot by dShottreeDepth);
 Sunrise Tree is 2-1 hurricanes at .42 scale, mapped from HURRICANE and its
-highlight by sunrisetreeAt, in dCocktail with a cherry each. Beer Tower is a
+highlight by sunrisetreeAt, in dCocktail pinned to the bowl (a nested
+<svg>, so the grenadine shows first) with a cherry once a glass has liquid;
+sunrisetreeFront adds an orange wheel to each full glass. (Until Dec 2026
+the stand was a flat grey pole and the cherries showed in empty glasses.) Beer Tower is a
 plain band, not a tree: a tabletop tube of dLager with a lager head, a
 frosted ice core, a chrome cap, a dark plinth and a tap (BEERTOWER_FRONT).
 Unlock glasses (§15 Drink Unlocks): 69 drinks added Dec 2026 (49, then 10, then 5 flaming, then the Flowing Tower, then the three drink trees and the Beer Tower), appended to
@@ -434,9 +443,13 @@ cigarette slides down as it burns so the tip never leaves the plate; a
 crushed ash mound with embers covers the tip and the smoke rises from it.
 Because it moves, the generic band can't draw it: the entry's path is
 empty so the clipped liquid layer renders nothing. The podium bottle
-leans 20° via tilt (scale .86 keeps it in the box; its liquid surface
-tilts with it), and podiumSpray's falling drops use (.34, .94), straight
-down the screen inside that tilt: change the tilt, change them. (Until Dec
+leans 20° via PODIUM_TILT (scale .86 keeps it in the box; its liquid
+surface tilts with it). podiumSpray draws its falling drops and floor
+puddle in a group rotated back by the tilt, so they fall straight down the
+screen to y 118. The petrol can leans −20° via PETROL_TILT (scale .76); its
+band is the void dConeVoid and petrolLevel draws the dPetrol fuel and sheen
+counter-rotated about the strip centre (56, sY), so the fuel surface stays
+level on screen. (Until Dec
 2026 the cigarette lay across a round ashtray seen from above, tilted 15°,
 and before that stood upright in a side-on ashtray.) Layered drinks (Half & Half, Miami Vice,
 Black Velvet) split the current liquid at a fixed fraction, so both layers
@@ -445,14 +458,26 @@ cigarette's length, candle wax, thermometer column, battery charge, swear
 jar coin stack, hourglass lower bulb (band 62 to 108), petrol gauge strip,
 IV bag and the 99 cone's soft serve (bare, over an invisible dConeVoid
 liquid). Most set bare:true and draw their body in back and front.
-podiumSpray, the IV drip's crown, the cone's coneDrips and the candle's
-candleDrips hard-code their entry's band (34 to 118, 80, 4 to 76, and 20
-to 100), as do candleTop and the candle crown's lit test: change the band,
-change them. The candle's flame and the glow on its wax go out below 25%
-(sY past 80), leaving the wick and a wisp of smoke. Below full the cone melts rather
-than shrinks: the swirl squashes at full width and leans, the top curl
-goes under 85%, and coneDrips lays a melt sheet over the wafer rim with six
-drips that lengthen as it empties, kept inside the cone's sides. The
+podiumSpray, the IV drip's crown and the candle's candleDrips hard-code
+their entry's band (34 to 118, 80, and 20 to 100), as do candleTop and the
+candle crown's lit test: change the band, change them. podiumSpray also
+hard-codes its floor (115.6 drops, 117.4 puddle, centre x 66); petrolPour
+the cap points and floor (116.8, 117.2) and runs on pct; petrolLevel the
+strip centre x 56. The candle's flame and the glow on its wax go out below 25%
+(sY past 80), leaving the wick and a wisp of smoke.
+99 Cone: coneFront(pct, cid) draws it all from pct in front (no inner or
+crown; the band carries only dConeVoid). The wafer rim sits at y 71.5 to
+76.5 (CONE_MOUTH inside, CONE_BAND front) over a diamond-grid wafer
+(CONE_BODY, CONE_GRID, clipped by <cid>-cw). The soft serve is one
+smoothed outline with four offset coils (clipped grooves and glints by
+<cid>-cc) and a flake (CONE_FLAKE) at 28°. With m = 1 − pct/100 and
+coneRamp a smoothstep, it melts rather than shrinks: it slumps from 64 to
+4 tall, the coils and peak curl fade, it leans then rounds into a dollop
+and a puddle in the mouth; a melt sheet forms over the rim, seven
+CONE_DRIPS lengthen down the wafer, a drop falls to a puddle at the foot,
+and the flake topples across the rim. (Until Dec 2026 it was stacked
+ellipses squashed by the level under a red-sauce cap, with coneDrips as a
+crown.) The
 candle's wax drips live in its crown (drawn before the flame, over the
 socket) so the edge drips can overhang the body: five runs lengthen with
 the burn and stop at the socket, where a wax pool grows after 15% burnt.
@@ -469,7 +494,9 @@ dAle now serves only bottled beer. Earlier Nov 2026 drafts drew the nonic's
 bulge as rings across the glass and the mug taller with square tiles. The
 hazy IPA was briefly orange-yellow, then went back to juice orange on 30 Nov
 because the yellow blended in with the lager and wheat beer. Until 30 Nov the
-amber MUG was a squat mug, rim at 40, shorter than every other glass.)
+amber MUG was a squat mug, rim at 40, shorter than every other glass; until
+Dec 2026 it ran full height, rim at 4, about twice as tall as wide, with a
+handle past the box.)
 Shelf look: a dark back wall under a warm light, glasses standing on a walnut
 plank whose front face carries each glass's drink name (.dname, held at two
 lines so the names below line up; §15 Drink Unlocks), then the names and
@@ -589,10 +616,12 @@ Hand sizes with no data borrow from the nearest one that has some. This stops
 longer games inflating averages. The reference length is a pure scale factor:
 it changes the numbers, never the order. (Was 7 rounds until Nov 2026.)
 Each hand is judged against the same hand size at the same table size once
-there are 20 such player-hands (TABLE_BASELINE_MIN), else against all tables.
-Small tables make fewer contracts, so this stops 3-player regulars being
-ranked down for playing the harder game. (Until Nov 2026 it was hand size
-only.)
+there are 20 such player-hands (TABLE_BASELINE_MIN), else against the nearest
+table size with 20 of that hand size (ties go to the bigger table), else
+against all tables. Small tables make fewer contracts, so this stops 3-player
+regulars being ranked down for playing the harder game. (Until Nov 2026 it was
+hand size only; until Dec 2026 a thin table size fell straight back to all
+tables, which flattered 9-player games.)
 Difficulty tags (§5): best game, best hand, closest game, blowout, comeback,
 recent games and game detail show their format. Hardest flawless lists
 perfect games hardest table first. The 100 Club ranks by best score, then
@@ -610,7 +639,11 @@ in finish order, any table size; team games and settings.missMult games are
 left out. Each pair at the table is a head-to-head (finished above = 1,
 tie = ½), the expected result is 1 / (1 + 10^((theirs − yours) / 400)), and
 ELO_K = 32 is split over the n − 1 opponents, so a big table moves nobody
-further than a small one. Everyone starts at ELO_START = 1500 and is ranked
+further than a small one, then scaled by √(rounds ÷ NORM_STANDARD_CARDS): a
+10-round game counts in full, a 6-round game about 0.77. Short games are the
+big tables, where more contracts are made and finishing order is more luck.
+(Unscaled until Dec 2026; the switch moved every rating once, by 11 at
+most.) Everyone starts at ELO_START = 1500 and is ranked
 after ELO_RANKING_GAMES = 5 Whist games; ranking games count in full both
 ways. Nothing is stored: ratings replay from the games on every render, so
 editing an old game re-rates everyone after it. Peak counts only once
@@ -805,8 +838,8 @@ RECORD_GROUPS sub-headings; a tile only shows once its list has an entry.
   (made / missed in a row within one game).
 - Drink streaks (T): thirsty, never misses (no drink), target streak
   (handed a drink).
-- Player games: best game, rock bottom, cheapest win (scaled to a
-  NORM_STANDARD_CARDS-hand game by hand size only; the board also shows the
+- Player games: best game, rock bottom and cheapest win (both scaled to a
+  NORM_STANDARD_CARDS-hand game by hand size only; the boards also show the
   real score when the game wasn't 10 hands), unluckiest loser, biggest
   comeback, biggest lead blown (biggest lead held in a game not won),
   hardest flawless (every contract made; the big number is the table size,
@@ -821,7 +854,8 @@ RECORD_GROUPS sub-headings; a tile only shows once its list has an entry.
   2+. The tag is the date; rows open that night's last game. drinkUnlocks
   keeps its own copy of the night rule (§15 Drink Unlocks): keep them in step.
 - The table (no single player): closest game, biggest blowout, lead
-  changes, highest and lowest table average (points ÷ players), tightest
+  changes, highest table average (points ÷ players), lowest table average
+  (the same, scaled like rock bottom), tightest
   table and widest spread (first-to-last gap, 3+ tables), sharpest table
   and bloodbath (share of contracts made), pub crawl (T), and three tallies
   (tally: the tile counts them and names the latest; the board is newest
@@ -1017,9 +1051,9 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   toggle for someone whose phone is light in a dim pub.
 - Emoji left on the game screen: shelf streak marks and the Twist drink
   marks (entry, scorepad, winner panel). The Hall of Fame has none (§10).
-- Score records other than cheapest win (best game, rock bottom,
-  unluckiest loser) aren't scaled for game length, so 13-hand games still
-  favour them.
+- Best game, unluckiest loser, highest table average and most tricks aren't
+  scaled for game length, so 10-hand games lead them. Deliberate: 10 rounds
+  is the premium format.
 - Twist has no pair awards (§10); its head-to-head shows only in compare
   and on the player page.
 - Admin mode is client-side only (§14): state.admin can be set from the
@@ -1097,8 +1131,8 @@ the Lava Lamp swing) need 3+ tables, and 2-player games neither count nor
 break those runs, as in the records (§10). Whisky Sour counts at any table.
 Calendar rules use the night's date; finish-time rules (before noon, after
 midnight, after 3am) use the clock. Team names ("A+B") get nothing, and
-team games don't count for 100 Club or Championship rules. Absinthe needs
-at least one other regular. Kettle is a table unlock: one fact for the
+team games don't count for 100 Club or Championship rules. Albanian Raki counts
+regulars beaten, each a regular as of the game judged. Kettle is a table unlock: one fact for the
 whole game (a fully recorded hand nobody made, at a table of 4+), so every
 player at the table passes it together. Hip Flask needs a table of 5+.
 The trump picker is highestBidder; trumps are only recorded in Whist, so
@@ -1106,7 +1140,15 @@ Storm and Trebles are Whist-only, and Trebles counts no trumps as a call.
 Fire Extinguisher reads each player's win run from before the game
 (runIn), across both modes, so it can differ from the shelf's per-mode
 streak mark. Moonshine counts only games both players played; a tie
-resets it. Pill Organiser uses the night's date.
+resets it. Pill Organiser uses the night's date. Irish Coffee needs a game
+on the previous night (6am to 6am). White and Red Wine count 2nd and last
+places at 4+ tables only. G&T and Martini Tree count flawless games of 7+
+hands. Fruit Cup counts made bids, in either mode. Baby's Bottle skips a
+player in their own first game.
+(Dec 2026 rebalance: the win ladder was 8/12/20, Petrol 3 nights, Fruit Cup
+a 4pm to 6pm finish, Irish Coffee 17 March, G&T and Martini Tree any
+length, Absinthe every regular, Fishbowl any 8+ table, White and Red Wine
+the first 2nd or last, Storm bid 3+, Champagne Spray 3 wins.)
 Rules:
 - Every drink but the two starters is earned. Unlocks are worked out from
   finished games in both modes, per lower-cased name, and never stored
@@ -1116,7 +1158,7 @@ Rules:
 - Ties count: every joint winner has won (leaders().winners).
 - A night runs 6am to 6am device time, by finishedAt.
 - A regular has HOF_MIN_GAMES finished games, both modes, counted up to
-  that game in the pass, so Absinthe can't be lost when a new regular
+  that game in the pass, so Albanian Raki can't be lost when a new regular
   appears.
 - Championship unlocks use isChampionship (§5). 100 Club ones use
   HUNDRED_CLUB_SCORE and HUNDRED_CLUB_ROUNDS, team games excluded (§10).
@@ -1177,9 +1219,9 @@ WINS (all Shown; ties count)
 - rumcoke, Rum & Coke: 1 win. "Splice the mainbrace." A.
 - pilsner, Pilsner: 3 wins. "Put the boot in." B.
 - maitai, Mai Tai: 5 wins. "Five wins. Book the holiday." B.
-- whisky, Whisky – Neat: 8 wins. "Top shelf, for the top table." C. ROCKS, no ice.
-- brandy, Brandy: 12 wins. "Swirl it like you mean it." B. BALLOON, short stem.
-- blackvelvet, Black Velvet: 20 wins. "Stout and champagne. You've earned
+- whisky, Whisky – Neat: 10 wins. "Top shelf, for the top table." C. ROCKS, no ice.
+- brandy, Brandy: 20 wins. "Swirl it like you mean it." B. BALLOON, short stem.
+- blackvelvet, Black Velvet: 30 wins. "Stout and champagne. You've earned
   both." C. FLUTE, stout under champagne.
 - toddy, Hot Toddy: 2 wins in a row. "Warming up." A. Glass mug.
 - sambuca, Flaming Sambuca: 3 wins in a row. "On fire." C. Shot glass,
@@ -1201,28 +1243,26 @@ NIGHTS
 - bottle, Bottled Beer: a game finishing after midnight. "Bar's shut.
   Raid the fridge." Shown. B.
 - milk, Milk Bottle: a game finishing after 3am. "Go home." Secret. B.
-- petrol, Petrol Can: play on 3 nights in 7 days. "Running on fumes."
-  Hint "Make a habit of it." B. See-through gauge strip.
+- petrol, Petrol Can: play on 4 nights in 7 days. "Running on fumes."
+  Hint "Make a habit of it." B. See-through gauge strip; the can leans
+  20° left and from 90% fuel pours from the cap to a pool on the floor (§9).
 - pills, Pill Organiser: play on every day of the week. "Same time every
   day." Hint "Every day of the week." B. Upright case, seven tinted-lid
   compartments with Monday at the bottom; a cream band rises through
   them, a pill shows once the level passes its centre, lids glow over a
   full compartment, day letters by <text>.
+- irishcoffee, Irish Coffee: a game finishing before noon, having played
+  the night before. "A coffee with a kick." Hint "The morning after." B.
+  Footed glass, cream head.
 CALENDAR
 - bloodymary, Bloody Mary: a game finishing before noon. "Hair of the
   dog." Hint "Early doors." A.
-- fruitcup, Fruit Cup: a game finishing between 4pm and 6pm. "It's fruit
-  cup o'clock." Hint "Afternoon session." A. Tall straight summer-cup jug,
-  handle left and spout right (the mirror of the other jugs), with
-  strawberries, cucumber, orange and mint. No brand name.
 - mulled, Mulled Wine: any December game. "'Tis the season." Shown. A.
   Glass mug.
 - snowglobe, Snow Globe: 24 to 26 December. "Shake it up." Hint "Deal on
   the big day." B.
 - bucksfizz, Bucks Fizz: 31 Dec or 1 Jan. "New year, same table." Hint
   "Ring it in." C. FLUTE.
-- irishcoffee, Irish Coffee: 17 March. "A coffee with a kick." Hint "A
-  green day." B. Footed glass, cream head.
 - skull, Skull: Friday the 13th or 31 October. "Unlucky for some."
   Secret. B.
 - port, Port Decanter: a year since your first game. "Vintage." Hint
@@ -1243,10 +1283,11 @@ IN THE GAME
   prosecco result." Secret. C. FLUTE.
 - jug, Measuring Jug: score exactly 100. "Spot on." Hint "Hit the mark
   exactly." A.
-- gin, G&T: flawless game. "Clean, crisp, not a drop spilled." Shown. C.
+- gin, G&T: flawless game of 7+ hands. "Clean, crisp, not a drop spilled."
+  Shown. C.
 - goldleaf, Gold Leaf: flawless 10-hand game. "Ten hands. Not one slip."
   Shown. C. FLUTE with gold flakes.
-- martinitree, Martini Tree: 3 flawless games (G&T three times).
+- martinitree, Martini Tree: 3 flawless games of 7+ hands (G&T three times).
   "Spotless, three times over." Shown. C. Five pink martini glasses on a
   stand, 2-2-1 (§9).
 - miamivice, Miami Vice: joint winner. "Two halves, one glass, two
@@ -1272,6 +1313,10 @@ IN THE GAME
   Shown. B.
 - longisland, Long Island: bid every card on a 5+ card hand and make it.
   "Everything in it." Hint "Bid the lot and make it." A.
+- fruitcup, Fruit Cup: bid and make a 0, 1, 2, 3 and 4 in one game.
+  "Strawberries, cucumber, the lot." Hint "A bit of everything." A. Tall
+  straight summer-cup jug, handle left and spout right (the mirror of the
+  other jugs), with strawberries, cucumber, orange and mint. No brand name.
 - thermo, Thermometer: 7 contracts made in a row in one game. "Red hot."
   Hint "Keep making them." A.
 - battery, Battery: 10 contracts made in a row across games. "Fully
@@ -1292,13 +1337,18 @@ IN THE GAME
   pours; the stream burns blue from 50%.
 - scorpion, Scorpion Bowl: last (joint allowed, not all level) after half
   the hands, rounded down, then win, at a table of 3+. "Sting in the
-  tail." Hint "Save it for the end." Grade TBC. Teal tiki bowl seen from
-  above, punch rises up the mouth, ice, three straws, lime shell alight
-  from 50%.
+  tail." Hint "Save it for the end." Grade TBC. Wide glass punch bowl seen
+  side-on under a teal tiki lip and on a teal tiki foot, so the punch shows
+  floor to rim (full by 50%); ice, three straws behind, lime shell alight
+  from 50%. (Until Dec 2026 it was seen from above and the level barely
+  showed.)
 - sangria, Sangria: a win at 3, 4, 5 and 6 players. "The grand tour."
   Hint "Win at every size of table." B. SANGRIA_JUG with ice and fruit.
-- absinthe, Absinthe: finish above every regular at least once. "Giant
-  killer." Hint "Beat them all." C.
+- absinthe, Albanian Raki: finish above 10 different regulars. "Giant
+  killer." Hint "Beat them all." B. Small tulip raki glass (RAKI), near-clear
+  with a straw tint (dRaki), edge shading and a meniscus line. The key stays
+  absinthe so saved picks carry over. (Until Dec 2026 it was green Absinthe
+  in a tall glass with a slotted spoon.)
 - spritz, Spritz: play with 10 different people. "The sociable one."
   Shown. B. BALLOON, short stem.
 - beertower, Beer Tower: play with 20 different people. "One for the
@@ -1306,26 +1356,31 @@ IN THE GAME
   this size, but it can't be missed for good.
 - pitcher, Pitcher: the same table (same names) 10 times. "Same again for
   the table?" Hint "The usual crowd." A.
-- fishbowl, Fishbowl: a table of 8 or more. "Straws for everyone." Shown.
-  B.
-- whitewine, White Wine: first 2nd place. "Always the bridesmaid." Shown.
-  B after the label fix.
-- wine, Red Wine: first last place. "Drown your sorrows." Shown. B after
-  the label fix.
-- storm, Storm: pick no trumps, bid 3+ and make it. "No trumps. No
+- fishbowl, Fishbowl: win at a table of 8 or more. "Straws for everyone."
+  Shown. B.
+- whitewine, White Wine: 2nd 3 times at a table of 4+. "Always the
+  bridesmaid." Shown. B after the label fix.
+- wine, Red Wine: last 3 times at a table of 4+. "Drown your sorrows."
+  Shown. B after the label fix.
+- storm, Storm: pick no trumps, bid 4+ and make it. "No trumps. No
   shelter." Hint "Bid big, no trumps." A. COLLINS, dark rum over ginger
   beer (top 40% of the current liquid), lime wedge, no straw.
 - trebles, Trebles: pick the same trumps 3 times in one game, no trumps
   included. "Trebles all round." Hint "Same call, three times." B. Three
-  gold shots on a steel tray, filling in turn, a third of the level each,
-  over an invisible band (dConeVoid).
+  shots, green, red and blue (TREBLES_TINTS: dTreblesGreen, dTreblesRed,
+  dTreblesBlue), on a steel tray, filling in turn, a third of the level
+  each, over an invisible band (dConeVoid). (Until Dec 2026 all three were
+  gold.)
 - flask, Hip Flask: the only one to make a hand, at a table of 5+. "Last
   one standing." Shown. A. Glass flask, whisky glow, chrome screw cap,
   stitched leather base below the liquid floor.
 - extinguisher, Fire Extinguisher: win while someone on 2+ wins in a row
   loses. "Streak's out." Hint "Put out a hot streak." B. Red extinguisher
   with valve, gauge and hose; the foam shows in a sight strip, as on the
-  Petrol Can.
+  Petrol Can. The hose runs down the right side and back up to a horn
+  aimed up and out; extinguisherJet (crown, crownAlways) sprays a foam cone
+  with puffs that grows with the score, mist from 20%, drips from 30% and a
+  foam pile on the floor from 55%, all clear of the strip.
 - moonshine, Moonshine: finish above the same player 5 games running.
   "Got their number." Hint "Beat the same player five times running." A.
   Mason jar with a screw band and no lid, cloudy caramel, apple slices,
@@ -1343,7 +1398,8 @@ NEGATIVES
   of lager; flaming amber shot hangs over it from 50%, drops in over the
   last 15% and goes out under the beer (bubbles at 100%).
 - baby, Baby's Bottle: someone wins their first-ever game with you at the
-  table. "Beaten by a baby." Secret. A. Measuring marks.
+  table, not in your own first game. "Beaten by a baby." Secret. A.
+  Measuring marks.
 - cocoa, Cocoa & Spoon: last place 3 games in a row. "The wooden spoon,
   stirred in." Hint "Bottom three times running." A. Glass mug.
 - swearjar, Swear Jar: 10 games without a win. "Language!" Hint "A long
@@ -1357,7 +1413,8 @@ NEGATIVES
 - ivdrip, IV Drip: miss 6 in a row in one game; T: 12+ drinks in one
   game. "Life support." Secret. B.
 - cone, 99 Cone: finish on 99 in a 10-hand game. "So close. Have an ice
-  cream." Secret. C.
+  cream." Secret. C. Waffle cone, swirl and flake; it melts as the level
+  drops (§9).
 - whiskysour, Whisky Sour: finish 2nd by 1 point. "Lost by a whisker."
   Secret. C. ROCKS.
 - kettle, Kettle: nobody makes a hand, at a table of 4+; the whole table
@@ -1367,13 +1424,20 @@ NEGATIVES
 CHAMPIONSHIP (Whist: 3 players, 10 hands)
 - claret, Claret Jug: first Championship win. "Silverware." Shown. B.
 - cup, The Cup: 100+ in a Championship game. "Drink from the cup."
-  Shown. B. The champCup drawing (§11) as a vessel.
-- podium, Champagne Spray: 3 Championship wins. "Shake it and spray it."
+  Shown. B. The champCup drawing (§11) as a vessel, holding champagne:
+  dCup straw to deep gold, cupInner adds a glow (dCupGlow), wall
+  reflections, fizz (CUP_FIZZ) and riseCol streams; cupOver shades the
+  empty bowl (dCupHollow) so the level reads against the gold, then a
+  bright surface sized to the bowl (cupHalf), a bubble ring and sparkles.
+  (Until Dec 2026 it held flat pink liquid.)
+- podium, Champagne Spray: 5 Championship wins. "Shake it and spray it."
   Shown. C. A full-height champagne bottle (PODIUM_BOTTLE, foil neck)
-  leaning 20° right, that fills its body. Under 20% the caged cork is in;
-  above, podiumSpray draws foam piling over the lip, PODIUM_DRIPS running
-  down the neck (heaviest on the low right side, the last shedding falling
-  drops), and one tall, thick jet arcing high off to the right with seven
+  leaning 20° right, that fills its body, with a cream collar and a small
+  crest shield label (PODIUM_LABEL, no wordmark). Under 20% the caged cork
+  is in; above, podiumSpray draws foam piling over the lip, PODIUM_DRIPS
+  running down the neck, drops raining straight down off the jet and the
+  heaviest drip to a gold puddle on the floor (from s .6), and one tall,
+  thick jet arcing high off to the right with seven
   droplets and gold glints, all growing with the fill. At full the jet ends
   near the right edge of the box: any longer and it clips. A faint gold
   underlay keeps the spray visible in both themes. The key stays podium so
