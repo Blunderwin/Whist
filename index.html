@@ -4707,7 +4707,8 @@ function findGameById(mode, id){
      eloUnder:   "How much less of the table this player finishes above than their rating predicts.",
      eloTough:   "The average rating of the opponents this player has faced, going into each game.",
      eloSoft:    "The lowest average rating of the opponents this player has faced, going into each game.",
-     eloGiant:   "Wins where the ratings expected this player to beat under 40% of the table.",
+     eloGiant:   "Wins as the outright lowest-rated player at the table, 40 or more below the opponents' average.",
+     eloFallen:  "Last places as the outright highest-rated player at the table, 40 or more above the opponents' average.",
      eloToughT:  "Games with the highest average rating at the table going in.",
      eloSoftT:   "Games with the lowest average rating at the table going in.",
      eloWide:    "Games with the biggest gap between the highest and lowest rated player going in.",
@@ -5406,25 +5407,27 @@ function pmSegHTML(){
    // Elo (§10): every finished Whist game in finish order, any filter. Each
    // pair at the table is a head-to-head (above 1, tie ½); K is split over
    // the n−1 opponents.
-   const ELO_START = 1500, ELO_K = 32, ELO_RANKING_GAMES = 5, ELO_UPSET = 0.4;
+   const ELO_START = 1500, ELO_K = 32, ELO_RANKING_GAMES = 5, ELO_UPSET_GAP = 40;
    // Each player keeps hist (rating after every game), opp (opponents' average
    // going in, summed), exp / act (expected / actual share of the table beaten,
-   // summed) and upsets; log holds one entry per game for the table records.
+   // summed), upsets and falls; log holds one entry per game for the table records.
    function eloRatings(games){
      const m = {}, log = [];
-     const get = nm=> m[nm] || (m[nm] = {name:nm, rating:ELO_START, peak:null, low:null, games:0, hist:[], opp:0, exp:0, act:0, upsets:0});
+     const get = nm=> m[nm] || (m[nm] = {name:nm, rating:ELO_START, peak:null, low:null, games:0, hist:[], opp:0, exp:0, act:0, upsets:0, falls:0});
      (games||[]).filter(g=>g.finishedAt && !(g.settings && g.settings.missMult!=null) && !g.players.some(p=>(p||"").includes('+')))
        .sort((a,b)=> new Date(a.finishedAt) - new Date(b.finishedAt))
        .forEach(g=>{
          const n = g.players.length; if(n<2) return;
          const t = totals(g), es = g.players.map(get), pre = es.map(e=>e.rating), k = ELO_K/(n-1)*Math.sqrt(g.rounds.length/NORM_STANDARD_CARDS);
-         const top = Math.max(...t), sum = pre.reduce((a,b)=>a+b, 0), sh = [], d = [], gn = es.map(e=> e.games);
+         const top = Math.max(...t), lo = Math.min(...t), sum = pre.reduce((a,b)=>a+b, 0), sh = [], d = [], gn = es.map(e=> e.games);
          es.forEach((e,i)=>{
            let ex = 0, ac = 0;
            for(let j=0;j<n;j++) if(j!==i){ ex += 1/(1+10**((pre[j]-pre[i])/400)); ac += t[i]>t[j] ? 1 : t[i]<t[j] ? 0 : 0.5; }
+           const oa = (sum-pre[i])/(n-1);
            d[i] = k*(ac-ex); sh[i] = ex/(n-1);
-           e.exp += sh[i]; e.act += ac/(n-1); e.opp += (sum-pre[i])/(n-1);
-           if(t[i]===top && sh[i]<ELO_UPSET) e.upsets++;
+           e.exp += sh[i]; e.act += ac/(n-1); e.opp += oa;
+           if(t[i]===top && pre.every((p,j)=> j===i || p>pre[i]) && oa-pre[i]>=ELO_UPSET_GAP) e.upsets++;
+           if(t[i]===lo && t[i]!==top && pre.every((p,j)=> j===i || p<pre[i]) && pre[i]-oa>=ELO_UPSET_GAP) e.falls++;
          });
          es.forEach((e,i)=>{
            e.rating = pre[i] + d[i]; e.games++; e.hist.push(e.rating);
@@ -5476,7 +5479,7 @@ function pmSegHTML(){
      return `<ul class="ladder">${rows.map(({c, k, ps}, j)=> `<li class="${[ps.length ? '' : 'ld-x', j && rows[j-1].c.suit!==c.suit ? 'su' : ''].filter(Boolean).join(' ')}"><span class="ld-m">${k ? c.min : `&lt;${ELO_CARDS[1].min}`}</span>${eloCardHTML(c, 'sm')}<span class="ld-p">${ps.map(e=> `<span class="ld-n${e.name===me ? ' me' : ''}">${esc(e.name)}<small>${Math.round(e.rating)}</small></span>`).join('')}</span></li>`).join('')}</ul>`;
    }
    const ELO_GROUPS = [
-     ['Players', ['eloPeak','eloLow','eloClimb','eloOver','eloUnder','eloTough','eloSoft','eloGiant']],
+     ['Players', ['eloPeak','eloLow','eloClimb','eloOver','eloUnder','eloTough','eloSoft','eloGiant','eloFallen']],
      ['Tables',  ['eloToughT','eloSoftT','eloWide','eloTight']],
      ['Games',   ['eloUpset','eloGain','eloDrop']]
    ];
@@ -5501,6 +5504,7 @@ function pmSegHTML(){
        {key:'eloTough',  label:'Toughest opposition', note:pl, rows:P(e=>e.opp/e.games, v=>`opponents average ${r(v)}`)},
        {key:'eloSoft',   label:'Softest opposition',  note:pl, rows:P(e=>e.opp/e.games, v=>`opponents average ${r(v)}`, {asc:true})},
        {key:'eloGiant',  label:'Giant killer',        note:pl, rows:P(e=>e.upsets||null, v=>`${v} upset win${v===1?'':'s'}`)},
+       {key:'eloFallen', label:'Fallen favourite',    note:pl, rows:P(e=>e.falls||null, v=>`${v} last place${v===1?'':'s'} as favourite`)},
        {key:'eloToughT', label:'Toughest table',      note:gm, rows:G(elo.log, x=>x.mean, (x,v)=>({ name:tag(x.g), val:`average ${r(v)} · ${esc(who(x))} won` }))},
        {key:'eloSoftT',  label:'Softest table',       note:gm, rows:G(elo.log, x=>x.mean, (x,v)=>({ name:tag(x.g), val:`average ${r(v)} · ${esc(who(x))} won` }), true)},
        {key:'eloWide',   label:'Widest spread',       note:gm, rows:G(elo.log, x=>x.spread, (x,v)=>({ name:tag(x.g), val:`${r(v)} points top to bottom · ${esc(who(x))} won` }))},
