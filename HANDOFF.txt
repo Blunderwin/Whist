@@ -50,6 +50,9 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
 7. The Supabase project is shared with pl-predictions. Whist owns cw_ tables
    only and never touches a pl_ object. §3.
 8. The repo is public. Only the anon key belongs in the file.
+9. 2-player is its own game (isDuel, §5). Duels stay out of every rating,
+   stat, record, unlock and comparison; only the table-size filter's
+   2-player option shows them, on their own.
 
 ════════════════════════════════════════════════════════════
 §1  PRODUCT & DEPLOY
@@ -117,14 +120,16 @@ winner (names joined with " & " on a tie).
 DEFAULTS: startCards 10, bonus 10, addTricks, failTricks, hook, relaxLast,
 missMult 2, makeCount 1. Settings are copied into each game, so changing
 DEFAULTS never rescores history. (startCards was 7 until Nov 2026.)
-newGame caps startCards at MAX_START_CARDS (10) and floor(52 / players), and
-stores the capped value, so a rematch of an older 13-card game deals 10.
+newGame caps startCards at startCap(players): MAX_START_CARDS (10), or
+DUEL_START_CARDS (13) at 2 players, and floor(52 / players). It stores the
+capped value, so a rematch of an older 13-card game at 3+ deals 10.
 
 ════════════════════════════════════════════════════════════
 §5  HOUSE RULES & SCORING
 KEYWORDS: bidOrder, hook rule, relaxLast, trumps, highestBidder, roundScore,
 totals, leaders, losers, Championship, CHAMPIONSHIP, isChampionship,
-difficulty, difficultyRank, tableTag, gameTag, champMark, CHAMP_ICON
+difficulty, difficultyRank, tableTag, gameTag, champMark, CHAMP_ICON, duel,
+isDuel, DUEL_START_CARDS, startCap, 2-player
 ════════════════════════════════════════════════════════════
 - Rounds run from startCards down to 1 card.
 - bidOrder: left of the dealer first, dealer last.
@@ -143,6 +148,16 @@ formats hardest first — fewest players, then most rounds — with 2-player las
 as its own game. tableTag gives "3p · 10r"; gameTag adds champMark, a
 fixed-width slot holding the Championship cup (§11) or nothing, so text after
 the tag sits in the same place for every game.
+Duels (isDuel: exactly 2 players, Whist or Twist) are a different game: a
+straight fight for every trick, where the hook fails at least one of the two
+nearly every hand. They default to and cap at DUEL_START_CARDS = 13 cards.
+They never count towards Elo, awards, records, rivalries, Compare, the 100
+Club, drink unlocks or the HOF_MIN_GAMES count for the main tables. The
+table-size filter's "2-player duels" option (st.duel) shows them alone, with
+their own baseline, records and ranking count and no Ratings, Championship
+or 100 Club. Setup and play show no rating cards and the setup hint calls
+the table a duel. With 13 rounds the first dealer deals 7 hands to 6.
+(Until Dec 2026 duels were Elo-rated and capped at 10 cards like any table.)
 Championship (CHAMPIONSHIP, isChampionship): Whist only, 3 players, 10
 rounds, house scoring (bonus 10, tricks added, tricks counted on a miss, hook
 on, relaxed on the final hand). It is worked out from the game, not stored,
@@ -214,11 +229,12 @@ Blank names fall back to
 EXAMPLE_NAMES. startGame snaps each name to the casing already on the roster
 (allKnownNames), so "tom" and "Tom" are one player, and refuses to start if a
 name appears twice at the table — cross-game identity is the name string (§0).
-Starting cards prefill to DEFAULTS.startCards capped at floor(52 / players)
-and MAX_START_CARDS (10), and reset to that whenever a player is added or
+Starting cards prefill to DEFAULTS.startCards capped at startCap (§4 Game
+Data Model), or to 13 at 2 players, and reset whenever a player is added or
 removed; updateRoundsHint snaps a typed value over the cap back down. An
-empty field falls back to the same cap. The rounds hint says when a Whist
-table is a Championship game (§5): 3 players, 10 cards.
+empty field falls back to the same default. The rounds hint says when a Whist
+table is a Championship game (§5): 3 players, 10 cards, and when it is a
+duel (§5). At 2 players the rows carry no rating cards.
 (Until Nov 2026 setup had a "Settings & house rules" panel and a
 "Championship table" button that trimmed the table to 3 players, and allowed
 up to 13 cards.)
@@ -545,7 +561,7 @@ rivalries, RIVAL_MIN, win difference, one-sided, nil streak, name wrapping,
 RECORD_GROUPS, STAT_GROUPS, PAIR_GROUPS, runLog, RUN_MIN, live, is-live,
 boardView, views, best each, hofStripHTML, top strip, avgScore, Player rankings, rating chart,
 playerRecordsHTML, table size dropdown, data-size, data-jump, tally,
-level, halfwayTotals, halfOf, comeback kid, game of two halves, greedy,
+level, halfwayTotals, halfOf, halfGap, halfVal, comeback kid, game of two halves, greedy,
 head-to-head streak, never loses, middle of the road, Players page, playersPageHTML,
 PLAYER_SORTS, playerMode, statDataset, pmSegHTML, drinkEdit, player page,
 playerPageHTML, pairRecord, groupRecord, pairLine, cmpTableHTML, sgn,
@@ -558,11 +574,13 @@ cards, ELO_CARDS, eloCard, eloCardHTML, suitCalloutHTML, New suit, No Trumps,
 eloStepsHTML, eloLadderHTML, Where the cards fall, next card, majors, mh, ms,
 Joker, rating formula, k factor, table size weight, deal share, hook,
 match history, histShown, phist, eloMove, eloMoveHTML, spark, sp-tip,
-tooltip, chart readout, linked tooltips
+tooltip, chart readout, linked tooltips, Open game, sp-go, openGame, gameNav,
+gnav, Older, Newer
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
-(statFilter / statFilterTwist → countFilter). Whist also has a "champ" filter
-that keeps only Championship games (§5).
+(statFilter / statFilterTwist → countFilter). "All tables (3+)" leaves duels
+out; "2-player duels" shows only duels (st.duel, §5). Whist also has a
+"champ" filter that keeps only Championship games (§5).
 Layout: the table-size filter is a dropdown (select[data-size]) at the top
 right of the "Hall of Fame" heading (.hof-head). The page switch under it is
 Whist | Twist | Players | Ratings (state.statMode), four equal full-width buttons
@@ -644,9 +662,9 @@ Championship standings (championshipLedger, championshipHTML): every finished
 Championship game regardless of filter, ranked by wins, win %, then average.
 Raw averages are fair because the format is fixed. Player detail shows
 Championships won.
-Ratings (eloRatings; Whist only): Elo over every finished Whist game in
-finish order, any table size; team games and settings.missMult games are
-left out. Everyone starts at ELO_START = 1500.
+Ratings (eloRatings; Whist only): Elo over every finished Whist game of 3+
+players in finish order; duels (§5), team games and settings.missMult games
+are left out. Everyone starts at ELO_START = 1500.
 How one game is rated. Each pair at the table is a head-to-head: finishing
 above someone scores 1 against them, a tie ½, below 0. Actual is the sum
 over the n − 1 opponents; expected is the sum of
@@ -797,8 +815,9 @@ mj / mh / ms frames and glows on the majors and a stacked face and pip at
 no cards.
 Ranking eligibility: the Whist overview chart and every award in both
 modes only include players with at least HOF_MIN_GAMES = 5 finished games
-in total (hofGamesByName: Whist plus Twist, any table size), whatever
-filter is showing. The Players page lists everyone but numbers only the
+in total (hofGamesByName: Whist plus Twist at any table of 3+, whatever
+filter is showing; in the duel view, duels only). The Players page lists
+everyone but numbers only the
 ranked group. Compare, the player page and head-to-head see everyone.
 Stats and Rivalries are declared per view as {key, label, rows}
 (awardDefs); awardRows ranks the eligible players and awardsGridHTML shows
@@ -868,8 +887,12 @@ like the other rates (tal 'kid', one chance per win, MING wins). Game of
 two halves scores each hand as rs ÷ expectedScore for its hand and table
 size (p.halves), averaged over the first and the last floor(hands ÷ 2)
 hands; the middle hand of an odd game is left out. halfOf reads it once
-both halves have MIN hands; 1.00 = an average player. Its board has a
-First half | Second half toggle (views), and every row shows both.
+both halves have MIN hands; 1.00 = an average player. halfGap = second
+half − first half; the board ranks by it, with views Biggest swing (|gap|,
+the headline), Finishes stronger (gap high to low) and Starts stronger
+(gap low to high). A row leads only with a gap of 5+ points in the view's
+direction. Every row shows both halves as "vs avg" (halfVal). History:
+it first ranked by one half's level, which didn't fit the name.
 Streaks are records, not stats (see Records). runLog keeps every
 cross-game run from the date-ordered chron pass: win streak and drought
 from the win loop, the rest from crossGameStreaks (its comment and Records
@@ -943,6 +966,14 @@ card or tile you tapped. Game detail does the same (gameDetail.from /
 gameDetail.y): Back from a game opened on a player page reopens that
 player, and from Recent games or a board lands on the row tapped. (Until
 Dec 2026 Back from game detail cleared the player and reset the scroll.)
+Game detail has Older / Newer arrows (gameNav, .gnav, data-gnav) under the
+title, with "<list> · N of M" between them, M counted oldest first. The list
+is the one the game came from: gameDetail.from set → that player's games in
+the dataset and filter showing (match history and both graphs); otherwise
+Recent games; opened from a board (awardDetail open, no from) → no arrows,
+as a board isn't in date order. A game not in its list (a Rating graph
+point outside the size filter) shows none. Stepping keeps from and y, so
+Back lands on the row first tapped.
 Rate labels read "+N% vs avg" (par).
 Recent games (fold key 'recent', last in the panel) lists every game newest
 first, RECENT_PAGE (10) at a time (Whist rows on rated games add "avg
@@ -1055,7 +1086,12 @@ vertically, and moves its ring and readout to the nearest point by x
 same game (data-g), or hides where that game isn't plotted (the score
 graph follows the size filter and includes unrated games; the rating graph
 is every rated Whist game). A mouse leaving the pair hides both; on touch
-they stay until the next tap or render. The two split the detail so
+they stay until the next tap or render. Each readout ends in an Open game
+button (.sp-go): the readout ignores the pointer except that button, and
+pick ignores presses on it, so opening a game takes one tap to show the
+readout and a second on the button; a drag that ends over it opens nothing
+(a click needs press and release on the button). It opens game detail
+through openGame, the same path as a match history row. The two split the detail so
 neither crowds. Score by game: score, then the table's average score
 (points ÷ players) and date; it plots the match history games oldest first
 (until Dec 2026 it plotted allTimePoints in storage order; that field is
@@ -1294,8 +1330,8 @@ Built:
 - Winner panel: unlockCalloutHTML lists each drink the finished game
   unlocked, by player, with glass, tagline and unlock.
 Judgement calls: place rules (2nd, last, last in a row, last in a night,
-the Lava Lamp swing) need 3+ tables, and 2-player games neither count nor
-break those runs, as in the records (§10). Whisky Sour counts at any table.
+the Lava Lamp swing) need 3+ tables. Duels count for nothing and break
+nothing (§5). Whisky Sour counts at any table of 3+.
 Calendar rules use the night's date; finish-time rules (before noon, after
 midnight, after 3am) use the clock. Team names ("A+B") get nothing, and
 team games don't count for 100 Club or Championship rules. Albanian Raki counts

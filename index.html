@@ -371,6 +371,9 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
 .sp-pair{display:flow-root;touch-action:pan-y;cursor:crosshair}
 .sp-tip{position:absolute;z-index:2;pointer-events:none;width:max-content;max-width:100%;background:var(--ink);color:var(--paper);border-radius:8px;padding:5px 9px;font-size:12px;line-height:1.35;box-shadow:var(--shadow)}
 .sp-tip b{display:block;font-family:"Space Mono";font-size:13px}
+.sp-go{pointer-events:auto;display:block;margin-top:4px;padding:6px 0 2px;background:none;border:0;color:inherit;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+.gnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-4px 0 12px}
+.gnav span{flex:1;text-align:center;font-size:12px;color:var(--ash)}
 .ed{font-family:"Space Mono"}
 .ed.up{color:var(--blue)}
 .ed.dn{color:var(--red)}
@@ -1444,7 +1447,8 @@ function focusAdvance(inputs, current, max, actionSel){
 }
 
 const DEFAULTS = { startCards:10, bonus:10, addTricks:true, failTricks:true, hook:true, relaxLast:true, missMult:2, makeCount:1 };
-const MAX_START_CARDS = 10;
+const MAX_START_CARDS = 10, DUEL_START_CARDS = 13;
+function startCap(n){ return Math.min(n===2 ? DUEL_START_CARDS : MAX_START_CARDS, Math.floor(52/Math.max(2,n))); }
 // Shown as greyed placeholder text in the setup fields (NOT pre-filled values),
 // and used as the fallback name if a field is left blank.
 const EXAMPLE_NAMES = ["Player 1","Player 2","Player 3","Player 4","Player 5","Player 6","Player 7","Player 8","Player 9","Player 10","Player 11","Player 12","Player 13"];
@@ -1456,7 +1460,7 @@ function maxPlayersFor(mode){ return 13; }
    --------------------------------------------------------------- */
    function newGame(players, startDealer, settings, mode){
      const n = players.length;
-     const startCards = Math.max(1, Math.min(settings.startCards|0, MAX_START_CARDS, Math.floor(52/n)));
+     const startCards = Math.max(1, Math.min(settings.startCards|0, startCap(n)));
      const rounds = [];
      for(let c = startCards; c >= 1; c--){
        const r = startCards - c;             // 0-based round index
@@ -1518,6 +1522,7 @@ function isChampionship(g){
   const s = g.settings || {};
   return Object.keys(CHAMPIONSHIP.rules).every(k=> s[k]===CHAMPIONSHIP.rules[k]);
 }
+function isDuel(g){ return !!g && Array.isArray(g.players) && g.players.length===2; }
 function difficultyRank(players, rounds){ return (players===2 ? 100 : players)*100 - rounds; } // lower = harder
 function tableTag(players, rounds){ return `${players}p · ${rounds}r`; }
 // champMark always takes the same width, so text after a tag sits in the
@@ -1687,9 +1692,8 @@ function render(){
 function viewSetup(mode){
   const p = state.setupPlayers[mode];
   const maxP = maxPlayersFor(mode);
-  const max = (n)=> Math.min(MAX_START_CARDS, Math.floor(52 / Math.max(2,n)));
   const sp = state.setupDrink, open = i=> !!(sp && sp.mode===mode && sp.i===i && (p[i]||"").trim());
-  const elo = mode==="whist" ? eloRatings(state.games.whist) : null;
+  const elo = mode==="whist" && p.length!==2 ? eloRatings(state.games.whist) : null;
   const rows = p.map((nm,i)=>{ const t = (nm||"").trim(); return `
     <div class="player-edit">
       <button type="button" class="draghandle" aria-label="Drag to reorder">&#9776;</button>
@@ -1702,7 +1706,7 @@ function viewSetup(mode){
       <button type="button" class="pl-glass sg${t ? "" : " off"}${t && shuffleSet(t).length>=2 ? " shuf" : ""}" data-sg="${i}" aria-label="Drink" aria-expanded="${open(i)}">${t ? drinkSVG(drinkFor(t), 80, "sg"+i) : ""}</button>
       <button data-rm="${i}" ${p.length<=2?"disabled":""} aria-label="Remove">&times;</button>
     </div>${open(i) ? setupPickHTML(setupName(t), sp.shuf) : ""}`; }).join("");
-  const startMax = max(p.length);
+  const startMax = startCap(p.length);
   const title = mode==="whist" ? "New Game · Contract Whist" : "New Game · Contract Twist";
   const sub = mode==="whist" ? `Add the table. 2–${maxP} players.` : `Add the table. 2–${maxP} players. Bring pints.`;
   return `
@@ -1716,7 +1720,7 @@ function viewSetup(mode){
     <select id="dealer">${p.map((nm,i)=>`<option value="${i}">${esc(nm||EXAMPLE_NAMES[i]||("Player "+(i+1)))}</option>`).join("")}</select>
 
     <label class="fld">Starting cards (= number of rounds)</label>
-    <input type="number" id="startCards" value="${Math.min(DEFAULTS.startCards,startMax)}" min="1" max="${startMax}"/>
+    <input type="number" id="startCards" value="${p.length===2 ? startMax : Math.min(DEFAULTS.startCards,startMax)}" min="1" max="${startMax}"/>
     <div class="sub" id="roundsHint"></div>
 
     <div style="margin-top:18px">
@@ -1912,12 +1916,12 @@ function refreshDealerOpts(mode){
 }
 function updateRoundsHint(mode){
   const n = state.setupPlayers[mode].length;
-  const cap = Math.min(MAX_START_CARDS, Math.floor(52/Math.max(2,n)));
+  const cap = startCap(n);
   const inp = $("#startCards");
   if(parseInt(inp.value,10) > cap){ inp.value = cap; }
   const v = clampInt(inp.value,1,cap)||cap;
   const champ = mode==="whist" && n===CHAMPIONSHIP.players && v===CHAMPIONSHIP.rounds;
-  $("#roundsHint").innerHTML = `${v} rounds · ${v} → 1 cards · ${n} players${champ ? ` · Championship game ${CHAMP_ICON}` : ""}`;
+  $("#roundsHint").innerHTML = `${v} rounds · ${v} → 1 cards · ${n} players${champ ? ` · Championship game ${CHAMP_ICON}` : ""}${n===2 ? " · a duel: its own game, kept out of ratings and stats" : ""}`;
 }
 function startGame(mode){
   const known = allKnownNames();
@@ -1929,7 +1933,7 @@ function startGame(mode){
   const dup = names.find((nm,i)=> names.findIndex(x=>x.toLowerCase()===nm.toLowerCase())!==i);
   if(dup){ alert(`"${dup}" is at the table twice — give each player their own name.`); return; }
   const settings = {
-    startCards: clampInt($("#startCards").value,1,MAX_START_CARDS)||Math.min(DEFAULTS.startCards, Math.floor(52/names.length)),
+    startCards: clampInt($("#startCards").value,1,startCap(names.length))||Math.min(names.length===2 ? DUEL_START_CARDS : DEFAULTS.startCards, startCap(names.length)),
     bonus: DEFAULTS.bonus,
     addTricks: DEFAULTS.addTricks,
     failTricks: DEFAULTS.failTricks,
@@ -3914,7 +3918,7 @@ function entryPanel(g, mode){
   const isLast = idx === g.rounds.length-1;
   const firstBidder = order[0];
   const phase = r.bidsLocked ? "play" : "bid";
-  const elo = mode==="whist" ? eloRatings(state.games.whist) : null;
+  const elo = mode==="whist" && !isDuel(g) ? eloRatings(state.games.whist) : null;
   const card = pi=>{ const c = elo ? eloChipHTML(elo, g.players[pi]) : ''; return c ? `<span class="pl-card">${c}</span>` : ''; };
 
   // --- Phase 1: bidding (dealer hooked) — identical for both modes ---
@@ -4045,7 +4049,7 @@ function winnerPanel(g, ld, t, mode){
   const club = g.rounds.length===HUNDRED_CLUB_ROUNDS
     ? g.players.filter((nm,i)=> t[i]>=HUNDRED_CLUB_SCORE && !nm.includes('+')) : [];
   let eloCh = null;
-  if(mode==="whist" && g.finishedAt){
+  if(mode==="whist" && g.finishedAt && !isDuel(g)){
     const prior = (state.games.whist||[]).filter(x=>x.id!==g.id && x.finishedAt && new Date(x.finishedAt) <= new Date(g.finishedAt));
     const pick = (r, nm)=> [...r.ranked, ...r.ranking].find(e=>e.name===nm);
     const b = eloRatings(prior), a = eloRatings([...prior, g]);
@@ -4422,7 +4426,7 @@ function sparklineSVG(values, opts={}){
     ${labels}${tips ? `
     <circle class="sp-on" cx="0" cy="0" r="6" style="display:none;fill:none;stroke:var(--gold);stroke-width:2"/>` : ''}
   </svg>`;
-  return tips ? `<div class="spark">${svg}<div class="sp-tip" hidden><b></b><span></span></div></div>` : svg;
+  return tips ? `<div class="spark">${svg}<div class="sp-tip" hidden><b></b><span></span><button type="button" class="sp-go">Open game &rsaquo;</button></div></div>` : svg;
 }
 
 // Compare players: a chip picker (toggle, up to COMPARE_MAX) feeding
@@ -4666,7 +4670,7 @@ function findGameById(mode, id){
      avgScore:   "Average score per game, scaled to a 10-hand game.",
      greedy:     "How often this player bids every card in the hand, on hands of two cards or more.",
      comebackKid:"How often this player's wins come from behind at halfway.",
-     halves:     "How this player scores in the first and second half of a game, against an average player.",
+     halves:     "How much better or worse this player scores in the second half of a game than the first, each half against an average player.",
      neverLoses: "Most games in a row without finishing last.",
      middle:     "Most games in a row finishing neither first nor last.",
      form:       "Most games in a row scoring above average.",
@@ -4760,6 +4764,8 @@ const rawPct = (p, key)=> Math.round(p.raw[key]*100);
 // of each hand's score ÷ the expected score; 1.00 = an average player.
 const halfOf = (p, k, min)=> p.halves && p.halves[1]>=min && p.halves[3]>=min ? p.halves[k*2]/p.halves[k*2+1] : null;
 const pctOff = v=>{ const d = Math.round((v-1)*100); return `${d>0?'+':d<0?'&minus;':''}${Math.abs(d)}%`; };
+const halfGap = (p, min)=>{ const a = halfOf(p, 0, min), b = halfOf(p, 1, min); return a==null || b==null ? null : b-a; };
+const halfVal = (p, min)=> `1st ${pctOff(halfOf(p, 0, min))} · 2nd ${pctOff(halfOf(p, 1, min))} vs avg`;
 // Running totals after the first floor(hands ÷ 2) recorded hands; null under two hands.
 const halfwayTotals = (g, nRec)=>{
   const h = Math.floor(nRec/2); if(!h) return null;
@@ -5161,7 +5167,7 @@ function playerAwardsHTML(defs, name){
        drinks: (a,b)=> rate(b.drinksDown,b.games)-rate(a.drinksDown,a.games),
        name:   ()=> 0
      }[key];
-     const gt = hofGamesByName();
+     const gt = hofGamesByName(st.duel);
      const sorted = [...st.players].sort((a,b)=> by(a,b) || a.name.localeCompare(b.name));
      const ranked = sorted.filter(p=>(gt[p.name]||0)>=HOF_MIN_GAMES), rest = sorted.filter(p=>(gt[p.name]||0)<HOF_MIN_GAMES);
      const seen = new Set(st.players.map(p=>p.name.toLowerCase()));
@@ -5314,10 +5320,18 @@ function playerAwardsHTML(defs, name){
      </section>`;
    }
 
-// Read-only hand-by-hand breakdown for a single past game — reached by
-// tapping a row in "Recent games". Mirrors the live scorepad's table but
-// without the edit affordances, plus a final-standings list up top.
-function gameDetailHTML(g, mode){
+   // Neighbours of the open game in the list it came from: the player's games, else Recent games; none from a board.
+   function gameNav(st){
+     const gd = state.gameDetail; if(!gd) return null;
+     const list = gd.from ? st.recent.filter(g=> g.players.includes(gd.from)) : state.awardDetail ? null : st.recent;
+     const i = list ? list.findIndex(g=> g.id===gd.id) : -1;
+     if(i<0 || list.length<2) return null;
+     return { older: list[i+1] || null, newer: list[i-1] || null, pos: list.length - i, n: list.length, label: gd.from ? `${gd.from}'s games` : 'Recent games' };
+   }
+   // Read-only hand-by-hand breakdown for a single past game — reached by
+   // tapping a row in "Recent games". Mirrors the live scorepad's table but
+   // without the edit affordances, plus a final-standings list up top.
+   function gameDetailHTML(g, mode, nav){
   const t = totals(g);
   const ld = leaders(g);
   const d = g.finishedAt ? new Date(g.finishedAt) : null;
@@ -5352,6 +5366,7 @@ function gameDetailHTML(g, mode){
       <button class="btn ghost sm" id="closeGameDetail">&larr; Back</button>
       <h2 style="margin:0">${isChampionship(g) ? `Championship game ${CHAMP_ICON}` : `${g.players.length}-player game`}</h2>
     </div>
+    ${nav ? `<div class="gnav"><button class="btn ghost sm" data-gnav="${nav.older ? esc(nav.older.id) : ''}"${nav.older ? '' : ' disabled'}>&lsaquo; Older</button><span>${esc(nav.label)} · ${nav.pos} of ${nav.n}</span><button class="btn ghost sm" data-gnav="${nav.newer ? esc(nav.newer.id) : ''}"${nav.newer ? '' : ' disabled'}>Newer &rsaquo;</button></div>` : ''}
     <div class="sub">${d?d.toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}):''} · ${tableTag(g.players.length, g.rounds.length)} · ${esc(g.players.join(', '))}</div>
     ${ex ? `<div class="sub" style="margin-top:6px">Table average rating ${Math.round(ex.mean)}</div>` : ''}
     <ul class="standings" style="margin-top:14px">${standings}</ul>
@@ -5396,10 +5411,10 @@ function pmSegHTML(){
    worth on average. That's "avg score, normalised to a 10-round game." ---- */
    const NORM_STANDARD_CARDS = 10; // reference game length — deliberately not tied to DEFAULTS.startCards
    const HOF_MIN_GAMES = 5;        // finished games (Whist + Twist, any table size) to be ranked on the Whist Hall of Fame
-   function hofGamesByName(){
+   function hofGamesByName(duel){
      const n = {};
      [...(state.games.whist||[]), ...(state.games.twist||[])].forEach(g=>{
-       if(!g.finishedAt) return;
+       if(!g.finishedAt || isDuel(g)!==!!duel) return;
        g.players.forEach(p=>{ n[p] = (n[p]||0)+1; });
      });
      return n;
@@ -5411,7 +5426,7 @@ function pmSegHTML(){
    function hundredClub(games){
      const m = {};
      (games||[]).forEach(g=>{
-       if(!g.finishedAt || g.rounds.length!==HUNDRED_CLUB_ROUNDS || g.players.some(p=>(p||"").includes('+'))) return;
+       if(!g.finishedAt || isDuel(g) || g.rounds.length!==HUNDRED_CLUB_ROUNDS || g.players.some(p=>(p||"").includes('+'))) return;
        totals(g).forEach((s,i)=>{
          if(s<HUNDRED_CLUB_SCORE) return;
          const nm = g.players[i];
@@ -5465,7 +5480,7 @@ function pmSegHTML(){
    function eloRatings(games){
      const m = {}, log = [];
      const get = nm=> m[nm] || (m[nm] = {name:nm, rating:ELO_START, peak:null, low:null, games:0, hist:[], rg:0, opp:0, exp:0, act:0, upsets:0, falls:0});
-     (games||[]).filter(g=>g.finishedAt && !(g.settings && g.settings.missMult!=null) && !g.players.some(p=>(p||"").includes('+')))
+     (games||[]).filter(g=>g.finishedAt && !isDuel(g) && !(g.settings && g.settings.missMult!=null) && !g.players.some(p=>(p||"").includes('+')))
        .sort((a,b)=> new Date(a.finishedAt) - new Date(b.finishedAt))
        .forEach(g=>{
          const n = g.players.length; if(n<2) return;
@@ -5706,7 +5721,7 @@ function pmSegHTML(){
    function drinkUnlocks(){
      const W = state.games.whist || [], T = state.games.twist || [], sig = W.length + '|' + T.length;
      if(unlockMemo && unlockMemo.sig===sig) return unlockMemo;
-     const games = [...W, ...T].filter(g=> g && g.finishedAt && !isNaN(new Date(g.finishedAt)) && Array.isArray(g.players) && g.players.length>=2 && Array.isArray(g.rounds))
+     const games = [...W, ...T].filter(g=> g && g.finishedAt && !isNaN(new Date(g.finishedAt)) && Array.isArray(g.players) && g.players.length>=2 && !isDuel(g) && Array.isArray(g.rounds))
        .sort((a,b)=> new Date(a.finishedAt) - new Date(b.finishedAt));
      const rec = {}, got = {}, byGame = {}, regs = new Set();
      const ok = k=> !!k && !k.includes('+');
@@ -5987,6 +6002,7 @@ function computeStatsWhist(games, countFilter){
   const counts = [...new Set(fin.map(g=>g.players.length))].sort((a,b)=>a-b);
   if(countFilter==="champ") fin = fin.filter(isChampionship);
   else if(countFilter && countFilter!=="all") fin = fin.filter(g=>g.players.length===+countFilter);
+  else fin = fin.filter(g=>!isDuel(g));
   const { expectedScore, standardTotal } = buildCardBaseline(fin);
 
   const byName = {};
@@ -6219,7 +6235,7 @@ function computeStatsWhist(games, countFilter){
     (b.normAvg - a.normAvg) ||
     a.name.localeCompare(b.name));
   const totalRounds = fin.reduce((a,g)=>a+g.rounds.filter(r=>r.recorded).length,0);
-  return { players, counts, gamesPlayed:fin.length, totalRounds, records, recent:[...chron].reverse(), rivalries, h2h };
+  return { players, counts, gamesPlayed:fin.length, totalRounds, records, recent:[...chron].reverse(), rivalries, h2h, duel:countFilter==="2" };
 }
 
 function viewStatsWhist(modeSeg){
@@ -6229,8 +6245,8 @@ function viewStatsWhist(modeSeg){
   // table-size filter (only shows splits that actually exist in the data)
   const allCounts = computeStatsWhist(state.games.whist, "all").counts;
   const opt = (v, label)=> `<option value="${v}"${cf===String(v)?' selected':''}>${label}</option>`;
-  const head = `<div class="hof-head"><h2>Hall of Fame</h2>${state.statMode==='elo' ? '' : `<select data-size="whist" aria-label="Table size">${opt('all', 'All tables')}${allCounts.map(c=>opt(c, `${c}-player`)).join('')}${opt('champ', 'Championship')}</select>`}</div>`;
-  const cfLabel = cf==='all' ? 'every table' : cf==='champ' ? 'Championship games' : cf+'-player games';
+  const head = `<div class="hof-head"><h2>Hall of Fame</h2>${state.statMode==='elo' ? '' : `<select data-size="whist" aria-label="Table size">${opt('all', 'All tables (3+)')}${allCounts.map(c=>opt(c, c===2 ? '2-player duels' : `${c}-player`)).join('')}${opt('champ', 'Championship')}</select>`}</div>`;
+  const cfLabel = cf==='all' ? 'every table of 3+' : cf==='champ' ? 'Championship games' : cf==='2' ? '2-player duels' : cf+'-player games';
 
   if(st.gamesPlayed===0){
     return `<section class="panel">${head}${modeSeg}
@@ -6253,7 +6269,7 @@ function viewStatsWhist(modeSeg){
   // leaderboard. Rate-based awards need MIN (8) rounds so one lucky early
   // hand doesn't crown someone; only HOF_MIN_GAMES players rank (awardRows).
   const MIN = 8;
-  const gt = hofGamesByName();
+  const gt = hofGamesByName(st.duel);
   const R = (fn, fmt, opts)=> awardRows(st.players, gt, fn, fmt, opts);
   const MING = 3;
   const tilt = (v, pos, neg)=> `${Math.abs(v).toFixed(2)} ${v>=0?pos:neg}/hand`;
@@ -6263,7 +6279,8 @@ function viewStatsWhist(modeSeg){
   const rivalRows    = pairRows(pairs, (x,y)=> x.margin/x.total - y.margin/y.total || y.total-x.total, rv=>`${pairRec(rv)} in ${rv.total}`);
   const winDiffRows  = pairRows(pairs.filter(rv=>rv.margin>0), (x,y)=> y.margin-x.margin || y.total-x.total, rv=>`+${rv.margin} · ${pairRec(rv)}`);
   const oneSidedRows = pairRows(pairs.filter(rv=>rv.margin>0), (x,y)=> y.share-x.share || y.total-x.total, rv=>`${Math.round(rv.share*100)}% won · ${pairRec(rv)}`);
-  const halfRows = k=> R(p=>halfOf(p, k, MIN), (v,p)=>`1st ${pctOff(halfOf(p, 0, MIN))} · 2nd ${pctOff(halfOf(p, 1, MIN))}`, {lead:v=>v>1});
+  const halfRows = (fn, asc)=> R(p=>{ const g = halfGap(p, MIN); return g==null ? null : fn(g); }, (v,p)=>halfVal(p, MIN), {asc, lead:v=> asc ? v<=-0.05 : v>=0.05});
+  const swingRows = halfRows(Math.abs);
   const awardDefs = [
     {key:'trumpHog',   label:'Trump hog',             rows:R(p=>p.rounds>=MIN && p.trumpsFair>0 ? p.trumpsPicked/p.trumpsFair : null, v=>`${v.toFixed(2)}× fair share`, {lead:v=>v>1})},
     {key:'wallflower', label:'Wallflower',            rows:R(p=>p.rounds>=MIN && p.trumpsFair>0 ? p.trumpsPicked/p.trumpsFair : null, v=>`${v.toFixed(2)}× fair share`, {asc:true, lead:v=>v<1})},
@@ -6274,7 +6291,7 @@ function viewStatsWhist(modeSeg){
     {key:'ghost',      label:'Ghost',                 rows:R(parOf('nilBid',MIN), (v,p)=>`${rawPct(p,'nilBid')}% zero bids · ${par(v)}`)},
     {key:'greedy',     label:'Greedy',                rows:R(parOf('greedy',MIN), (v,p)=>`${rawPct(p,'greedy')}% of 2+ card hands · ${par(v)}`)},
     {key:'comebackKid',label:'Comeback kid',          rows:R(parOf('kid',MING), (v,p)=>`${rawPct(p,'kid')}% of wins from behind · ${par(v)}`)},
-    {key:'halves',     label:'Game of two halves',    rows:halfRows(0), views:[['First half', halfRows(0)], ['Second half', halfRows(1)]]},
+    {key:'halves',     label:'Game of two halves',    rows:swingRows, views:[['Biggest swing', swingRows], ['Finishes stronger', halfRows(g=>g)], ['Starts stronger', halfRows(g=>g, true)]]},
     {key:'nil',        label:'Nil merchant',          rows:R(parOf('nil',5), (v,p)=>`${pct(p.nilMade,p.nilBids)}% of zero bids made · ${par(v)}`)},
     {key:'sharp',      label:'Sharpest shooter',      rows:R(parOf('made',MIN), (v,p)=>`${pct(p.contracts,p.rounds)}% made · ${par(v)}`)},
     {key:'accurate',   label:'Most accurate bids',    rows:R(parOf('err',MIN), (v,p)=>`${(p.bidErrSum/p.rounds).toFixed(2)} avg err · ${par(v)}`, {asc:true, lead:()=>true})},
@@ -6310,14 +6327,14 @@ function viewStatsWhist(modeSeg){
   // Highest average: the top-strip tile and its board, same order as the Average score chart.
   const avgDef = {key:'avgScore', label:'Highest average score', rows:R(p=>p.normN ? p.normAvg : null, v=>String(Math.round(v)), {lead:()=>true})};
   const elo = eloRatings(state.games.whist), eloD = eloDefs(elo), eloTop = elo.ranked[0];
-  const eloGrid = elo.ranked.length ? `<div class="picker-hint" style="margin-top:14px">Ratings cover every Whist game, any table size: they ignore the filter.</div>${awardsGridHTML(eloD, ELO_GROUPS.map(([t, k])=> [`Ratings &middot; ${t}`, k]), 'No rating stats yet.')}` : '';
+  const eloGrid = elo.ranked.length && !st.duel ? `<div class="picker-hint" style="margin-top:14px">Ratings cover every Whist game of 3+ players: they ignore the filter.</div>${awardsGridHTML(eloD, ELO_GROUPS.map(([t, k])=> [`Ratings &middot; ${t}`, k]), 'No rating stats yet.')}` : '';
   const eloByGame = new Map(elo.log.map(x=> [x.g.id, x]));
-  const strip = hofStripHTML(st, recDefs, avgDef, eloTop ? `<div class="stat tap" role="button" tabindex="0" data-sm="elo"><div class="big">${Math.round(eloTop.rating)}${eloCardHTML(eloCard(eloTop.rating))}</div><div class="lbl">Top rating</div><div class="who">${esc(eloTop.name)}</div></div>` : '');
+  const strip = hofStripHTML(st, recDefs, avgDef, eloTop && !st.duel ? `<div class="stat tap" role="button" tabindex="0" data-sm="elo"><div class="big">${Math.round(eloTop.rating)}${eloCardHTML(eloCard(eloTop.rating))}</div><div class="lbl">Top rating</div><div class="who">${esc(eloTop.name)}</div></div>` : '');
 
   // Overview graph — ranks every qualifying player by average score per game,
   // so the shape of the table is visible at a glance. Normalised to a standard
   // NORM_STANDARD_CARDS-round game (see buildCardBaseline).
-  const gamesTotal = hofGamesByName();
+  const gamesTotal = hofGamesByName(st.duel);
   const ranked = st.players.filter(p=>(gamesTotal[p.name]||0)>=HOF_MIN_GAMES);
   const overviewItems = [...ranked]
     .sort((a,b)=> b.normAvg - a.normAvg)
@@ -6325,7 +6342,7 @@ function viewStatsWhist(modeSeg){
   const overviewChart = overviewItems.length ? `<div class="chart-card"><div class="ctitle">Average score per game (normalised to ${NORM_STANDARD_CARDS} rounds)</div>${barChartSVG(overviewItems,{valFmt:v=>v,label:'average score'})}</div>` : '';
   const eloItems = elo.ranked.map(e=>({label:e.name, value:Math.round(e.rating)}));
   const eloFloor = eloItems.length ? Math.floor(Math.min(...eloItems.map(it=>it.value))/50)*50 - 50 : 0;
-  const eloChart = eloItems.length ? `<div class="chart-card"><div class="ctitle">Rating · ranked players, every Whist game</div>${barChartSVG(eloItems,{valFmt:v=>v,label:'rating',min:eloFloor})}</div>` : '';
+  const eloChart = eloItems.length && !st.duel ? `<div class="chart-card"><div class="ctitle">Rating · ranked players, every Whist game</div>${barChartSVG(eloItems,{valFmt:v=>v,label:'rating',min:eloFloor})}</div>` : '';
 
   const recentList = st.recent.slice(0, state.recentShown);
   const recent = recentList.map(g=>{
@@ -6339,7 +6356,7 @@ function viewStatsWhist(modeSeg){
   let gameDetailSection = '';
   if(state.gameDetail && state.gameDetail.mode==='whist'){
     const gd = findGameById('whist', state.gameDetail.id);
-    if(gd) gameDetailSection = gameDetailHTML(gd, 'whist');
+    if(gd) gameDetailSection = gameDetailHTML(gd, 'whist', gameNav(st));
   }
   let awardSection = '';
   if(state.awardDetail && state.awardDetail.mode==='whist' && !state.playerDetail && !state.gameDetail){
@@ -6353,15 +6370,14 @@ function viewStatsWhist(modeSeg){
     ${awardSection}
     ${state.playerDetail ? playerPageHTML('whist', st.players.find(p=>p.name===state.playerDetail), st, cfLabel, recDefs, awardDefs) : ''}
     <section class="panel" ${anyDrillIn?'style="display:none"':''}>${head}
-    <div class="sub">${state.statMode==='elo' ? 'Ratings · every Whist game, any table size.' : `All-time record · ${cfLabel}.`}</div>
+    <div class="sub">${state.statMode==='elo' ? 'Ratings · every Whist game of 3+ players.' : `All-time record · ${cfLabel}.`}</div>
     ${modeSeg}
     ${state.statMode==='players' ? playersPageHTML('whist', st, cfLabel) : state.statMode==='elo' ? eloPageHTML(elo, eloD) : `${strip}
     ${overviewChart || eloChart ? foldHTML('avg', 'Player rankings', overviewChart + eloChart) : ''}
     ${foldHTML('records', 'Records', `<div class="picker-hint">Every finished game counts. Tap a tile for the top ${RECORD_ROWS}.</div>${recordTilesHTML(recDefs)}`)}
     ${foldHTML('stats', 'Stats', `<div class="picker-hint">Tap a card for its full leaderboard. Players with ${HOF_MIN_GAMES}+ games.</div>${PAR_EXPLAIN}${awards}${eloGrid}`)}
     ${foldHTML('pairs', 'Rivalries', pairsGrid)}
-    ${championshipHTML(state.games.whist)}
-    ${hundredClubHTML(state.games.whist)}
+    ${st.duel ? '' : championshipHTML(state.games.whist) + hundredClubHTML(state.games.whist)}
     ${foldHTML('recent', 'Recent games', `<ul class="hof">${recent}</ul>${recentMore}`, `${st.recent.length} game${st.recent.length===1?'':'s'}`)}`}
     </section>`;
 }
@@ -6373,6 +6389,7 @@ function computeStatsTwist(games, countFilter){
   let fin = games.filter(g=>g.finishedAt && !g.players.some(p=>(p||"").includes('+')));
   const counts = [...new Set(fin.map(g=>g.players.length))].sort((a,b)=>a-b);
   if(countFilter && countFilter!=="all") fin = fin.filter(g=>g.players.length===+countFilter);
+  else fin = fin.filter(g=>!isDuel(g));
   const { expectedScore, standardTotal } = buildCardBaseline(fin);
 
   const byName = {};
@@ -6556,7 +6573,7 @@ function computeStatsTwist(games, countFilter){
     .filter(k=> (together[k]||0)>=3 && grudge[k]>=3 && grudgeFair[k]>0)
     .map(k=>{ const [giver, target] = k.split('\u2192'); return { giver, target, drinks:grudge[k], rate:grudge[k]/grudgeFair[k] }; })
     .sort((x,y)=> y.rate-x.rate || y.drinks-x.drinks);
-  return { players, counts, gamesPlayed:fin.length, totalRounds, totalDrinks, records, recent:[...chron].reverse(), grudges };
+  return { players, counts, gamesPlayed:fin.length, totalRounds, totalDrinks, records, recent:[...chron].reverse(), grudges, duel:countFilter==="2" };
 }
 
 function viewStatsTwist(modeSeg){
@@ -6564,7 +6581,7 @@ function viewStatsTwist(modeSeg){
   const st = computeStatsTwist(state.games.twist, cf);
   const allCounts = computeStatsTwist(state.games.twist, "all").counts;
   const opt = (v, label)=> `<option value="${v}"${cf===String(v)?' selected':''}>${label}</option>`;
-  const head = `<div class="hof-head"><h2>Hall of Fame</h2><select data-size="twist" aria-label="Table size">${opt('all', 'All tables')}${allCounts.map(c=>opt(c, `${c}-player`)).join('')}</select></div>`;
+  const head = `<div class="hof-head"><h2>Hall of Fame</h2><select data-size="twist" aria-label="Table size">${opt('all', 'All tables (3+)')}${allCounts.map(c=>opt(c, c===2 ? '2-player duels' : `${c}-player`)).join('')}</select></div>`;
 
   if(st.gamesPlayed===0){
     return `<section class="panel">${head}${modeSeg}
@@ -6577,14 +6594,15 @@ function viewStatsTwist(modeSeg){
 
   // Table awards — same card + leaderboard treatment as Whist (awardRows).
   const MIN = 8;
-  const gt = hofGamesByName();
+  const gt = hofGamesByName(st.duel);
   const R = (fn, fmt, opts)=> awardRows(st.players, gt, fn, fmt, opts);
   const MING = 3;
   const tilt = (v, pos, neg)=> `${Math.abs(v).toFixed(2)} ${v>=0?pos:neg}/hand`;
   const grudgeRows = (st.grudges||[])
     .filter(x=>(gt[x.giver]||0)>=HOF_MIN_GAMES && (gt[x.target]||0)>=HOF_MIN_GAMES)
     .map(x=>({ name:`${x.giver} → ${x.target}`, player:null, val:`${x.drinks} drinks · ${x.rate.toFixed(1)}× fair share`, lead:x.rate>1 }));
-  const halfRows = k=> R(p=>halfOf(p, k, MIN), (v,p)=>`1st ${pctOff(halfOf(p, 0, MIN))} · 2nd ${pctOff(halfOf(p, 1, MIN))}`, {lead:v=>v>1});
+  const halfRows = (fn, asc)=> R(p=>{ const g = halfGap(p, MIN); return g==null ? null : fn(g); }, (v,p)=>halfVal(p, MIN), {asc, lead:v=> asc ? v<=-0.05 : v>=0.05});
+  const swingRows = halfRows(Math.abs);
   const awardDefs = [
     {key:'heaviest',   label:'Heaviest pour',         rows:R(parOf('drink',MING), (v,p)=>`${(p.drinksDown/p.games).toFixed(1)} drinks a game · ${par(v)}`)},
     {key:'sober',      label:'Designated driver',     rows:R(parOf('drink',MING), (v,p)=>`${(p.drinksDown/p.games).toFixed(1)} drinks a game · ${par(v)}`, {asc:true, lead:()=>true})},
@@ -6602,7 +6620,7 @@ function viewStatsTwist(modeSeg){
     {key:'driest',     label:'Driest player',         rows:R(parOf('dry',MIN), (v,p)=>`${pct(p.dryRounds,p.rounds)}% dry hands · ${par(v)}`)},
     {key:'greedy',     label:'Greedy',                rows:R(parOf('greedy',MIN), (v,p)=>`${rawPct(p,'greedy')}% of 2+ card hands · ${par(v)}`)},
     {key:'comebackKid',label:'Comeback kid',          rows:R(parOf('kid',MING), (v,p)=>`${rawPct(p,'kid')}% of wins from behind · ${par(v)}`)},
-    {key:'halves',     label:'Game of two halves',    rows:halfRows(0), views:[['First half', halfRows(0)], ['Second half', halfRows(1)]]},
+    {key:'halves',     label:'Game of two halves',    rows:swingRows, views:[['Biggest swing', swingRows], ['Finishes stronger', halfRows(g=>g)], ['Starts stronger', halfRows(g=>g, true)]]},
     {key:'topDog',     label:'Top dog',               rows:R(parOf('win',MING), (v,p)=>`${pct(p.wins,p.games)}% won · ${par(v)}`, {lead:v=>v>1})},
     {key:'front',      label:'Best average finish',   rows:R(p=>p.games>=MING ? p.frontSum/p.games*100 : null, v=>`beats ${Math.round(v)}% of the table`)},
     {key:'improved',   label:'Most improved',         rows:R(p=>p.improvement, v=>`${v>0?'+':'&minus;'}${Math.abs(v).toFixed(1)} pts recent`, {lead:v=>v>0.5})},
@@ -6632,9 +6650,9 @@ function viewStatsTwist(modeSeg){
   let gameDetailSection = '';
   if(state.gameDetail && state.gameDetail.mode==='twist'){
     const gd = findGameById('twist', state.gameDetail.id);
-    if(gd) gameDetailSection = gameDetailHTML(gd, 'twist');
+    if(gd) gameDetailSection = gameDetailHTML(gd, 'twist', gameNav(st));
   }
-  const scopeT = cf==='all' ? 'every table' : cf+'-player games';
+  const scopeT = cf==='all' ? 'every table of 3+' : cf==='2' ? '2-player duels' : cf+'-player games';
   let awardSection = '';
   if(state.awardDetail && state.awardDetail.mode==='twist' && !state.playerDetail && !state.gameDetail){
     const ad = [...awardDefs, ...recDefs, avgDef].find(a=>a.key===state.awardDetail.key);
@@ -6654,7 +6672,7 @@ function viewStatsTwist(modeSeg){
     ${foldHTML('records', 'Records', `<div class="picker-hint">Every finished game counts. Tap a tile for the top ${RECORD_ROWS}.</div>${recordTilesHTML(recDefs)}`)}
     ${foldHTML('stats', 'Stats', `<div class="picker-hint">Tap a card for its full leaderboard. Players with ${HOF_MIN_GAMES}+ games.</div>${PAR_EXPLAIN}${awards}`)}
     ${foldHTML('pairs', 'Rivalries', pairsGrid)}
-    ${hundredClubHTML(state.games.twist)}
+    ${st.duel ? '' : hundredClubHTML(state.games.twist)}
     ${foldHTML('recent', 'Recent games', `<ul class="hof">${recent}</ul>${recentMore}`, `${st.recent.length} game${st.recent.length===1?'':'s'}`)}`}
     </section>`;
 }
@@ -6667,7 +6685,8 @@ function wireStats(){
   $$('#app select[data-psort]').forEach(s=> s.onchange = ()=>{ state.playerSort = s.value; render(); });
   $$('#app details[data-fold]').forEach(d=> d.addEventListener('toggle', ()=>{ state.folds[d.dataset.fold] = d.open; }));
   $$('#app .hof-row[data-player]').forEach(li=>{ li.onclick = ()=>{ if(Date.now()-drinkPickedAt<500) return; state.playerY = window.scrollY; state.playerDetail = li.dataset.player; state.compareOn=false; state.gameDetail=null; state.drinkEdit=null; render(); window.scrollTo(0,0); }; });
-  $$('#app .hof-row[data-game]').forEach(li=>{ li.onclick = ()=>{ state.gameDetail = { mode: statDataset(), id: li.dataset.game, from: state.playerDetail, y: window.scrollY }; state.playerDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); }; });
+  const openGame = id=>{ state.gameDetail = { mode: statDataset(), id, from: state.playerDetail, y: window.scrollY }; state.playerDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); };
+  $$('#app .hof-row[data-game]').forEach(li=>{ li.onclick = ()=> openGame(li.dataset.game); });
   $$('#app [data-award]').forEach(b=>{
     b.onclick = ()=>{ state.awardDetail = { mode: statDataset(), key: b.dataset.award, from: state.playerDetail, y: window.scrollY }; state.boardView=0; state.playerDetail=null; state.gameDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); };
     if(b.tagName!=='BUTTON') b.onkeydown = e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); b.onclick(); } };
@@ -6687,7 +6706,9 @@ function wireStats(){
   const spHide = k=>{ k.tip.hidden = true; k.on.style.display = 'none'; };
   const spShow = (k, dot)=>{
     k.on.setAttribute('cx', dot.getAttribute('cx')); k.on.setAttribute('cy', dot.getAttribute('cy')); k.on.style.display = '';
-    k.tip.firstChild.textContent = dot.dataset.t; k.tip.lastChild.textContent = dot.dataset.s; k.tip.hidden = false;
+    $('b', k.tip).textContent = dot.dataset.t; $('span', k.tip).textContent = dot.dataset.s;
+    const go = $('.sp-go', k.tip); if(go){ go.dataset.g = dot.dataset.g || ''; go.style.display = dot.dataset.g ? '' : 'none'; }
+    k.tip.hidden = false;
     const r = k.on.getBoundingClientRect(), b = k.sp.getBoundingClientRect(), w = k.tip.offsetWidth, h = k.tip.offsetHeight;
     const x = r.left + r.width/2 - b.left, y = r.top - b.top;
     k.tip.style.left = Math.max(0, Math.min(b.width - w, x - w/2)) + 'px';
@@ -6696,6 +6717,7 @@ function wireStats(){
   $$('#app .sp-pair').forEach(pair=>{
     const ks = sparks.filter(k=> pair.contains(k.sp)); if(!ks.length) return;
     const pick = e=>{
+      if(e.target.closest && e.target.closest('.sp-go')) return;
       const gap = k=>{ const r = k.svg.getBoundingClientRect(); return e.clientY<r.top ? r.top - e.clientY : e.clientY>r.bottom ? e.clientY - r.bottom : 0; };
       const k = ks.reduce((b, c)=> gap(c) < gap(b) ? c : b);
       const m = k.svg.getScreenCTM(); if(!m) return;
@@ -6708,6 +6730,8 @@ function wireStats(){
     pair.addEventListener('pointermove', pick);
     pair.addEventListener('pointerleave', e=>{ if(e.pointerType==='mouse') ks.forEach(spHide); });
   });
+  $$('#app .sp-go').forEach(b=> b.onclick = ()=>{ if(b.dataset.g) openGame(b.dataset.g); });
+  $$('#app [data-gnav]').forEach(b=> b.onclick = ()=>{ if(!b.dataset.gnav || !state.gameDetail) return; state.gameDetail = { ...state.gameDetail, id: b.dataset.gnav }; render(); window.scrollTo(0,0); });
   $$('#app [data-drink]').forEach(b=>{ b.onclick = ()=>{
     const box = b.closest('[data-for]'), nm = box ? box.dataset.for : '', key = b.dataset.drink; if(!nm) return;
     const cur = drinkFor(nm);
