@@ -6311,6 +6311,7 @@ function viewStatsWhist(modeSeg){
   const avgDef = {key:'avgScore', label:'Highest average score', rows:R(p=>p.normN ? p.normAvg : null, v=>String(Math.round(v)), {lead:()=>true})};
   const elo = eloRatings(state.games.whist), eloD = eloDefs(elo), eloTop = elo.ranked[0];
   const eloGrid = elo.ranked.length ? `<div class="picker-hint" style="margin-top:14px">Ratings cover every Whist game, any table size: they ignore the filter.</div>${awardsGridHTML(eloD, ELO_GROUPS.map(([t, k])=> [`Ratings &middot; ${t}`, k]), 'No rating stats yet.')}` : '';
+  const eloByGame = new Map(elo.log.map(x=> [x.g.id, x]));
   const strip = hofStripHTML(st, recDefs, avgDef, eloTop ? `<div class="stat tap" role="button" tabindex="0" data-sm="elo"><div class="big">${Math.round(eloTop.rating)}${eloCardHTML(eloCard(eloTop.rating))}</div><div class="lbl">Top rating</div><div class="who">${esc(eloTop.name)}</div></div>` : '');
 
   // Overview graph — ranks every qualifying player by average score per game,
@@ -6329,8 +6330,8 @@ function viewStatsWhist(modeSeg){
   const recentList = st.recent.slice(0, state.recentShown);
   const recent = recentList.map(g=>{
     const d = new Date(g.finishedAt); const t=totals(g);
-    const champ = esc(g.winner||''); const top=Math.max(...t);
-    return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">&#9824;&#xFE0E;</span><span><span class="nm">${champ}</span><br><span class="meta">${gameTag(g)} · ${esc(g.players.join(', '))}</span></span><span class="w">${top}</span><span class="meta">${d.toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
+    const champ = esc(g.winner||''); const top=Math.max(...t), ex = eloByGame.get(g.id);
+    return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">&#9824;&#xFE0E;</span><span><span class="nm">${champ}</span><br><span class="meta">${gameTag(g)}${ex ? ` · avg rating ${Math.round(ex.mean)}` : ''} · ${esc(g.players.join(', '))}</span></span><span class="w">${top}</span><span class="meta">${d.toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
   }).join("");
   const recentLeft = st.recent.length - recentList.length;
   const recentMore = recentLeft>0 ? `<button class="btn ghost sm" id="moreRecent" style="margin-top:12px">Show ${Math.min(RECENT_PAGE, recentLeft)} more &middot; ${recentLeft} left</button>` : '';
@@ -6620,11 +6621,10 @@ function viewStatsTwist(modeSeg){
   const overviewChart = `<div class="chart-card"><div class="ctitle">Drinks per game</div>${barChartSVG(overviewItems,{valFmt:v=>v,label:'drinks per game'})}</div>`;
 
   const recentList = st.recent.slice(0, state.recentShown);
-  const eloG = new Map(elo.log.map(x=> [x.g.id, x]));
   const recent = recentList.map(g=>{
     const d = new Date(g.finishedAt); const t=totals(g);
-    const champ = esc(g.winner||''); const top=Math.max(...t), ex = eloG.get(g.id);
-    return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">&#9824;&#xFE0E;</span><span><span class="nm">${champ}</span><br><span class="meta">${gameTag(g)}${ex ? ` · avg rating ${Math.round(ex.mean)}` : ''} · ${esc(g.players.join(', '))}</span></span><span class="w">${top}</span><span class="meta">${d.toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
+    const champ = esc(g.winner||''); const top=Math.max(...t);
+    return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">&#9824;&#xFE0E;</span><span><span class="nm">${champ}</span><br><span class="meta">${gameTag(g)} · ${esc(g.players.join(', '))}</span></span><span class="w">${top}</span><span class="meta">${d.toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
   }).join("");
   const recentLeft = st.recent.length - recentList.length;
   const recentMore = recentLeft>0 ? `<button class="btn ghost sm" id="moreRecent" style="margin-top:12px">Show ${Math.min(RECENT_PAGE, recentLeft)} more &middot; ${recentLeft} left</button>` : '';
