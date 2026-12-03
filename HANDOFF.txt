@@ -588,7 +588,7 @@ records, SPLIT_G, split the G, foldHTML, folds, PAR_EXPLAIN, vs average,
 rivalries, RIVAL_MIN, win difference, one-sided, nil streak, name wrapping,
 RECORD_GROUPS, STAT_GROUPS, PAIR_GROUPS, runLog, RUN_MIN, live, is-live,
 boardView, views, best each, hofStripHTML, top strip, avgScore, Player rankings, rating chart,
-playerRecordsHTML, table size dropdown, data-size, data-jump, tally,
+playerRecordsHTML, table size dropdown, data-size, sizeSel, data-jump, tally,
 level, halfwayTotals, halfOf, halfGap, halfVal, comeback kid, game of two halves, greedy,
 head-to-head streak, never loses, middle of the road, Players page, playersPageHTML,
 PLAYER_SORTS, playerMode, statDataset, pmSegHTML, drinkEdit, player page,
@@ -609,8 +609,9 @@ Two datasets (state.statMode), never mixed, each filterable by table size
 (statFilter / statFilterTwist → countFilter). "All tables (3+)" leaves duels
 out; "2-player duels" shows only duels (st.duel, §5). Whist also has a
 "champ" filter that keeps only Championship games (§5).
-Layout: the table-size filter is a dropdown (select[data-size]) at the top
-right of the "Hall of Fame" heading (.hof-head). The page switch under it is
+Layout: the table-size filter is a dropdown (select[data-size], sizeSel) at
+the top right of the "Hall of Fame" heading (.hof-head), and again on the
+player page (see Player page). The page switch under it is
 Whist | Twist | Players | Ratings (state.statMode), four equal full-width buttons
 (.seg.modes) with a 16px gap before the strip. On Whist and Twist the top strip
 follows (hofStripHTML, never folded): Games played (opens Recent
@@ -930,9 +931,16 @@ aren't listed. curStreak still feeds activeStreak (Players page, Current
 form).
 Player page (playerPageHTML, both modes; state.playerDetail holds the
 name): Back, the name, and the player's glass, which opens the drink fold
-via data-jump. On the Players page it also carries the dataset switch; a
-dataset with no games for the player shows an empty state, not a blank
-page. Then the Hall of Fame's own look: six headline tiles (games, wins,
+via data-jump. Under them a .pl-tools row: the dataset name and the same
+table-size dropdown as the heading (sizeSel). Changing it there keeps the
+player open (wireStats skips resetDrill while a player is open). Ratings
+forces 'all', so there it shows "Whist · scope" with no dropdown. On the
+Players page it also carries the dataset switch. A dataset or filter with
+no games for the player shows an empty state with the dropdown still
+there; on Whist that holds even when the filter has no games at all
+(Championship before one is played). (Until Dec 2026 the filter showed only
+in the heading, which a player page hides, and changing it closed the
+player.) Then the Hall of Fame's own look: six headline tiles (games, wins,
 normalised average, best game, table beaten with average place, current
 form), then .stat tiles under h3.sec sub-headings: Results (Whist rating, seconds, last
 places, best win streak, Whist flawless games and last-hand steals, 100

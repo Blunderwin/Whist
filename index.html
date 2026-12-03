@@ -5332,11 +5332,12 @@ function playerAwardsHTML(defs, name){
    // where they rank, their records and their drink. pd is missing when this
    // dataset has no games for them (the Players page can switch dataset under
    // an open player), which shows an empty state rather than a blank page.
-   function playerPageHTML(mode, pd, st, scope, recDefs, awardDefs){
+   function playerPageHTML(mode, pd, st, scope, recDefs, awardDefs, sizeSel){
      const twist = mode==='twist', nm = state.playerDetail;
      const pm = state.statMode==='players' ? pmSegHTML() : '';
      const head = `<div class="drill-head"><button class="btn ghost sm" id="closeDetail">&larr; Back</button><h2>${esc(nm)}</h2>${pd ? `<button type="button" class="pl-glass pd-glass${shuffleSet(nm).length>=2 ? ' shuf' : ''}" data-jump="pdrink" aria-label="Drink of choice: ${esc(drinkLabel(nm))}">${glassFace(nm, 'pdg')}</button>` : ''}</div>`;
-     if(!pd) return `<section class="panel" id="playerDetail">${head}${pm}<div class="empty">No ${twist ? 'Twist' : 'Whist'} games for ${esc(nm)} (${esc(scope)}).</div></section>`;
+     const sub = sizeSel ? `<div class="pl-tools"><div class="sub">${twist ? 'Twist' : 'Whist'}</div>${sizeSel}</div>` : `<div class="sub">${twist ? 'Twist' : 'Whist'} · ${esc(scope)}</div>`;
+     if(!pd) return `<section class="panel" id="playerDetail">${head}${sub}${pm}<div class="empty">No ${twist ? 'Twist' : 'Whist'} games for ${esc(nm)} (${esc(scope)}).</div></section>`;
      const pct = (a,b)=> b ? Math.round(a/b*100) : 0;
      const per = (a,b,dp=1)=> b ? (a/b).toFixed(dp) : '&ndash;';
      const s = n=> n===1 ? '' : 's';
@@ -5383,7 +5384,7 @@ function playerAwardsHTML(defs, name){
      const histLeft = mine.length - histN;
      const histMore = histLeft>0 ? `<button class="btn ghost sm" id="moreHist" style="margin-top:12px">Show ${Math.min(RECENT_PAGE, histLeft)} more &middot; ${histLeft} left</button>` : '';
      return `<section class="panel" id="playerDetail">${head}
-       <div class="sub">${twist ? 'Twist' : 'Whist'} · ${esc(scope)}</div>
+       ${sub}
        ${pm}
        <div class="stat-grid" style="margin-top:12px">
          ${tile(pd.games, `Game${s(pd.games)}`, `${pd.rounds} hand${s(pd.rounds)}`)}
@@ -6398,10 +6399,12 @@ function viewStatsWhist(modeSeg){
   // table-size filter (only shows splits that actually exist in the data)
   const allCounts = computeStatsWhist(state.games.whist, "all").counts;
   const opt = (v, label)=> `<option value="${v}"${cf===String(v)?' selected':''}>${label}</option>`;
-  const head = `<div class="hof-head"><h2>Hall of Fame</h2>${state.statMode==='elo' ? '' : `<select data-size="whist" aria-label="Table size">${opt('all', 'All tables (3+)')}${allCounts.map(c=>opt(c, c===2 ? '2-player duels' : `${c}-player`)).join('')}${opt('champ', 'Championship')}</select>`}</div>`;
+  const sizeSel = state.statMode==='elo' ? '' : `<select data-size="whist" aria-label="Table size">${opt('all', 'All tables (3+)')}${allCounts.map(c=>opt(c, c===2 ? '2-player duels' : `${c}-player`)).join('')}${opt('champ', 'Championship')}</select>`;
+  const head = `<div class="hof-head"><h2>Hall of Fame</h2>${sizeSel}</div>`;
   const cfLabel = cf==='all' ? 'every table of 3+' : cf==='champ' ? 'Championship games' : cf==='2' ? '2-player duels' : cf+'-player games';
 
   if(st.gamesPlayed===0){
+    if(state.playerDetail) return playerPageHTML('whist', null, st, cfLabel, [], [], sizeSel);
     return `<section class="panel">${head}${modeSeg}
       <div class="empty">No games on the books${cf!=='all'?` for ${cfLabel}`:''} yet.<br>Finish a game and your table's all-time record fills in here.</div>
     </section>`;
@@ -6521,7 +6524,7 @@ function viewStatsWhist(modeSeg){
   return `
     ${gameDetailSection}
     ${awardSection}
-    ${state.playerDetail ? playerPageHTML('whist', st.players.find(p=>p.name===state.playerDetail), st, cfLabel, recDefs, awardDefs) : ''}
+    ${state.playerDetail ? playerPageHTML('whist', st.players.find(p=>p.name===state.playerDetail), st, cfLabel, recDefs, awardDefs, sizeSel) : ''}
     <section class="panel" ${anyDrillIn?'style="display:none"':''}>${head}
     <div class="sub">${state.statMode==='elo' ? 'Ratings · every Whist game of 3+ players.' : `All-time record · ${cfLabel}.`}</div>
     ${modeSeg}
@@ -6734,7 +6737,8 @@ function viewStatsTwist(modeSeg){
   const st = computeStatsTwist(state.games.twist, cf);
   const allCounts = computeStatsTwist(state.games.twist, "all").counts;
   const opt = (v, label)=> `<option value="${v}"${cf===String(v)?' selected':''}>${label}</option>`;
-  const head = `<div class="hof-head"><h2>Hall of Fame</h2><select data-size="twist" aria-label="Table size">${opt('all', 'All tables (3+)')}${allCounts.map(c=>opt(c, c===2 ? '2-player duels' : `${c}-player`)).join('')}</select></div>`;
+  const sizeSel = `<select data-size="twist" aria-label="Table size">${opt('all', 'All tables (3+)')}${allCounts.map(c=>opt(c, c===2 ? '2-player duels' : `${c}-player`)).join('')}</select>`;
+  const head = `<div class="hof-head"><h2>Hall of Fame</h2>${sizeSel}</div>`;
 
   if(st.gamesPlayed===0){
     return `<section class="panel">${head}${modeSeg}
@@ -6816,7 +6820,7 @@ function viewStatsTwist(modeSeg){
   return `
     ${gameDetailSection}
     ${awardSection}
-    ${state.playerDetail ? playerPageHTML('twist', st.players.find(p=>p.name===state.playerDetail), st, scopeT, recDefs, awardDefs) : ''}
+    ${state.playerDetail ? playerPageHTML('twist', st.players.find(p=>p.name===state.playerDetail), st, scopeT, recDefs, awardDefs, sizeSel) : ''}
     <section class="panel" ${anyDrillIn?'style="display:none"':''}>${head}
     <div class="sub">All-time record · Contract Twist (tracked separately from Whist) · ${scopeT}.</div>
     ${modeSeg}
@@ -6832,7 +6836,7 @@ function viewStatsTwist(modeSeg){
 
 function wireStats(){
   const resetDrill = ()=>{ state.playerDetail=null; state.compareOn=false; state.compareSel=[]; state.gameDetail=null; state.awardDetail=null; state.drinkEdit=null; state.recentShown=RECENT_PAGE; };
-  $$('#app select[data-size]').forEach(s=> s.onchange = ()=>{ if(s.dataset.size==='twist') state.statFilterTwist = s.value; else state.statFilter = s.value; resetDrill(); render(); });
+  $$('#app select[data-size]').forEach(s=> s.onchange = ()=>{ if(s.dataset.size==='twist') state.statFilterTwist = s.value; else state.statFilter = s.value; if(state.playerDetail) state.drinkEdit=null; else resetDrill(); render(); });
   $$('#app [data-sm]').forEach(b=> b.onclick = ()=>{ if(b.dataset.sm==='players' && state.statMode!=='players') state.playerMode = statDataset(); state.statMode = b.dataset.sm; resetDrill(); render(); });
   $$('#app [data-pm]').forEach(b=> b.onclick = ()=>{ state.playerMode = b.dataset.pm; state.drinkEdit=null; render(); });
   $$('#app select[data-psort]').forEach(s=> s.onchange = ()=>{ state.playerSort = s.value; render(); });
