@@ -4469,7 +4469,7 @@ function pairRecord(games, a, b, twist){
 }
 function pairLine(r){
   if(!r.n) return 'never at the same table';
-  return `${r.w}&ndash;${r.l}${r.d ? `&ndash;${r.d}` : ''} · ${sgn(r.diff/r.n)} a game · ${r.n} game${r.n===1?'':'s'}`;
+  return `${r.w}&ndash;${r.l}${r.d ? `&ndash;${r.d}` : ''} · ${sgn(r.diff/r.n)} pts a game · ${r.n} game${r.n===1?'':'s'}`;
 }
 // Games with every named player at the table: who topped the group, won the
 // game, place within the group, points, contracts and drinks.
@@ -6310,6 +6310,7 @@ function viewStatsWhist(modeSeg){
   // Highest average: the top-strip tile and its board, same order as the Average score chart.
   const avgDef = {key:'avgScore', label:'Highest average score', rows:R(p=>p.normN ? p.normAvg : null, v=>String(Math.round(v)), {lead:()=>true})};
   const elo = eloRatings(state.games.whist), eloD = eloDefs(elo), eloTop = elo.ranked[0];
+  const eloGrid = elo.ranked.length ? `<div class="picker-hint" style="margin-top:14px">Ratings cover every Whist game, any table size: they ignore the filter.</div>${awardsGridHTML(eloD, ELO_GROUPS.map(([t, k])=> [`Ratings &middot; ${t}`, k]), 'No rating stats yet.')}` : '';
   const strip = hofStripHTML(st, recDefs, avgDef, eloTop ? `<div class="stat tap" role="button" tabindex="0" data-sm="elo"><div class="big">${Math.round(eloTop.rating)}${eloCardHTML(eloCard(eloTop.rating))}</div><div class="lbl">Top rating</div><div class="who">${esc(eloTop.name)}</div></div>` : '');
 
   // Overview graph — ranks every qualifying player by average score per game,
@@ -6356,7 +6357,7 @@ function viewStatsWhist(modeSeg){
     ${state.statMode==='players' ? playersPageHTML('whist', st, cfLabel) : state.statMode==='elo' ? eloPageHTML(elo, eloD) : `${strip}
     ${overviewChart || eloChart ? foldHTML('avg', 'Player rankings', overviewChart + eloChart) : ''}
     ${foldHTML('records', 'Records', `<div class="picker-hint">Every finished game counts. Tap a tile for the top ${RECORD_ROWS}.</div>${recordTilesHTML(recDefs)}`)}
-    ${foldHTML('stats', 'Stats', `<div class="picker-hint">Tap a card for its full leaderboard. Players with ${HOF_MIN_GAMES}+ games.</div>${PAR_EXPLAIN}${awards}`)}
+    ${foldHTML('stats', 'Stats', `<div class="picker-hint">Tap a card for its full leaderboard. Players with ${HOF_MIN_GAMES}+ games.</div>${PAR_EXPLAIN}${awards}${eloGrid}`)}
     ${foldHTML('pairs', 'Rivalries', pairsGrid)}
     ${championshipHTML(state.games.whist)}
     ${hundredClubHTML(state.games.whist)}
