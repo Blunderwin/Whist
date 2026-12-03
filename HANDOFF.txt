@@ -557,7 +557,8 @@ ELO_START, ELO_RANKING_GAMES, upset, toughest table, rating graph, Top rating,
 cards, ELO_CARDS, eloCard, eloCardHTML, suitCalloutHTML, New suit, No Trumps,
 eloStepsHTML, eloLadderHTML, Where the cards fall, next card, majors, mh, ms,
 Joker, rating formula, k factor, table size weight, deal share, hook,
-match history, histShown, phist
+match history, histShown, phist, eloMove, eloMoveHTML, spark, sp-tip,
+tooltip, chart readout
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
 (statFilter / statFilterTwist → countFilter). Whist also has a "champ" filter
@@ -718,7 +719,12 @@ and has a Rating by game sparkline under Score by game. The Whist
 winner panel shows each player's rating going in → coming out (change)
 under their score, rated from every game finished up to that one, so a
 re-edited old game shows its own change; players still ranking also see
-their ranking-game count. Twist has no rating yet. (Dec 2026: Ratings was a
+their ranking-game count. Whist game detail shows the same under each
+score, read from the log (eloMove / eloMoveHTML: rating after and change,
+rounded like the winner panel, the change blue up and red down), and a
+Table average rating line above the standings: the average going in, which
+is also the average coming out since a game is zero-sum. Match history rows
+add "rating N ±d" on rated Whist games. Twist has no rating yet. (Dec 2026: Ratings was a
 fold on the Whist overview before it got its own page; double K for ranking
 games and half weight for established players against them were tried and
 dropped. Seasons are not built; soft resets that pull ratings back toward
@@ -892,7 +898,8 @@ hardest first. Five folds close the page: Match history (phist; every game
 of theirs in the dataset and filter showing, newest first, RECENT_PAGE at a
 time via Show more; state.histShown = {name, n}, so another player starts
 at 10 again; each row: place with = on a tie, Won / Shared win / "Nth of
-M", table tag, Twist drinks taken, the others at the table, their score,
+M" (Whist: then rating after and change), table tag, Twist drinks taken,
+the others at the table, their score,
 date; a row opens game detail; note = games), Where the cards fall (Whist,
 see Cards), Where they rank
 (playerAwardsHTML; note = top spots held), Their records
@@ -1032,7 +1039,18 @@ figures per player.) Charts: barChartSVG (overview), sparklineSVG (player
 page: Score by game and Rating by game). The sparkline labels peak (above),
 trough (below), start and finish (on the side away from the line) with
 their rounded value; a label that would collide on the same side is
-dropped, in priority peak, trough, finish, start.
+dropped, in priority peak, trough, finish, start. Both player-page
+sparklines pass opts.tips, one [headline, detail] per point: the svg is
+wrapped in .spark with a .sp-tip readout and a gold .sp-on ring, and
+wireStats moves them to the nearest point by x (through getScreenCTM) on
+pointerdown and pointermove, so a mouse hovers and a thumb taps or drags
+sideways (touch-action pan-y keeps vertical scrolling). A mouse leaving
+hides it; on touch it stays until the next tap or render. Score by game:
+score, then result, table tag and date; it plots the match history games
+oldest first (until Dec 2026 it plotted allTimePoints in storage order;
+that field is now unread). Rating by game: rating after and change, then
+result, table average going in and date; its points are the eloRatings log
+entries the player is in, one per hist entry.
 
 ════════════════════════════════════════════════════════════
 §11  LOOK & FEEL

@@ -367,6 +367,13 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
 .chart-card{background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:14px 14px 6px;margin:10px 0 16px}
 .chart-card .ctitle{font-family:"Cinzel";font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash);margin-bottom:6px}
 .chart-card svg{display:block;width:100%}
+.spark{position:relative}
+.spark svg{touch-action:pan-y;cursor:crosshair}
+.sp-tip{position:absolute;z-index:2;pointer-events:none;width:max-content;max-width:100%;background:var(--ink);color:var(--paper);border-radius:8px;padding:5px 9px;font-size:12px;line-height:1.35;box-shadow:var(--shadow)}
+.sp-tip b{display:block;font-family:"Space Mono";font-size:13px}
+.ed{font-family:"Space Mono"}
+.ed.up{color:var(--blue)}
+.ed.dn{color:var(--red)}
 .trend-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
 .trend-row .lbl{font-family:"Cinzel";font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash)}
 .picker-hint{font-size:13px;color:var(--ash);margin:2px 0 10px}
@@ -4398,20 +4405,24 @@ function sparklineSVG(values, opts={}){
     marks.push({ i, up, x });
   });
   const marked = new Set(marks.map(m=> m.i));
+  const tips = opts.tips;
   const dots = pts.map((p,i)=>{
     const r = i===n-1 ? 4 : marked.has(i) ? 3.2 : 2.4;
-    return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${r}" style="fill:var(${i===n-1 || marked.has(i) ? '--ink' : '--ash'})"/>`;
+    const tip = tips && tips[i] ? ` data-t="${esc(tips[i][0])}" data-s="${esc(tips[i][1])}"` : '';
+    return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${r}"${tip} style="fill:var(${i===n-1 || marked.has(i) ? '--ink' : '--ash'})"/>`;
   }).join('');
   const labels = marks.map(m=>{
     const anchor = m.i===0 ? 'start' : m.i===n-1 ? 'end' : 'middle';
     const y = m.up ? pts[m.i][1]-7 : pts[m.i][1]+14;
     return `<text x="${m.x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" font-family="Space Mono" font-size="10" style="fill:var(--ink)">${Math.round(values[m.i])}</text>`;
   }).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="score trend">
+  const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="score trend">
     <path d="${path}" fill="none" style="stroke:var(--blue);stroke-width:2"/>
     ${dots}
-    ${labels}
+    ${labels}${tips ? `
+    <circle class="sp-on" cx="0" cy="0" r="6" style="display:none;fill:none;stroke:var(--gold);stroke-width:2"/>` : ''}
   </svg>`;
+  return tips ? `<div class="spark">${svg}<div class="sp-tip" hidden><b></b><span></span></div></div>` : svg;
 }
 
 // Compare players: a chip picker (toggle, up to COMPARE_MAX) feeding
@@ -5210,12 +5221,23 @@ function playerAwardsHTML(defs, name){
      const usual = Object.entries(lineups).sort((a,b)=> b[1]-a[1])[0];
      const histN = state.histShown && state.histShown.name===pd.name ? state.histShown.n : RECENT_PAGE;
      const ord = n=> n + (n%100>10 && n%100<14 ? 'th' : ['th','st','nd','rd'][n%10] || 'th');
-     const hist = mine.slice(0, histN).map(g=>{
+     const finOf = g=>{
        const t = totals(g), i = g.players.indexOf(pd.name), place = t.filter(v=> v>t[i]).length + 1, tie = t.filter(v=> v===t[i]).length>1;
-       const res = place===1 ? (tie ? 'Shared win' : 'Won') : `${tie ? 'Joint ' : ''}${ord(place)} of ${g.players.length}`;
+       return { t, i, place, tie, res: place===1 ? (tie ? 'Shared win' : 'Won') : `${tie ? 'Joint ' : ''}${ord(place)} of ${g.players.length}` };
+     };
+     const eloG = elo ? new Map(elo.log.map(x=> [x.g.id, x])) : null;
+     const hist = mine.slice(0, histN).map(g=>{
+       const { t, i, place, tie, res } = finOf(g), ex = eloG && eloG.get(g.id);
        const dr = twist ? drinkTotals(g)[i] : null;
-       return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">${tie ? '=' : ''}${place}</span><span><span class="nm">${res}</span><br><span class="meta">${gameTag(g)}${dr!=null ? ` · ${dr} drink${s(dr)}` : ''} · with ${esc(g.players.filter(x=> x!==pd.name).join(', '))}</span></span><span class="w">${t[i]}</span><span class="meta">${new Date(g.finishedAt).toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
+       return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">${tie ? '=' : ''}${place}</span><span><span class="nm">${res}</span>${ex ? `<span class="meta"> · rating ${eloMoveHTML(ex, i)}</span>` : ''}<br><span class="meta">${gameTag(g)}${dr!=null ? ` · ${dr} drink${s(dr)}` : ''} · with ${esc(g.players.filter(x=> x!==pd.name).join(', '))}</span></span><span class="w">${t[i]}</span><span class="meta">${new Date(g.finishedAt).toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
      }).join('');
+     const day = g=> new Date(g.finishedAt).toLocaleDateString(undefined, {day:'numeric', month:'short', year:'2-digit'});
+     const series = [...mine].reverse().map(g=> ({ g, f: finOf(g) }));
+     const scoreTips = series.map(({g, f})=> [`${f.t[f.i]} pts`, `${f.res} · ${tableTag(g.players.length, g.rounds.length)} · ${day(g)}`]);
+     const eloTips = me ? elo.log.filter(x=> x.g.players.includes(pd.name)).map(x=>{
+       const i = x.g.players.indexOf(pd.name), m = eloMove(x, i), f = finOf(x.g);
+       return [`${m.to} (${m.sg})`, `${f.res} · table avg ${Math.round(x.mean)} · ${day(x.g)}`];
+     }) : [];
      const histLeft = mine.length - histN;
      const histMore = histLeft>0 ? `<button class="btn ghost sm" id="moreHist" style="margin-top:12px">Show ${Math.min(RECENT_PAGE, histLeft)} more &middot; ${histLeft} left</button>` : '';
      return `<section class="panel" id="playerDetail">${head}
@@ -5275,8 +5297,8 @@ function playerAwardsHTML(defs, name){
          tile(imp!=null ? sgn(imp) : '&ndash;', 'Improvement', imp!=null ? `last 5 ${pd.recentAvg.toFixed(0)} v ${pd.baselineAvg.toFixed(0)} before` : 'needs 6+ games'),
          tile(sd!=null ? `&plusmn;${sd.toFixed(1)}` : '&ndash;', 'Swing', sd!=null ? 'pts game to game' : 'needs 3+ games')
        ])}
-       <div class="chart-card"><div class="ctitle">Score by game · ${pd.allTimePoints.length} game${s(pd.allTimePoints.length)}</div>${sparklineSVG(pd.allTimePoints)}</div>
-       ${me && me.hist.length>1 ? `<div class="chart-card"><div class="ctitle">Rating by game · now ${Math.round(me.rating)}</div>${sparklineSVG(me.hist)}</div>` : ''}
+       <div class="chart-card"><div class="ctitle">Score by game · ${series.length} game${s(series.length)}</div>${sparklineSVG(series.map(({f})=> f.t[f.i]), {tips: scoreTips})}</div>
+       ${me && me.hist.length>1 ? `<div class="chart-card"><div class="ctitle">Rating by game · now ${Math.round(me.rating)}</div>${sparklineSVG(me.hist, {tips: eloTips})}</div>` : ''}
        <h3 class="sec">Head to head</h3>
        ${opps.length ? `<div class="picker-hint">Finished above&ndash;below, then points margin. Tap one for the full comparison.</div><ul class="hof pairs">${opps.map(r=>`<li class="hof-row" data-cmpa="${esc(r.a)}" data-cmpb="${esc(r.b)}" style="cursor:pointer"><span class="nv"><span class="nm">${esc(r.b)}</span><span class="aw-v">${pairLine(r)}</span></span><span class="chev">&rsaquo;</span></li>`).join('')}</ul>` : `<div class="picker-hint">No shared games yet.</div>`}
        <h3 class="sec">By table size</h3>
@@ -5298,11 +5320,14 @@ function gameDetailHTML(g, mode){
   const ld = leaders(g);
   const d = g.finishedAt ? new Date(g.finishedAt) : null;
   const suitSym = {S:'&#9824;&#xFE0E;',H:'&#9829;&#xFE0E;',D:'&#9830;&#xFE0E;',C:'&#9827;&#xFE0E;'};
+  const ex = mode==="whist" ? eloRatings(state.games.whist).log.find(x=> x.g.id===g.id) : null;
 
   const order = g.players.map((nm,i)=>({nm,i,pts:t[i]})).sort((a,b)=>b.pts-a.pts);
   const standings = order.map((row,pos)=>{
     const win = ld.winners.includes(row.i);
-    return `<li class="${win?'win':''}"><span><span class="pos">${pos+1}</span>${esc(row.nm)}</span><span class="pts">${row.pts}</span></li>`;
+    const rk = ex ? ex.gn[row.i] + 1 : 0;
+    const eloTxt = ex ? `<span class="elo">Rating ${eloMoveHTML(ex, row.i)}${rk<ELO_RANKING_GAMES ? ` · ranking game ${rk} of ${ELO_RANKING_GAMES}` : ''}</span>` : '';
+    return `<li class="${win?'win':''}"><span><span class="pos">${pos+1}</span>${esc(row.nm)}</span><span class="pts">${row.pts}</span>${eloTxt}</li>`;
   }).join('');
 
   const head = `<tr><th>Rnd</th>${g.players.map(p=>`<th>${esc(p)}</th>`).join('')}</tr>`;
@@ -5326,6 +5351,7 @@ function gameDetailHTML(g, mode){
       <h2 style="margin:0">${isChampionship(g) ? `Championship game ${CHAMP_ICON}` : `${g.players.length}-player game`}</h2>
     </div>
     <div class="sub">${d?d.toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}):''} · ${tableTag(g.players.length, g.rounds.length)} · ${esc(g.players.join(', '))}</div>
+    ${ex ? `<div class="sub" style="margin-top:6px">Table average rating ${Math.round(ex.mean)}</div>` : ''}
     <ul class="standings" style="margin-top:14px">${standings}</ul>
     <div class="pad" style="margin-top:14px">
       <h3>Hand by hand</h3>
@@ -5491,6 +5517,14 @@ function pmSegHTML(){
      const t = String(name||"").trim(); if(!t || t.includes('+')) return '';
      const e = [...elo.ranked, ...elo.ranking].find(x=> x.name===t);
      return eloCardHTML(e && e.games>=ELO_RANKING_GAMES ? eloCard(e.rating) : null, 'sm');
+   }
+   function eloMove(x, i){
+     const from = Math.round(x.pre[i]), to = Math.round(x.pre[i] + x.d[i]), ch = to - from;
+     return { to, ch, sg: `${ch>0 ? '+' : ch<0 ? '\u2212' : '\u00b1'}${Math.abs(ch)}` };
+   }
+   function eloMoveHTML(x, i){
+     const m = eloMove(x, i);
+     return `${m.to} <span class="ed${m.ch>0 ? ' up' : m.ch<0 ? ' dn' : ''}">${m.sg}</span>`;
    }
    function suitCalloutHTML(order, eloCh){
      const moves = eloCh ? order.map(row=>({ nm: row.nm, c: eloCh[row.i] })).filter(({c})=> c && c.ct && (c.placed || c.cf.suit!==c.ct.suit)) : [];
@@ -6645,6 +6679,24 @@ function wireStats(){
   if(moreRecent) moreRecent.onclick = ()=>{ state.recentShown += RECENT_PAGE; render(); };
   const moreHist = $('#app #moreHist');
   if(moreHist) moreHist.onclick = ()=>{ const nm = state.playerDetail, cur = state.histShown && state.histShown.name===nm ? state.histShown.n : RECENT_PAGE; state.histShown = { name: nm, n: cur + RECENT_PAGE }; render(); };
+  $$('#app .spark').forEach(sp=>{
+    const svg = $('svg', sp), tip = $('.sp-tip', sp), on = $('.sp-on', sp), dots = $$('[data-t]', sp);
+    if(!svg || !tip || !on || !dots.length) return;
+    const pick = e=>{
+      const m = svg.getScreenCTM(); if(!m) return;
+      const vx = (e.clientX - m.e) / m.a;
+      const dot = dots.reduce((b, c)=> Math.abs(c.cx.baseVal.value - vx) < Math.abs(b.cx.baseVal.value - vx) ? c : b);
+      on.setAttribute('cx', dot.getAttribute('cx')); on.setAttribute('cy', dot.getAttribute('cy')); on.style.display = '';
+      tip.firstChild.textContent = dot.dataset.t; tip.lastChild.textContent = dot.dataset.s; tip.hidden = false;
+      const r = on.getBoundingClientRect(), b = sp.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      const x = r.left + r.width/2 - b.left, y = r.top - b.top;
+      tip.style.left = Math.max(0, Math.min(b.width - w, x - w/2)) + 'px';
+      tip.style.top = (y - h - 6 >= 0 ? y - h - 6 : r.bottom - b.top + 6) + 'px';
+    };
+    svg.addEventListener('pointerdown', pick);
+    svg.addEventListener('pointermove', pick);
+    svg.addEventListener('pointerleave', e=>{ if(e.pointerType==='mouse'){ tip.hidden = true; on.style.display = 'none'; } });
+  });
   $$('#app [data-drink]').forEach(b=>{ b.onclick = ()=>{
     const box = b.closest('[data-for]'), nm = box ? box.dataset.for : '', key = b.dataset.drink; if(!nm) return;
     const cur = drinkFor(nm);
