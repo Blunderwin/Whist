@@ -942,7 +942,8 @@ player, and from Recent games or a board lands on the row tapped. (Until
 Dec 2026 Back from game detail cleared the player and reset the scroll.)
 Rate labels read "+N% vs avg" (par).
 Recent games (fold key 'recent', last in the panel) lists every game newest
-first, RECENT_PAGE (10) at a time; Show more adds another 10
+first, RECENT_PAGE (10) at a time (Whist rows on rated games add "avg
+rating N", the table's average going in, after the table tag); Show more adds another 10
 (state.recentShown, reset by any filter or mode change).
 Records are things that happened, so one player can hold many entries;
 Stats are one value per player. recordDefs declares each record once
@@ -1042,18 +1043,21 @@ their rounded value; a label that would collide on the same side is
 dropped, in priority peak, trough, finish, start. Both player-page
 sparklines pass opts.tips, one [headline, detail, game id] per point: the
 svg is wrapped in .spark with a .sp-tip readout and a gold .sp-on ring, and
-wireStats moves them to the nearest point by x (through getScreenCTM) on
-pointerdown and pointermove, so a mouse hovers and a thumb taps or drags
-sideways (touch-action pan-y keeps vertical scrolling). The tooltips are
-linked: picking a point on one graph shows the same game (data-g) on the
-other, or hides the other where that game isn't plotted there (the score
+both graphs sit in one .sp-pair, which takes pointerdown and pointermove
+anywhere over it, titles and the gap included (touch-action pan-y keeps
+vertical scrolling), so a mouse hovers and a thumb taps or drags sideways.
+wireStats picks the graph the pointer is over, or the nearest one
+vertically, and moves its ring and readout to the nearest point by x
+(through getScreenCTM). The tooltips are linked: the other graph shows the
+same game (data-g), or hides where that game isn't plotted (the score
 graph follows the size filter and includes unrated games; the rating graph
-is every rated Whist game). A mouse leaving hides both; on touch they stay
-until the next tap or render. The two split the detail so neither crowds.
-Score by game: score and result, then date; it plots the match history
-games oldest first (until Dec 2026 it plotted allTimePoints in storage
-order; that field is now unread). Rating by game: going in → coming out
-(change), then table tag and table average going in; its points are the
+is every rated Whist game). A mouse leaving the pair hides both; on touch
+they stay until the next tap or render. The two split the detail so
+neither crowds. Score by game: score, then the table's average score
+(points ÷ players) and date; it plots the match history games oldest first
+(until Dec 2026 it plotted allTimePoints in storage order; that field is
+now unread). Rating by game: going in → coming out (change), then result,
+table tag and the table's average rating going in; its points are the
 eloRatings log entries the player is in, one per hist entry.
 
 ════════════════════════════════════════════════════════════

@@ -368,7 +368,7 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
 .chart-card .ctitle{font-family:"Cinzel";font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash);margin-bottom:6px}
 .chart-card svg{display:block;width:100%}
 .spark{position:relative}
-.spark svg{touch-action:pan-y;cursor:crosshair}
+.sp-pair{display:flow-root;touch-action:pan-y;cursor:crosshair}
 .sp-tip{position:absolute;z-index:2;pointer-events:none;width:max-content;max-width:100%;background:var(--ink);color:var(--paper);border-radius:8px;padding:5px 9px;font-size:12px;line-height:1.35;box-shadow:var(--shadow)}
 .sp-tip b{display:block;font-family:"Space Mono";font-size:13px}
 .ed{font-family:"Space Mono"}
@@ -5233,10 +5233,10 @@ function playerAwardsHTML(defs, name){
      }).join('');
      const day = g=> new Date(g.finishedAt).toLocaleDateString(undefined, {day:'numeric', month:'short', year:'2-digit'});
      const series = [...mine].reverse().map(g=> ({ g, f: finOf(g) }));
-     const scoreTips = series.map(({g, f})=> [`${f.t[f.i]} pts · ${f.res}`, day(g), g.id]);
+     const scoreTips = series.map(({g, f})=> [`${f.t[f.i]} pts`, `table avg ${Math.round(f.t.reduce((a, b)=> a + b, 0) / f.t.length)} · ${day(g)}`, g.id]);
      const eloTips = me ? elo.log.filter(x=> x.g.players.includes(pd.name)).map(x=>{
-       const m = eloMove(x, x.g.players.indexOf(pd.name));
-       return [`${m.from} \u2192 ${m.to} (${m.sg})`, `${tableTag(x.g.players.length, x.g.rounds.length)} · table avg ${Math.round(x.mean)}`, x.g.id];
+       const m = eloMove(x, x.g.players.indexOf(pd.name)), f = finOf(x.g);
+       return [`${m.from} \u2192 ${m.to} (${m.sg})`, `${f.res} · ${tableTag(x.g.players.length, x.g.rounds.length)} · avg rating ${Math.round(x.mean)}`, x.g.id];
      }) : [];
      const histLeft = mine.length - histN;
      const histMore = histLeft>0 ? `<button class="btn ghost sm" id="moreHist" style="margin-top:12px">Show ${Math.min(RECENT_PAGE, histLeft)} more &middot; ${histLeft} left</button>` : '';
@@ -5297,8 +5297,10 @@ function playerAwardsHTML(defs, name){
          tile(imp!=null ? sgn(imp) : '&ndash;', 'Improvement', imp!=null ? `last 5 ${pd.recentAvg.toFixed(0)} v ${pd.baselineAvg.toFixed(0)} before` : 'needs 6+ games'),
          tile(sd!=null ? `&plusmn;${sd.toFixed(1)}` : '&ndash;', 'Swing', sd!=null ? 'pts game to game' : 'needs 3+ games')
        ])}
+       <div class="sp-pair">
        <div class="chart-card"><div class="ctitle">Score by game · ${series.length} game${s(series.length)}</div>${sparklineSVG(series.map(({f})=> f.t[f.i]), {tips: scoreTips})}</div>
        ${me && me.hist.length>1 ? `<div class="chart-card"><div class="ctitle">Rating by game · now ${Math.round(me.rating)}</div>${sparklineSVG(me.hist, {tips: eloTips})}</div>` : ''}
+       </div>
        <h3 class="sec">Head to head</h3>
        ${opps.length ? `<div class="picker-hint">Finished above&ndash;below, then points margin. Tap one for the full comparison.</div><ul class="hof pairs">${opps.map(r=>`<li class="hof-row" data-cmpa="${esc(r.a)}" data-cmpb="${esc(r.b)}" style="cursor:pointer"><span class="nv"><span class="nm">${esc(r.b)}</span><span class="aw-v">${pairLine(r)}</span></span><span class="chev">&rsaquo;</span></li>`).join('')}</ul>` : `<div class="picker-hint">No shared games yet.</div>`}
        <h3 class="sec">By table size</h3>
@@ -6617,10 +6619,11 @@ function viewStatsTwist(modeSeg){
   const overviewChart = `<div class="chart-card"><div class="ctitle">Drinks per game</div>${barChartSVG(overviewItems,{valFmt:v=>v,label:'drinks per game'})}</div>`;
 
   const recentList = st.recent.slice(0, state.recentShown);
+  const eloG = new Map(elo.log.map(x=> [x.g.id, x]));
   const recent = recentList.map(g=>{
     const d = new Date(g.finishedAt); const t=totals(g);
-    const champ = esc(g.winner||''); const top=Math.max(...t);
-    return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">&#9824;&#xFE0E;</span><span><span class="nm">${champ}</span><br><span class="meta">${gameTag(g)} · ${esc(g.players.join(', '))}</span></span><span class="w">${top}</span><span class="meta">${d.toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
+    const champ = esc(g.winner||''); const top=Math.max(...t), ex = eloG.get(g.id);
+    return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">&#9824;&#xFE0E;</span><span><span class="nm">${champ}</span><br><span class="meta">${gameTag(g)}${ex ? ` · avg rating ${Math.round(ex.mean)}` : ''} · ${esc(g.players.join(', '))}</span></span><span class="w">${top}</span><span class="meta">${d.toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
   }).join("");
   const recentLeft = st.recent.length - recentList.length;
   const recentMore = recentLeft>0 ? `<button class="btn ghost sm" id="moreRecent" style="margin-top:12px">Show ${Math.min(RECENT_PAGE, recentLeft)} more &middot; ${recentLeft} left</button>` : '';
@@ -6689,17 +6692,20 @@ function wireStats(){
     k.tip.style.left = Math.max(0, Math.min(b.width - w, x - w/2)) + 'px';
     k.tip.style.top = (y - h - 6 >= 0 ? y - h - 6 : r.bottom - b.top + 6) + 'px';
   };
-  sparks.forEach(k=>{
+  $$('#app .sp-pair').forEach(pair=>{
+    const ks = sparks.filter(k=> pair.contains(k.sp)); if(!ks.length) return;
     const pick = e=>{
+      const gap = k=>{ const r = k.svg.getBoundingClientRect(); return e.clientY<r.top ? r.top - e.clientY : e.clientY>r.bottom ? e.clientY - r.bottom : 0; };
+      const k = ks.reduce((b, c)=> gap(c) < gap(b) ? c : b);
       const m = k.svg.getScreenCTM(); if(!m) return;
       const vx = (e.clientX - m.e) / m.a;
       const dot = k.dots.reduce((b, c)=> Math.abs(c.cx.baseVal.value - vx) < Math.abs(b.cx.baseVal.value - vx) ? c : b);
       spShow(k, dot);
-      sparks.forEach(o=>{ if(o===k) return; const twin = dot.dataset.g && o.dots.find(d=> d.dataset.g===dot.dataset.g); if(twin) spShow(o, twin); else spHide(o); });
+      ks.forEach(o=>{ if(o===k) return; const twin = dot.dataset.g && o.dots.find(d=> d.dataset.g===dot.dataset.g); if(twin) spShow(o, twin); else spHide(o); });
     };
-    k.svg.addEventListener('pointerdown', pick);
-    k.svg.addEventListener('pointermove', pick);
-    k.svg.addEventListener('pointerleave', e=>{ if(e.pointerType==='mouse') sparks.forEach(spHide); });
+    pair.addEventListener('pointerdown', pick);
+    pair.addEventListener('pointermove', pick);
+    pair.addEventListener('pointerleave', e=>{ if(e.pointerType==='mouse') ks.forEach(spHide); });
   });
   $$('#app [data-drink]').forEach(b=>{ b.onclick = ()=>{
     const box = b.closest('[data-for]'), nm = box ? box.dataset.for : '', key = b.dataset.drink; if(!nm) return;
