@@ -4408,7 +4408,7 @@ function sparklineSVG(values, opts={}){
   const tips = opts.tips;
   const dots = pts.map((p,i)=>{
     const r = i===n-1 ? 4 : marked.has(i) ? 3.2 : 2.4;
-    const tip = tips && tips[i] ? ` data-t="${esc(tips[i][0])}" data-s="${esc(tips[i][1])}"` : '';
+    const tip = tips && tips[i] ? ` data-t="${esc(tips[i][0])}" data-s="${esc(tips[i][1])}"${tips[i][2]!=null ? ` data-g="${esc(tips[i][2])}"` : ''}` : '';
     return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${r}"${tip} style="fill:var(${i===n-1 || marked.has(i) ? '--ink' : '--ash'})"/>`;
   }).join('');
   const labels = marks.map(m=>{
@@ -5233,10 +5233,10 @@ function playerAwardsHTML(defs, name){
      }).join('');
      const day = g=> new Date(g.finishedAt).toLocaleDateString(undefined, {day:'numeric', month:'short', year:'2-digit'});
      const series = [...mine].reverse().map(g=> ({ g, f: finOf(g) }));
-     const scoreTips = series.map(({g, f})=> [`${f.t[f.i]} pts`, `${f.res} · ${tableTag(g.players.length, g.rounds.length)} · ${day(g)}`]);
+     const scoreTips = series.map(({g, f})=> [`${f.t[f.i]} pts · ${f.res}`, day(g), g.id]);
      const eloTips = me ? elo.log.filter(x=> x.g.players.includes(pd.name)).map(x=>{
-       const i = x.g.players.indexOf(pd.name), m = eloMove(x, i), f = finOf(x.g);
-       return [`${m.from} \u2192 ${m.to} (${m.sg})`, `${f.res} · table avg ${Math.round(x.mean)} · ${day(x.g)}`];
+       const m = eloMove(x, x.g.players.indexOf(pd.name));
+       return [`${m.from} \u2192 ${m.to} (${m.sg})`, `${tableTag(x.g.players.length, x.g.rounds.length)} · table avg ${Math.round(x.mean)}`, x.g.id];
      }) : [];
      const histLeft = mine.length - histN;
      const histMore = histLeft>0 ? `<button class="btn ghost sm" id="moreHist" style="margin-top:12px">Show ${Math.min(RECENT_PAGE, histLeft)} more &middot; ${histLeft} left</button>` : '';
@@ -6679,23 +6679,27 @@ function wireStats(){
   if(moreRecent) moreRecent.onclick = ()=>{ state.recentShown += RECENT_PAGE; render(); };
   const moreHist = $('#app #moreHist');
   if(moreHist) moreHist.onclick = ()=>{ const nm = state.playerDetail, cur = state.histShown && state.histShown.name===nm ? state.histShown.n : RECENT_PAGE; state.histShown = { name: nm, n: cur + RECENT_PAGE }; render(); };
-  $$('#app .spark').forEach(sp=>{
-    const svg = $('svg', sp), tip = $('.sp-tip', sp), on = $('.sp-on', sp), dots = $$('[data-t]', sp);
-    if(!svg || !tip || !on || !dots.length) return;
+  const sparks = $$('#app .spark').map(sp=>({ sp, svg: $('svg', sp), tip: $('.sp-tip', sp), on: $('.sp-on', sp), dots: $$('[data-t]', sp) })).filter(k=> k.svg && k.tip && k.on && k.dots.length);
+  const spHide = k=>{ k.tip.hidden = true; k.on.style.display = 'none'; };
+  const spShow = (k, dot)=>{
+    k.on.setAttribute('cx', dot.getAttribute('cx')); k.on.setAttribute('cy', dot.getAttribute('cy')); k.on.style.display = '';
+    k.tip.firstChild.textContent = dot.dataset.t; k.tip.lastChild.textContent = dot.dataset.s; k.tip.hidden = false;
+    const r = k.on.getBoundingClientRect(), b = k.sp.getBoundingClientRect(), w = k.tip.offsetWidth, h = k.tip.offsetHeight;
+    const x = r.left + r.width/2 - b.left, y = r.top - b.top;
+    k.tip.style.left = Math.max(0, Math.min(b.width - w, x - w/2)) + 'px';
+    k.tip.style.top = (y - h - 6 >= 0 ? y - h - 6 : r.bottom - b.top + 6) + 'px';
+  };
+  sparks.forEach(k=>{
     const pick = e=>{
-      const m = svg.getScreenCTM(); if(!m) return;
+      const m = k.svg.getScreenCTM(); if(!m) return;
       const vx = (e.clientX - m.e) / m.a;
-      const dot = dots.reduce((b, c)=> Math.abs(c.cx.baseVal.value - vx) < Math.abs(b.cx.baseVal.value - vx) ? c : b);
-      on.setAttribute('cx', dot.getAttribute('cx')); on.setAttribute('cy', dot.getAttribute('cy')); on.style.display = '';
-      tip.firstChild.textContent = dot.dataset.t; tip.lastChild.textContent = dot.dataset.s; tip.hidden = false;
-      const r = on.getBoundingClientRect(), b = sp.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
-      const x = r.left + r.width/2 - b.left, y = r.top - b.top;
-      tip.style.left = Math.max(0, Math.min(b.width - w, x - w/2)) + 'px';
-      tip.style.top = (y - h - 6 >= 0 ? y - h - 6 : r.bottom - b.top + 6) + 'px';
+      const dot = k.dots.reduce((b, c)=> Math.abs(c.cx.baseVal.value - vx) < Math.abs(b.cx.baseVal.value - vx) ? c : b);
+      spShow(k, dot);
+      sparks.forEach(o=>{ if(o===k) return; const twin = dot.dataset.g && o.dots.find(d=> d.dataset.g===dot.dataset.g); if(twin) spShow(o, twin); else spHide(o); });
     };
-    svg.addEventListener('pointerdown', pick);
-    svg.addEventListener('pointermove', pick);
-    svg.addEventListener('pointerleave', e=>{ if(e.pointerType==='mouse'){ tip.hidden = true; on.style.display = 'none'; } });
+    k.svg.addEventListener('pointerdown', pick);
+    k.svg.addEventListener('pointermove', pick);
+    k.svg.addEventListener('pointerleave', e=>{ if(e.pointerType==='mouse') sparks.forEach(spHide); });
   });
   $$('#app [data-drink]').forEach(b=>{ b.onclick = ()=>{
     const box = b.closest('[data-for]'), nm = box ? box.dataset.for : '', key = b.dataset.drink; if(!nm) return;
