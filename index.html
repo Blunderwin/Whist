@@ -124,7 +124,10 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,7
 .player-edit .draghandle{width:38px}
 .player-edit .sg{width:34px;height:46px;padding:2px 3px;border-color:var(--navy);background:radial-gradient(120% 100% at 50% 0%,var(--navy-2),var(--navy))}
 .player-edit .sg.off{visibility:hidden}
-.pl-glass.shuf{border-style:dashed;border-color:var(--gold)}
+.pl-glass.shuf{position:relative;border-style:dashed;border-color:var(--gold)}
+.pl-glass .shuf-back{display:block;width:100%;height:100%;opacity:.4}
+.pl-glass .shuf-ico{position:absolute;inset:0;margin:auto;width:24px;height:24px;color:var(--gold);filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
+.shuf-save{margin:0 0 10px}
 .setup-pick{margin:0 0 12px}
 .seg.sp-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 8px}
 .seg.sp-mode .segbtn{width:100%}
@@ -1335,9 +1338,9 @@ const SupabaseAdapter = {
   label(){ return "Supabase · online"; }
 };
 function gameToRow(g){ return { id:g.id, created_at:g.createdAt, finished_at:g.finishedAt,
-  players:g.players, settings:g.settings, start_dealer:g.startDealer, rounds:g.rounds, winner:g.winner||null }; }
+  players:g.players, settings:g.settings, start_dealer:g.startDealer, rounds:g.rounds, winner:g.winner||null, drinks:g.drinks||null }; }
 function rowToGame(r,mode){ return { id:r.id, mode, createdAt:r.created_at, finishedAt:r.finished_at,
-  players:r.players, settings:r.settings, startDealer:r.start_dealer, rounds:r.rounds, winner:r.winner }; }
+  players:r.players, settings:r.settings, startDealer:r.start_dealer, rounds:r.rounds, winner:r.winner, drinks:r.drinks||null }; }
 
 const Storage = CONFIG.backend === "supabase" ? SupabaseAdapter : LocalAdapter;
 
@@ -1362,7 +1365,7 @@ const Storage = CONFIG.backend === "supabase" ? SupabaseAdapter : LocalAdapter;
          rows.forEach(r=>{
            const k = String(r.name).trim().toLowerCase();
            if(r.drink) drinks[k] = r.drink;
-           if(Array.isArray(r.shuffle)) shuffles[k] = r.shuffle;
+           if(Array.isArray(r.shuffle) || (r.shuffle && Array.isArray(r.shuffle.keys))) shuffles[k] = r.shuffle;
          });
          LS.set(DRINKS_CACHE_KEY, JSON.stringify(drinks));
          LS.set(SHUFFLE_CACHE_KEY, JSON.stringify(shuffles));
@@ -1395,7 +1398,8 @@ const Storage = CONFIG.backend === "supabase" ? SupabaseAdapter : LocalAdapter;
          if(!res.ok) console.warn("PlayerDirectory.setDrink HTTP", res.status, await res.text());
        }catch(e){ console.warn("PlayerDirectory.setDrink failed (kept locally):", e); }
      },
-     // Shuffle set (Setup): drink keys to deal from at random, same path as setDrink.
+     // Shuffle set {keys, on} (Setup and Hall of Fame), same path as setDrink.     drinkShuf: null,               // {name, on}: One drink / Shuffle set in the Hall of Fame picker
+     shufDraft: null,               // {name, keys}: shuffle tiles tapped but not yet saved
      async setShuffle(name, keys){
        const nm = (name||"").trim(); if(!nm) return;
        const d = this.cachedShuffles(); d[nm.toLowerCase()] = keys;
@@ -1798,7 +1802,7 @@ function viewSetup(mode){
         <input type="text" class="nameinput" data-pi="${i}" value="${esc(nm)}" placeholder="${esc(EXAMPLE_NAMES[i]||("Player "+(i+1)))}" maxlength="16" autocomplete="off"/>
         <div class="suggest" data-sug="${i}" hidden></div>
       </div>
-      <button type="button" class="pl-glass sg${t ? "" : " off"}${t && shuffleSet(t).length>=2 ? " shuf" : ""}" data-sg="${i}" aria-label="Drink" aria-expanded="${open(i)}">${t ? drinkSVG(drinkFor(t), 80, "sg"+i) : ""}</button>
+      <button type="button" class="pl-glass sg${t ? "" : " off"}${t && shuffleSet(t).length>=2 ? " shuf" : ""}" data-sg="${i}" aria-label="Drink" aria-expanded="${open(i)}">${t ? glassFace(t, "sg"+i) : ""}</button>
       <button data-rm="${i}" ${p.length<=2?"disabled":""} aria-label="Remove">&times;</button>
     </div>${open(i) ? setupPickHTML(setupName(t), sp.shuf) : ""}`; }).join("");
   const startMax = startCap(p.length);
@@ -1854,17 +1858,41 @@ function wireSetup(mode){
     const t = (nm||"").trim();
     return allKnownNames().find(k=> k.toLowerCase()===t.toLowerCase()) || t;
   }
-  // The player's shuffle set, minus anything not unlocked or not drawn yet.
-  function shuffleSet(name){
-    const t = String(name||"").trim(), v = state.shuffles[t.toLowerCase()], un = unlockedFor(t);
-    return Array.isArray(v) ? [...new Set(v)].filter(d=> un.has(d) && DRINKS.some(x=> x.key===d)) : [];
+  // Saved shuffle record {keys, on}. Saves before Dec 2026 were a bare array, on at 2+.
+  function shuffleRec(name){
+    const v = state.shuffles[String(name||"").trim().toLowerCase()];
+    if(Array.isArray(v)) return { keys:v, on:v.length>=2 };
+    return v && Array.isArray(v.keys) ? { keys:v.keys, on:!!v.on } : { keys:[], on:false };
   }
+  // The saved set minus anything not unlocked or not drawn yet; shuffleSet is that set only while it is on.
+  function shuffleKeys(name){
+    const t = String(name||"").trim(), un = unlockedFor(t);
+    return [...new Set(shuffleRec(t).keys)].filter(d=> un.has(d) && DRINKS.some(x=> x.key===d));
+  }
+  function shuffleSet(name){ return shuffleRec(name).on ? shuffleKeys(name) : []; }
+  function shuffleDraft(name){ const d = state.shufDraft; return d && d.name===name ? d.keys : shuffleKeys(name); }
   function toggleShuffle(box, key){
     const nm = box ? box.dataset.for : "";
     if(!nm || !unlockedFor(nm).has(key)) return;
-    const set = shuffleSet(nm), next = set.includes(key) ? set.filter(d=> d!==key) : [...set, key];
-    state.shuffles[nm.toLowerCase()] = next; PlayerDirectory.setShuffle(nm, next);
+    const set = shuffleDraft(nm);
+    state.shufDraft = { name:nm, keys: set.includes(key) ? set.filter(d=> d!==key) : [...set, key] };
     render();
+  }
+  function saveShuffle(box){
+    const nm = box ? box.dataset.for : ""; if(!nm) return;
+    const keys = shuffleDraft(nm), rec = { keys, on: keys.length>=2 };
+    state.shuffles[nm.trim().toLowerCase()] = rec; PlayerDirectory.setShuffle(nm, rec);
+    state.shufDraft = null; drinkPickedAt = Date.now();
+  }
+  function shuffleOff(nm){
+    const r = shuffleRec(nm); state.shufDraft = null; if(!r.on) return;
+    const rec = { keys:r.keys, on:false };
+    state.shuffles[nm.trim().toLowerCase()] = rec; PlayerDirectory.setShuffle(nm, rec);
+  }
+  function glassFace(name, cid){
+    const set = shuffleSet(name), cur = drinkFor(name);
+    if(set.length<2) return drinkSVG(cur, 80, cid);
+    return `<span class="shuf-back">${drinkSVG(set.includes(cur) ? cur : set[0], 80, cid)}</span><svg class="shuf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3c2.5 0 4 1.5 5.5 5s3 5 5.5 5h3M3 17h3c1.3 0 2.3-.4 3.2-1.2M13.8 8.2c.9-.8 1.9-1.2 3.2-1.2h3M17 4l3 3-3 3M17 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   }
   // Typing repaints the row's glass in place (no render, so focus stays) and closes its picker.
   function paintSetupGlass(mode, i){
@@ -1873,15 +1901,22 @@ function wireSetup(mode){
     if(sp && sp.mode===mode && sp.i===i){ state.setupDrink = null; const pk = $("#app .setup-pick"); if(pk) pk.remove(); b.setAttribute("aria-expanded", "false"); }
     b.classList.toggle("off", !t);
     b.classList.toggle("shuf", !!t && shuffleSet(t).length>=2);
-    b.innerHTML = t ? drinkSVG(drinkFor(t), 80, "sg"+i) : "";
+    b.innerHTML = t ? glassFace(t, "sg"+i) : "";
     const c = $(`#app [data-sc="${i}"]`); if(c) c.innerHTML = eloChipHTML(eloRatings(state.games.whist), setupName(t));
   }
   function setupPickHTML(name, shuf){
-    const team = name.includes("+"), set = shuffleSet(name), un = unlockedFor(name);
+    const team = name.includes("+"), on = shuffleRec(name).on, keys = shuffleKeys(name), set = shuffleDraft(name), un = unlockedFor(name);
+    const dirty = set.length!==keys.length || set.some(d=> !keys.includes(d)), live = on && keys.length>=2;
     const tiles = unlockRows().filter(u=> un.has(u.key)).map(u=> `<button type="button" class="drink-opt" data-shuf="${u.key}" aria-pressed="${set.includes(u.key)}"><span class="dg">${drinkSVG(u.key, 70, "ps-"+u.key)}</span>${esc(drinkName(u.key))}${drinkInfoHTML(u)}</button>`).join("");
     const seg = team ? "" : `<div class="seg sp-mode"><button type="button" class="btn sm ghost segbtn" data-spmode="one" aria-pressed="${!shuf}">One drink</button><button type="button" class="btn sm ghost segbtn" data-spmode="shuffle" aria-pressed="${shuf}">Shuffle set</button></div>`;
+    const hint = dirty ? "Not saved yet. Tap Save to keep this set."
+      : live ? `${keys.length} in the set: a random one each game, never the same twice running.`
+      : keys.length>=2 ? "Saved, but off while you're on one drink. Tap Use this set to switch back."
+      : "Tap two or more you've unlocked, then Save. Each game deals one at random.";
+    const label = dirty ? "Save shuffle set" : live ? "Saved" : "Use this set";
+    const save = `<div class="shuf-save"><button type="button" class="btn sm" data-shufsave ${set.length<2 || (!dirty && live) ? "disabled" : ""}>${label}</button></div>`;
     const body = shuf && !team
-      ? `<div class="picker-hint">${set.length>=2 ? `${set.length} in the set: a random one each game, never the same twice running.` : "Tap two or more you've unlocked. Each game deals one at random."}</div><div class="drink-pick">${tiles}</div>`
+      ? `<div class="picker-hint">${hint}</div>${save}<div class="drink-pick">${tiles}</div>`
       : drinkPickerHTML(name);
     return `<div class="setup-pick" data-for="${esc(name)}">${seg}${body}</div>`;
   }
@@ -1891,6 +1926,7 @@ function wireSetup(mode){
       const i = +b.dataset.sg, t = (state.setupPlayers[mode][i]||"").trim(); if(!t) return;
       const sp = state.setupDrink;
       state.setupDrink = sp && sp.mode===mode && sp.i===i ? null : { mode, i, shuf: shuffleSet(t).length>=2 };
+      state.shufDraft = null;
       render();
     });
     $$('#app [data-spmode]').forEach(b=> b.onclick = ()=>{ if(state.setupDrink){ state.setupDrink.shuf = b.dataset.spmode==="shuffle"; render(); } });
@@ -1900,11 +1936,12 @@ function wireSetup(mode){
       if(key!==cur && !unlockedFor(nm).has(key)) return;
       drinkPickedAt = Date.now();
       if(key!==cur){ state.drinks[k] = key; PlayerDirectory.setDrink(nm, key); }
-      if((state.shuffles[k]||[]).length){ state.shuffles[k] = []; PlayerDirectory.setShuffle(nm, []); }
+      shuffleOff(nm);
       state.setupDrink = null;
       render();
     });
     $$('#app .setup-pick [data-shuf]').forEach(b=> b.onclick = ()=> toggleShuffle(b.closest("[data-for]"), b.dataset.shuf));
+    $$('#app .setup-pick [data-shufsave]').forEach(b=> b.onclick = ()=>{ saveShuffle(b.closest("[data-for]")); state.setupDrink = null; render(); });
   }
   // Each player with 2+ drinks in their shuffle set gets a random one for the game,
   // never the one they just had. Saved as their drink, so the shelf just follows.
@@ -4440,6 +4477,7 @@ function finishIfDone(g, mode){
     const ld = leaders(g);
     g.finishedAt = new Date().toISOString();
     g.winner = ld.winners.map(i=>g.players[i]).join(" & ");
+    g.drinks = g.players.map(drinkFor);
     Storage.saveGame(mode, g);            // upsert to Hall of Fame
     state.games[mode].push(g);            // refresh cache (upsert-safe enough for view)
   } else if(g.finishedAt){
@@ -5269,7 +5307,7 @@ function playerAwardsHTML(defs, name){
      const seen = new Set(st.players.map(p=>p.name.toLowerCase()));
      const others = allKnownNames().filter(n=>!seen.has(n.toLowerCase()));
      let k = 0;
-     const glass = nm=> `<button type="button" class="pl-glass${shuffleSet(nm).length>=2 ? ' shuf' : ''}" data-drinkedit="${esc(nm)}" aria-label="Change ${esc(nm)}'s drink" aria-expanded="${state.drinkEdit===nm}">${drinkSVG(drinkFor(nm), 80, 'pl'+(k++))}</button>`;
+     const glass = nm=> `<button type="button" class="pl-glass${shuffleSet(nm).length>=2 ? ' shuf' : ''}" data-drinkedit="${esc(nm)}" aria-label="Change ${esc(nm)}'s drink" aria-expanded="${state.drinkEdit===nm}">${glassFace(nm, 'pl'+(k++))}</button>`;
      const pick = nm=> state.drinkEdit===nm && !state.playerDetail ? `<li class="pl-pick">${hofPickHTML(nm)}</li>` : '';
      const fig = (v, l, x='')=> `<span><b>${v}</b>${l}${x}</span>`;
      const row = (p, rk)=>{
@@ -5297,7 +5335,7 @@ function playerAwardsHTML(defs, name){
    function playerPageHTML(mode, pd, st, scope, recDefs, awardDefs){
      const twist = mode==='twist', nm = state.playerDetail;
      const pm = state.statMode==='players' ? pmSegHTML() : '';
-     const head = `<div class="drill-head"><button class="btn ghost sm" id="closeDetail">&larr; Back</button><h2>${esc(nm)}</h2>${pd ? `<button type="button" class="pl-glass pd-glass" data-jump="pdrink" aria-label="Favourite drink: ${esc(drinkLabel(nm))}">${drinkSVG(drinkFor(nm), 80, 'pdg')}</button>` : ''}</div>`;
+     const head = `<div class="drill-head"><button class="btn ghost sm" id="closeDetail">&larr; Back</button><h2>${esc(nm)}</h2>${pd ? `<button type="button" class="pl-glass pd-glass${shuffleSet(nm).length>=2 ? ' shuf' : ''}" data-jump="pdrink" aria-label="Drink of choice: ${esc(drinkLabel(nm))}">${glassFace(nm, 'pdg')}</button>` : ''}</div>`;
      if(!pd) return `<section class="panel" id="playerDetail">${head}${pm}<div class="empty">No ${twist ? 'Twist' : 'Whist'} games for ${esc(nm)} (${esc(scope)}).</div></section>`;
      const pct = (a,b)=> b ? Math.round(a/b*100) : 0;
      const per = (a,b,dp=1)=> b ? (a/b).toFixed(dp) : '&ndash;';
@@ -5414,7 +5452,8 @@ function playerAwardsHTML(defs, name){
        ${foldHTML('prank', 'Where they rank', playerAwardsHTML(awardDefs, pd.name), tops ? `${tops} top spot${s(tops)}` : '')}
        ${foldHTML('precs', 'Their records', playerRecordsHTML(recDefs, pd.name), held ? `${held} held` : '')}
        ${playerDrinksHTML(pd.name)}
-       ${foldHTML('pdrink', 'Favourite drink', hofPickHTML(pd.name), esc(drinkLabel(pd.name)))}
+       ${favDrinkHTML(pd.name)}
+       ${foldHTML('pdrink', 'Drink of choice', hofPickHTML(pd.name), esc(drinkLabel(pd.name)))}
      </section>`;
    }
 
@@ -5950,6 +5989,20 @@ function pmSegHTML(){
        + (secret ? `<li><span><b>??</b><br><small>${secret} secret drink${secret===1?'':'s'}</small></span></li>` : '');
      const body = `<ul class="dlist">${open}</ul>${locked ? `<h3 class="sec">Still locked</h3><ul class="dlist dl-locked">${locked}</ul>` : ''}`;
      return foldHTML('pdrinks', 'Drinks', body, `${rows.length-shut.length} of ${rows.length}`);
+   }
+   // Favourite drink: share of finished games (both modes) played with each glass, from g.drinks.
+   function favDrinkHTML(name){
+     const k = String(name||"").trim().toLowerCase(), n = {}; let of = 0;
+     [...state.games.whist, ...state.games.twist].forEach(g=>{
+       if(!g.finishedAt || !Array.isArray(g.drinks)) return;
+       const i = g.players.findIndex(p=> String(p).trim().toLowerCase()===k);
+       const d = i<0 ? null : g.drinks[i]; if(!d) return;
+       n[d] = (n[d]||0)+1; of++;
+     });
+     if(!of) return foldHTML('pfav', 'Favourite drink', '<div class="picker-hint">Counts every game finished from Dec 2026 on, Whist and Twist.</div>', 'none yet');
+     const list = Object.keys(n).map(key=>({ key, n:n[key] })).sort((a,b)=> b.n-a.n), pc = x=> Math.round(x.n/of*100);
+     const body = `<ul class="dlist">${list.map((x,j)=> `<li><span class="pl-glass">${drinkSVG(x.key, 80, 'pf'+j)}</span><span><b>${esc(drinkName(x.key))}</b> &middot; ${pc(x)}%<br><small>${x.n} of ${of} game${of===1?'':'s'}</small></span></li>`).join('')}</ul>`;
+     return foldHTML('pfav', 'Favourite drink', body, `${esc(drinkName(list[0].key))} &middot; ${pc(list[0])}%`);
    }
    function buildCardBaseline(games){
      const cardStats = {};  // cards dealt that round -> {sum of scores, n of scores}
@@ -6839,13 +6892,14 @@ function wireStats(){
     drinkPickedAt = Date.now();
     const k = nm.trim().toLowerCase();
     if(key!==cur){ state.drinks[k] = key; PlayerDirectory.setDrink(nm, key); }
-    if((state.shuffles[k]||[]).length){ state.shuffles[k] = []; PlayerDirectory.setShuffle(nm, []); }
+    shuffleOff(nm);
     state.drinkEdit = null;
     render();
   }; });
-  $$('#app [data-drinkedit]').forEach(b=> b.onclick = e=>{ e.stopPropagation(); if(Date.now()-drinkPickedAt<500) return; const nm = b.dataset.drinkedit; state.drinkEdit = state.drinkEdit===nm ? null : nm; state.drinkShuf = null; render(); });
+  $$('#app [data-drinkedit]').forEach(b=> b.onclick = e=>{ e.stopPropagation(); if(Date.now()-drinkPickedAt<500) return; const nm = b.dataset.drinkedit; state.drinkEdit = state.drinkEdit===nm ? null : nm; state.drinkShuf = null; state.shufDraft = null; render(); });
   $$('#app [data-spmode]').forEach(b=> b.onclick = ()=>{ const box = b.closest('[data-for]'); if(!box) return; state.drinkShuf = { name: box.dataset.for, on: b.dataset.spmode==='shuffle' }; render(); });
   $$('#app [data-shuf]').forEach(b=> b.onclick = ()=> toggleShuffle(b.closest('[data-for]'), b.dataset.shuf));
+  $$('#app [data-shufsave]').forEach(b=> b.onclick = ()=>{ saveShuffle(b.closest('[data-for]')); state.drinkEdit = null; render(); });
   const closeDetail = $('#app #closeDetail');
   if(closeDetail) closeDetail.onclick = ()=>{ const y = state.playerY || 0; state.playerDetail=null; render(); window.scrollTo(0, y); };
   const closeGameDetail = $('#app #closeGameDetail');

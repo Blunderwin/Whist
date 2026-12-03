@@ -97,12 +97,15 @@ storeBadge in the header shows which adapter is live.
 Tables. Anon RLS: select/insert/update on all rows for the game tables and
 cw_players (cw_players gained update in Nov 2026, for the drink picker).
 - cw_games — id uuid pk, created_at, finished_at, players jsonb, settings
-  jsonb, start_dealer int, rounds jsonb, winner text.
+  jsonb, start_dealer int, rounds jsonb, winner text, drinks jsonb (each
+  seat's drink key at the finish, parallel to players; nullable, null on
+  games before Dec 2026; feeds Favourite drink, §10).
 - cw_twist_games — same shape; settings carry missMult/makeCount and rounds
   carry giveTo.
 - cw_players — id, name, normalized_name (generated lower(trim(name)),
-  unique), created_at, drink (favourite drink key, nullable, §9), shuffle
-  (jsonb array of drink keys, nullable: the shuffle set, §8; added Dec 2026).
+  unique), created_at, drink (drink of choice key, nullable, §9), shuffle
+  (jsonb {keys, on}, nullable: the saved shuffle set, §8; a bare array from
+  before the Save button still reads, on at 2+; added Dec 2026).
   Mode-independent roster (§8). PlayerDirectory.list reads select=*, so a
   missing drink or shuffle column never breaks the roster.
 - cw_devices — id text pk (random per-browser id), kind (short device type),
@@ -194,10 +197,11 @@ cw_tab, wake lock, syncWakeLock
 A single `state` object: tab, active{whist,twist}, games{whist,twist},
 editing, setupPlayers, stat filters, statMode (whist / twist / players),
 playerMode and playerSort (Players page, §10), knownPlayerNames, drinks
-(favourite drink per lower-cased name, §9), shuffles (shuffle set per
+(drink of choice per lower-cased name, §9), shuffles (saved shuffle set per
 lower-cased name, §8), drinkEdit (the Players page row whose drink picker
 is open), drinkShuf ({name, on}: One drink or Shuffle set in the Hall of
-Fame picker, §8), setupDrink ({mode, i, shuf}: the Setup row whose drink picker is
+Fame picker, §8), shufDraft ({name, keys}: shuffle tiles not yet saved, §8),
+setupDrink ({mode, i, shuf}: the Setup row whose drink picker is
 open, §8), recentShown and histShown (§10), and the drill-down fields
 (playerDetail, playerY, gameDetail, awardDetail, h2hPair, compareOn,
 compareSel, compareSearch), folds (which Hall of Fame sections are open,
@@ -227,7 +231,9 @@ KEYWORDS: viewSetup, wireSetup, PlayerDirectory, autocomplete, reorder,
 dealer, cw_players_cache, EXAMPLE_NAMES, starting cards, updateRoundsHint,
 setup drinks, shuffle set, shuffleSet, rollShuffles, setupPickHTML,
 paintSetupGlass, setupName, wireSetupDrinks, setShuffle, cw_shuffle_cache,
-toggleShuffle, hofPickHTML, drinkShuf, Hall of Fame shuffle
+toggleShuffle, hofPickHTML, drinkShuf, Hall of Fame shuffle, shuffleRec,
+shuffleKeys, shuffleDraft, shufDraft, saveShuffle, shuffleOff, glassFace,
+Save shuffle set, shuffle icon
 ════════════════════════════════════════════════════════════
 Setup collects names (reorder via wireReorder/move/up), the starting dealer
 (refreshDealerOpts) and starting cards, then startGame. Scoring can't be
@@ -256,27 +262,39 @@ focus stays). Tapping it opens setupPickHTML under the row (state.setupDrink,
 one at a time; typing in that row, removing a row, dragging or starting the
 game closes it), keyed to the roster casing of the name (setupName) so a
 pick never renames a roster row. Two modes: One drink (drinkPickerHTML, §9)
-and Shuffle set: tiles of the player's unlocked drinks, tap to add or
-remove. With 2+ in the set (shuffleSet drops anything not unlocked or not
-drawn) the glass gets a dashed gold border, and startGame and Rematch run
-rollShuffles: each player gets a random drink from their set, never the one
-they just had, saved as their favourite drink so the shelf follows. Picking
-one drink, here or on the Players page, empties the set. Team names ("+")
-get no shuffle. The set is stored like the drink: cw_shuffle_cache first,
-then cw_players.shuffle via PlayerDirectory.setShuffle (§3).
-Hall of Fame: the Players page row picker and the player page's Favourite
-drink fold (§10) show the same picker through hofPickHTML, so a shuffle set
-can be a player's standing drink without opening Setup. Its mode is
-state.drinkShuf, defaulting to Shuffle set when the player has 2+; opening a
-row's picker resets it. toggleShuffle is the one tile handler for both
-places. A set of 2+ draws the glass with the dashed gold border (.pl-glass.shuf)
-at Setup and on the Players page, and drinkLabel adds "shuffle of N" there
-(Players page and player page only; the shelf's .dname shows the plain name).
-(Until Dec 2026 the shuffle set could only be built at Setup.)
+and Shuffle set: tiles of the player's unlocked drinks.
+Saved shuffle set: the record is {keys, on} (shuffleRec; an old bare array
+reads as on at 2+). shuffleKeys is the saved keys minus anything not
+unlocked or not drawn; shuffleSet is those keys only while on, and is what
+everything else reads. Tapping tiles edits a draft (state.shufDraft,
+shuffleDraft), never the save; the hint says when the draft is unsaved.
+The button above the tiles (data-shufsave, saveShuffle) reads Save shuffle
+set when the draft differs, Use this set when the saved set is off, Saved
+(disabled) when it is live, and is disabled under 2. Saving sets on at 2+
+and closes the picker. Picking one drink (shuffleOff) turns the set off but
+keeps its keys, so the set only ever changes on Save. Opening a picker
+drops any draft.
+With a live set the glass gets a dashed gold border and its face
+(glassFace) is a gold shuffle mark over a dimmed drink from the set (the
+current drink if it is in the set, else the first). startGame and Rematch
+run rollShuffles: each player gets a random drink from their set, never the
+one they just had, saved as their drink of choice so the shelf follows; the
+shelf always shows the real drink. Team names ("+") get no shuffle. The set
+is stored like the drink: cw_shuffle_cache first, then cw_players.shuffle
+via PlayerDirectory.setShuffle (§3).
+Hall of Fame: the Players page row picker and the player page's Drink of
+choice fold (§10) show the same picker through hofPickHTML. Its mode is
+state.drinkShuf, defaulting to Shuffle set when the set is live; opening a
+row's picker resets it. toggleShuffle and saveShuffle serve both places.
+glassFace draws the glass at Setup, on the Players page and in the player
+page header; drinkLabel adds "shuffle of N" (Players page and player page
+only; the shelf's .dname shows the plain name).
+(Until Dec 2026 the shuffle set could only be built at Setup, saved on every
+tile tap and was emptied by picking one drink.)
 
 ════════════════════════════════════════════════════════════
 §9  GAME SCREEN — SHELF, ENTRY, SCOREPAD, WINNER
-KEYWORDS: viewGame, shelf, drinkSVG, DRINKS, drinkFor, favourite drink,
+KEYWORDS: viewGame, shelf, drinkSVG, DRINKS, drinkFor, drink of choice,
 drink picker, harp, GRAVITY, stoutOver, STOUT_GLASS, beerOver, dewDrop,
 NONIC, MUG, mugLens, IPA_TULIP, WEIZEN, TANKARD, steinLens, riseCol, crown,
 crownAlways, bare, scale, tilt, straw, unlock glasses, LAGERPINT, TODDY_MUG, WHISKY_TUMBLER, ROCKS, SANGRIA_JUG, fillAt, sambucaLit, litFlame, flameTongue, flaming drinks,
@@ -287,7 +305,7 @@ entryPanel, focusAdvance, scorepad, winnerPanel, wireGame, wireEntry
 viewGame stacks the shelf (standings as glasses filling by score), then
 entryPanel while play continues or winnerPanel once done (unless editing),
 then the scorepad card.
-Shelf: each player's glass is their favourite drink (drinkFor, default
+Shelf: each player's glass is their drink of choice (drinkFor, default
 stout), drawn by drinkSVG from DRINKS: stout (GRAVITY tulip pint, see Stout
 glass below), best bitter (key "ale", kept for saved picks; NONIC pint),
 amber ale (tall dimpled stein, MUG), IPA and cider (shared CONICAL pint, wide like
@@ -537,8 +555,10 @@ margin-bottom:auto keeps every score level across the shelf.
 (Until Nov 2026 every glass was the same stout pint, pintSVG.
 Nov 2026 shelf expansion: lager moved from a pilsner glass to the tankard,
 IPA and five more drinks were added, and crushed ice was dropped.)
-Favourite drink: picked at Setup (§8), on the Hall of Fame Players page (tap
-a player's glass) or in the player page's Favourite drink fold (§10), all
+Drink of choice (the current pick; "favourite drink" until Dec 2026, now
+the most-played stat, §10): picked at Setup (§8), on the Hall of Fame
+Players page (tap a player's glass) or in the player page's Drink of choice
+fold (§10), all
 through drinkPickerHTML, whose data-for names the player. Keyed by lower-cased
 name in state.drinks. PlayerDirectory.setDrink writes
 cw_drinks_cache first, then upserts cw_players (merge-duplicates); list()
@@ -939,7 +959,11 @@ see Cards), Where they rank
 (playerAwardsHTML; note = top spots held), Their records
 (playerRecordsHTML; note = records held), Drinks (playerDrinksHTML: every
 drink they've unlocked, then the locked ones; note = how many; §15 Drink
-Unlocks) and Favourite drink.
+Unlocks), Favourite drink (favDrinkHTML: share of finished games, Whist and
+Twist together, played with each drink, from g.drinks, which finishIfDone
+stamps with each seat's drinkFor when a game first finishes and a re-edit
+keeps; games before Dec 2026 have none, so it counts from then; note = top
+drink and %) and Drink of choice (the picker).
 playerRecordsHTML lists the player's best entry on every player record
 (rank among each player's best, value, live highlight);
 playerAwardsHTML lists every Stats board they rank on. Both render through
