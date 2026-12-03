@@ -5229,14 +5229,14 @@ function playerAwardsHTML(defs, name){
      const hist = mine.slice(0, histN).map(g=>{
        const { t, i, place, tie, res } = finOf(g), ex = eloG && eloG.get(g.id);
        const dr = twist ? drinkTotals(g)[i] : null;
-       return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">${tie ? '=' : ''}${place}</span><span><span class="nm">${res}</span>${ex ? `<span class="meta"> · rating ${eloMoveHTML(ex, i)}</span>` : ''}<br><span class="meta">${gameTag(g)}${dr!=null ? ` · ${dr} drink${s(dr)}` : ''} · with ${esc(g.players.filter(x=> x!==pd.name).join(', '))}</span></span><span class="w">${t[i]}</span><span class="meta">${new Date(g.finishedAt).toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
+       return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">${tie ? '=' : ''}${place}</span><span><span class="nm">${res}</span><br>${ex ? `<span class="meta">Rating ${eloMoveHTML(ex, i)}</span><br>` : ''}<span class="meta">${gameTag(g)}${dr!=null ? ` · ${dr} drink${s(dr)}` : ''} · with ${esc(g.players.filter(x=> x!==pd.name).join(', '))}</span></span><span class="w">${t[i]}</span><span class="meta">${new Date(g.finishedAt).toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
      }).join('');
      const day = g=> new Date(g.finishedAt).toLocaleDateString(undefined, {day:'numeric', month:'short', year:'2-digit'});
      const series = [...mine].reverse().map(g=> ({ g, f: finOf(g) }));
      const scoreTips = series.map(({g, f})=> [`${f.t[f.i]} pts`, `${f.res} · ${tableTag(g.players.length, g.rounds.length)} · ${day(g)}`]);
      const eloTips = me ? elo.log.filter(x=> x.g.players.includes(pd.name)).map(x=>{
        const i = x.g.players.indexOf(pd.name), m = eloMove(x, i), f = finOf(x.g);
-       return [`${m.to} (${m.sg})`, `${f.res} · table avg ${Math.round(x.mean)} · ${day(x.g)}`];
+       return [`${m.from} \u2192 ${m.to} (${m.sg})`, `${f.res} · table avg ${Math.round(x.mean)} · ${day(x.g)}`];
      }) : [];
      const histLeft = mine.length - histN;
      const histMore = histLeft>0 ? `<button class="btn ghost sm" id="moreHist" style="margin-top:12px">Show ${Math.min(RECENT_PAGE, histLeft)} more &middot; ${histLeft} left</button>` : '';
@@ -5520,11 +5520,11 @@ function pmSegHTML(){
    }
    function eloMove(x, i){
      const from = Math.round(x.pre[i]), to = Math.round(x.pre[i] + x.d[i]), ch = to - from;
-     return { to, ch, sg: `${ch>0 ? '+' : ch<0 ? '\u2212' : '\u00b1'}${Math.abs(ch)}` };
+     return { from, to, ch, sg: `${ch>0 ? '+' : ch<0 ? '\u2212' : '\u00b1'}${Math.abs(ch)}` };
    }
    function eloMoveHTML(x, i){
      const m = eloMove(x, i);
-     return `${m.to} <span class="ed${m.ch>0 ? ' up' : m.ch<0 ? ' dn' : ''}">${m.sg}</span>`;
+     return `${m.from} &rarr; ${m.to} <span class="ed${m.ch>0 ? ' up' : m.ch<0 ? ' dn' : ''}">(${m.sg})</span>`;
    }
    function suitCalloutHTML(order, eloCh){
      const moves = eloCh ? order.map(row=>({ nm: row.nm, c: eloCh[row.i] })).filter(({c})=> c && c.ct && (c.placed || c.cf.suit!==c.ct.suit)) : [];
