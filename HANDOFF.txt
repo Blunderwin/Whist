@@ -575,7 +575,7 @@ eloStepsHTML, eloLadderHTML, Where the cards fall, next card, majors, mh, ms,
 Joker, rating formula, k factor, table size weight, deal share, hook,
 match history, histShown, phist, eloMove, eloMoveHTML, spark, sp-tip,
 tooltip, chart readout, linked tooltips, Open game, sp-go, openGame, gameNav,
-gnav, Older, Newer
+gnav, Older, Newer, opts.go, opts.keep
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
 (statFilter / statFilterTwist → countFilter). "All tables (3+)" leaves duels
@@ -1076,7 +1076,9 @@ trough (below), start and finish (on the side away from the line) with
 their rounded value; a label that would collide on the same side is
 dropped, in priority peak, trough, finish, start. Both player-page
 sparklines pass opts.tips, one [headline, detail, game id] per point: the
-svg is wrapped in .spark with a .sp-tip readout and a gold .sp-on ring, and
+svg is wrapped in .spark with a .sp-tip readout and a gold .sp-on ring (the
+readout sits just above the plot, following the point sideways, so it never
+covers the line), and
 both graphs sit in one .sp-pair, which takes pointerdown and pointermove
 anywhere over it, titles and the gap included (touch-action pan-y keeps
 vertical scrolling), so a mouse hovers and a thumb taps or drags sideways.
@@ -1085,9 +1087,11 @@ vertically, and moves its ring and readout to the nearest point by x
 (through getScreenCTM). The tooltips are linked: the other graph shows the
 same game (data-g), or hides where that game isn't plotted (the score
 graph follows the size filter and includes unrated games; the rating graph
-is every rated Whist game). A mouse leaving the pair hides both; on touch
-they stay until the next tap or render. Each readout ends in an Open game
-button (.sp-go): the readout ignores the pointer except that button, and
+draws its line through every rated Whist game but, under a size filter,
+dots only the games in it (opts.keep), so every rating dot has a score
+twin). A mouse leaving the pair hides both; on touch
+they stay until the next tap or render. Only the Score by game readout
+ends in an Open game button (.sp-go, opts.go): the readout ignores the pointer except that button, and
 pick ignores presses on it, so opening a game takes one tap to show the
 readout and a second on the button; a drag that ends over it opens nothing
 (a click needs press and release on the button). It opens game detail
@@ -1098,6 +1102,9 @@ neither crowds. Score by game: score, then the table's average score
 now unread). Rating by game: going in → coming out (change), then result,
 table tag and the table's average rating going in; its points are the
 eloRatings log entries the player is in, one per hist entry.
+Neither graph is capped: the most games for one player was 46 in Dec 2026.
+Revisit around 150, when dots get too close to pick; a "last 50" toggle,
+not a hard cap, is the idea then.
 
 ════════════════════════════════════════════════════════════
 §11  LOOK & FEEL

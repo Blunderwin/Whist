@@ -4411,6 +4411,7 @@ function sparklineSVG(values, opts={}){
   const marked = new Set(marks.map(m=> m.i));
   const tips = opts.tips;
   const dots = pts.map((p,i)=>{
+    if(opts.keep && !opts.keep[i]) return '';
     const r = i===n-1 ? 4 : marked.has(i) ? 3.2 : 2.4;
     const tip = tips && tips[i] ? ` data-t="${esc(tips[i][0])}" data-s="${esc(tips[i][1])}"${tips[i][2]!=null ? ` data-g="${esc(tips[i][2])}"` : ''}` : '';
     return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${r}"${tip} style="fill:var(${i===n-1 || marked.has(i) ? '--ink' : '--ash'})"/>`;
@@ -4426,7 +4427,7 @@ function sparklineSVG(values, opts={}){
     ${labels}${tips ? `
     <circle class="sp-on" cx="0" cy="0" r="6" style="display:none;fill:none;stroke:var(--gold);stroke-width:2"/>` : ''}
   </svg>`;
-  return tips ? `<div class="spark">${svg}<div class="sp-tip" hidden><b></b><span></span><button type="button" class="sp-go">Open game &rsaquo;</button></div></div>` : svg;
+  return tips ? `<div class="spark">${svg}<div class="sp-tip" hidden><b></b><span></span>${opts.go ? `<button type="button" class="sp-go">Open game &rsaquo;</button>` : ''}</div></div>` : svg;
 }
 
 // Compare players: a chip picker (toggle, up to COMPARE_MAX) feeding
@@ -5240,10 +5241,12 @@ function playerAwardsHTML(defs, name){
      const day = g=> new Date(g.finishedAt).toLocaleDateString(undefined, {day:'numeric', month:'short', year:'2-digit'});
      const series = [...mine].reverse().map(g=> ({ g, f: finOf(g) }));
      const scoreTips = series.map(({g, f})=> [`${f.t[f.i]} pts`, `table avg ${Math.round(f.t.reduce((a, b)=> a + b, 0) / f.t.length)} · ${day(g)}`, g.id]);
-     const eloTips = me ? elo.log.filter(x=> x.g.players.includes(pd.name)).map(x=>{
+     const mineIds = new Set(mine.map(g=> g.id)), eloMine = me ? elo.log.filter(x=> x.g.players.includes(pd.name)) : [];
+     const eloKeep = eloMine.map(x=> mineIds.has(x.g.id));
+     const eloTips = eloMine.map(x=>{
        const m = eloMove(x, x.g.players.indexOf(pd.name)), f = finOf(x.g);
        return [`${m.from} \u2192 ${m.to} (${m.sg})`, `${f.res} · ${tableTag(x.g.players.length, x.g.rounds.length)} · avg rating ${Math.round(x.mean)}`, x.g.id];
-     }) : [];
+     });
      const histLeft = mine.length - histN;
      const histMore = histLeft>0 ? `<button class="btn ghost sm" id="moreHist" style="margin-top:12px">Show ${Math.min(RECENT_PAGE, histLeft)} more &middot; ${histLeft} left</button>` : '';
      return `<section class="panel" id="playerDetail">${head}
@@ -5304,8 +5307,8 @@ function playerAwardsHTML(defs, name){
          tile(sd!=null ? `&plusmn;${sd.toFixed(1)}` : '&ndash;', 'Swing', sd!=null ? 'pts game to game' : 'needs 3+ games')
        ])}
        <div class="sp-pair">
-       <div class="chart-card"><div class="ctitle">Score by game · ${series.length} game${s(series.length)}</div>${sparklineSVG(series.map(({f})=> f.t[f.i]), {tips: scoreTips})}</div>
-       ${me && me.hist.length>1 ? `<div class="chart-card"><div class="ctitle">Rating by game · now ${Math.round(me.rating)}</div>${sparklineSVG(me.hist, {tips: eloTips})}</div>` : ''}
+       <div class="chart-card"><div class="ctitle">Score by game · ${series.length} game${s(series.length)}</div>${sparklineSVG(series.map(({f})=> f.t[f.i]), {tips: scoreTips, go: true})}</div>
+       ${me && me.hist.length>1 ? `<div class="chart-card"><div class="ctitle">Rating by game · now ${Math.round(me.rating)}</div>${sparklineSVG(me.hist, {tips: eloTips, keep: eloKeep.every(Boolean) ? null : eloKeep})}</div>` : ''}
        </div>
        <h3 class="sec">Head to head</h3>
        ${opps.length ? `<div class="picker-hint">Finished above&ndash;below, then points margin. Tap one for the full comparison.</div><ul class="hof pairs">${opps.map(r=>`<li class="hof-row" data-cmpa="${esc(r.a)}" data-cmpb="${esc(r.b)}" style="cursor:pointer"><span class="nv"><span class="nm">${esc(r.b)}</span><span class="aw-v">${pairLine(r)}</span></span><span class="chev">&rsaquo;</span></li>`).join('')}</ul>` : `<div class="picker-hint">No shared games yet.</div>`}
@@ -6709,10 +6712,10 @@ function wireStats(){
     $('b', k.tip).textContent = dot.dataset.t; $('span', k.tip).textContent = dot.dataset.s;
     const go = $('.sp-go', k.tip); if(go){ go.dataset.g = dot.dataset.g || ''; go.style.display = dot.dataset.g ? '' : 'none'; }
     k.tip.hidden = false;
-    const r = k.on.getBoundingClientRect(), b = k.sp.getBoundingClientRect(), w = k.tip.offsetWidth, h = k.tip.offsetHeight;
-    const x = r.left + r.width/2 - b.left, y = r.top - b.top;
+    const r = k.on.getBoundingClientRect(), b = k.sp.getBoundingClientRect(), s = k.svg.getBoundingClientRect(), w = k.tip.offsetWidth, h = k.tip.offsetHeight;
+    const x = r.left + r.width/2 - b.left;
     k.tip.style.left = Math.max(0, Math.min(b.width - w, x - w/2)) + 'px';
-    k.tip.style.top = (y - h - 6 >= 0 ? y - h - 6 : r.bottom - b.top + 6) + 'px';
+    k.tip.style.top = (s.top - b.top - h - 4) + 'px';
   };
   $$('#app .sp-pair').forEach(pair=>{
     const ks = sparks.filter(k=> pair.contains(k.sp)); if(!ks.length) return;
