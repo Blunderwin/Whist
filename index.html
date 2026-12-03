@@ -64,6 +64,14 @@ header.top{text-align:center;padding:10px 0 12px}
 .idx.br{top:auto;left:auto;bottom:3px;right:2.5px;transform:rotate(180deg)}
 .eyebrow{font-family:"Cinzel";font-size:11px;font-weight:600;letter-spacing:.42em;padding-left:.42em;color:var(--blue);text-transform:uppercase}
 .admin-tag{font-family:"Cinzel";font-size:11px;font-weight:700;letter-spacing:.3em;padding-left:.3em;color:var(--red);text-transform:uppercase;margin-top:10px}
+.devices{margin:0 0 18px;background:var(--card);border-radius:12px;box-shadow:0 0 0 1px var(--line),var(--shadow);padding:10px 14px}
+.devices summary{font-family:"Cinzel";font-weight:700;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--red);cursor:pointer}
+.devices ul{list-style:none;margin:8px 0 0;padding:0}
+.devices li{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.devices-meta,.devices-note{color:var(--ash);font-size:12.5px}
+.devices-seen{font-size:12.5px;white-space:nowrap}
+.devices-me{color:var(--blue);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.devices li button{background:transparent;border:1px solid var(--line-2);border-radius:999px;padding:4px 10px;font-size:12px;color:var(--ink)}
 header.top h1{font-size:clamp(30px,8vw,44px);color:var(--ink);margin:4px 0}
 .tagline{color:var(--ash);font-style:italic;font-size:15px}
 .suits{display:flex;align-items:center;justify-content:center;gap:12px;max-width:280px;margin:14px auto 0;font-size:15px;line-height:1;color:var(--ink);font-variant-emoji:text}
@@ -1146,6 +1154,7 @@ body{background:
     <button data-view="stats">Hall of Fame</button>
   </nav>
 
+  <div id="adminDevices" hidden></div>
   <main id="app"></main>
 
   <div class="foot">
@@ -1624,6 +1633,8 @@ async function boot(){
   wireTabs();
   $("#hand").onclick = toggleAdmin;
   document.addEventListener("visibilitychange", syncWakeLock);
+  document.addEventListener("visibilitychange", ()=>Devices.touch());
+  Devices.touch();
   render();
 }
 const TAB_KEY = "cw_tab";
@@ -1656,7 +1667,91 @@ async function toggleAdmin(){
     }
     $("#adminTag").hidden = !state.admin;
     render();
+    showDevices();
   } finally { adminBusy = false; }
+}
+
+// Device tracking (§14): one random id per browser; an open is a visible start, or a return after DEVICE_GAP.
+const DEVICE_KEY = "cw_device";
+const DEVICE_GAP = 30*60*1000;
+let deviceTouchedAt = 0, devicesSeq = 0;
+function deviceId(){
+  let id = LS.get(DEVICE_KEY);
+  if(!id){ id = uid(); LS.set(DEVICE_KEY, id); }
+  return id;
+}
+function deviceKind(){
+  const ua = navigator.userAgent || "";
+  const kind = /iPhone/.test(ua) ? "iPhone"
+    : (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints>1)) ? "iPad"
+    : /Android/.test(ua) ? (/Mobile/.test(ua) ? "Android phone" : "Android tablet")
+    : /Macintosh/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "Other";
+  const app = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone;
+  return kind + (app ? " · home screen" : "");
+}
+const Devices = {
+  async touch(){
+    if(CONFIG.backend !== "supabase") return;
+    if(document.visibilityState!=="visible" || Date.now()-deviceTouchedAt < DEVICE_GAP) return;
+    deviceTouchedAt = Date.now();
+    try{
+      const res = await fetch(SupabaseAdapter._url("rpc/cw_touch_device"), {
+        method:"POST", headers:SupabaseAdapter._h(),
+        body: JSON.stringify({ p_id:deviceId(), p_kind:deviceKind() })
+      });
+      if(!res.ok){ deviceTouchedAt = 0; console.warn("Devices.touch HTTP", res.status, await res.text()); }
+    }catch(e){ deviceTouchedAt = 0; console.warn("Devices.touch failed:", e); }
+  },
+  async list(){
+    if(CONFIG.backend !== "supabase") return null;
+    try{
+      const res = await fetch(SupabaseAdapter._url("cw_devices?select=*&order=last_seen.desc"), { headers:SupabaseAdapter._h() });
+      if(!res.ok) throw new Error("HTTP "+res.status);
+      return await res.json();
+    }catch(e){ console.warn("Devices.list failed:", e); return null; }
+  },
+  async setLabel(id, label){
+    if(CONFIG.backend !== "supabase") return;
+    try{
+      const res = await fetch(SupabaseAdapter._url("rpc/cw_label_device"), {
+        method:"POST", headers:SupabaseAdapter._h(),
+        body: JSON.stringify({ p_id:id, p_label:label })
+      });
+      if(!res.ok) console.warn("Devices.setLabel HTTP", res.status, await res.text());
+    }catch(e){ console.warn("Devices.setLabel failed:", e); }
+  }
+};
+function agoText(t){
+  const s = Math.max(0, (Date.now() - new Date(t)) / 1000);
+  if(s < 90) return "just now";
+  if(s < 3600) return Math.round(s/60) + " min ago";
+  if(s < 86400) return Math.round(s/3600) + " h ago";
+  if(s < 86400*14) return Math.round(s/86400) + " d ago";
+  return new Date(t).toLocaleDateString(undefined,{day:'numeric', month:'short', year:'numeric'});
+}
+function devicesHTML(rows, open){
+  const head = `<details class="devices"${open ? " open" : ""}>`;
+  if(!rows) return `${head}<summary>Devices</summary><p class="devices-note">Couldn't load devices (offline, or the table isn't set up).</p></details>`;
+  const me = deviceId();
+  const li = rows.map(r=>`<li><span><b>${esc(r.label || r.kind || "Unknown")}</b>${r.id===me ? ' <span class="devices-me">this one</span>' : ''}<br><span class="devices-meta">${r.label ? esc(r.kind || "Unknown") + " · " : ""}${r.opens} open${r.opens===1 ? "" : "s"} · since ${new Date(r.first_seen).toLocaleDateString(undefined,{day:'numeric', month:'short'})}</span></span><span class="devices-seen">${esc(agoText(r.last_seen))}</span><button type="button" data-dev="${esc(r.id)}">Name</button></li>`).join("");
+  return `${head}<summary>Devices · ${rows.length}</summary>${rows.length ? `<ul>${li}</ul>` : '<p class="devices-note">No devices yet.</p>'}</details>`;
+}
+async function showDevices(){
+  const box = $("#adminDevices"), seq = ++devicesSeq;
+  box.hidden = !state.admin;
+  if(!state.admin){ box.innerHTML = ""; return; }
+  const open = !!$("details", box)?.open;
+  box.innerHTML = `<details class="devices"${open ? " open" : ""}><summary>Devices</summary><p class="devices-note">Loading…</p></details>`;
+  const rows = await Devices.list();
+  if(seq!==devicesSeq || !state.admin) return;
+  box.innerHTML = devicesHTML(rows, !!$("details", box)?.open);
+  $$("[data-dev]", box).forEach(b=> b.onclick = async ()=>{
+    const r = rows.find(x=>x.id===b.dataset.dev);
+    const v = prompt("Name this device (blank clears it)", r?.label || "");
+    if(v===null) return;
+    await Devices.setLabel(b.dataset.dev, v);
+    showDevices();
+  });
 }
 
 // Keep the phone awake while a hand is in play. No-op where unsupported.
@@ -5616,6 +5711,7 @@ function pmSegHTML(){
       player at the table (p their running record, x this game); the first
       game to pass it unlocks the drink. */
       const eloSuitMin = s=> ELO_CARDS.find(c=> c.suit===s).min;
+      const SUIT_HOLD = 3, suitHeld = (p,s)=> p.cardRun.length>=SUIT_HOLD && Math.min(...p.cardRun.slice(-SUIT_HOLD))>=eloSuitMin(s);
       const UNLOCK_GROUPS = ['Starters', 'Games', 'Wins', 'Nights', 'Calendar', 'In the game', 'Negatives', 'Ratings', 'Championship'];
    const UNLOCKS = [
      { key:'stout', group:'Starters', lock:'S', start:true, how:'Starter', tag:'The black stuff, no frills.' },
@@ -5709,11 +5805,11 @@ function pmSegHTML(){
      { key:'cup', group:'Championship', lock:'S', how:'100+ in a Championship game', tag:'Drink from the cup.', test:(p,x)=> x.champ && x.t>=HUNDRED_CLUB_SCORE },
      { key:'podium', group:'Championship', lock:'S', how:'5 Championship wins', tag:'Shake it and spray it.', test:p=> p.champWins>=5 },
      { key:'plastic', group:'Championship', lock:'X', how:'Last in 3 Championship games in a row', tag:'Out to the beer garden.', test:p=> p.champLastRun>=3 },
-     { key:'clubsoda', group:'Ratings', lock:'S', how:`Reach Clubs (${eloSuitMin('C')}+)`, tag:'Welcome to the club.', test:(p,x)=> x.card>=eloSuitMin('C') },
-     { key:'diamondfizz', group:'Ratings', lock:'S', how:`Reach Diamonds (${eloSuitMin('D')}+)`, tag:'A cut above.', test:(p,x)=> x.card>=eloSuitMin('D') },
-     { key:'rose', group:'Ratings', lock:'S', how:`Reach Hearts (${eloSuitMin('H')}+)`, tag:'Playing from the heart.', test:(p,x)=> x.card>=eloSuitMin('H') },
-     { key:'kirroyale', group:'Ratings', lock:'S', how:`Reach Spades (${eloSuitMin('S')}+)`, tag:'Call a spade a spade. A royal one.', test:(p,x)=> x.card>=eloSuitMin('S') },
-     { key:'goblet', group:'Ratings', lock:'S', how:`Reach No Trumps (${eloSuitMin('N')}+)`, tag:'Nothing trumps it.', test:(p,x)=> x.card>=eloSuitMin('N') },
+     { key:'clubsoda', group:'Ratings', lock:'S', how:`Clubs or higher (${eloSuitMin('C')}+) for ${SUIT_HOLD} rated games running`, tag:'Welcome to the club.', test:p=> suitHeld(p, 'C') },
+     { key:'diamondfizz', group:'Ratings', lock:'S', how:`Diamonds or higher (${eloSuitMin('D')}+) for ${SUIT_HOLD} rated games running`, tag:'A cut above.', test:p=> suitHeld(p, 'D') },
+     { key:'rose', group:'Ratings', lock:'S', how:`Hearts or higher (${eloSuitMin('H')}+) for ${SUIT_HOLD} rated games running`, tag:'Playing from the heart.', test:p=> suitHeld(p, 'H') },
+     { key:'kirroyale', group:'Ratings', lock:'S', how:`Spades or higher (${eloSuitMin('S')}+) for ${SUIT_HOLD} rated games running`, tag:'Call a spade a spade. A royal one.', test:p=> suitHeld(p, 'S') },
+     { key:'goblet', group:'Ratings', lock:'S', how:`No Trumps (${eloSuitMin('N')}+) for ${SUIT_HOLD} rated games running`, tag:'Nothing trumps it.', test:p=> suitHeld(p, 'N') },
      { key:'espressotree', group:'Ratings', lock:'S', how:'Rating up 5 ranked games running', tag:'Wired. Five up and buzzing.', test:p=> p.eloUp>=5 },
      { key:'icebucket', group:'Ratings', lock:'H', how:'Rating down 5 ranked games running', hint:'Five down.', tag:'Cooling off.', test:p=> p.eloDn>=5 },
      { key:'spiritlevel', group:'Ratings', lock:'H', how:'Rating within 25 points over 10 ranked games', hint:'Hold steady.', tag:'Dead level.', test:p=>{ const h = p.eloHist.slice(-10); return h.length===10 && Math.max(...h)-Math.min(...h)<=25; } },
@@ -5732,7 +5828,7 @@ function pmSegHTML(){
      games.forEach(g=>{
        const n = g.players.length, ld = leaders(g), t = ld.totals, lo = Math.min(...t), sorted = [...t].sort((a,b)=>b-a);
        const keys = g.players.map(nm=> String(nm||'').trim().toLowerCase()), team = keys.some(k=> k.includes('+'));
-       const ps = keys.map(k=> ok(k) ? (rec[k] || (rec[k] = { k, games:0, wins:0, winRun:0, drought:0, lastRun:0, seconds:0, lasts:0, champWins:0, champLastRun:0, club:0, clean:0, steals:0, makeRun:0, makeBest:0, first:0, nights:{}, days:[], partners:new Set(), beat:new Set(), sizesWon:new Set(), tables:{}, h2h:{}, dows:new Set(), eloUp:0, eloDn:0, eloHist:[] })) : null);
+       const ps = keys.map(k=> ok(k) ? (rec[k] || (rec[k] = { k, games:0, wins:0, winRun:0, drought:0, lastRun:0, seconds:0, lasts:0, champWins:0, champLastRun:0, club:0, clean:0, steals:0, makeRun:0, makeBest:0, first:0, nights:{}, days:[], partners:new Set(), beat:new Set(), sizesWon:new Set(), tables:{}, h2h:{}, dows:new Set(), eloUp:0, eloDn:0, eloHist:[], cardRun:[] })) : null);
        const rookie = ld.winners.some(j=> ps[j] && !ps[j].games);
        const runIn = ps.map(p=> p ? p.winRun : 0);
        const twist = g.mode==='twist' || (g.settings && g.settings.missMult!=null);
@@ -5813,6 +5909,7 @@ function pmSegHTML(){
          const el = eloBy.get(g), ep = el ? el.pre[i] : 0, oth = el ? el.pre.filter((_,j)=> j!==i) : [];
          if(el && el.gn[i]>=ELO_RANKING_GAMES){ const dd = el.d[i]; p.eloUp = dd>0 ? p.eloUp+1 : 0; p.eloDn = dd<0 ? p.eloDn+1 : 0; p.eloHist.push(ep+dd); }
          const ec = el && el.gn[i]+1>=ELO_RANKING_GAMES ? Math.round(ep+el.d[i]) : null;
+         if(ec!==null) p.cardRun.push(ec);
          const x = { n, t:t[i], won, joint, place, club, champ, night:nt, day, md, dow:nd.getDay(), hour:at.getHours(), at:at.getTime(), hands:g.rounds.length,
            margin:won && !joint ? t[i]-sorted[1] : 0, behind:sorted[0]-t[i], last:lastP, second:big && place===2,
            flawless:g.rounds.every(r=> !r.recorded || r.bids[i]===r.tricks[i]),
