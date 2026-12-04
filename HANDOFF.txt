@@ -610,7 +610,13 @@ neighbour, hook setter, hooked, hookSet, nil denied, nilDenied, pMid,
 pBefore, spitedBy, Raised, hand sizes, handSizesHTML, st.handSizes, By hand
 size, hs1–hs10, best and worst, bestWorstHTML, usualDef, vs their usual,
 vs usual, posFirst, posMid, posBefore, posDeal, a.desc, dim, cellDef,
-cell boards, tapc, p.cells, boardOK, tile key, li.me, awardHowHTML, info
+cell boards, tapc, p.cells, boardOK, tile key, li.me, CELL_MIN, cellTD,
+By bid, bidGridHTML, st.bidGrid, Hooked by hand, hookGridHTML,
+st.hookGrid, BAN_LBL, Game situations, By standing, standHTML,
+st.standGrid, st.standBid, STAND_LBL, Bids v cards, overHTML, st.overGrid,
+OVER_LBL, Trump suits, suitHTML, st.suitGrid, suitName, Everyone v
+everyone, h2hGridHTML, .cmp.vs, vs-wrap, lucky table, fair share,
+big-hand master, awardHowHTML, info
 button, awardInfo, awardHow, dialog.how, how it's worked out
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
@@ -1174,20 +1180,47 @@ plays after them. Only 3+ tables count.
 - Every figure opens everyone's. Cells of the Hand sizes and Seating tables,
   and the Won / Win / Made cells of the player page's By table size (both
   modes), are td.tapc (dotted underline) and open a raw board through
-  cellDef, the fallback in both modes' awardDetail lookup. Keys:
-  cell:h:<size>:<cards>, cell:p:<size>:<seat slot>, cell:t:<players>:win
-  or :made. Rows are made (or won) ÷ chances as it happened, highest
-  first; under 5 hands (3 games) they sort last and fade. Raw is fair
-  because a cell is one table size. Data: p.cells ('h|size|cards',
-  'p|size|slot', 6+ pooled like st.slots) and the existing gamesByCount,
-  winsByCount, roundsByCount and contractsByCount.
+  cellDef, the fallback in both modes' awardDetail lookup. Keys are
+  cell:<kind>:<a>:<b>, and cellDef holds one spec per kind (label, desc,
+  unit, min, optional fmt): h size|cards, p size|seat slot, b cards|bid
+  (4 = 4+), k cards|banned (0 none, 1 some, 2 all), g and q size|standing
+  (made; bid ÷ cards), o size|bids v cards, sm / st / sp suit|- (made;
+  tricks ÷ cards; share of their calls), t players|win|made. Rows are
+  hits ÷ chances as it happened, highest first; under the kind's min
+  (default 5) they sort last and fade. Data: p.cells under kind|a|b (6+
+  pooled like st.slots) and the existing gamesByCount, winsByCount,
+  roundsByCount and contractsByCount.
 - Player page: a tile given a board key opens that board (boardOK: the key
   is in awardDefs or recDefs, is avgScore, or is elo* on Whist, so a key a
   mode lacks leaves a plain tile). Tiles with no ranking behind them
-  (games, current form, rating, card, 100 Club, At the table, lucky table)
-  stay plain. By hand size and By bid position rows open the hs and pos
-  boards. A board opened from a player page marks that player's row
-  (li.me: blue bar, bold name), read from awardDetail.from.
+  (games, current form, rating, card, 100 Club, At the table) stay plain.
+  Lucky table opens cell:t:<size>:win. By hand size and By bid position
+  rows open the hs and pos boards. A board opened from a player page marks
+  that player's row (li.me: blue bar, bold name), read from
+  awardDetail.from. boardOK accepts any cell: key.
+- General tables (cellTD: a [hits, out of] cell, faded under CELL_MIN = 10
+  and opening its cell board; general grids sit on st beside slots):
+  · Hand sizes fold, By bid: cards × bid 0–4+, every table size pooled
+    (st.bidGrid).
+  · Seating fold, Hooked by hand: cards × what the hook banned, the share
+    of hookable deals where the dealer hit it (st.hookGrid). Same rules
+    as hooked.
+  · Game situations fold, By standing: leading (ties count) / mid-table /
+    last on the running score going into a hand × table size, made and
+    the share of the cards bid (st.standGrid, st.standBid). A hand with
+    everyone level is skipped. Bids v cards: the table's total bid minus
+    the cards, bucketed under 2+ … over 2+, × table size → made
+    (st.overGrid). Not "overbids": that name is raising over a prior bid.
+  · Trump suits fold: per suit called, share of all calls, the caller's
+    made rate and their share of the tricks (st.suitGrid).
+  · Rivalries fold, Everyone v everyone: ranked players' finished above-
+    below grid from st.h2h; a cell opens compare on the pair (data-cmpa).
+    .cmp.vs in a scrolling .vs-wrap (.h2h is compare's header class).
+- Lucky table (both modes) is the best win rate ÷ fair share (rate ×
+  players), so a 6-player 33% beats a 3-player 40%; the tile shows raw %
+  and the multiple. Was raw win rate.
+- Big-hand master levels per card count (sizePar cell players|cards)
+  rather than per table size. Was the 8–10 hands pooled.
 Limits: a seat that never swaps can't be told from the line-up, and in Dec
 2026 no pair had more than 10 games side by side, so most cells are faded.
 Names must be entered in seating order for any of this to mean anything.
@@ -1415,6 +1448,9 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   tallies, hook block and post-pass in computeStatsTwist (none of it needs
   trumps). Bid before / after per hand for non-neighbours isn't built: for
   neighbours the seat decides it, and the other samples are thinner still.
+  The general tables (By bid, Hooked by hand, Game situations, Trump
+  suits, Everyone v everyone) are Whist only too; Twist would need the
+  same tallies. Its Lucky table does use fair share.
 
 ════════════════════════════════════════════════════════════
 §14  ADMIN MODE

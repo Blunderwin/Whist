@@ -414,6 +414,12 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
 .hof.board li.me{box-shadow:inset 3px 0 0 var(--blue)}
 .hof.board li.me .nm{font-weight:700}
 .cmp td.tapc{cursor:pointer;text-decoration:underline dotted var(--ash);text-underline-offset:3px}
+.cmp td.tapc.luck{opacity:.4}
+.cmp td.lo{color:var(--red)}
+.vs-wrap{overflow-x:auto;margin:4px 0 12px}
+.cmp.vs{table-layout:auto;font-size:11.5px;margin:0}
+.cmp.vs th,.cmp.vs td{padding:6px 3px;white-space:nowrap}
+.cmp.vs tr > th:first-child{width:auto}
 .fm-w,.fm-l,.fm-d{margin:0 1px}
 .fm-w{color:var(--blue);font-weight:700}
 .fm-l{color:var(--red)}
@@ -5149,28 +5155,86 @@ function handSizesHTML(st, defs){
   const bw = bestWorstHTML(defs, cards.map(c=> [`${c} card${c===1?'':'s'}`, 'hs'+c]), 'Cards');
   return `<div class="picker-hint">Contracts made by cards in the hand, each table size on its own. Tap a figure for every player's; each player's split is on their page.</div><table class="cmp sizes"><tr><th>Cards</th>${sizes.map(k=>`<th>${k}p</th>`).join('')}</tr>${cards.map(c=>`<tr><th>${c} card${c===1?'':'s'}</th>${sizes.map(k=> cell(k, c)).join('')}</tr>`).join('')}</table>${bw}`;
 }
-// Raw board behind one tappable cell (td.tapc): cell:h:<size>:<cards>,
-// cell:p:<size>:<seat slot> or cell:t:<players>:win|made. Every player with
-// a chance there, made (or won) ÷ chances as it happened, highest first;
-// under 5 hands (3 games) they sort last, faded.
+// Raw board behind one tappable cell (td.tapc), key cell:<kind>:<a>:<b>.
+// Kinds: h size|cards, p size|seat slot, b cards|bid, k cards|banned,
+// g and q size|standing, o size|bids v cards, sm st sp suit|-, t players|win|made.
+// Every player with a chance there, as it happened, highest first; under
+// the kind's min they sort last, faded.
+const CELL_MIN = 10;
+const STAND_LBL = ['Leading', 'Mid-table', 'Last'];
+const OVER_LBL = ['Under by 2+', 'Under by 1', 'Level', 'Over by 1', 'Over by 2+'];
+const BAN_LBL = ['banned 0', 'banned some', 'banned all'];
+const suitName = k=> (SUITS.find(x=> x[0]===k) || [k, k, k])[2];
 function cellDef(st, key){
   const [tag, kind, a, b] = String(key).split(':');
   if(tag!=='cell') return null;
-  const win = kind==='t' && b==='win', unit = win ? 'game' : 'hand', min = win ? 3 : 5;
-  const get = kind==='h' ? p=> p.cells && p.cells['h|'+a+'|'+b]
-    : kind==='p' ? p=> p.cells && p.cells['p|'+a+'|'+b]
-    : kind==='t' ? p=> win ? [(p.winsByCount||{})[a]||0, (p.gamesByCount||{})[a]||0] : [(p.contractsByCount||{})[a]||0, (p.roundsByCount||{})[a]||0]
-    : null;
-  if(!get) return null;
+  const win = kind==='t' && b==='win', at = ` · ${a} players`, sn = kind[0]==='s' ? suitName(a) : '';
+  const share = what=> c=> `${Math.round(c[0]/c[1]*100)}% ${what} · ${c[0]} of ${c[1]}`;
+  const spec = {
+    h:{ label:`${b}-card hands${at}`, desc:`How often each player makes their contract on ${b}-card hands at this table size.` },
+    p:{ label:`${SEAT_SLOTS[+b] || 'Seat'}${at}`, desc:`How often each player makes their contract bidding from this seat at this table size.` },
+    b:{ label:`Bid ${b==='4' ? '4+' : b} on ${a} card${a==='1' ? '' : 's'}`, desc:`How often each player makes a bid of ${b==='4' ? '4 or more' : b} on ${a}-card hands, every table size together.` },
+    k:{ label:`Hooked · ${a} card${a==='1' ? '' : 's'}, ${BAN_LBL[+b]}`, unit:'deal', min:3, desc:`How often each player, dealing ${a}-card hands with the hook ${BAN_LBL[+b]}, took exactly the tricks they couldn't bid.` },
+    g:{ label:`${STAND_LBL[+b]}${at}`, desc:`How often each player makes their contract going into a hand from this spot in the standings.` },
+    q:{ label:`${STAND_LBL[+b]} · bids${at}`, min:30, per:'cards', fmt:share('of the cards bid'), desc:`How much of the cards each player bids going into a hand from this spot in the standings.` },
+    o:{ label:`Bids ${(OVER_LBL[+b] || '').toLowerCase()}${at}`, desc:`How often each player makes their contract when the table's bids add up to this against the cards.` },
+    sm:{ label:`${sn} · made`, unit:'call', min:3, desc:`How often each player makes their contract after calling ${sn.toLowerCase()}.` },
+    st:{ label:`${sn} · tricks`, unit:'call', min:20, per:'cards', fmt:share('of the tricks'), desc:`The share of the tricks each player takes after calling ${sn.toLowerCase()}.` },
+    sp:{ label:`${sn} · picks`, unit:'call', fmt:share('of their calls'), desc:`How often each player calls ${sn.toLowerCase()} when they win the bidding.` },
+    t:{ label:`${win ? 'Wins' : 'Contracts made'}${at}`, unit:win ? 'game' : 'hand', min:win ? 3 : 5, desc:win ? `How often each player wins at this table size.` : `How often each player makes their contract at this table size.` }
+  }[kind];
+  if(!spec) return null;
+  const unit = spec.unit || 'hand', min = spec.min || 5;
+  const get = kind==='t' ? p=> win ? [(p.winsByCount||{})[a]||0, (p.gamesByCount||{})[a]||0] : [(p.contractsByCount||{})[a]||0, (p.roundsByCount||{})[a]||0]
+    : p=> p.cells && p.cells[kind+'|'+a+'|'+b];
+  const fmt = spec.fmt || (c=> `${Math.round(c[0]/c[1]*100)}% · ${c[0]} of ${c[1]} ${unit}${c[1]===1 ? '' : 's'}`);
   const rows = st.players.map(p=> ({ p, c:get(p) })).filter(x=> x.c && x.c[1])
     .map(x=> ({ ...x, r:x.c[0]/x.c[1], thin:x.c[1]<min }))
     .sort((x,y)=> x.thin-y.thin || y.r-x.r || y.c[1]-x.c[1] || x.p.name.localeCompare(y.p.name))
-    .map(x=> ({ name:x.p.name, player:x.p.name, val:`${Math.round(x.r*100)}% · ${x.c[0]} of ${x.c[1]} ${unit}${x.c[1]===1 ? '' : 's'}`, lead:true, dim:x.thin }));
-  const what = kind==='h' ? `${b}-card hands` : kind==='p' ? (SEAT_SLOTS[+b] || 'Seat') : win ? 'Wins' : 'Contracts made';
-  const desc = kind==='h' ? `How often each player makes their contract on ${b}-card hands at this table size.`
-    : kind==='p' ? 'How often each player makes their contract bidding from this seat at this table size.'
-    : win ? 'How often each player wins at this table size.' : 'How often each player makes their contract at this table size.';
-  return { key, label:`${what} · ${a} players`, rows, desc, note:`everyone with a ${unit} here, as it happened · faded under ${min} ${unit}s` };
+    .map(x=> ({ name:x.p.name, player:x.p.name, val:fmt(x.c), lead:true, dim:x.thin }));
+  return { key, label:spec.label, rows, desc:spec.desc, note:`everyone with a ${unit} here, as it happened · faded under ${min} ${spec.per || unit+'s'}` };
+}
+// General tables. A cell is [hits, out of]; it fades under min and opens its cellDef board.
+const cellTD = (c, key, min = CELL_MIN)=> c && c[1] ? `<td class="tapc${c[1]<min ? ' luck' : ''}" data-award="${key}" title="${c[0]} of ${c[1]}">${Math.round(c[0]/c[1]*100)}%</td>` : '<td>&ndash;</td>';
+const sizeKeys = o=> Object.keys(o || {}).sort((a,b)=> parseInt(a,10)-parseInt(b,10));
+const sizeHead = (head, sizes)=> `<tr><th>${head}</th>${sizes.map(k=>`<th>${k}p</th>`).join('')}</tr>`;
+function bidGridHTML(st){
+  const g = st.bidGrid || {}, cards = sizeKeys(g), cols = [0,1,2,3,4];
+  if(!cards.length) return '';
+  return `<h3 class="sec">By bid</h3><div class="picker-hint">Contracts made by what was bid, every table size together. Tap a figure for every player's. Faded: under ${CELL_MIN} hands.</div><table class="cmp sizes"><tr><th>Cards · bid</th>${cols.map(b=>`<th>${b===4 ? '4+' : b}</th>`).join('')}</tr>${cards.map(c=>`<tr><th>${c} card${c==='1' ? '' : 's'}</th>${cols.map(b=> b>+c ? '<td></td>' : cellTD(g[c][b], `cell:b:${c}:${b}`)).join('')}</tr>`).join('')}</table>`;
+}
+function hookGridHTML(st){
+  const g = st.hookGrid || {}, cards = sizeKeys(g);
+  if(!cards.length) return '';
+  return `<h3 class="sec">Hooked, by hand</h3><div class="picker-hint">How often the dealer took exactly the tricks they couldn't bid, by cards and what the hook banned: 0 (no nil), all, or some number between. Faded: under ${CELL_MIN} deals.</div><table class="cmp sizes"><tr><th>Cards · banned</th><th>0</th><th>Some</th><th>All</th></tr>${cards.map(c=>`<tr><th>${c} card${c==='1' ? '' : 's'}</th>${[0,1,2].map(k=> cellTD(g[c][k], `cell:k:${c}:${k}`)).join('')}</tr>`).join('')}</table>`;
+}
+function standHTML(st){
+  const g = st.standGrid || {}, q = st.standBid || {}, sizes = sizeKeys(g);
+  if(!sizes.length) return '<div class="picker-hint">No hands yet.</div>';
+  const table = (o, kind, head, min)=> `<table class="cmp sizes">${sizeHead(head, sizes)}${STAND_LBL.map((l,s)=>`<tr><th>${l}</th>${sizes.map(k=> cellTD((o[k]||{})[s], `cell:${kind}:${k}:${s}`, min)).join('')}</tr>`).join('')}</table>`;
+  return `<h3 class="sec">By standing</h3><div class="picker-hint">Where a player stood going into a hand: leading (ties count), last, or in between. Hands with everyone level don't count. First contracts made, then the share of the cards bid. Faded: under ${CELL_MIN} hands (30 cards).</div>${table(g, 'g', 'Made', CELL_MIN)}${table(q, 'q', 'Cards bid', 30)}`;
+}
+function overHTML(st){
+  const g = st.overGrid || {}, sizes = sizeKeys(g);
+  if(!sizes.length) return '';
+  return `<h3 class="sec">Bids v cards</h3><div class="picker-hint">Contracts made by how the table's bids added up against the cards. Over means more tricks were bid than exist, so someone must miss. Level only happens with the hook off. Faded: under ${CELL_MIN} hands.</div><table class="cmp sizes">${sizeHead('Bids', sizes)}${OVER_LBL.map((l,o)=>`<tr><th>${l}</th>${sizes.map(k=> cellTD((g[k]||{})[o], `cell:o:${k}:${o}`)).join('')}</tr>`).join('')}</table>`;
+}
+function suitHTML(st){
+  const g = st.suitGrid || {}, ks = SUITS.map(x=> x[0]).filter(k=> g[k]), tot = ks.reduce((a,k)=> a+g[k][0], 0);
+  if(!tot) return '<div class="picker-hint">No trumps called yet.</div>';
+  return `<div class="picker-hint">Every hand where trumps were called, by the player who called them. Picked: share of all calls. Made: the caller's contract. Tricks: the caller's share of the tricks. Tap a figure for every player's.</div><table class="cmp sizes"><tr><th>Trumps</th><th>Picked</th><th>Made</th><th>Tricks</th></tr>${ks.map(k=>`<tr><th>${suitName(k)}</th>${cellTD([g[k][0], tot], `cell:sp:${k}:-`, 0)}${cellTD([g[k][1], g[k][0]], `cell:sm:${k}:-`)}${cellTD([g[k][2], g[k][3]], `cell:st:${k}:-`, 4*CELL_MIN)}</tr>`).join('')}</table>`;
+}
+// Everyone v everyone: games the row player finished above-below the column player. A cell opens compare on that pair.
+function h2hGridHTML(st, gt){
+  const ps = st.players.filter(p=> (gt[p.name]||0)>=HOF_MIN_GAMES).map(p=> p.name);
+  if(ps.length<3) return '';
+  const cell = (a,b)=>{
+    if(a===b) return '<td>&middot;</td>';
+    const r = (st.h2h[a]||{})[b];
+    if(!r || !(r.w+r.l+r.d)) return '<td>&ndash;</td>';
+    return `<td class="tapc${r.w>r.l ? ' best' : r.l>r.w ? ' lo' : ''}" data-cmpa="${esc(a)}" data-cmpb="${esc(b)}" title="${esc(a)} v ${esc(b)}: ${r.w} above, ${r.l} below${r.d ? `, ${r.d} level` : ''}">${r.w}&ndash;${r.l}</td>`;
+  };
+  return `<h3 class="sec">Everyone v everyone</h3><div class="picker-hint">Read across: games the row player finished above&ndash;below the column player. Tap one for the full comparison.</div><div class="vs-wrap"><table class="cmp sizes vs"><tr><th></th>${ps.map(b=>`<th title="${esc(b)}">${esc(b.slice(0,3))}</th>`).join('')}</tr>${ps.map(a=>`<tr><th>${esc(a)}</th>${ps.map(b=> cell(a,b)).join('')}</tr>`).join('')}</table></div>`;
 }
 function awardsGridHTML(defs, groups, empty){
   const card = a=>{
@@ -5589,7 +5653,7 @@ function playerAwardsHTML(defs, name){
      const per = (a,b,dp=1)=> b ? (a/b).toFixed(dp) : '&ndash;';
      const s = n=> n===1 ? '' : 's';
      // A tile given the key of a board this mode has opens that board (data-award).
-     const boardOK = k=> !!k && ([...awardDefs, ...recDefs].some(a=> a.key===k) || k==='avgScore' || (!twist && /^elo/.test(k)));
+     const boardOK = k=> !!k && ([...awardDefs, ...recDefs].some(a=> a.key===k) || k==='avgScore' || /^cell:/.test(k) || (!twist && /^elo/.test(k)));
      const tile = (big, lbl, who, key)=>{
        const k = boardOK(key) ? key : '';
        return `<div class="stat${k ? ' tap' : ''}"${k ? ` role="button" tabindex="0" data-award="${k}"` : ''}><div class="big">${big}</div><div class="lbl">${lbl}</div>${who ? `<div class="who">${who}</div>` : ''}</div>`;
@@ -5708,7 +5772,7 @@ function playerAwardsHTML(defs, name){
          tile(pd.roughNight, 'Roughest night', 'drinks in one game', 'rough')
        ]) : ''}
        ${grid('Form', [
-         tile(lucky ? `${lucky.count}p` : '&ndash;', 'Lucky table', lucky ? `${Math.round(lucky.rate*100)}% won over ${lucky.games}` : 'needs 2 games at a size'),
+         tile(lucky ? `${lucky.count}p` : '&ndash;', 'Lucky table', lucky ? `${Math.round(lucky.wins/lucky.games*100)}% won over ${lucky.games} · ${lucky.rate.toFixed(1)}× fair share` : 'needs 2 games at a size', lucky ? `cell:t:${lucky.count}:win` : ''),
          tile(imp!=null ? sgn(imp) : '&ndash;', 'Improvement', imp!=null ? `last 5 ${pd.recentAvg.toFixed(0)} v ${pd.baselineAvg.toFixed(0)} before` : 'needs 6+ games', 'improved'),
          tile(sd!=null ? `&plusmn;${sd.toFixed(1)}` : '&ndash;', 'Swing', sd!=null ? 'pts game to game' : 'needs 3+ games', 'rollercoaster')
        ])}
@@ -6461,6 +6525,8 @@ function computeStatsWhist(games, countFilter){
   const h2h = {};
   const h2hRec = (a,b)=> (h2h[a]=h2h[a]||{})[b] = h2h[a][b] || {w:0,l:0,d:0};
   const slots = {}, handSizes = {}, seatGames = [];   // made by bid position / by cards, per table size; per-game hand index
+  const bidGrid = {}, hookGrid = {}, standGrid = {}, standBid = {}, overGrid = {}, suitGrid = {};   // the general tables behind the cell boards
+  const cellAdd = (o, a, b, h, c)=>{ const r = o[a] || (o[a] = {}), x = r[b] || (r[b] = [0,0]); x[0] += h; x[1] += c; };
 
   fin.forEach(g=>{
     const t = totals(g);
@@ -6522,13 +6588,15 @@ function computeStatsWhist(games, countFilter){
         else { h2hRec(a,b).d++; h2hRec(b,a).d++; }
       }
 
-      const gE = Array(n).fill(0), gH = Array(n).fill(0);   // this game's hand-index sum and hands, for seating
+      const gE = Array(n).fill(0), gH = Array(n).fill(0), stand = Array(n).fill(0);   // this game's hand-index sum and hands, for seating; running score before each hand
       let hk = -1;
     g.rounds.forEach(r=>{
       if(!r.recorded) return;
       hk++;
       const half = hk < Math.floor(nRec/2) ? 1 : hk >= Math.ceil(nRec/2) ? 2 : 0;
       const hb = highestBidder(g, r);
+      const sTop = Math.max(...stand), sBot = Math.min(...stand), sPos = sTop>sBot ? stand.map(v=> v===sTop ? 0 : v===sBot ? 2 : 1) : null;
+      const bSum = r.bids.every(x=> x!=null) ? r.bids.reduce((a,x)=> a+x, 0) - r.cards : null, oB = bSum==null ? null : Math.max(-2, Math.min(2, bSum)) + 2;
       g.players.forEach((nm,i)=>{
         const bid = r.bids[i], tr = r.tricks[i];
         if(bid==null || tr==null) return;
@@ -6555,8 +6623,17 @@ function computeStatsWhist(games, countFilter){
           sl[slot][0] += +made; sl[slot][1]++;
           const hc = handSizes[sk] || (handSizes[sk] = {}), hcc = hc[r.cards] || (hc[r.cards] = [0,0]);
           hcc[0] += +made; hcc[1]++;
-          const pc = s.cells || (s.cells = {}), cH = pc['h|'+sk+'|'+r.cards] || (pc['h|'+sk+'|'+r.cards] = [0,0]), cP = pc['p|'+sk+'|'+slot] || (pc['p|'+sk+'|'+slot] = [0,0]);
-          cH[0] += +made; cH[1]++; cP[0] += +made; cP[1]++;   // per player, for the cell boards (cellDef)
+          const pc = s.cells || (s.cells = {}), add = (k, h, c)=>{ const x = pc[k] || (pc[k] = [0,0]); x[0] += h; x[1] += c; };   // per player, for the cell boards (cellDef)
+          add('h|'+sk+'|'+r.cards, +made, 1); add('p|'+sk+'|'+slot, +made, 1);
+          const bk = Math.min(bid, 4);
+          add('b|'+r.cards+'|'+bk, +made, 1); cellAdd(bidGrid, r.cards, bk, +made, 1);
+          if(sPos){ add('g|'+sk+'|'+sPos[i], +made, 1); add('q|'+sk+'|'+sPos[i], bid, r.cards); cellAdd(standGrid, sk, sPos[i], +made, 1); cellAdd(standBid, sk, sPos[i], bid, r.cards); }
+          if(oB!=null){ add('o|'+sk+'|'+oB, +made, 1); cellAdd(overGrid, sk, oB, +made, 1); }
+          if(i===hb && r.trumps){
+            add('sm|'+r.trumps+'|-', +made, 1); add('st|'+r.trumps+'|-', tr, r.cards);
+            SUITS.forEach(([K])=> add('sp|'+K+'|-', +(K===r.trumps), 1));
+            const sg = suitGrid[r.trumps] || (suitGrid[r.trumps] = [0,0,0,0]); sg[0]++; sg[1] += +made; sg[2] += tr; sg[3] += r.cards;
+          }
         }
         tal(s, n, 'made', made);
         tal(s, n, 'bust', !made);
@@ -6568,7 +6645,7 @@ function computeStatsWhist(games, countFilter){
         if(bid===0) tal(s, n, 'nil', made);
         if(!made){ tal(s, n, 'near', off===1); tal(s, n, 'crash', off); }
         if(r.cards===1) tal(s, n, 'one', made);
-        if(r.cards>=8) tal(s, n, 'big', made);
+        if(r.cards>=8) tal(s, n+'|'+r.cards, 'big', made);   // levelled per card count, so a 10-card specialist isn't flattered by the 8s
         if(i===r.dealerIndex) tal(s, n, 'hook', made);
         if(i===(r.dealerIndex+1)%n) tal(s, n, 'open', made);
         if(i===hb){
@@ -6587,14 +6664,17 @@ function computeStatsWhist(games, countFilter){
       });
       // Hooked: the hook was in force and banned a real number, and the dealer
       // took exactly that number. hookSet goes to the dealer's right, who bid last before them.
+      g.players.forEach((_,k)=>{ stand[k] += roundScore(r.bids[k], r.tricks[k], g.settings); });
       const dl = r.dealerIndex, dTr = r.tricks[dl];
       if(n>=3 && g.settings.hook && !(g.settings.relaxLast && r===g.rounds[g.rounds.length-1]) && dTr!=null && r.bids.every(x=> x!=null)){
         const banned = r.cards - r.bids.reduce((a,x,k)=> a + (k===dl ? 0 : x), 0);
         if(banned>=0 && banned<=r.cards){
-          const bit = dTr===banned && r.bids[dl]!==dTr, setter = ensure(g.players[(dl+n-1)%n]);
-          tal(ensure(g.players[dl]), n, 'hooked', bit);
+          const bit = dTr===banned && r.bids[dl]!==dTr, setter = ensure(g.players[(dl+n-1)%n]), dealer = ensure(g.players[dl]);
+          tal(dealer, n, 'hooked', bit);
           tal(setter, n, 'hookSet', bit);
           if(banned===0) setter.nilDenied++;
+          const cat = banned===0 ? 0 : banned===r.cards ? 2 : 1, dc = dealer.cells || (dealer.cells = {}), dk = dc['k|'+r.cards+'|'+cat] || (dc['k|'+r.cards+'|'+cat] = [0,0]);
+          dk[0] += +bit; dk[1]++; cellAdd(hookGrid, r.cards, cat, +bit, 1);
         }
       }
       // Overbid pass: walking bid order, who took the lead from a prior bidder?
@@ -6660,12 +6740,12 @@ function computeStatsWhist(games, countFilter){
     p.recentAvg = recentAvg; p.baselineAvg = baselineAvg;
   });
 
-  // Lucky table size: best win-rate count (min 2 games at that size)
+  // Lucky table size: best win rate ÷ fair share (1/players), min 2 games at that size
   Object.values(byName).forEach(p=>{
     let bestCount = null, bestRate = -1;
     Object.keys(p.gamesByCount).forEach(nc=>{
       const g = p.gamesByCount[nc], w = p.winsByCount[nc]||0;
-      if(g>=2){ const r=w/g; if(r>bestRate||(r===bestRate&&g>(p.gamesByCount[bestCount]||0))){ bestRate=r; bestCount=nc; } }
+      if(g>=2){ const r=w/g*(+nc); if(r>bestRate||(r===bestRate&&g>(p.gamesByCount[bestCount]||0))){ bestRate=r; bestCount=nc; } }
     });
     p.luckyCount = bestCount ? { count:+bestCount, games:p.gamesByCount[bestCount], wins:p.winsByCount[bestCount]||0, rate:bestRate } : null;
   });
@@ -6716,7 +6796,7 @@ function computeStatsWhist(games, countFilter){
     (b.normAvg - a.normAvg) ||
     a.name.localeCompare(b.name));
   const totalRounds = fin.reduce((a,g)=>a+g.rounds.filter(r=>r.recorded).length,0);
-  return { players, counts, gamesPlayed:fin.length, totalRounds, records, recent:[...chron].reverse(), rivalries, h2h, slots, handSizes, duel:countFilter==="2" };
+  return { players, counts, gamesPlayed:fin.length, totalRounds, records, recent:[...chron].reverse(), rivalries, h2h, slots, handSizes, bidGrid, hookGrid, standGrid, standBid, overGrid, suitGrid, duel:countFilter==="2" };
 }
 
 function viewStatsWhist(modeSeg){
@@ -6888,8 +6968,8 @@ function viewStatsWhist(modeSeg){
     ${overviewChart || eloChart ? foldHTML('avg', 'Player rankings', overviewChart + eloChart) : ''}
     ${foldHTML('records', 'Records', `<div class="picker-hint">Every finished game counts. Tap a tile for the top ${RECORD_ROWS}.</div>${recordTilesHTML(recDefs)}`)}
     ${foldHTML('stats', 'Stats', `<div class="picker-hint">Tap a card for its full leaderboard. Players with ${HOF_MIN_GAMES}+ games.</div>${PAR_EXPLAIN}${awards}${eloGrid}`)}
-    ${foldHTML('pairs', 'Rivalries', pairsGrid)}
-    ${st.duel ? '' : foldHTML('seats', 'Seating', seatOverviewHTML(st, awardDefs)) + foldHTML('hands', 'Hand sizes', handSizesHTML(st, awardDefs))}
+    ${foldHTML('pairs', 'Rivalries', pairsGrid + (st.duel ? '' : h2hGridHTML(st, gt)))}
+    ${st.duel ? '' : foldHTML('seats', 'Seating', seatOverviewHTML(st, awardDefs) + hookGridHTML(st)) + foldHTML('hands', 'Hand sizes', handSizesHTML(st, awardDefs) + bidGridHTML(st)) + foldHTML('situations', 'Game situations', standHTML(st) + overHTML(st)) + foldHTML('trumps', 'Trump suits', suitHTML(st))}
     ${st.duel ? '' : championshipHTML(state.games.whist) + hundredClubHTML(state.games.whist)}
     ${foldHTML('recent', 'Recent games', `<ul class="hof">${recent}</ul>${recentMore}`, `${st.recent.length} game${st.recent.length===1?'':'s'}`)}`}
     </section>`;
@@ -7066,7 +7146,7 @@ function computeStatsTwist(games, countFilter){
     let bestCount=null, bestRate=-1;
     Object.keys(p.gamesByCount).forEach(nc=>{
       const g=p.gamesByCount[nc], w=p.winsByCount[nc]||0;
-      if(g>=2){ const r=w/g; if(r>bestRate){ bestRate=r; bestCount=nc; } }
+      if(g>=2){ const r=w/g*(+nc); if(r>bestRate){ bestRate=r; bestCount=nc; } }
     });
     p.luckyCount = bestCount?{count:+bestCount, games:p.gamesByCount[bestCount], wins:p.winsByCount[bestCount]||0, rate:bestRate}:null;
   });
