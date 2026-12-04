@@ -2180,12 +2180,15 @@ and who picked, tricks won, every card played this round, card counts,
 voids (a seat that didn't follow a led suit has none left), game totals
 and the hook's banned bid. Never another hand.
 Engine: cards are 0–51 (suit × 13 + rank, suits SHDC as BS). bPolicy is a
-fast contract-aware player: wanting tricks it leads high and wins cheaply
+fast contract-aware player: wanting tricks it leads its highest-ranked card,
+trumps only breaking a tie (v1 led its top trump, even a lone low one, over
+an off-suit ace), and wins cheaply
 (lowest winner when last to play or trumping, else highest); wanting none
 it leads low and plays its highest card that still loses. A seat whose
 contract is gone chases every trick, since a miss still scores its tricks.
 bRollout plays a round out with bPolicy for every seat. bEst is a rough
-trick count for easy bids, sampled opponents' bids and weighting.
+trick count for easy bids, sampled opponents' bids and weighting. Every
+non-trump honour, ace included, scales with table size (crowd).
 Levels (BOT_CFG):
 - Easy: bids bEst plus persona bias and ±1 noise; plays bPolicy with a 20%
   random legal card; trumps bBestTrump; no spite.
@@ -2193,7 +2196,8 @@ Levels (BOT_CFG):
   random to fit card counts and voids; each option is rolled out; softmax
   on average utility at 2.5× the persona's temperature; half spite.
 - Hard: 40 samples (36 for bids), each weighted by how well the deal fits
-  every opponent's bid (bWeight; the picker's judged with trumps); full
+  every bid made so far (bWeight; the picker's judged with trumps), in
+  bidding as well as trumps and play (v1 bid unweighted); full
   spite; the persona's own temperature.
 Bidding (medium/hard): one shared set of samples. For each legal bid,
 later bidders bid bEst on their sampled hand (the dealer stepping off the
@@ -2218,16 +2222,18 @@ spite, temp. Banker (leans low), Gambler (leans up, likes picking
 trumps), Hustler (most spite), Professor (coldest), Shark (cold, some
 spite), Nan (almost no spite). (Gambler started at bias 1.5 and grab 3:
 far too loose.)
-Bot lab (in the practice panel): N bot-only games at the panel's size and
+Bot lab (in the practice panel): 10–1000 bot-only games at the panel's size and
 first hand, each seat a random level and persona, run in 40ms slices
 (labStep) so the page stays live. Each seat is named for its level and
 persona ("Hard Shark"; " II" on a repeated persona at 7 seats) and lab.who
 maps the name back, so a run's games are rated by eloRatings as they stand
 (labElo; the Twist-only missMult is stripped from the copied DEFAULTS;
-duels unrated). Shows per level and per persona: seats, win share against
+duels unrated). Shows per level and per persona: seats, win share (± its
+95% margin, so noise reads as noise) against
 fair share, average points, contracts made and Elo (games-weighted average
 of its seats' ratings), with BOT_VERSION and the Hard − Easy gap in the
-header. Not saved.
+header. Not saved. Timers stall in a background tab or on a locked phone,
+so a long run needs the page in front.
 For checking Hard > Medium > Easy, tuning BOT_CFG and BOT_PERSONAS, and
 testing the Elo factors (§10 Hall of Fame — Stats): if the size, length
 and deal-share factors are right, the Hard − Easy gap holds across table
@@ -2272,3 +2278,8 @@ replay from the games, so a change to SOLO_BOT_ELO re-rates every Solo
 game; once a bump changes bot strength, key SOLO_BOT_ELO by version so
 older games keep the ratings their bots were played at. Version 1 is the
 persona set after the Dec 2026 retune (Hustler for Spoiler, hunt removed).
+Version 2 (Dec 2026): bPolicy leads by rank, Hard weighs its bid samples,
+bEst scales aces by table size. No Solo games existed yet, so SOLO_BOT_ELO
+stays unkeyed by version. Open: Medium made contracts no more often than
+Easy in v1 (its 2.5× temperature) and persona strength followed temp; check
+on a 1000-game v2 run before retuning.

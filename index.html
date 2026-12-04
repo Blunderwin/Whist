@@ -7980,7 +7980,7 @@ function wireOnline(){
    --------------------------------------------------------------- */
    const BOT_LEVELS = [["easy","Easy"],["medium","Medium"],["hard","Hard"]];
    const SOLO_BOT_ELO = { easy:1400, medium:1500, hard:1600 };
-   const BOT_VERSION = 1;
+   const BOT_VERSION = 2;
 const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,  bidSamples:0,  voids:false, weigh:false, spite:0,   tempMul:0 },
   medium: { eps:0,   bidNoise:0, samples:12, bidSamples:12, voids:true,  weigh:false, spite:0.5, tempMul:2.5 },
@@ -8009,9 +8009,13 @@ function bPolicy(hand, trick, t, need, n){
   const led = trick.length ? bSuit(trick[0].c) : -1, legal = bLegal(hand, led);
   if(legal.length===1) return legal[0];
   const pw = c=> bRank(c) + (bSuit(c)===t ? 13 : 0);
-  let lo = legal[0], hi = legal[0];
-  for(const c of legal){ if(pw(c) < pw(lo)) lo = c; if(pw(c) > pw(hi)) hi = c; }
-  if(led < 0) return need > 0 ? hi : lo;
+  let lo = legal[0];
+  for(const c of legal) if(pw(c) < pw(lo)) lo = c;
+  if(led < 0){
+    if(need <= 0) return lo;
+    const lv = c=> bRank(c)*2 + (bSuit(c)===t ? 1 : 0);
+    return legal.reduce((a,c)=> lv(c) > lv(a) ? c : a);
+  }
   let best = trick[0].c;
   for(const e of trick) if(bBeats(e.c, best, t)) best = e.c;
   let wLo = -1, wHi = -1, lHi = -1;
@@ -8044,7 +8048,7 @@ function bEst(hand, t, n){
   for(const c of hand){
     const s = bSuit(c), r = bRank(c), L = len[s];
     if(s===t) e += r===12 ? 1 : r===11 ? (L>=2 ? 0.9 : 0.55) : r===10 ? (L>=3 ? 0.7 : 0.35) : (L>=3 ? 0.45 : 0.15);
-    else e += r===12 ? 0.85 : (r===11 ? (L>=2 ? 0.5 : 0.2) : r===10 ? (L>=3 ? 0.25 : 0.05) : 0) * crowd;
+    else e += (r===12 ? 0.85 : r===11 ? (L>=2 ? 0.5 : 0.2) : r===10 ? (L>=3 ? 0.25 : 0.05) : 0) * crowd;
   }
   if(t==null || t < 0) for(const L of len) if(L > 4) e += (L-4) * (t==null ? 0.3 : 0.25);
   return Math.min(e, hand.length);
@@ -8121,8 +8125,10 @@ function botBid(k){
   const later = order.slice(order.indexOf(k.me)+1);
   const hookOn = k.settings.hook && !(k.lastHand && k.settings.relaxLast);
   const lam = P.spite*C.spite, U = opts.map(()=> 0), zero = Array(n).fill(0);
+  let W = 0;
   for(let i=0;i<C.bidSamples;i++){
-    const hs = bSample(k, false), est = hs.map(h=> bEst(h, null, n)), tr = hs.map(h=> bBestTrump(h, n));
+    const hs = bSample(k, false), w = C.weigh ? bWeight(k, hs) : 1, est = hs.map(h=> bEst(h, null, n)), tr = hs.map(h=> bBestTrump(h, n));
+    W += w;
     opts.forEach((b,j)=>{
       const bids = k.bids.slice(); bids[k.me] = b;
       for(const s of later){
@@ -8135,10 +8141,10 @@ function botBid(k){
       }
       let pk = order[0]; for(const s of order) if(bids[s] > bids[pk]) pk = s;
       const won = bRollout(hs, bids, zero, [], order[0], tr[pk], n);
-      U[j] += bUtil(k, bids, won, lam) + (pk===k.me ? P.grab : 0);
+      U[j] += w * (bUtil(k, bids, won, lam) + (pk===k.me ? P.grab : 0));
     });
   }
-  return opts[bChoose(opts.map((b,j)=> U[j]/C.bidSamples + P.bias*b), P.temp*C.tempMul)];
+  return opts[bChoose(opts.map((b,j)=> U[j]/W + P.bias*b), P.temp*C.tempMul)];
 }
 function botTrumps(k){
   const C = BOT_CFG[k.level], codes = ["N","S","H","D","C"], ts = [-1,0,1,2,3];
@@ -8436,7 +8442,7 @@ function labElo(){
 function labHTML(){
   if(!lab.by) return `<div class="picker-hint">No runs yet.</div>`;
   const pct = x=> Math.round(x*100) + "%", el = labElo(), rt = key=> el[key] && el[key].g ? Math.round(el[key].r/el[key].g) : null;
-  const row = (label, key)=>{ const r = lab.by[key], e = rt(key); return r ? `<li><span><b>${esc(label)}</b><br><small>${r.g} seats · won ${pct(r.w/r.g)} (fair ${pct(r.f/r.g)}) · ${(r.pts/r.g).toFixed(1)} pts · made ${pct(r.m/r.h)}${e==null ? "" : ` · Elo ${e}`}</small></span></li>` : ""; };
+  const row = (label, key)=>{ const r = lab.by[key], e = rt(key); return r ? `<li><span><b>${esc(label)}</b><br><small>${r.g} seats · won ${pct(r.w/r.g)} ±${pct(1.96*Math.sqrt(r.w/r.g*(1-r.w/r.g)/r.g))} (fair ${pct(r.f/r.g)}) · ${(r.pts/r.g).toFixed(1)} pts · made ${pct(r.m/r.h)}${e==null ? "" : ` · Elo ${e}`}</small></span></li>` : ""; };
   const gap = rt("Lhard")!=null && rt("Leasy")!=null ? ` · Elo gap Hard − Easy ${rt("Lhard") - rt("Leasy")}` : lab.done && !Object.keys(el).length ? " · duels aren't rated" : "";
   return `<div class="picker-hint">${lab.done} of ${lab.total} games · bots v${BOT_VERSION}${lab.run ? " · running…" : ""}${gap}</div>
     <ul class="ol-list">${BOT_LEVELS.map(([k,l])=> row(l, "L"+k)).join("")}${BOT_PERSONAS.map(p=> row(p.name, "P"+p.key)).join("")}</ul>`;
@@ -8464,7 +8470,7 @@ function prPanelHTML(){
     <details class="devices" id="labBox" style="margin:16px 0 0"${lab.open ? " open" : ""}><summary>Bot lab</summary>
       <div class="picker-hint">Bots play each other at the size and first hand above, each seat a random level and style.</div>
       <div class="row">
-        <div><select id="labGames">${[10,25,50,100].map(k=>`<option value="${k}"${k===lab.games ? " selected" : ""}>${k} games</option>`).join("")}</select></div>
+        <div><select id="labGames">${[10,25,100,250,1000].map(k=>`<option value="${k}"${k===lab.games ? " selected" : ""}>${k} games</option>`).join("")}</select></div>
         <div><button type="button" class="btn sm" id="labRun">${lab.run ? "Stop" : "Run"}</button></div>
       </div>
       <div id="labOut">${labHTML()}</div>
