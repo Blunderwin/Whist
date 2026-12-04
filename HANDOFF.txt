@@ -353,7 +353,8 @@ viewGame stacks the shelf (standings as glasses filling by score), then
 entryPanel while play continues or winnerPanel once done (unless editing),
 then the scorepad card.
 Shelf: each player's glass is their drink of choice (drinkFor, default
-stout), drawn by drinkSVG from DRINKS: stout (GRAVITY tulip pint, see Stout
+stout; shelf's optional dk gives per-slot keys instead, for the online
+table, §16), drawn by drinkSVG from DRINKS: stout (GRAVITY tulip pint, see Stout
 glass below), best bitter (key "ale", kept for saved picks; NONIC pint),
 amber ale (tall dimpled stein, MUG), IPA and cider (shared CONICAL pint, wide like
 a shaker pint; cider adds ice and an apple slice), hazy IPA (IPA_TULIP:
@@ -1414,7 +1415,7 @@ Ornament, all CSS plus one SVG symbol:
   game-detail trumps, Hall of Fame rows, suit specialist) are the character
   followed by U+FE0E, the text-presentation selector, so iOS and macOS don't
   swap in the emoji. Any new ♠ ♥ ♣ ♦ needs it too; ♛ has no emoji form.
-- Card table (§16): navy felt (the card back) with a gold-dk rim and a faint
+- Card table (§16): green baize felt (navy until Dec 2026) with a gold-dk rim and a faint
   gold lattice. Cards (.olc) have a top-left corner index (rank over suit)
   and a centre pip; a trump wears a gold bar along its foot. Cards, the
   trumps card and the trumps tiles are fixed light colours (#fff, #15161b,
@@ -2054,7 +2055,8 @@ level; and a Pimm's name, because no brand names are allowed.)
 §16  Online Play
 KEYWORDS: online, Online tab, viewOnline, wireOnline, ol, Online.rpc, olPoll,
 olApply, olHold, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
-olTurnLeft, olPlayHint, olBuzz, table view, ol-on, ledger, Last, peek, lobby, host,
+olTurnLeft, olPlayHint, olBuzz, olDrag, olPlayCard, olCardsHTML, drag, drop,
+rating cards, shelf, scorepad, table view, ol-on, ledger, Last, peek, lobby, host,
 join, public, private, table code, ?t= link, seat token, cw_online,
 cw_ol_tables, cw_ol_seats, cw_ol_events, cw_online_games, cw_ol_state,
 cw_ol_create, cw_ol_join, cw_ol_start, cw_ol_bid, cw_ol_trumps, cw_ol_play,
@@ -2131,8 +2133,13 @@ Page:
   winner, then the table moves on; a new hand is held back until then.
 - Table view (olTableHTML), one screen top to bottom: a bar (hand n/N,
   cards, the bid meter — running total, then over/under once all are in —
-  the trumps card and who called it, and Last), the felt, your tray, your
-  hand. The score ledger and Leave sit below. While it shows, render sets
+  the trumps card and who called it, and Last), the felt (green baize),
+  your tray, your hand. Below sit the shelf (§9 Game Screen; each seat's
+  drink: its pick at join online, a bot's drink for the game, §17), the
+  scorepad (.ol-ledger: a column per seat from you, a row per finished hand
+  as on the Whist scorepad, the hand in play highlighted with its live
+  contracts, totals underneath, the leader gold) and Leave. (Until Dec 2026
+  a This hand / Last / Total ledger and no shelf.) While it shows, render sets
   body.ol-on, which hides the page header, footer and admin devices (the
   tabs stay so you can step away) and scrolls to the top.
 - Seats: you are never on the felt; the others sit on an arc from your
@@ -2140,6 +2147,12 @@ Page:
   D, contract (bid n, then won/bid: blue made, red once it can't be made)
   and cards held (count). 6+ seats shrink. Your name, contract and seconds
   sit in the tray.
+- Rating cards (olCardsHTML, §10): each seat wears its card on its top-left
+  corner (D is top-right); yours leads the tray's name row. Online by the
+  online Elo (eloChipHTML, face down until ranked); Practice and Solo by
+  your Solo rating, and a bot by SOLO_BOT_ELO for its level (Easy the
+  Joker, Medium the Jack of Diamonds, Hard the Queen of Spades). None at two
+  seats. Seat names are raw, so a device-linked player may show face down.
 - Turn and timer: the seat to play glows gold; on your turn the tray does,
   pulsing once per new turn (ol.turnKey). olClock sets --t (time left, 0–1)
   on .tbl, which drives a bar on the active seat or your tray, red in the
@@ -2161,7 +2174,12 @@ Page:
   On your turn legal cards rise, illegal ones sink and dim. Tap to lift (the
   tray names the card), tap again to play: it leaves at once (.going) and
   a re-render brings it back if the move fails. Tapping the felt drops a
-  lifted card. Bids are a grid of buttons, the hook's banned bid struck
+  lifted card. Or drag a legal card (olDrag, pointer events; 10px before it
+  counts as a drag): the felt rings gold (.drop) while the card is over it,
+  and letting go there plays it from where it is (olPlayCard, shared with
+  tap); anywhere else it snaps back. A click within 400ms of a drag
+  (ol.dragAt) is ignored. Legal cards on your turn set touch-action:none so
+  a drag doesn't scroll the page. Bids are a grid of buttons, the hook's banned bid struck
   through and disabled (olForbidden); trumps are five card tiles showing how
   many of each you hold. The server re-checks everything.
 - Haptics (olBuzz, navigator.vibrate; Android only, iOS has none): your
@@ -2203,7 +2221,7 @@ bDeal, bWeight, bEst, bBestTrump, bUtil, bChoose, spite, grab, hook, prNew,
 prDeal, prBid, prTrumps, prPlay, prBan, prView, prKnow, prBotMove, prKick,
 prStart, ol.local, Bot lab, lab, labElo, lab Elo, Hard − Easy gap,
 labGridHTML, labChecksHTML, labDeal, fairness checks, bGone, top card,
-A/B, lab.ab, lab.vs, lab.rival
+A/B, lab.ab, lab.vs, banking, sure tricks, drawing trumps, temp
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, first version, admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Solo games (below) are
@@ -2212,7 +2230,10 @@ stats or unlocks.
 Practice: the Online home's "Play the bots" panel picks players (2–7, you
 plus bots), first hand (capped by startCap) and one level for the table,
 then Practice or Solo. prSeat seats you at slot 0 and gives each bot a
-different persona (dropping one whose name matches yours). prStart deals a
+different persona (dropping one whose name matches yours) and a random
+drink for the game from the everyday unlocks (UNLOCKS lock S), no two alike
+while they last; prView passes each seat's drink and a bot's level (bot)
+to the table (§16). You keep your drink of choice. prStart deals a
 Practice game with a random first dealer; prBegin hands a game to
 ol.local. While it is set, viewOnline draws
 olTableHTML or olDoneHTML from prView, which builds the same view
@@ -2236,7 +2257,14 @@ fast contract-aware player that remembers every card played (gone, a
 bitmask per suit; bGone builds one). A card is top when every higher card
 of its suit is gone or in the same hand. Leading, wanting tricks, it cashes
 its lowest top card (side suits before trumps), else leads its lowest card;
-wanting none, it leads its lowest card that isn't top. Following, wanting
+wanting none, it leads its lowest card that isn't top. From v4 it banks:
+when its top trumps alone cover the tricks it still needs (a top trump wins
+whenever it is played), it plays every other card to lose, so losers go
+while they still lose and the trumps take the tricks at the end. Bids gain
+too, since every bid is judged by these rollouts. From v5 it draws trumps:
+wanting tricks, with a top trump in hand and at least as many trumps as are
+still unseen (opponents' or undealt), it leads its top trumps first, so its
+side winners can't be trumped later. Banking comes first. Following, wanting
 tricks, it wins cheaply (lowest winner when last to play or trumping, else
 highest); wanting none it plays its highest card that still loses.
 Only facts go into this rule-set. Style (which low card to lead, which suit
@@ -2244,8 +2272,9 @@ to void, when to throw middles) is left to the Monte Carlo search, which
 re-searches every move: hand-written style would bias the bots the way human
 heuristics would bias a chess engine. v1 led its top trump, even a lone low
 one; v2 led its highest-ranked card, so a king into an unplayed ace. The v2
-lead stays behind the old flag (bot.v < 3) for the lab's A/B; remove it
-once v3 is confirmed. A seat whose
+lead stays behind bot.v < 3 and v3's play without banking behind bot.v < 4,
+both for the lab's A/B (bPolicy and bRollout take the bot's version);
+remove each once the newer version is confirmed. A seat whose
 contract is gone chases every trick, since a miss still scores its tricks.
 bRollout plays a round out with bPolicy for every seat. bEst is a rough
 trick count for easy bids, sampled opponents' bids and weighting. Every
@@ -2255,11 +2284,11 @@ Levels (BOT_CFG):
   random legal card; trumps bBestTrump; no spite.
 - Medium: Monte Carlo, 12 samples. bSample / bDeal deal the unseen cards at
   random to fit card counts and voids; each option is rolled out; softmax
-  on average utility at 2.5× the persona's temperature; half spite.
+  on average utility at temperature 1 (BOT_CFG.temp); half spite.
 - Hard: 40 samples (36 for bids), each weighted by how well the deal fits
   every bid made so far (bWeight; the picker's judged with trumps), in
   bidding as well as trumps and play (v1 bid unweighted); full
-  spite; the persona's own temperature.
+  spite; temperature 0, so always its best-scoring option.
 Bidding (medium/hard): one shared set of samples. For each legal bid,
 later bidders bid bEst on their sampled hand (the dealer stepping off the
 hook), the highest bidder picks bBestTrump, the round is rolled out and
@@ -2277,12 +2306,17 @@ gone feeds or starves a rival, or trumps in, when that helps it win. All
 of it comes from the one score, not separate rules. (The first version,
 Dec 2026, summed every seat with spite up to 0.9, and bots wrecked their
 own hands for it.)
-Personas (BOT_PERSONAS): small nudges on that shared goal. bias (points
-per bid trick; + leans up), grab (points for being the trump picker),
-spite, temp. Banker (leans low), Gambler (leans up, likes picking
-trumps), Hustler (most spite), Professor (coldest), Shark (cold, some
-spite), Nan (almost no spite). (Gambler started at bias 1.5 and grab 3:
-far too loose.)
+Personas (BOT_PERSONAS): style, not strength. Temperature belongs to the
+level (BOT_CFG.temp). bias (points per bid trick; + leans up) and grab
+(points for being the trump picker) are tie-break sized, under a point
+between neighbouring bids, so a persona only shows where options are close.
+Spite differs by persona as part of the shared goal. Banker (leans low),
+Gambler (leans up, likes picking trumps), Hustler (most spite), Professor
+(neutral), Shark (leans up a touch, some spite), Nan (almost no spite).
+(Gambler started at bias 1.5 and grab 3, then 0.4 and 1 with temp 0.7, ×2.5
+at Medium: both far too loose. Until v5 persona temp set strength: in v1
+Professor won 36% and Nan 9%.) Check: on a 1000-game run every persona's
+win share sits within its margin of fair share at each level.
 Bot lab (in the practice panel): 10–1000 bot-only games at the panel's size and
 first hand, each seat a random level and persona, run in 40ms slices
 (labStep) so the page stays live. Each seat is named for its level and
@@ -2305,7 +2339,8 @@ should be even), bids v cards (over, level, under), contracts made by bid
 divides by the table, so some seats deal once more. Run locks the table
 size and first hand (lab.seats, lab.cards), so changing the panel mid-run
 doesn't mix them. A/B: the lab's second picker (lab.ab, locked at Run as
-lab.vs) seats BOT_VERSION against lab.rival (2), half of each table each,
+lab.vs: the rival's version, or 0 for none) seats BOT_VERSION against any
+earlier version back to 2, half of each table each,
 on alternating seats, the version in each seat's name so each is rated
 apart. A row per version shows win share ± its margin: adopt a change only
 when the new version's range sits clearly above the old one's.
@@ -2360,4 +2395,8 @@ stays unkeyed by version. Open: Medium made contracts no more often than
 Easy in v1 (its 2.5× temperature) and persona strength followed temp; check
 on a 1000-game v2 run before retuning. Version 3 (Dec 2026): card memory
 in bPolicy (top cards, above). Practice and Solo always play BOT_VERSION;
-only the lab seats the rival.
+only the lab seats the rival. Version 4 (Dec 2026): banking (above). Open:
+a strength ceiling, either an Expert level (needs cw_solo_start's level
+check widened and a SOLO_BOT_ELO entry) or a stronger Hard: more samples.
+Version 5 (Dec 2026): drawing trumps (above); temperature by level alone
+(Medium 1, Hard 0) and persona bias and grab cut to tie-break size.

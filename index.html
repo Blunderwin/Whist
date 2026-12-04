@@ -542,12 +542,14 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .ol-peek[aria-pressed="true"]{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .ol-peek[disabled]{opacity:.35;cursor:default}
 .ol-felt{position:relative;flex:1 1 auto;min-height:250px;max-height:440px;margin:0 2px;border-radius:46%/42%;
-  background:radial-gradient(70% 62% at 50% 50%,var(--navy-2),var(--navy) 82%);
+  background:radial-gradient(70% 62% at 50% 50%,#1f7a4b,#0f4a2c 82%);
   box-shadow:inset 0 0 0 4px var(--gold-dk),inset 0 0 0 5px rgba(0,0,0,.4),inset 0 14px 40px rgba(0,0,0,.55),0 0 0 1px var(--line),var(--shadow)}
 .ol-felt::before{content:"";position:absolute;inset:12px;border-radius:46%/42%;border:1px solid rgba(246,214,107,.16);pointer-events:none;
   background:repeating-linear-gradient(45deg,rgba(246,214,107,.035) 0 1px,transparent 1px 14px),repeating-linear-gradient(-45deg,rgba(246,214,107,.035) 0 1px,transparent 1px 14px)}
 .ol-empty{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:14px;font-size:20px;line-height:1;color:rgba(246,214,107,.2);font-variant-emoji:text;pointer-events:none}
 .ol-empty .r{color:rgba(255,107,126,.22)}
+.ol-felt.drop{box-shadow:inset 0 0 0 4px var(--gold),inset 0 0 0 5px rgba(0,0,0,.4),inset 0 14px 40px rgba(0,0,0,.55),0 0 0 1px var(--line),0 0 24px rgba(232,181,44,.5)}
+.ol-felt.drop::before{border:2px dashed rgba(246,214,107,.7)}
 .ol-trick{position:absolute;inset:0;pointer-events:none}
 .ol-seat{position:absolute;z-index:2;transform:translate(-50%,-50%);width:max-content;min-width:62px;max-width:88px;padding:5px 9px 6px;border-radius:10px;
   background:var(--card);color:var(--ink);text-align:center;font-size:12.5px;line-height:1.2;box-shadow:0 0 0 1px var(--line-2),0 6px 14px -6px rgba(0,0,0,.8)}
@@ -560,6 +562,7 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .ol-seat.away{opacity:.55}
 .ol-seat.away .nm{font-style:italic}
 .ol-seat .dl{position:absolute;top:-8px;right:-8px;width:18px;height:18px;border-radius:50%;background:var(--ink);color:var(--card);font-family:"Cinzel";font-size:10px;font-weight:700;line-height:18px;text-align:center}
+.ol-seat > .elo-card.sm{position:absolute;top:-9px;left:-8px;margin:0}
 .ol-ct.made{color:var(--blue);font-weight:700}
 .ol-ct.bust{color:var(--red)}
 .ol-tm{position:absolute;left:8px;bottom:2px;height:2px;border-radius:1px;width:calc((100% - 16px) * var(--t));background:var(--gold);transition:width .25s linear}
@@ -586,6 +589,7 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .ol-me{display:flex;align-items:center;justify-content:center;gap:8px;font-size:12.5px;color:var(--ash)}
 .ol-me .nm{font-weight:600;color:var(--blue);max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ol-me .dl{display:inline-block;width:18px;height:18px;border-radius:50%;background:var(--ink);color:var(--card);font-family:"Cinzel";font-size:10px;font-weight:700;line-height:18px;text-align:center}
+.ol-me .elo-card.sm{margin-left:0;vertical-align:0}
 .ol-me .ol-ct{font-family:"Space Mono"}
 .ol-secs{font-family:"Space Mono";font-size:12.5px;color:var(--ash)}
 .tbl.low .ol-secs{color:var(--red);font-weight:700}
@@ -618,13 +622,15 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .ol-hand .olc.no{filter:brightness(.6) saturate(.4);transform:translateY(calc(var(--y,0px) + 8px)) rotate(var(--r,0deg))}
 .ol-hand .olc.sel{z-index:5;transform:translateY(calc(var(--y,0px) - 26px)) rotate(0deg)!important;box-shadow:0 0 0 2px var(--gold),0 14px 22px -8px rgba(0,0,0,.6)}
 .ol-hand .olc.going{opacity:0;transform:translateY(-90px) scale(.85)!important}
+.ol-hand.mine .olc:not(.no){touch-action:none}
+.ol-hand .olc.drag{z-index:6;cursor:grabbing;transition:none;transform:translate(var(--dx,0px),calc(var(--y,0px) + var(--dy,0px))) scale(1.06)!important;box-shadow:0 0 0 2px var(--gold),0 18px 28px -10px rgba(0,0,0,.7)}
+.ol-hand .olc.drag.going{opacity:0;transition:opacity .2s;transform:translate(var(--dx,0px),calc(var(--y,0px) + var(--dy,0px))) scale(.85)!important}
 @media (max-width:360px){ .ol-hand{--cw:52px;--ch:76px} .ol-hand .olc .ix{font-size:15px} .ol-hand .olc .pp{font-size:26px} .ol-bid{height:42px} }
-.ol-ledger{margin-top:16px}
-.ol-ledger td{font-family:"Space Mono"}
-.ol-ledger td.rh .nm{display:block;max-width:9.5em;overflow:hidden;text-overflow:ellipsis}
-.ol-ledger td.made{color:var(--blue);font-weight:700}
-.ol-ledger td.miss{color:var(--ash)}
-.ol-ledger td.sc.lead{color:var(--gold-dk);font-weight:700}
+.tbl ~ .shelf{margin-top:16px}
+.ol-ledger th .nm{display:block;max-width:7em;margin:0 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ol-ledger th.me{color:var(--blue)}
+.ol-ledger td small,.ol-ledger th small{color:var(--ash);font-family:"Space Mono";letter-spacing:0;text-transform:none}
+.ol-ledger tfoot td.lead{color:var(--gold-dk)}
 .standings li .ol-made{flex-basis:100%;text-align:right;font-family:"Space Mono";font-size:12px;color:var(--ash)}
 .ol-hbh th,.ol-hbh td{padding:6px 5px;font-family:"Space Mono";font-size:12.5px;white-space:nowrap}
 .ol-hbh th .r{color:var(--red)}
@@ -2330,7 +2336,7 @@ function viewGame(mode){
   const dr = mode==="twist" ? drinkTotals(g) : null;
 
   return `
-    ${shelf(g,t,ld,dr,mode,done)}
+    ${shelf(g,t,ld,dr,mode)}
     ${done && state.editing===null ? winnerPanel(g,ld,t,mode) : entryPanel(g,mode)}
     ${scorepad(g,t,mode)}
     <div class="row" style="margin-top:14px">
@@ -4243,7 +4249,7 @@ function liveStreaks(mode){
   return s;
 }
 
-function shelf(g,t,ld,dr,mode){
+function shelf(g,t,ld,dr,mode,dk){
   const lo = Math.min(0, ...t);
   const range = Math.max(1, Math.max(1, ld.max) - lo);
   const streak = liveStreaks(mode);
@@ -4252,9 +4258,10 @@ function shelf(g,t,ld,dr,mode){
     const lead = ld.winners.includes(i) && ld.max>0;
     const sk = streak[nm]||0;
     const skTxt = sk>=2?`🔥${sk}`:sk<=-5?`❄️${Math.abs(sk)}`:'';
+    const dkey = dk && DRINKS.some(d=> d.key===dk[i]) ? dk[i] : drinkFor(nm);
     return `<div class="pint${lead?' lead':''}">
-    <div class="glass">${drinkSVG(drinkFor(nm), pct, 'gc'+i)}</div>
-    <div class="dname">${esc(drinkName(drinkFor(nm)))}</div>
+    <div class="glass">${drinkSVG(dkey, pct, 'gc'+i)}</div>
+    <div class="dname">${esc(drinkName(dkey))}</div>
     <div class="name" title="${esc(nm)}">${esc(nm)}</div>
       <div class="score">${t[i]}${skTxt?` <span class="streak">${skTxt}</span>`:''}</div>
       ${mode==="twist" ? `<div class="drinks">${dr[i]>0?`&#127866; ${dr[i]}`:''}</div>` : ''}
@@ -7651,7 +7658,7 @@ function olTurnLeft(v){
   return { left:Math.max(0, v.deadline - (Date.now() + ol.skew)), len };
 }
 function olPlayHint(v){
-  if(ol.sel) return `Tap ${olCardName(ol.sel)} again to play it`;
+  if(ol.sel) return `Tap ${olCardName(ol.sel)} again, or drag it to the table`;
   const t = v.trick || [];
   return t.length ? `Your turn · <span class="${olRed(t[0].c) ? "r" : ""}">${OL_SUIT[t[0].c[1]]}</span> led` : "Your lead";
 }
@@ -7839,8 +7846,15 @@ function olLobbyHTML(v, fb){
     <button type="button" class="btn ghost" id="olLeave">${v.isHost ? "Close the table" : "Leave"}</button>
   </section>`;
 }
+// Each seat's rating card (§10): online by the online Elo; Practice and Solo by your Solo rating and a bot's level rating.
+function olCardsHTML(v){
+  if(v.players.length===2) return v.players.map(()=> "");
+  if(!ol.local){ const elo = eloRatings(state.games.online || []); return v.players.map(p=> eloChipHTML(elo, p.name)); }
+  const e = soloElo(state.games.solo)[deviceLinks[deviceId()] || v.meName];
+  return v.players.map(p=> eloCardHTML(p.bot ? eloCard(SOLO_BOT_ELO[p.bot] ?? ELO_START) : e && e.games>=ELO_RANKING_GAMES ? eloCard(e.rating) : null, 'sm'));
+}
 function olTableHTML(v, fb){
-  const n = v.players.length, me = v.me ?? 0, names = v.players.map(p=> p.name);
+  const n = v.players.length, me = v.me ?? 0, names = v.players.map(p=> p.name), rk = olCardsHTML(v);
   const hold = ol.hold, peek = !hold && ol.peek && v.lastTrick ? v.lastTrick : null, held = hold || peek;
   const centre = held ? held.cards : (v.trick || []), cr = held ? held.r : v.roundIdx;
   const trOf = held && held.r!==v.roundIdx ? ((v.rounds || []).at(-1) || {}).trumps : v.trumps;
@@ -7859,7 +7873,7 @@ function olTableHTML(v, fb){
   const seats = v.players.map((p,s)=>{
     if(s===me) return "";
     const [x,y] = seatAt(s), k = ct(s), turn = v.turn===s;
-    return `<div class="ol-seat${turn ? " turn" : ""}${p.away ? " away" : ""}" style="left:${x};top:${y}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="nm">${esc(p.name)}</span><span class="bw"><span class="ol-ct ${k.c}">${k.t || (turn ? "…" : p.away ? "away" : "")}</span><span class="bk" title="Cards in hand">${p.count ?? 0}</span></span>${turn && timed ? '<i class="ol-tm"></i>' : ""}</div>`;
+    return `<div class="ol-seat${turn ? " turn" : ""}${p.away ? " away" : ""}" style="left:${x};top:${y}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}${rk[s]}<span class="nm">${esc(p.name)}</span><span class="bw"><span class="ol-ct ${k.c}">${k.t || (turn ? "…" : p.away ? "away" : "")}</span><span class="bk" title="Cards in hand">${p.count ?? 0}</span></span>${turn && timed ? '<i class="ol-tm"></i>' : ""}</div>`;
   }).join("");
   const lead = held || centre.length < 2 ? null : olTop(centre, v.trumps);
   const [wx,wy] = hold ? seatAt(hold.win) : ["50%","50%"], shown = new Set();
@@ -7908,19 +7922,19 @@ function olTableHTML(v, fb){
     } else say = `${who} is picking trumps…`;
   } else say = mine ? `<span id="olHint">${olPlayHint(v)}</span>` : `${who} to play…`;
   const mk = ct(me);
-  const meRow = `<div class="ol-me"><span class="nm">${esc(names[me] || "")}</span>${v.dealer===me ? '<span class="dl" title="Dealer">D</span>' : ""}${mk.t ? `<span class="ol-ct ${mk.c}">${mk.t}</span>` : ""}${mine && timed ? '<span class="ol-secs" id="olSecs"></span>' : ""}</div>`;
+  const meRow = `<div class="ol-me">${rk[me]}<span class="nm">${esc(names[me] || "")}</span>${v.dealer===me ? '<span class="dl" title="Dealer">D</span>' : ""}${mk.t ? `<span class="ol-ct ${mk.c}">${mk.t}</span>` : ""}${mine && timed ? '<span class="ol-secs" id="olSecs"></span>' : ""}</div>`;
   const tray = `<div class="ol-act${mine ? " mine" : ""}${pulse ? " pulse" : ""}">${mine && timed ? '<i class="ol-tm"></i>' : ""}${meRow}<div class="say">${say}</div>${ctl}${fb}</div>`;
   const bidSum = bids.reduce((a,b)=> a + (b || 0), 0), allIn = bids.length===n && bids.every(b=> b!=null), diff = bidSum - v.cards;
   const meter = `<div class="ol-meter${allIn && diff ? (diff>0 ? " over" : " under") : ""}"><b>${allIn ? (diff ? `${Math.abs(diff)} ${diff>0 ? "over" : "under"}` : "even") : bidSum}</b>${allIn ? `${bidSum} bid` : "bid"}</div>`;
   const tr = v.trumps, trCls = tr==null ? " tbd" : tr==="N" ? " nt" : tr==="H" || tr==="D" ? " r" : "";
   const bar = `<div class="ol-bar"><div class="hd"><b>Hand ${v.roundIdx+1}<span class="of">/${v.settings.startCards}</span></b><small>${v.cards} card${v.cards===1 ? "" : "s"}</small></div>${meter}<div class="ol-tr"><span class="tc${trCls}" aria-label="Trumps">${tr==null ? "?" : tr==="N" ? "NT" : OL_SUIT[tr]}</span><small>${tr==null ? "trumps" : v.trumpsBy===v.me ? "your call" : "by " + esc(names[v.trumpsBy] || "")}</small></div><button type="button" class="ol-peek" id="olPeek" aria-pressed="${!!peek}"${v.lastTrick && !hold ? "" : " disabled"}>Last</button></div>`;
-  const tot = totals(olGame(v)), hi = Math.max(...tot), last = (v.rounds || []).at(-1);
-  const ledger = `<div class="pad ol-ledger"><h3>Scores</h3><table><thead><tr><th></th><th>This hand</th><th>Last</th><th>Total</th></tr></thead><tbody>${Array.from({length:n}, (_,k)=> (me + k) % n).map(s=>{
-    const k = ct(s), lm = last && last.bids[s]===last.tricks[s];
-    return `<tr${s===me ? ' class="editing"' : ""}><td class="rh"><span class="nm">${esc(names[s])}${v.players[s].away ? " · away" : ""}</span></td><td class="ol-ct ${k.c}">${k.t || "–"}</td><td class="${lm ? "made" : "miss"}">${last ? "+" + roundScore(last.bids[s], last.tricks[s], v.settings) : "–"}</td><td class="sc${hi>0 && tot[s]===hi ? " lead" : ""}">${tot[s]}</td></tr>`;
-  }).join("")}</tbody></table></div>`;
+  const g = olGame(v), tot = totals(g), ld = leaders(g), seq = Array.from({length:n}, (_,k)=> (me + k) % n);
+  const rows = (v.rounds || []).map(r=> `<tr><td class="rh">${r.cards}c</td>${seq.map(s=> `<td class="sc"><span class="${r.bids[s]===r.tricks[s] ? "made" : ""}">${roundScore(r.bids[s], r.tricks[s], v.settings)}</span><br><small>bid ${r.bids[s]}/${r.tricks[s]}</small></td>`).join("")}</tr>`).join("");
+  const live = ["bid","trumps","play"].includes(v.phase) ? `<tr class="editing"><td class="rh">${v.cards}c</td>${seq.map(s=>{ const k = ct(s); return `<td class="sc"><span class="ol-ct ${k.c}">${k.t || "·"}</span></td>`; }).join("")}</tr>` : "";
+  const pad = `<div class="pad ol-ledger"><h3>Scorepad</h3><table><thead><tr><th>Rnd</th>${seq.map(s=> `<th${s===me ? ' class="me"' : ""} title="${esc(names[s])}"><span class="nm">${esc(names[s])}</span>${v.players[s].away ? "<small>away</small>" : ""}</th>`).join("")}</tr></thead><tbody>${rows + live || `<tr><td colspan="${n+1}" class="rh" style="text-align:center">No hands played yet</td></tr>`}</tbody><tfoot><tr><td>Total</td>${seq.map(s=> `<td${ld.max>0 && ld.winners.includes(s) ? ' class="lead"' : ""}>${tot[s]}</td>`).join("")}</tr></tfoot></table></div>`;
   return `<div class="tbl${tl && tl.left < tl.len*.27 ? " low" : ""}" style="--t:${tl ? Math.min(1, tl.left/tl.len).toFixed(3) : 1}">${bar}${felt}${tray}<div class="ol-hand${myPlay ? " mine" : ""}" style="--gaps:${Math.max(1, hand.length - 1)}">${handHTML}</div></div>
-  ${ledger}
+  ${shelf(g, tot, ld, null, ol.local ? "solo" : "online", v.players.map(p=> p.drink))}
+  ${pad}
   <button type="button" class="btn ghost" id="olLeave" style="margin-top:14px">Leave the game</button>`;
 }
 function olDoneHTML(v){
@@ -7950,6 +7964,39 @@ function olDoneHTML(v){
 }
 function olWireJoins(root){
   $$("[data-oljoin]", root).forEach(b=> b.onclick = ()=> olAct(()=> olJoin(b.dataset.oljoin)));
+}
+function olPlayCard(b, c){
+  ol.sel = null; b.classList.add("going"); olBuzz(12);
+  olAct(async ()=>{ try{ await olSend("cw_ol_play", { p_card:c }); }catch(e){ render(); throw e; } });
+}
+// Drag a legal card onto the felt to play it; under 10px it stays a tap.
+function olDrag(e, b){
+  const v = ol.view, c = b.dataset.olcard;
+  if(!v || ol.busy || e.button>0 || !olLegal(v).has(c)) return;
+  const x0 = e.clientX, y0 = e.clientY, felt = $("#app .ol-felt");
+  let on = false;
+  const over = ev=>{ if(!felt) return false; const r = felt.getBoundingClientRect(); return ev.clientX>=r.left && ev.clientX<=r.right && ev.clientY>=r.top && ev.clientY<=r.bottom; };
+  const move = ev=>{
+    const dx = ev.clientX - x0, dy = ev.clientY - y0;
+    if(!on){
+      if(Math.hypot(dx, dy) < 10) return;
+      on = true; b.classList.add("drag"); olBuzz(8);
+    }
+    b.style.setProperty("--dx", dx + "px"); b.style.setProperty("--dy", dy + "px");
+    if(felt) felt.classList.toggle("drop", over(ev));
+  };
+  const end = ev=>{
+    ["pointermove","pointerup","pointercancel","lostpointercapture"].forEach((t,k)=> b.removeEventListener(t, k ? end : move));
+    if(!on) return;
+    ol.dragAt = Date.now();
+    const hit = ev.type==="pointerup" && over(ev) && ol.view===v && b.isConnected;
+    if(felt) felt.classList.remove("drop");
+    if(hit){ olPlayCard(b, c); return; }
+    b.classList.remove("drag"); b.style.removeProperty("--dx"); b.style.removeProperty("--dy");
+  };
+  try{ b.setPointerCapture(e.pointerId); }catch{}
+  b.addEventListener("pointermove", move);
+  ["pointerup","pointercancel","lostpointercapture"].forEach(t=> b.addEventListener(t, end));
 }
 function wireOnline(){
   const nm = $("#olName"); if(nm) nm.oninput = ()=> LS.set(OL_NAME_KEY, nm.value.trim());
@@ -7992,9 +8039,10 @@ function wireOnline(){
   const back = $("#olBack"); if(back) back.onclick = ()=>{ olForget(); ol.err = ""; render(); };
   $$("#app [data-olbid]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_bid", { p_bid:+b.dataset.olbid })));
   $$("#app [data-olsuit]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_trumps", { p_suit:b.dataset.olsuit })));
+  $$("#app [data-olcard]").forEach(b=> b.onpointerdown = e=> olDrag(e, b));
   $$("#app [data-olcard]").forEach(b=> b.onclick = ()=>{
     const v = ol.view, c = b.dataset.olcard, legal = v ? olLegal(v) : new Set();
-    if(!legal.size || ol.busy) return;
+    if(!legal.size || ol.busy || Date.now() - (ol.dragAt || 0) < 400) return;
     if(!legal.has(c)){
       b.classList.remove("nope"); void b.offsetWidth; b.classList.add("nope");
       olBuzz([30,40,30]);
@@ -8007,8 +8055,7 @@ function wireOnline(){
       const h = $("#olHint"); if(h) h.innerHTML = olPlayHint(v);
       return;
     }
-    ol.sel = null; b.classList.add("going"); olBuzz(12);
-    olAct(async ()=>{ try{ await olSend("cw_ol_play", { p_card:c }); }catch(e){ render(); throw e; } });
+    olPlayCard(b, c);
   });
   const felt = $("#app .ol-felt");
   if(felt) felt.onclick = ()=>{
@@ -8032,19 +8079,19 @@ function wireOnline(){
    --------------------------------------------------------------- */
    const BOT_LEVELS = [["easy","Easy"],["medium","Medium"],["hard","Hard"]];
    const SOLO_BOT_ELO = { easy:1400, medium:1500, hard:1600 };
-   const BOT_VERSION = 3;
+   const BOT_VERSION = 5;
 const BOT_CFG = {
-  easy:   { eps:0.2, bidNoise:1, samples:0,  bidSamples:0,  voids:false, weigh:false, spite:0,   tempMul:0 },
-  medium: { eps:0,   bidNoise:0, samples:12, bidSamples:12, voids:true,  weigh:false, spite:0.5, tempMul:2.5 },
-  hard:   { eps:0,   bidNoise:0, samples:40, bidSamples:36, voids:true,  weigh:true,  spite:1,   tempMul:1 }
+  easy:   { eps:0.2, bidNoise:1, samples:0,  bidSamples:0,  voids:false, weigh:false, spite:0,   temp:0 },
+  medium: { eps:0,   bidNoise:0, samples:12, bidSamples:12, voids:true,  weigh:false, spite:0.5, temp:1 },
+  hard:   { eps:0,   bidNoise:0, samples:40, bidSamples:36, voids:true,  weigh:true,  spite:1,   temp:0 }
 };
 const BOT_PERSONAS = [
-  { key:"banker",    name:"Banker",    bias:-0.4, grab:0,   spite:0.1,  temp:0.5,  blurb:"bids low and banks it" },
-  { key:"gambler",   name:"Gambler",   bias:0.4,  grab:1,   spite:0.15, temp:0.7,  blurb:"backs a long suit to pick trumps" },
-  { key:"hustler",   name:"Hustler",   bias:0,    grab:0.5, spite:0.35, temp:0.4,  blurb:"breaks a rival's contract when it pays" },
-  { key:"professor", name:"Professor", bias:0,    grab:0,   spite:0.25, temp:0.25, blurb:"plays the percentages" },
-  { key:"shark",     name:"Shark",     bias:0.2,  grab:0.5, spite:0.3,  temp:0.3,  blurb:"keeps the leader honest" },
-  { key:"nan",       name:"Nan",       bias:-0.2, grab:0,   spite:0.05, temp:0.6,  blurb:"plays fair, mostly" }
+  { key:"banker",    name:"Banker",    bias:-0.15, grab:0,    spite:0.1,  blurb:"bids low and banks it" },
+  { key:"gambler",   name:"Gambler",   bias:0.15,  grab:0.5,  spite:0.15, blurb:"backs a long suit to pick trumps" },
+  { key:"hustler",   name:"Hustler",   bias:0,     grab:0.25, spite:0.35, blurb:"breaks a rival's contract when it pays" },
+  { key:"professor", name:"Professor", bias:0,     grab:0,    spite:0.25, blurb:"plays the percentages" },
+  { key:"shark",     name:"Shark",     bias:0.1,   grab:0.25, spite:0.3,  blurb:"keeps the leader honest" },
+  { key:"nan",       name:"Nan",       bias:-0.1,  grab:0,    spite:0.05, blurb:"plays fair, mostly" }
 ];
 
 const BS = "SHDC";
@@ -8057,22 +8104,28 @@ function bBeats(c, b, t){ const sc = bSuit(c), sb = bSuit(b); return sc===sb ? b
 function bLegal(hand, led){ if(led < 0) return hand; const f = hand.filter(c=> bSuit(c)===led); return f.length ? f : hand; }
 
 function bGone(cards){ const g = [0,0,0,0]; for(const c of cards) g[bSuit(c)] |= 1 << bRank(c); return g; }
-// Fast contract-aware play: need > 0 wants tricks, need <= 0 wants none. gone: per-suit bitmasks of cards played; old: the v2 lead (lab A/B).
-function bPolicy(hand, trick, t, need, n, gone, old){
+// Fast contract-aware play: need > 0 wants tricks, need <= 0 wants none. gone: per-suit bitmasks of cards played; v: the bot's version (lab A/B).
+function bPolicy(hand, trick, t, need, n, gone, v){
   const led = trick.length ? bSuit(trick[0].c) : -1, legal = bLegal(hand, led);
   if(legal.length===1) return legal[0];
   const pw = c=> bRank(c) + (bSuit(c)===t ? 13 : 0);
+  const seen = bGone(hand); if(gone) for(let s=0;s<4;s++) seen[s] |= gone[s];
+  const top = c=> (seen[bSuit(c)] >> (bRank(c)+1)) === (8191 >> (bRank(c)+1));
+  if(v >= 4 && need > 0 && t >= 0 && need <= hand.filter(c=> bSuit(c)===t && top(c)).length) need = 0;
   let lo = legal[0];
   for(const c of legal) if(pw(c) < pw(lo)) lo = c;
   if(led < 0){
-    if(old){
+    if(v < 3){
       if(need <= 0) return lo;
       const lv = c=> bRank(c)*2 + (bSuit(c)===t ? 1 : 0);
       return legal.reduce((a,c)=> lv(c) > lv(a) ? c : a);
     }
-    const seen = bGone(hand); if(gone) for(let s=0;s<4;s++) seen[s] |= gone[s];
-    const top = c=> (seen[bSuit(c)] >> (bRank(c)+1)) === (8191 >> (bRank(c)+1));
     let pick = -1;
+    if(v >= 5 && need > 0 && t >= 0){
+      let out = 13; for(let x = seen[t]; x; x &= x-1) out--;
+      if(out && legal.filter(c=> bSuit(c)===t).length >= out) for(const c of legal) if(bSuit(c)===t && top(c) && (pick < 0 || pw(c) < pw(pick))) pick = c;
+      if(pick >= 0) return pick;
+    }
     for(const c of legal) if(top(c)===(need > 0) && (pick < 0 || pw(c) < pw(pick))) pick = c;
     return pick < 0 ? lo : pick;
   }
@@ -8087,11 +8140,11 @@ function bPolicy(hand, trick, t, need, n, gone, old){
   return lHi >= 0 ? lHi : wHi;
 }
 // Plays the round out with bPolicy for every seat; first forces the opening card. A broken contract chases every trick.
-function bRollout(hands, bids, won, trick, turn, t, n, first, gone, old){
+function bRollout(hands, bids, won, trick, turn, t, n, first, gone, v){
   hands = hands.map(h=> h.slice()); won = won.slice(); trick = trick.slice(); gone = gone ? gone.slice() : [0,0,0,0];
   while(hands[turn].length){
     const h = hands[turn], need = bids[turn] - won[turn];
-    const c = first!=null ? first : bPolicy(h, trick, t, need < 0 || need > h.length ? 1 : need, n, gone, old);
+    const c = first!=null ? first : bPolicy(h, trick, t, need < 0 || need > h.length ? 1 : need, n, gone, v);
     first = null;
     h.splice(h.indexOf(c), 1);
     gone[bSuit(c)] |= 1 << bRank(c);
@@ -8201,11 +8254,11 @@ function botBid(k){
         bids[s] = x;
       }
       let pk = order[0]; for(const s of order) if(bids[s] > bids[pk]) pk = s;
-      const won = bRollout(hs, bids, zero, [], order[0], tr[pk], n, null, null, k.v < 3);
+      const won = bRollout(hs, bids, zero, [], order[0], tr[pk], n, null, null, k.v);
       U[j] += w * (bUtil(k, bids, won, lam) + (pk===k.me ? P.grab : 0));
     });
   }
-  return opts[bChoose(opts.map((b,j)=> U[j]/W + P.bias*b), P.temp*C.tempMul)];
+  return opts[bChoose(opts.map((b,j)=> U[j]/W + P.bias*b), C.temp)];
 }
 function botTrumps(k){
   const C = BOT_CFG[k.level], codes = ["N","S","H","D","C"], ts = [-1,0,1,2,3];
@@ -8215,26 +8268,26 @@ function botTrumps(k){
   for(let i=0;i<C.samples;i++){
     const hs = bSample(k, false), w = C.weigh ? bWeight(k, hs) : 1;
     W += w;
-    ts.forEach((t,j)=>{ U[j] += w * bUtil(k, k.bids, bRollout(hs, k.bids, zero, [], k.lead, t, k.n, null, null, k.v < 3), lam); });
+    ts.forEach((t,j)=>{ U[j] += w * bUtil(k, k.bids, bRollout(hs, k.bids, zero, [], k.lead, t, k.n, null, null, k.v), lam); });
   }
-  return codes[bChoose(U.map(u=> u/W), k.persona.temp*C.tempMul)];
+  return codes[bChoose(U.map(u=> u/W), C.temp)];
 }
 function botPlay(k){
   const C = BOT_CFG[k.level], led = k.trick.length ? bSuit(k.trick[0].c) : -1, legal = bLegal(k.hand, led);
   if(legal.length===1) return legal[0];
-  const t = k.trumps, need = k.bids[k.me] - k.won[k.me], gone = bGone(k.played), old = k.v < 3;
+  const t = k.trumps, need = k.bids[k.me] - k.won[k.me], gone = bGone(k.played);
   if(!C.samples){
     if(Math.random() < C.eps) return legal[Math.floor(Math.random()*legal.length)];
-    return bPolicy(k.hand, k.trick, t, need < 0 || need > k.hand.length ? 1 : need, k.n, gone, old);
+    return bPolicy(k.hand, k.trick, t, need < 0 || need > k.hand.length ? 1 : need, k.n, gone, k.v);
   }
   const lam = k.persona.spite*C.spite, U = legal.map(()=> 0);
   let W = 0;
   for(let i=0;i<C.samples;i++){
     const hs = bSample(k, C.voids), w = C.weigh ? bWeight(k, hs) : 1;
     W += w;
-    legal.forEach((c,j)=>{ U[j] += w * bUtil(k, k.bids, bRollout(hs, k.bids, k.won, k.trick, k.me, t, k.n, c, gone, old), lam); });
+    legal.forEach((c,j)=>{ U[j] += w * bUtil(k, k.bids, bRollout(hs, k.bids, k.won, k.trick, k.me, t, k.n, c, gone, k.v), lam); });
   }
-  return legal[bChoose(U.map(u=> u/W), k.persona.temp*C.tempMul)];
+  return legal[bChoose(U.map(u=> u/W), C.temp)];
 }
 
 // Practice referee: the §16 rules on the phone. players: [{name, bot:{persona, level} | null}].
@@ -8326,7 +8379,7 @@ function prGame(P){ return { players:P.players.map(p=> p.name), settings:P.setti
 function prView(P, me){
   const c = P.cur;
   return { code:P.solo ? "Solo" : "Practice", soloErr:P.solo ? P.solo.err : "", status:P.status, public:false, maxSeats:P.n, settings:P.settings, version:P.version, now:Date.now(),
-    players:P.players.map((p,i)=> ({ name:p.name, seat:i, host:i===me, drink:null, away:false, timeouts:0, live:true, count:c.hands[i].length })),
+    players:P.players.map((p,i)=> ({ name:p.name, seat:i, host:i===me, drink:p.drink || null, bot:p.bot ? p.bot.level : null, away:false, timeouts:0, live:true, count:c.hands[i].length })),
     me, meName:P.players[me].name, isHost:true, hand:c.hands[me].slice(), roundIdx:P.roundIdx, startDealer:P.startDealer,
     rounds:P.rounds.map(r=> ({ ...r })), cards:c.cards, dealer:c.dealerIndex, bids:c.bids.slice(), tricks:c.tricks.slice(),
     trumps:c.trumps, trumpsBy:c.trumpsBy, lead:c.lead, phase:P.phase, turn:P.turn, deadline:null,
@@ -8374,8 +8427,9 @@ function prKick(){
 }
 function prSeat(name){
   const per = bShuffle(BOT_PERSONAS.filter(p=> p.name.toLowerCase()!==name.toLowerCase()));
+  const drinks = bShuffle(UNLOCKS.filter(u=> u.lock==='S' && DRINKS.some(d=> d.key===u.key)).map(u=> u.key));
   const players = [{ name, bot:null }];
-  for(let i=1;i<ol.prSeats;i++){ const p = per[(i-1) % per.length]; players.push({ name: i-1 < per.length ? p.name : p.name+" II", bot:{ persona:p, level:ol.prLevel } }); }
+  for(let i=1;i<ol.prSeats;i++){ const p = per[(i-1) % per.length]; players.push({ name: i-1 < per.length ? p.name : p.name+" II", bot:{ persona:p, level:ol.prLevel }, drink:drinks[(i-1) % drinks.length] }); }
   return players;
 }
 function prBegin(P){
@@ -8450,11 +8504,11 @@ function soloMoveHTML(P){
 }
 
 // Bot lab: bot-only games in 40ms slices, tallied per level and per persona.
-const lab = { run:false, open:false, games:25, ab:false, rival:2, done:0, total:0, P:null, by:null, rated:[], who:{}, gen:0, paintAt:0 };
+const lab = { run:false, open:false, games:25, ab:0, done:0, total:0, P:null, by:null, rated:[], who:{}, gen:0, paintAt:0 };
 function labGame(){
   const per = bShuffle(BOT_PERSONAS.slice()), flip = Math.random() < 0.5;
   return prNew(Array.from({length:lab.seats}, (_,i)=>{ const p = per[i % per.length], lv = BOT_LEVELS[Math.floor(Math.random()*BOT_LEVELS.length)];
-    const v = lab.vs && (i % 2===0)!==flip ? lab.rival : BOT_VERSION;
+    const v = lab.vs && (i % 2===0)!==flip ? lab.vs : BOT_VERSION;
     const name = `${lv[1]} ${p.name}${i < per.length ? "" : " II"}${lab.vs ? " v"+v : ""}`;
     lab.who[name] = { L:lv[0], P:p.key, V:v };
     return { name, bot:{ persona:p, level:lv[0], v } }; }), lab.cards);
@@ -8517,8 +8571,8 @@ function labHTML(){
   const pct = x=> Math.round(x*100) + "%", el = labElo(), rt = key=> el[key] && el[key].g ? Math.round(el[key].r/el[key].g) : null;
   const row = (label, key)=>{ const r = lab.by[key], e = rt(key); return r ? `<li><span><b>${esc(label)}</b><br><small>${r.g} seats · won ${pct(r.w/r.g)} ±${pct(1.96*Math.sqrt(r.w/r.g*(1-r.w/r.g)/r.g))} (fair ${pct(r.f/r.g)}) · ${(r.pts/r.g).toFixed(1)} pts · made ${pct(r.m/r.h)}${e==null ? "" : ` · Elo ${e}`}</small></span></li>` : ""; };
   const gap = rt("Lhard")!=null && rt("Leasy")!=null ? ` · Elo gap Hard − Easy ${rt("Lhard") - rt("Leasy")}` : lab.done && !Object.keys(el).length ? " · duels aren't rated" : "";
-  return `<div class="picker-hint">${lab.done} of ${lab.total} games · bots v${BOT_VERSION}${lab.vs ? ` against v${lab.rival}` : ""}${lab.run ? " · running…" : ""}${gap}</div>
-    <ul class="ol-list">${lab.vs ? [BOT_VERSION, lab.rival].map(v=> row("v"+v, "V"+v)).join("") : ""}${BOT_LEVELS.map(([k,l])=> row(l, "L"+k)).join("")}${BOT_PERSONAS.map(p=> row(p.name, "P"+p.key)).join("")}</ul>${labGridHTML(pct, rt)}${labChecksHTML(pct, row)}`;
+  return `<div class="picker-hint">${lab.done} of ${lab.total} games · bots v${BOT_VERSION}${lab.vs ? ` against v${lab.vs}` : ""}${lab.run ? " · running…" : ""}${gap}</div>
+    <ul class="ol-list">${lab.vs ? [BOT_VERSION, lab.vs].map(v=> row("v"+v, "V"+v)).join("") : ""}${BOT_LEVELS.map(([k,l])=> row(l, "L"+k)).join("")}${BOT_PERSONAS.map(p=> row(p.name, "P"+p.key)).join("")}</ul>${labGridHTML(pct, rt)}${labChecksHTML(pct, row)}`;
 }
 function labGridHTML(pct, rt){
 const cell = key=>{ const r = lab.by[key], e = rt(key); return r ? `<td>${pct(r.w/r.g)}<small>${e==null ? "–" : e} · ${r.g}</small></td>` : "<td></td>"; };
@@ -8577,7 +8631,7 @@ function prWire(){
   const sr = $("#soloRetry"); if(sr) sr.onclick = ()=>{ if(ol.local) soloNext(ol.local); };
   const lb = $("#labBox"); if(lb) lb.ontoggle = ()=>{ lab.open = lb.open; };
   const g = $("#labGames"); if(g) g.onchange = ()=>{ lab.games = +g.value; };
-  const vs = $("#labVs"); if(vs) vs.onchange = ()=>{ lab.ab = vs.value==="1"; };
+  const vs = $("#labVs"); if(vs) vs.onchange = ()=>{ lab.ab = +vs.value; };
   const r = $("#labRun"); if(r) r.onclick = labToggle;
 }
 
