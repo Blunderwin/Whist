@@ -132,6 +132,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,7
 .setup-pick{margin:0 0 12px}
 .seg.sp-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 8px}
 .seg.sp-mode .segbtn{width:100%}
+.seg.sp-mode.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .seg.ott{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;margin:0 0 6px}
 .seg.ott .segbtn{width:100%;padding-left:2px;padding-right:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ott-pad .r{color:var(--red)}
@@ -602,6 +603,9 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .ol-trick .olc{position:absolute;transform:translate(-50%,-50%) rotate(var(--rot,0deg))}
 .ol-trick .olc.top{box-shadow:0 0 0 2px rgba(232,181,44,.6),0 4px 8px -3px rgba(0,0,0,.55)}
 .ol-trick .olc.win{z-index:1;box-shadow:0 0 0 2px var(--gold),0 0 16px rgba(232,181,44,.85)}
+.ol-trick .olc.queued{pointer-events:auto;cursor:pointer;opacity:.72;transform:translate(-50%,-50%) rotate(-4deg);outline:2px dashed var(--gold);outline-offset:3px;
+  background:repeating-linear-gradient(135deg,rgba(21,22,27,.14) 0 2px,transparent 2px 7px) #fff;box-shadow:0 0 0 1px rgba(21,22,27,.25),0 0 16px rgba(232,181,44,.5)}
+.ol-trick .olc.queued.under{transform:translate(calc(-50% + 26px),calc(-50% + 18px)) rotate(9deg)}
 .ol-trick .olc.sweep{left:var(--wx)!important;top:var(--wy)!important;opacity:0;transform:translate(-50%,-50%) scale(.35) rotate(var(--rot,0deg));
   transition:left .42s cubic-bezier(.5,0,.75,0),top .42s cubic-bezier(.5,0,.75,0),opacity .42s ease-in,transform .42s ease-in}
 .ol-call{position:absolute;left:50%;bottom:5%;z-index:3;transform:translateX(-50%);max-width:calc(100% - 150px);padding:5px 14px;border-radius:14px;
@@ -670,7 +674,7 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .ol-ann-res .miss b{color:var(--red)}
 .ol-ann-res .me i{color:var(--blue);font-weight:600}
 .ol-ann-res .hd > *{font-family:"Cinzel";font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ash)}
-.ol-hand .olc.pre{z-index:4;transform:translateY(calc(var(--y,0px) - 18px)) rotate(0deg);outline:2px dashed var(--gold);outline-offset:3px}
+.ol-hand.pre .olc{cursor:pointer;touch-action:none}
 .ol-hand{--cw:70px;--ch:100px;--ov:min(4px,calc((min(100vw,760px) - 40px - var(--cw) - var(--sg,0) * 10px) / var(--gaps) - var(--cw)));display:flex;justify-content:center;align-items:flex-end;padding:34px 0 8px;min-height:146px}
 .ol-hand .olc{width:var(--cw);height:var(--ch);transform-origin:50% 130%;transform:translateY(var(--y,0px)) rotate(var(--r,0deg));
   transition:transform .18s cubic-bezier(.3,.7,.4,1),filter .18s,opacity .2s}
@@ -718,7 +722,7 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .br-strip .olc.tr::after{left:3px;right:3px;bottom:3px}
 .br-strip .olc.no{filter:brightness(.6) saturate(.4)}
 .br-strip .olc.sel{transform:translateY(-5px);box-shadow:0 0 0 2px var(--gold)}
-.br-strip .olc.pre{transform:translateY(-5px);outline:2px dashed var(--gold);outline-offset:2px}
+.br-strip button.olc{cursor:pointer;touch-action:none}
 .br-box{padding:9px 10px 10px}
 .br-box .ol-bids{gap:4px;margin-top:8px}
 .br-box .ol-bid{height:36px;font-size:15px}
@@ -1449,9 +1453,8 @@ body{background:
   </header>
 
   <nav class="tabs" id="tabs">
-    <button data-view="whist" aria-selected="true">Whist</button>
-    <button data-view="twist">Twist</button>
-    <button data-view="online">Online</button>
+      <button data-view="whist" aria-selected="true">Whist</button>
+      <button data-view="online">Online</button>
     <button data-view="stats">Hall of Fame</button>
   </nav>
 
@@ -2017,12 +2020,17 @@ async function boot(){
   setInterval(olPoll, OL_POLL_MS);
   setInterval(olClock, 250);
 }
-const TAB_KEY = "cw_tab";
+const TAB_KEY = "cw_tab", TABLE_KEY = "cw_table";
 function wireTabs(){
-  $$("#tabs button").forEach(b=> b.onclick = ()=>{ state.tab=b.dataset.view; state.editing=null; LS.set(TAB_KEY, state.tab); render(); });
+  $$("#tabs button").forEach(b=> b.onclick = ()=>{
+    const v = b.dataset.view, onTable = state.tab==="whist" || state.tab==="twist";
+    state.tab = v!=="whist" ? v : onTable ? state.tab : LS.get(TABLE_KEY)==="twist" ? "twist" : "whist";
+    state.editing=null; LS.set(TAB_KEY, state.tab); render();
+  });
 }
 function setTab(){
-  $$("#tabs button").forEach(b=> b.setAttribute("aria-selected", b.dataset.view===state.tab));
+  const t = state.tab==="twist" ? "whist" : state.tab;
+  $$("#tabs button").forEach(b=> b.setAttribute("aria-selected", b.dataset.view===t));
 }
 
 const ADMIN_HASH = "330822d1027ff694f7ade91732ba32a746480af31211557eec0d0413b06ddd34";
@@ -2247,7 +2255,7 @@ function viewSetup(mode){
   const sub = mode==="whist" ? `Add the table. 2–${maxP} players.` : `Add the table. 2–${maxP} players. Bring pints.`;
   return `
   <section class="panel">
-    ${mode==="whist" ? ottSwitchHTML() : ""}
+    ${ottSwitchHTML()}
     <h2>${title}</h2>
     <div class="sub">${sub}</div>
     <div class="player-list" id="playerList" style="margin-top:14px">${rows}</div>
@@ -2538,6 +2546,7 @@ function viewGame(mode){
   const dr = mode==="twist" ? drinkTotals(g) : null;
 
   return `
+    ${ottSwitchHTML()}
     ${shelf(g,t,ld,dr,mode)}
     ${done && state.editing===null ? winnerPanel(g,ld,t,mode) : entryPanel(g,mode)}
     ${scorepad(g,t,mode)}
@@ -4673,6 +4682,7 @@ function winnerPanel(g, ld, t, mode){
 
 /* ---------------- GAME WIRING ---------------- */
 function wireGame(mode){
+  ottWireSwitch();
   // scorepad row editing
   $$('#app tr[data-edit]').forEach(tr=> tr.onclick = ()=>{ state.editing = +tr.dataset.edit; render(); });
 
@@ -7858,7 +7868,7 @@ function olTurnLeft(v){
   return { left:Math.max(0, v.deadline - (Date.now() + ol.skew)), len };
 }
 function olPlayHint(v){
-  if(ol.sel) return `Tap ${olCardName(ol.sel)} again, or drag it to the table`;
+  if(ol.sel) return `Tap ${olCardName(ol.sel)} again, or drag it to the table${olPreSeat(v, ol.sel)==null ? "" : " to queue it"}`;
   const t = v.trick || [];
   return t.length ? `Your turn · <span class="${olRed(t[0].c) ? "r" : ""}">${OL_SUIT[t[0].c[1]]}</span> led` : "Your lead";
 }
@@ -7966,7 +7976,7 @@ function olApply(v){
     if(v.bridge){ if(!ol.local) brGames().then(gs=>{ state.games.bridge = gs; }); }
     else Storage.getGames("online").then(gs=>{ state.games.online = gs.filter(g=> !g.bots); state.games.onlineBots = gs.filter(g=> g.bots); relinkGames(); }).catch(()=>{});
   }
-  if(ol.sel && !(v.hand||[]).includes(ol.sel)) ol.sel = null;
+  if(ol.sel && !(v.hand||[]).includes(ol.sel) && olPreSeat(v, ol.sel)==null) ol.sel = null;
   if(state.tab==="online") render();
   olBotKick();
 }
@@ -7975,7 +7985,7 @@ function olHold(lt){
   clearTimeout(ol.holdT);
   ol.hold = lt;
   ol.holdT = setTimeout(()=>{
-    $$("#app .ol-trick .olc").forEach(el=> el.classList.add("sweep"));
+    $$("#app .ol-trick .olc:not(.queued)").forEach(el=> el.classList.add("sweep"));
     ol.holdT = setTimeout(()=>{
       const v = ol.view;
       ol.hold = null;
@@ -8187,14 +8197,15 @@ function olTableHTML(v, fb){
     return `<span class="olc${olRed(e.c) ? " r" : ""}${e.c[1]===trOf ? " tr" : ""}${fresh ? " in" : ""}${win ? " win" : e===lead ? " top" : ""}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${fx};--fy:${fy};--wx:${wx};--wy:${wy}">${olFace(e.c)}${!held && !i && centre.length>1 ? '<span class="ol-led">led</span>' : ""}</span>`;
   }).join("");
   if(!peek) ol.shown = shown;
-  const [sx,sy] = cardAt(me), slot = mine && v.phase==="play" && !held ? `<span class="ol-slot" style="left:${sx};top:${sy}">Your card</span>` : "";
+  const ghost = ol.pre && !between ? olGhostHTML(ol.pre.c, me, cardAt(me), centre.some(e=> e.s===me), v.trumps) : "";
+  const [sx,sy] = cardAt(me), slot = mine && v.phase==="play" && !held && !ghost ? `<span class="ol-slot" style="left:${sx};top:${sy}">Your card</span>` : "";
   const fin = between && v.me!=null ? (v.rounds || []).at(-1) : null;
   const res = fin ? `${fin.bids[v.me]===fin.tricks[v.me] ? `You made ${fin.bids[v.me]}` : `You took ${fin.tricks[v.me]} of ${fin.bids[v.me]}`} · +${roundScore(fin.bids[v.me], fin.tricks[v.me], v.settings)}` : "";
   let call = "";
   if(hold) call = `<b>${nameOf(hold.win)}</b> ${hold.win===v.me ? "take" : "takes"} the trick${res ? `<br>${res}` : ""}`;
   else if(peek) call = `Last trick · <b>${nameOf(peek.win)}</b> took it`;
-  const legal = olLegal(v), myPlay = legal.size>0;
-  const hand = between ? [] : olSortHand(v.hand, v.trumps);
+  const legal = olLegal(v), myPlay = legal.size>0, canPre = !mine && !between && v.phase==="play" && v.me!=null;
+  const hand = between ? [] : olSortHand(v.hand, v.trumps).filter(c=> !ol.pre || c!==ol.pre.c);
   const deal = !between && ol.dealt!==v.roundIdx;
   if(!between) ol.dealt = v.roundIdx;
   const mid = (hand.length - 1) / 2, step = hand.length>1 ? Math.min(3.2, 26/(hand.length - 1)) : 0;
@@ -8202,7 +8213,7 @@ function olTableHTML(v, fb){
   const handHTML = hand.map((c,i)=>{
     const k = i - mid, sn = (SUITS.find(x=> x[0]===c[1]) || [])[2] || "", brk = i>0 && c[1]!==hand[i-1][1];
     if(brk) sg++;
-    return `<button type="button" class="olc${olRed(c) ? " r" : ""}${c[1]===v.trumps ? " tr" : ""}${brk ? " sg" : ""}${myPlay && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${ol.pre && ol.pre.c===c ? " pre" : ""}${deal ? " deal" : ""}" data-olcard="${c}" aria-label="${c[0]==="T" ? "10" : c[0]} of ${sn}" style="--r:${(k*step).toFixed(1)}deg;--y:${(k*k*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}">${olFace(c)}</button>`;
+    return `<button type="button" class="olc${olRed(c) ? " r" : ""}${c[1]===v.trumps ? " tr" : ""}${brk ? " sg" : ""}${myPlay && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${deal ? " deal" : ""}" data-olcard="${c}" aria-label="${c[0]==="T" ? "10" : c[0]} of ${sn}" style="--r:${(k*step).toFixed(1)}deg;--y:${(k*k*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}">${olFace(c)}</button>`;
   }).join("");
   const who = esc(names[v.turn] || "");
   const tk = [v.roundIdx, v.phase, v.trickNo, (v.trick || []).length].join("."), pulse = mine && ol.turnKey!==tk;
@@ -8232,9 +8243,9 @@ function olTableHTML(v, fb){
       say = "Pick trumps";
       ctl = `<h3>Pick trumps</h3><p>You bid highest</p><div class="ol-suits">${[...SUITS.slice(1), SUITS[0]].map(([k,sym,nm])=>`<button type="button" class="ol-suit${k==="H" || k==="D" ? " r" : ""}${k==="N" ? " nt" : ""}" data-olsuit="${k}" aria-label="${nm}"><b>${sym}</b><small>${k==="N" ? "none" : cnt(k) + " held"}</small></button>`).join("")}</div>`;
     } else say = `${who} is picking trumps…`;
-  } else say = mine ? `<span id="olHint">${olPlayHint(v)}</span>` : `${who} to play…${ol.pre ? `<br><span class="q">${olCardName(ol.pre.c)} queued${ol.pre.lead ? " to lead" : ""} · tap it to cancel</span>` : ""}`;
+  } else say = mine ? `<span id="olHint">${olPlayHint(v)}</span>` : `${who} to play…${ol.sel ? `<br><span class="q">${olPlayHint(v)}</span>` : ol.pre ? `<br><span class="q">${olCardName(ol.pre.c)} queued${ol.pre.lead ? " to lead" : ""} · tap it on the table to take it back</span>` : ""}`;
   const peekBtn = hold || ctl ? "" : `<button type="button" class="ol-peek" id="olPeek" aria-pressed="${!!peek}"${v.lastTrick ? "" : " disabled"}>Last</button>`;
-  const felt = `<div class="ol-felt${n>=6 ? " many" : n===5 ? " n5" : ""}">${centre.length ? "" : `<div class="ol-empty" aria-hidden="true">${["S","H","C","D"].map(k=>`<span${k==="H" || k==="D" ? ' class="r"' : ""}>${OL_SUIT[k]}</span>`).join("")}</div>`}${seats}<div class="ol-trick">${slot}${trick}</div>${call ? `<div class="ol-call">${call}</div>` : ""}${ctl ? `<div class="ol-box">${ctl}</div>` : ""}${peekBtn}${annHTML}</div>`;
+  const felt = `<div class="ol-felt${n>=6 ? " many" : n===5 ? " n5" : ""}">${centre.length ? "" : `<div class="ol-empty" aria-hidden="true">${["S","H","C","D"].map(k=>`<span${k==="H" || k==="D" ? ' class="r"' : ""}>${OL_SUIT[k]}</span>`).join("")}</div>`}${seats}<div class="ol-trick">${slot}${ghost}${trick}</div>${call ? `<div class="ol-call">${call}</div>` : ""}${ctl ? `<div class="ol-box">${ctl}</div>` : ""}${peekBtn}${annHTML}</div>`;
   const mk = ct(me);
   const meCol = `<div class="ol-me${ahead(me) ? " lead" : ""}"><span class="ol-top">${rk[me]}<span class="nm">${esc(names[me] || "")}</span>${v.dealer===me ? '<span class="dl" title="Dealer">D</span>' : ""}</span>${kHTML(mk, me)}</div>`;
   const tray = `<div class="ol-act${mine ? " mine" : ""}${pulse ? " pulse" : ""}">${mine && timed ? '<i class="ol-tm"></i>' : ""}${meCol}<div class="say">${say}${fb}</div>${mine && timed ? '<span class="ol-secs" id="olSecs"></span>' : ""}</div>`;
@@ -8245,7 +8256,7 @@ function olTableHTML(v, fb){
   const live = ["bid","trumps","play"].includes(v.phase) ? `<tr class="editing"><td class="rh">${v.cards}c</td>${seq.map(s=>{ const k = ct(s); return `<td class="sc"><span class="ol-ct ${k.c}">${k.t || "·"}</span></td>`; }).join("")}</tr>` : "";
   const pad = `<div class="pad ol-ledger"><h3>Hand by hand</h3><table><thead><tr><th>Rnd</th>${seq.map(s=> `<th${s===me ? ' class="me"' : ""} title="${esc(names[s])}"><span class="nm">${esc(names[s])}</span>${v.players[s].away ? "<small>away</small>" : ""}</th>`).join("")}</tr></thead><tbody>${rows + live || `<tr><td colspan="${n+1}" class="rh" style="text-align:center">No hands played yet</td></tr>`}</tbody><tfoot><tr><td>Total</td>${seq.map(s=> `<td${ahead(s) ? ' class="lead"' : ""}>${tot[s]}</td>`).join("")}</tr></tfoot></table></div>`;
   const sheet = ol.sheet ? `<button type="button" class="ol-shade" data-olsheet aria-label="Close scores"></button><div class="ol-sheet" role="dialog" aria-modal="true" aria-label="Scores"><div class="sh-hd"><div><h3>Scores</h3><small>Hand ${v.roundIdx+1} of ${v.settings.startCards} · ${v.cards} card${v.cards===1 ? "" : "s"}</small></div><button type="button" class="ol-x" data-olsheet aria-label="Close scores">&times;</button></div>${shelf(g, tot, ld, null, ol.local ? null : "online", v.players.map(p=> p.drink))}${pad}</div>` : "";
-  return `${v.tut ? tuCardHTML(v, between ? hold.r : annR ? ann.r : null) : ""}<div class="tbl${tl && tl.left < tl.len*.27 ? " low" : ""}" style="--t:${tl ? Math.min(1, tl.left/tl.len).toFixed(3) : 1}">${bar}${felt}${tray}<div class="ol-hand${myPlay ? " mine" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div></div>
+  return `${v.tut ? tuCardHTML(v, between ? hold.r : annR ? ann.r : null) : ""}<div class="tbl${tl && tl.left < tl.len*.27 ? " low" : ""}" style="--t:${tl ? Math.min(1, tl.left/tl.len).toFixed(3) : 1}">${bar}${felt}${tray}<div class="ol-hand${myPlay ? " mine" : canPre ? " pre" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div></div>
   <button type="button" class="btn ghost" id="olLeave" style="margin-top:14px">Leave the game</button>${sheet}`;
 }
 function olDoneHTML(v){
@@ -8282,20 +8293,41 @@ function olPlayCard(b, c){
   ol.sel = null; ol.pre = null; if(b) b.classList.add("going"); olBuzz(12);
   olAct(async ()=>{ try{ await olSend("cw_ol_play", { p_card:c }); }catch(e){ render(); throw e; } });
 }
-// Pre-move (§16): off your turn, tap a card to queue it, again to cancel. One that can't follow the suit already led is refused. Bridge has its own (brPreTap).
-function olPreTap(b, v, c){
-  if(v.bridge) return brPreTap(b, v, c);
-  if(v.status!=="play" || v.phase!=="play" || v.me==null || (ol.hold && ol.hold.r!==v.roundIdx)) return;
-  if(ol.pre && ol.pre.c===c){ ol.pre = null; olBuzz(8); render(); return; }
-  const t = v.trick || [], played = t.some(e=> e.s===v.me), top = played ? olTop(t, v.trumps) : null;
-  if(!played && t.length && c[1]!==t[0].c[1] && (v.hand || []).some(x=> x[1]===t[0].c[1])){
-    b.classList.remove("nope"); void b.offsetWidth; b.classList.add("nope");
-    olBuzz([30,40,30]);
-    olFlash(`Follow suit: you have ${OL_SUIT[t[0].c[1]]}.`);
-    return;
+// Pre-move (§16, §18): off a hand's turn, play one of its cards as usual (tap twice, or drag to the felt) and it waits on the felt as a ghost until that hand's turn. One per hand; tap the ghost to take it back.
+function olPreSet(b, v, c){
+  const h = olPreSeat(v, c), no = h==null ? "" : olPreNo(v, h, c);
+  ol.sel = null;
+  if(h!=null && !no){
+    const t = v.trick || [], top = t.some(e=> e.s===h) ? olTop(t, v.bridge ? v.contract.strain : v.trumps) : null, p = { c, t:v.trickNo || 0, lead:!!top && top.s===h };
+    if(v.bridge) (ol.brPre || (ol.brPre = {}))[h] = { ...p, d:v.dealNo };
+    else ol.pre = { ...p, r:v.roundIdx };
+    olBuzz(8);
   }
-  ol.pre = { c, r:v.roundIdx, t:v.trickNo || 0, lead:!!top && top.s===v.me };
-  olBuzz(8); render();
+  render();
+  if(no) olRefuse($(`#app [data-olcard="${c}"]`), no);
+}
+// The hand c would be queued for, or null: play phase, off that hand's turn, never between hands. Bridge: your own hand, and dummy's when you declare; never dummy's owner or during a claim.
+function olPreSeat(v, c){
+  if(v.status!=="play" || v.phase!=="play") return null;
+  if(!v.bridge) return v.me!=null && v.turn!==v.me && !(ol.hold && ol.hold.r!==v.roundIdx) && (v.hand || []).includes(c) ? v.me : null;
+  const seat = v.seat;
+  if(seat==null || seat===v.dummy || v.claim || (ol.hold && ol.hold.r!==v.dealNo)) return null;
+  const h = (v.eyeHand || []).includes(c) ? seat : seat===v.declarer && (v.dummyHand || []).includes(c) ? v.dummy : null;
+  return h===v.me ? null : h;
+}
+// Why c can't wait for hand h: it doesn't follow the suit led to a trick h hasn't played to. "" when it can.
+function olPreNo(v, h, c){
+  const t = v.trick || [], hand = (v.bridge ? (h===v.seat ? v.eyeHand : v.dummyHand) : v.hand) || [];
+  if(!t.length || t.some(e=> e.s===h) || c[1]===t[0].c[1] || !hand.some(x=> x[1]===t[0].c[1])) return "";
+  return `Follow suit: ${v.bridge && h!==v.seat ? "dummy has" : "you have"} ${OL_SUIT[t[0].c[1]]}.`;
+}
+function olRefuse(b, msg){
+  if(b){ b.classList.remove("nope"); void b.offsetWidth; b.classList.add("nope"); }
+  olBuzz([30,40,30]); olFlash(msg);
+}
+// A queued card on the felt: hatched and see-through, tucked under the hand's card while that is still out.
+function olGhostHTML(c, h, [x, y], under, tr){
+  return `<button type="button" class="olc queued${olRed(c) ? " r" : ""}${c[1]===tr ? " tr" : ""}${under ? " under" : ""}" data-olpre="${h}" aria-label="Queued card: tap to take it back" style="left:${x};top:${y}">${olFace(c)}</button>`;
 }
 // Each new view: play the queued card the moment your turn comes, or drop it if you lost the lead it was queued for or it can't follow suit.
 function olPreCheck(v){
@@ -8311,14 +8343,13 @@ function olPreCheck(v){
   if(p.lead && t.length) return drop("you lost the lead");
   if(!p.lead && !t.length) return drop("you're on lead");
   if(!olLegal(v).has(p.c)) return drop(`follow suit, you have ${OL_SUIT[t[0].c[1]]}`);
-  ol.pre = null;
   const c = p.c;
-  setTimeout(()=>{ if(ol.view===v) olPlayCard($(`#app [data-olcard="${c}"]`), c); }, 0);
+  setTimeout(()=>{ if(ol.view===v) olPlayCard(null, c); }, 0);
 }
-// Drag a legal card onto the felt to play it; under 10px it stays a tap.
+// Drag a card onto the felt to play it, or off its hand's turn to queue it (§16 Pre-move); under 10px it stays a tap.
 function olDrag(e, b){
   const v = ol.view, c = b.dataset.olcard;
-  if(!v || ol.busy || e.button>0 || !olLegal(v).has(c)) return;
+  if(!v || ol.busy || e.button>0 || !(olLegal(v).has(c) || olPreSeat(v, c)!=null)) return;
   const x0 = e.clientX, y0 = e.clientY, felt = $("#app .ol-felt");
   let on = false;
   const over = ev=>{ if(!felt) return false; const r = felt.getBoundingClientRect(); return ev.clientX>=r.left && ev.clientX<=r.right && ev.clientY>=r.top && ev.clientY<=r.bottom; };
@@ -8337,8 +8368,9 @@ function olDrag(e, b){
     ol.dragAt = Date.now();
     const hit = ev.type==="pointerup" && over(ev) && ol.view===v && b.isConnected;
     if(felt) felt.classList.remove("drop");
-    if(hit){ olPlayCard(b, c); return; }
+    if(hit && olLegal(v).has(c)){ olPlayCard(b, c); return; }
     b.classList.remove("drag"); b.style.removeProperty("--dx"); b.style.removeProperty("--dy");
+    if(hit) olPreSet(b, v, c);
   };
   try{ b.setPointerCapture(e.pointerId); }catch{}
   b.addEventListener("pointermove", move);
@@ -8387,30 +8419,32 @@ function wireOnline(){
   const annB = $("#olAnn"); if(annB) annB.onclick = olAnnEnd;
   $$("#app [data-olcard]").forEach(b=> b.onpointerdown = e=> olDrag(e, b));
   $$("#app [data-olcard]").forEach(b=> b.onclick = ()=>{
-    const v = ol.view, c = b.dataset.olcard, legal = v ? olLegal(v) : new Set();
-    if(ol.busy || Date.now() - (ol.dragAt || 0) < 400) return;
-    if(!legal.size || (v.bridge && !(v.hand || []).includes(c))){ if(v) olPreTap(b, v, c); return; }
-    if(!legal.has(c)){
-      b.classList.remove("nope"); void b.offsetWidth; b.classList.add("nope");
-      olBuzz([30,40,30]);
-      olFlash(`Follow suit: you have ${OL_SUIT[v.trick[0].c[1]]}.`);
-      return;
-    }
+    const v = ol.view, c = b.dataset.olcard;
+    if(!v || ol.busy || Date.now() - (ol.dragAt || 0) < 400) return;
+    const h = olPreSeat(v, c), legal = olLegal(v);
+    const no = h!=null ? olPreNo(v, h, c) : legal.has(c) || !legal.size || !(v.hand || []).includes(c) ? "" : `Follow suit: you have ${OL_SUIT[v.trick[0].c[1]]}.`;
+    if(no) return olRefuse(b, no);
+    if(h==null && !legal.has(c)) return;
     if(ol.sel!==c){
       ol.sel = c; olBuzz(8);
+      if(h!=null) return render();
       $$("#app [data-olcard]").forEach(x=> x.classList.toggle("sel", x===b));
-      const h = $("#olHint"); if(h) h.innerHTML = olPlayHint(v);
+      const hn = $("#olHint"); if(hn) hn.innerHTML = olPlayHint(v);
       return;
     }
-    olPlayCard(b, c);
+    if(h!=null) olPreSet(b, v, c); else olPlayCard(b, c);
   });
   const felt = $("#app .ol-felt");
   if(felt) felt.onclick = ()=>{
     if(!ol.sel) return;
-    ol.sel = null;
-    $$("#app [data-olcard]").forEach(x=> x.classList.remove("sel"));
-    const h = $("#olHint"); if(h && ol.view) h.innerHTML = olPlayHint(ol.view);
+    ol.sel = null; render();
   };
+  $$("#app [data-olpre]").forEach(b=> b.onclick = e=>{
+    e.stopPropagation();
+    if(ol.view && ol.view.bridge){ if(ol.brPre) delete ol.brPre[b.dataset.olpre]; }
+    else ol.pre = null;
+    olBuzz(8); render();
+  });
   const peek = $("#olPeek"); if(peek) peek.onclick = ()=>{ ol.peek = !ol.peek; render(); };
   const scores = $("#olScores"); if(scores) scores.onclick = ()=>{ ol.sheet = true; ol.sheetY = 0; render(); };
   $$("#app [data-olsheet]").forEach(b=> b.onclick = ()=>{ ol.sheet = false; render(); });
@@ -9678,24 +9712,7 @@ function brAdapt(v){
     hand:mine ? (v.turn===seat ? v.hand || [] : v.dummyHand || []) : [],
     deals:v.deals || [], auction:v.auction || [], vul:v.vul || [false, false], trick:v.trick || [], tricks:v.tricks || [0, 0] };
 }
-// Pre-move (§18): one queued card per hand you play, your own and dummy's when you declare. Tap to queue, again to cancel; otherwise Whist's rules (§16).
-function brPreTap(b, v, c){
-  const seat = v.seat;
-  if(seat==null || seat===v.dummy || v.status!=="play" || v.phase!=="play" || v.claim || (ol.hold && ol.hold.r!==v.dealNo)) return;
-  const h = (v.eyeHand || []).includes(c) ? seat : seat===v.declarer && (v.dummyHand || []).includes(c) ? v.dummy : null;
-  if(h==null) return;
-  const q = ol.brPre || (ol.brPre = {}), hand = h===seat ? v.eyeHand : v.dummyHand;
-  if(q[h] && q[h].c===c){ delete q[h]; olBuzz(8); render(); return; }
-  const t = v.trick || [], played = t.some(e=> e.s===h), top = played ? olTop(t, v.contract.strain) : null;
-  if(!played && t.length && c[1]!==t[0].c[1] && hand.some(x=> x[1]===t[0].c[1])){
-    b.classList.remove("nope"); void b.offsetWidth; b.classList.add("nope");
-    olBuzz([30,40,30]);
-    olFlash(`Follow suit: ${h===seat ? "you have" : "dummy has"} ${OL_SUIT[t[0].c[1]]}.`);
-    return;
-  }
-  q[h] = { c, d:v.dealNo, t:v.trickNo || 0, lead:!!top && top.s===h };
-  olBuzz(8); render();
-}
+// Pre-move (§18): one queued card per hand you play, keyed by seat in ol.brPre; queued by olPreSet, played or dropped here.
 function brPreCheck(v){
   const q = ol.brPre;
   if(!q) return;
@@ -9709,9 +9726,8 @@ function brPreCheck(v){
     if(p.lead && t.length){ drop(lost); continue; }
     if(!p.lead && !t.length){ drop(dm ? "dummy is on lead" : "you're on lead"); continue; }
     if(!olLegal(v).has(p.c)){ drop(`follow suit, ${dm ? "dummy has" : "you have"} ${OL_SUIT[t[0].c[1]]}`); continue; }
-    delete q[h];
     const c = p.c;
-    setTimeout(()=>{ if(ol.view===v) olPlayCard($(`#app [data-olcard="${c}"]`), c); }, 0);
+    setTimeout(()=>{ if(ol.view===v){ delete q[h]; olPlayCard(null, c); } }, 0);
   }
 }
 function brAct(B, fn, a){
@@ -9899,16 +9915,17 @@ function brTableHTML(v, fb){
   }).join("");
   if(!peek) ol.shown = shown;
   const [sx, sy] = v.me!=null ? cardAt(v.me) : ["50%", "50%"];
-  const slot = v.phase==="play" && !held && v.me!=null ? `<span class="ol-slot" style="left:${sx};top:${sy}">${esc(names[v.me])}</span>` : "";
+  const slot = v.phase==="play" && !held && v.me!=null && !(ol.brPre || {})[v.me] ? `<span class="ol-slot" style="left:${sx};top:${sy}">${esc(names[v.me])}</span>` : "";
   const res = fin && fin.c ? `${brContractHTML(fin.c)} by ${esc(names[fin.c.by])} · ${brResultText(fin)}` : "";
   let call = "";
   if(hold) call = `<b>${esc(names[hold.win])}</b> takes the trick${res ? `<br>${res}` : ""}`;
   else if(peek) call = `Last trick · <b>${esc(names[peek.win])}</b> took it`;
   const legal = olLegal(v), fromDummy = v.phase==="play" && v.me!=null && v.me===v.dummy, mine = legal.size>0 && !fromDummy;
-  const bq = ol.brPre || {}, pq = v.phase==="play" && seat!=null && seat!==v.dummy && !between && !cl, preOwn = pq && !mine, preDum = pq && seat===v.declarer && !fromDummy;
+  const bq = ol.brPre || {}, pq = v.phase==="play" && seat!=null && seat!==v.dummy && !between && !cl, preOwn = pq && !mine, preDum = pq && seat===v.declarer && !fromDummy, qc = h=> pq && bq[h] ? bq[h].c : null;
   const qs = pq ? [seat, v.dummy].filter(h=> bq[h]).map(h=> `${olCardName(bq[h].c)} queued${h===seat ? "" : " from dummy"}${bq[h].lead ? " to lead" : ""}`) : [];
-  const qLine = qs.length ? `<br><span class="q">${qs.join(" · ")} · tap to cancel</span>` : "";
-  const hand = between ? [] : olSortHand(v.eyeHand, trOf);
+  const qLine = pq && ol.sel && v.me==null ? `<br><span class="q">${olPlayHint(v)}</span>` : qs.length ? `<br><span class="q">${qs.join(" · ")} · tap on the table to take back</span>` : "";
+  const ghosts = pq ? [seat, v.dummy].filter(h=> bq[h]).map(h=> olGhostHTML(bq[h].c, h, cardAt(h), centre.some(e=> e.s===h), trOf)).join("") : "";
+  const hand = between ? [] : olSortHand(v.eyeHand, trOf).filter(c=> c!==qc(seat));
   const deal = !between && ol.dealt!==v.dealNo;
   if(!between) ol.dealt = v.dealNo;
   const mid = (hand.length - 1) / 2, step = hand.length>1 ? Math.min(3.2, 26/(hand.length - 1)) : 0;
@@ -9916,15 +9933,15 @@ function brTableHTML(v, fb){
   const handHTML = hand.map((c, i)=>{
     const d = i - mid, brk = i>0 && c[1]!==hand[i-1][1], sn = (SUITS.find(x=> x[0]===c[1]) || [])[2] || "";
     if(brk) sg++;
-    const cls = `olc${olRed(c) ? " r" : ""}${c[1]===trOf ? " tr" : ""}${brk ? " sg" : ""}${mine && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${bq[seat] && bq[seat].c===c ? " pre" : ""}${deal ? " deal" : ""}`;
+    const cls = `olc${olRed(c) ? " r" : ""}${c[1]===trOf ? " tr" : ""}${brk ? " sg" : ""}${mine && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${deal ? " deal" : ""}`;
     const st = `--r:${(d*step).toFixed(1)}deg;--y:${(d*d*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}`;
     return mine || preOwn ? `<button type="button" class="${cls}" data-olcard="${c}" aria-label="${c[0]==="T" ? "10" : c[0]} of ${sn}" style="${st}">${olFace(c)}</button>` : `<span class="${cls}" style="${st}">${olFace(c)}</span>`;
   }).join("");
   let dm = "";
   if(v.dummyHand && !between && v.dummy!==eye){
-    const dh = olSortHand(v.dummyHand, trOf);
+    const dh = olSortHand(v.dummyHand, trOf).filter(c=> c!==qc(v.dummy));
     const cards = dh.map((c, i)=>{
-      const cls = `olc${olRed(c) ? " r" : ""}${c[1]===trOf ? " tr" : ""}${i>0 && c[1]!==dh[i-1][1] ? " sg" : ""}${fromDummy && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${bq[v.dummy] && bq[v.dummy].c===c ? " pre" : ""}`;
+      const cls = `olc${olRed(c) ? " r" : ""}${c[1]===trOf ? " tr" : ""}${i>0 && c[1]!==dh[i-1][1] ? " sg" : ""}${fromDummy && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}`;
       return fromDummy || preDum ? `<button type="button" class="${cls}" data-olcard="${c}">${olFace(c)}</button>` : `<span class="${cls}">${olFace(c)}</span>`;
     }).join("");
     dm = `<div class="br-dummy${fromDummy ? " mine" : ""}"><small>Dummy<b>${esc(names[v.dummy])}</b></small><div class="br-strip">${cards}</div></div>`;
@@ -9944,7 +9961,7 @@ function brTableHTML(v, fb){
   const canClaim = !ol.local && seat!=null && seat===v.declarer && v.phase==="play" && !between && !cl && !v.trick.length && v.turn!=null && (v.turn & 1)===(v.declarer & 1);
   const claimBtn = canClaim ? `<button type="button" class="ol-peek br-claim" data-brclaim="claim">Claim</button>` : "";
   const peekBtn = hold || ctl ? "" : `<button type="button" class="ol-peek" id="olPeek" aria-pressed="${!!peek}"${v.lastTrick ? "" : " disabled"}>Last</button>`;
-  const felt = `<div class="ol-felt">${centre.length ? "" : `<div class="ol-empty" aria-hidden="true">${["S","H","C","D"].map(s=>`<span${s==="H" || s==="D" ? ' class="r"' : ""}>${OL_SUIT[s]}</span>`).join("")}</div>`}${seats}<div class="ol-trick">${slot}${trick}</div>${call ? `<div class="ol-call">${call}</div>` : ""}${ctl}${peekBtn}${claimBtn}</div>`;
+  const felt = `<div class="ol-felt">${centre.length ? "" : `<div class="ol-empty" aria-hidden="true">${["S","H","C","D"].map(s=>`<span${s==="H" || s==="D" ? ' class="r"' : ""}>${OL_SUIT[s]}</span>`).join("")}</div>`}${seats}<div class="ol-trick">${slot}${ghosts}${trick}</div>${call ? `<div class="ol-call">${call}</div>` : ""}${ctl}${peekBtn}${claimBtn}</div>`;
   let say = "";
   if(between) say = "Deal over. Dealing the next…";
   else if(cl) say = `${esc(names[cl.by])} claims the rest`;
@@ -9962,7 +9979,7 @@ function brTableHTML(v, fb){
   const sheet = ol.sheet ? `<button type="button" class="ol-shade" data-olsheet aria-label="Close scores"></button><div class="ol-sheet" role="dialog" aria-modal="true" aria-label="Scores"><div class="sh-hd"><div><h3>Scores</h3><small>${chi ? "Chicago" : "Rubber"} · deal ${no}</small></div><button type="button" class="ol-x" data-olsheet aria-label="Close scores">&times;</button></div>${brSheetHTML(v)}</div>` : "";
   const L = v.course ? BR_COURSE[v.course.i] : null, co = v.course && v.course.coach;
   const lesson = L ? `<div class="br-lesson"><details id="brLearn"${ol.brLearn ? " open" : ""}><summary>Part ${v.course.i + 1} · ${esc(L.t)}</summary>${L.learn.map(p=> `<p>${brSay(p)}</p>`).join("")}</details><p class="br-goal">${brSay(L.goal)}</p>${co ? `<p class="br-coach">Not quite: the book says <b>${brCallHTML(co.call)}</b> here. ${brWhyHTML(co)}</p>` : ""}</div>` : "";
-  return `${lesson}<div class="tbl${tl && tl.left < tl.len*.27 ? " low" : ""}" style="--t:${tl ? Math.min(1, tl.left/tl.len).toFixed(3) : 1}">${bar}${dm}${felt}${tray}${eye!==pos && !between ? `<div class="br-who">${esc(names[eye])}'s hand</div>` : ""}<div class="ol-hand${mine ? " mine" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div></div>
+  return `${lesson}<div class="tbl${tl && tl.left < tl.len*.27 ? " low" : ""}" style="--t:${tl ? Math.min(1, tl.left/tl.len).toFixed(3) : 1}">${bar}${dm}${felt}${tray}${eye!==pos && !between ? `<div class="br-who">${esc(names[eye])}'s hand</div>` : ""}<div class="ol-hand${mine ? " mine" : preOwn ? " pre" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div></div>
   <button type="button" class="btn ghost" id="olLeave" style="margin-top:14px">Leave the game</button>${sheet}`;
 }
 function brDoneHTML(v){
@@ -10100,7 +10117,8 @@ function ottSave(){ if(ott.g) Storage.setActive("ott", ott.g); else Storage.clea
 function ottNames(g){ return g.names.map((n, i)=> n || BR_NAMES[i]); }
 function ottDealer(g){ const l = g.deals.at(-1); return !l ? g.first : l.c || g.form!=="chicago" ? (l.dealer + 1) % 4 : l.dealer; }
 function ottSwitchHTML(){
-  return `<div class="seg sp-mode">${[["whist","Whist"],["bridge","Bridge"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-ottgame="${k}" aria-pressed="${ott.on===(k==="bridge")}">${l}</button>`).join("")}</div>`;
+  const cur = state.tab==="twist" ? "twist" : ott.on ? "bridge" : "whist";
+  return `<div class="seg sp-mode g3">${[["whist","Whist"],["bridge","Bridge"],["twist","Twist"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-ottgame="${k}" aria-pressed="${cur===k}">${l}</button>`).join("")}</div>`;
 }
 function ottViewHTML(){
   const g = ott.g;
@@ -10147,7 +10165,12 @@ function ottViewHTML(){
   </section>`;
 }
 function ottWireSwitch(){
-  $$("#app [data-ottgame]").forEach(b=> b.onclick = ()=>{ ott.on = b.dataset.ottgame==="bridge"; LS.set(OTT_ON_KEY, ott.on ? "1" : "0"); render(); });
+  $$("#app [data-ottgame]").forEach(b=> b.onclick = ()=>{
+    const k = b.dataset.ottgame;
+    state.tab = k==="twist" ? "twist" : "whist"; state.editing = null;
+    if(k!=="twist"){ ott.on = k==="bridge"; LS.set(OTT_ON_KEY, ott.on ? "1" : "0"); }
+    LS.set(TAB_KEY, state.tab); LS.set(TABLE_KEY, state.tab); render();
+  });
 }
 function ottEnd(){ Object.assign(ott, { form:ott.g.form, names:ott.g.names.slice(), g:null, d:ottBlank() }); ottSave(); render(); }
 function ottWire(){

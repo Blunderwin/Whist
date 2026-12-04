@@ -72,11 +72,12 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
 §1  PRODUCT & DEPLOY
 KEYWORDS: what it is, pub scorekeeper, tabs, GitHub Pages, live URL, deploy
 ════════════════════════════════════════════════════════════
-A phone-first pub scorekeeper for Contract Whist. Four tabs: Whist (the
-straight game), Twist (the same game plus drinks, §6), Online (Whist played
-from different places, server-dealt, §16; open to all since Dec 2026) and
-Stats (the Hall of Fame, §10). The Whist tab's Whist / Bridge switch opens
-a Bridge score card for real cards (§19 OTT).
+A phone-first pub scorekeeper for Contract Whist. Three tabs: Whist, Online
+(Whist played from different places, server-dealt, §16; open to all since
+Dec 2026) and Stats (the Hall of Fame, §10). The Whist tab's Whist / Bridge
+/ Twist switch picks the straight game, a Bridge score card for real cards
+(§19 OTT) or Twist (the same game plus drinks, §6). (Until Dec 2026 Twist
+was its own fourth tab.)
 Up to 13 players (maxPlayersFor); 7 online.
 Live at https://blunderwin.github.io/Whist/ — GitHub Pages serving index.html
 from main. Deploy = push to main; Pages rebuilds in about a minute.
@@ -263,7 +264,7 @@ roundDrinks is per round; drinkTotals sums the game. Entry shows one combined
 ════════════════════════════════════════════════════════════
 §7  APP STATE & RENDER LOOP
 KEYWORDS: state, boot, render, view/wire pattern, editing, finishIfDone,
-cw_tab, wake lock, syncWakeLock
+cw_tab, cw_table, TABLE_KEY, wake lock, syncWakeLock
 ════════════════════════════════════════════════════════════
 A single `state` object: tab, active{whist,twist}, games{whist,twist,online},
 hofScope (Hall of Fame scope, table or online, §16),
@@ -282,6 +283,9 @@ boot loads both modes' active and finished games, then the roster and
 favourite drinks and shuffle sets, restores
 the last tab (localStorage cw_tab, a UI preference, not game data), then
 renders; a storage failure starts fresh rather than blocking.
+state.tab is "twist" while the Whist tab shows Twist: setTab lights the
+Whist button for it, and that button returns to Whist or Twist, whichever
+was last picked (localStorage cw_table, set by the §19 switch).
 render() is innerHTML-and-rewire: a view* function returns HTML and its
 wire* partner attaches handlers. Stats → viewStats (run inside
 withOnlineGames when hofScope is online, §16); Online → viewOnline; no
@@ -2107,7 +2111,7 @@ level; and a Pimm's name, because no brand names are allowed.)
 ════════════════════════════════════════════════════════════
 §16  Online Play
 KEYWORDS: online, Online tab, viewOnline, wireOnline, ol, Online.rpc, olPoll,
-olApply, olHold, olAnnounce, olAnnEnd, ol.ann, OL_ANN_MS, OL_HAND_MS, trumps overlay, hand done overlay, pre-move, queued card, ol.pre, olPreTap, olPreCheck, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
+olApply, olHold, olAnnounce, olAnnEnd, ol.ann, OL_ANN_MS, OL_HAND_MS, trumps overlay, hand done overlay, pre-move, queued card, ghost card, ol.pre, olPreSet, olPreSeat, olPreNo, olGhostHTML, olRefuse, olPreCheck, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
 olTurnLeft, olPlayHint, olBuzz, olDrag, olPlayCard, olCardsHTML, drag, drop,
 rating cards, shelf, scorepad, scores sheet, ol.sheet, olPips, pips, olOrd, place,
 table view, ol-on, ledger, Last, peek, bid box, compass, OL_SEATS, suit gap, bridge ready, lobby, host,
@@ -2273,16 +2277,23 @@ Page:
   buttons, the hook's banned bid struck through and disabled (olForbidden);
   trumps are five card tiles showing how many of each you hold. The server
   re-checks everything.
-- Pre-move (ol.pre, olPreTap, olPreCheck): off your turn in the play phase,
-  tap a card to queue it (it lifts with a dashed gold ring; the tray names
-  it); tap it again to cancel. Playing any card clears it. A card that
-  can't follow the suit already led is refused on the tap. Queued after
-  you've played to a trick, it's for the next one: queued while your card
-  is winning, it expects to lead, else to follow. When your turn comes
-  olApply plays it at once, or drops it with the reason in the tray: you
-  lost the lead (beaten or trumped), you're unexpectedly on lead, or it
-  can't follow suit. Tap only, no drag. A new hand, leaving or the card
-  being gone clears it silently. Bridge has its own (§18 Bridge, Pre-move).
+- Pre-move (ol.pre, olPreSet, olPreSeat, olPreNo, olGhostHTML, olPreCheck):
+  off your turn in the play phase, play a card exactly as on your turn (tap
+  to select, tap again; or drag it to the felt) and it is queued instead.
+  It leaves your hand and waits in your spot on the felt as a ghost:
+  hatched, see-through, dashed gold ring; tucked under your card while that
+  is still out, so you can queue the next card the moment you've played.
+  Tap the ghost to take it back; queueing another card swaps it. The tray
+  names it. A card that can't follow the suit already led is refused on
+  the first tap. Queued after you've played to a trick, it's for the next
+  one: queued while your card is winning, it expects to lead, else to
+  follow. When your turn comes olApply plays it at once (the ghost stays
+  until it's sent), or drops it back into your hand with the reason in the
+  tray: you lost the lead (beaten or trumped), you're unexpectedly on lead,
+  or it can't follow suit. A new hand, leaving or the card being gone
+  clears it silently. The same olPreSet serves Bridge (§18 Bridge,
+  Pre-move). History: until Dec 2026 one tap queued and the card stayed in
+  the hand with a dashed ring; no drag.
 - Bridge ready: seat placement (OL_SEATS, seatAt, cardAt), the chip's lower rows,
   the bar's trumps slot and the felt box are the parts bridge will swap
   content into (dummy face up, tricks by side, a contract, a bidding box);
@@ -2704,7 +2715,7 @@ brNew, brDeal, brCalls, brCall, brPlay, brEnd, brAct, brView, eye,
 brTableHTML, brSheetHTML, brDoneHTML, brPanelHTML, brWire, BR_NAMES,
 BR_STRAINS, brRankOf, ol.brForm, ol.brLv, bidding box, br-box, dummy
 strip, br-dummy, cw_br_call, brAdapt, act, seat, claim, Claim button,
-pre-move, queued card, ol.brPre, brPreTap, brPreCheck,
+pre-move, queued card, ghost card, ol.brPre, olPreSet, brPreCheck,
 br-claim, brHandsHTML, all four hands, ol.hostGame, ol.brPartner,
 brPartner, brStart, bidding, house system, BR_RULES, brCtx, brExplain,
 brBook, brEval, brFits, brShown, brRk, RKCB, key cards, queen ask,
@@ -2813,11 +2824,12 @@ declarer's own. Bidding box (.br-box in .ol-box): levels 1–7 (ol.brLv,
 starting at the lowest legal), the five strains, and No bid / Double /
 Redouble, each disabled when illegal. The tray shows the auction so far
 as a bidding table (§18 Bidding).
-Pre-move (ol.brPre, brPreTap, brPreCheck; Dec 2026): Whist's (§16) with
-one queued card per hand you play, keyed by seat: your own, and dummy's
-too when you declare (once dummy is face up), so both can wait at once.
-A hand's cards stay tappable off its turn, including while you play the
-other hand; the tray lists each queue. Lead/follow expectation and drops
+Pre-move (ol.brPre, olPreSet, olPreSeat, brPreCheck; Dec 2026): Whist's
+(§16) with one queued card per hand you play, keyed by seat: your own, and
+dummy's too when you declare (once dummy is face up), so both can wait at
+once, each as a ghost in its own seat's spot on the felt. A hand's cards
+stay playable (tap twice or drag) off its turn, including while you play
+the other hand; the tray lists each queue. Lead/follow expectation and drops
 as Whist, worded for dummy ("dummy lost the lead"). Off for dummy's owner,
 hot-seat practice (no seat) and during a claim; a new deal (dealNo) clears
 it. Kept apart from ol.pre because olPlayCard clears ol.pre on every play.
@@ -3115,10 +3127,12 @@ ottSwitchHTML, ottWireSwitch, ottDealer, ottEnd, typed honours, hon
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. A score card for Rubber or Chicago played with real
 cards. The phone deals nothing and only keeps the score.
-- Entry: the Whist / Bridge switch (ottSwitchHTML) sits on the Whist
-  tab's New Game screen and on the card. ott.on (localStorage
-  cw_ott_on) makes render draw ottViewHTML in the Whist tab. The switch
-  isn't on the Whist game screen: finish a Whist game first.
+- Entry: the Whist / Bridge / Twist switch (ottSwitchHTML) sits on the
+  Whist tab's New Game screens, game screens and the card. Bridge sets
+  ott.on (localStorage cw_ott_on) so render draws ottViewHTML; Twist sets
+  state.tab to "twist" (§7). Each game keeps its own active game, so a
+  switch mid-game parks it. (Until Dec 2026 Twist was a top tab and the
+  switch stayed off the game screen.)
 - Setup: Rubber or Chicago, four optional names (North, East, South,
   West; blank keeps the seat name) and the first dealer.
 - A deal: declarer, level, strain, doubled, tricks won by declarer's
