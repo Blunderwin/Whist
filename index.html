@@ -6246,12 +6246,12 @@ function playerAwardsHTML(defs, name){
 }
 
 function viewStats(){
-  const online = state.hofScope==="online", br = online && state.admin, sm = state.statMode==="bridge" && !br ? "whist" : state.statMode || "whist";
+  const online = state.hofScope==="online", br = online, sm = state.statMode==="bridge" && !br ? "whist" : state.statMode || "whist";
   const scopeSeg = `<div class="seg sp-mode">
     <button class="btn sm ghost segbtn" data-hof="table" aria-pressed="${!online}">Over the table</button>
     <button class="btn sm ghost segbtn" data-hof="online" aria-pressed="${online}">Online</button>
   </div>`;
-  const modeSeg = `${scopeSeg}<div class="seg modes${online && !br ? ' ol3' : ''}">
+  const modeSeg = `${scopeSeg}<div class="seg modes">
     <button class="btn sm ghost segbtn" data-sm="whist" aria-pressed="${sm==='whist'}">Whist</button>
     ${br ? `<button class="btn sm ghost segbtn" data-sm="bridge" aria-pressed="${sm==='bridge'}">Bridge</button>` : online ? '' : `<button class="btn sm ghost segbtn" data-sm="twist" aria-pressed="${sm==='twist'}">Twist</button>`}
     <button class="btn sm ghost segbtn" data-sm="players" aria-pressed="${sm==='players'}">Players</button>
@@ -7895,7 +7895,7 @@ function olForget(){
 async function olHost(){
   const name = olName();
   if(!name) throw new Error("Enter your name first.");
-  const r = state.admin && ol.hostGame==="bridge"
+  const r = ol.hostGame==="bridge"
     ? await Online.rpc("cw_br_create", { p_name:name, p_drink:drinkFor(name), p_public:ol.pub, p_form:ol.brForm, p_device:deviceId() })
     : await Online.rpc("cw_ol_create", { p_name:name, p_drink:drinkFor(name), p_public:ol.pub, p_seats:ol.seats, p_cards:ol.cards, p_device:deviceId() });
   PlayerDirectory.upsert([name]);
@@ -8042,13 +8042,13 @@ function viewOnline(){
 }
 function olHomeHTML(fb){
   const names = [...new Set(state.knownPlayerNames || [])], f = ol.form;
-  const br = state.admin && ol.hostGame==="bridge";
+  const br = ol.hostGame==="bridge";
   const size = `<div class="row">
       <div><label class="fld" for="olSeats">${f==="bots" ? "Players" : "Seats"}</label><select id="olSeats">${[2,3,4,5,6,7].map(k=>`<option value="${k}"${k===ol.seats ? " selected" : ""}>${k}</option>`).join("")}</select></div>
       <div><label class="fld" for="olCards">First hand</label><select id="olCards">${Array.from({length:13}, (_,i)=> 13-i).map(k=>`<option value="${k}"${k===ol.cards ? " selected" : ""}>${k} card${k===1 ? "" : "s"}</option>`).join("")}</select></div>
     </div>`;
   const host = `
-    ${state.admin ? `<div class="seg sp-mode">${[["whist","Whist"],["bridge","Bridge"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-olgame="${k}" aria-pressed="${ol.hostGame===k}">${l}</button>`).join("")}</div>` : ""}
+    <div class="seg sp-mode">${[["whist","Whist"],["bridge","Bridge"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-olgame="${k}" aria-pressed="${ol.hostGame===k}">${l}</button>`).join("")}</div>
     ${br ? `<div class="seg sp-mode">${[["rubber","Rubber"],["chicago","Chicago"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-brform="${k}" aria-pressed="${ol.brForm===k}">${l}</button>`).join("")}</div>` : size}
     <div class="seg sp-mode"><button type="button" class="btn sm ghost segbtn" data-olpub="0" aria-pressed="${!ol.pub}">Private</button><button type="button" class="btn sm ghost segbtn" data-olpub="1" aria-pressed="${ol.pub}">Public</button></div>
     <div class="picker-hint">${ol.pub ? "Listed under Open tables for anyone to join." : "Only people with the code can join."} ${br ? "Four players in two partnerships. 30 seconds to call, 60 to play." : "The first hand is cut to fit the table when you deal: 13 for two, 10 for three to five, 8 for six, 7 for seven."}</div>
@@ -8076,7 +8076,7 @@ function olHomeHTML(fb){
     <div id="olLobbies">${olLobbiesHTML()}</div>
   </section>
   ${prPanelHTML()}
-  ${state.admin ? brPanelHTML() : ""}`;
+  ${brPanelHTML()}`;
 }
 function olLobbiesHTML(){
   const L = ol.lobbies;
