@@ -159,6 +159,10 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   cw_ol_tables.game ('whist' | 'bridge', not null, default 'whist') marks a
   Bridge table (§18 Server), whose rounds hold finished deals and whose
   phase is auction or play; the phase check allows 'auction'. Added Dec 2026.
+  cw_ol_tables.bot_claim (int) and bot_claim_at (timestamptz): the version
+  whose bot move a cw-bot ping has claimed, and when. cw_ol_bot_know sets
+  them (now VOLATILE) and returns null to any later ping for that version
+  within 6s (§17, Server bots). Added Dec 2026.
 - cw_bridge_games — closed Bridge games: id, created_at, started_at,
   finished_at, code, players (jsonb by seat N E S W), drinks, settings
   (form, bidMs, playMs, awayMs), start_dealer, deals (each deal's full
@@ -167,7 +171,10 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   Anon RLS: select only ("anon read"; table grants revoked, select
   granted); written by cw_br__close, never the page. Bridge functions:
   cw_br_create, cw_br_start, cw_br_call, cw_br_claim granted to anon; the
-  cw_br__* helpers internal. Added Dec 2026 (§18).
+  cw_br__* helpers internal, cw_br__know included. Added Dec 2026 (§18).
+  cw_ol_bot_know and cw_ol_bot_move serve Bridge tables too, and a Bridge
+  table's cur may carry sub, the seat a stand-in bot plays for (§18
+  Online bots, Dec 2026).
 History: cw_solo_live, cw_solo_games and the cw_solo_* functions held Solo
 (Dec 2026); all were dropped when Solo folded into online play (§17).
 The setup SQL is also in a comment above CONFIG in index.html (§13); it
@@ -1551,8 +1558,8 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   online play (Play online). Practice bots think on the phone, on the main
   thread (the Bot lab uses workers); move Practice to a worker if phones
   stutter. cw-bot's engine is a hand copy, so a BOT_VERSION bump means
-  re-copying and redeploying it. Every polling phone pings, so k people at a
-  table can cost k searches per bot move (only the first lands). Hard
+  re-copying and redeploying it. Every polling phone pings, but only the
+  first claims the move and searches (bot_claim, §17). Hard
   searches 240 deals a card (216 a bid): watch the function's logs for
   CPU-limit failures, which fall to the bot clock. Bots move only while
   someone at the table polls; a table you walk away from waits for the
@@ -1580,24 +1587,21 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
 - PlayerDirectory carries a stray shufDraft property, and a state-field
   comment fused onto the "Shuffle set" comment line above setShuffle.
   Harmless; tidy when next in there.
-- Bridge: the scoring core, a hot-seat practice table, the server, the
-  online page and the bidding rule table are in (§18). No bots and no
-  Bridge Hall of Fame yet (cw_bridge_games
-  isn't read by the page).
-  A rubber stopped early isn't scored; no pass-the-phone curtain, no
-  all-hands review after a deal, no claims or bid explanations yet.
-  briefs/bridge.md scopes the rest: online for four on the
-  §16 engine, bots, and the family bidding system, with its gaps and the
-  decisions still open. People first, bots second; a beginners' course
-  in parts comes last.
+- Bridge: the scoring core, a practice table (hot seat or with bots),
+  the server, the online page, the bidding rule table with its
+  explainer, claims, and Easy, Medium and Hard bots in practice and
+  online are in (§18). No Bridge Hall of Fame yet (cw_bridge_games isn't
+  read by the page). A rubber stopped early isn't scored; no
+  pass-the-phone curtain; no review of all four hands after each deal
+  beyond the Scores sheet's last deal. briefs/bridge.md scopes the rest:
+  the Hall of Fame, then a beginners' course in parts.
 - Whist tutorial isn't built: a guided run of about a minute through
   every scenario on scripted deals (Practice with fixed decks, as the Bot
   lab's same deals): bidding, the hook, picking trumps, following suit,
   trumping in, scoring a made and a missed contract, a zero bid, the
   relaxed final hand.
-- cw-bot runs one search per polling phone (§17 Server bots); have the
-  first ping claim the move before Bots V2 is copied across, and check
-  V2's ms a move against the 2s CPU cap.
+- cw-bot (§17 Server bots): check V2's ms a move against the 2s CPU cap in
+  the function's logs.
 - Linked identity (§14) covers online seats only. Table games
   record just the scorer's device, so they still key on the typed name. A
   seat typed as a linked player's name from an unlinked device still
@@ -2096,7 +2100,7 @@ level; and a Pimm's name, because no brand names are allowed.)
 ════════════════════════════════════════════════════════════
 §16  Online Play
 KEYWORDS: online, Online tab, viewOnline, wireOnline, ol, Online.rpc, olPoll,
-olApply, olHold, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
+olApply, olHold, olAnnounce, olAnnEnd, ol.ann, OL_ANN_MS, OL_HAND_MS, trumps overlay, hand done overlay, pre-move, queued card, ol.pre, olPreTap, olPreCheck, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
 olTurnLeft, olPlayHint, olBuzz, olDrag, olPlayCard, olCardsHTML, drag, drop,
 rating cards, shelf, scorepad, scores sheet, ol.sheet, olPips, pips, olOrd, place,
 table view, ol-on, ledger, Last, peek, bid box, compass, OL_SEATS, suit gap, bridge ready, lobby, host,
@@ -2222,6 +2226,20 @@ Page:
   box shows or a trick is held. During
   olHold a banner names the winner and, at the end of a hand, your result.
   Last toggles ol.peek to show the previous trick; any new version clears it.
+- Overlays (olAnnounce, Whist only; ol.ann {kind, r}): a card over the
+  felt that clears itself, or sooner on a tap (olAnnEnd).
+  Trumps called: the first version showing this hand's trumps puts it up
+  for OL_ANN_MS (2.6s): the trumps card, the suit, who called it on what
+  bid, every seat's bid from you round (the caller's in gold) and the
+  over/under. Everyone sees it, the caller too; not on a fresh load or a
+  rejoin mid-hand.
+  Hand done: when the last trick's hold ends (olHold), OL_HAND_MS (3.4s) of
+  each seat's tricks/bid, points this hand (blue made, red missed) and
+  running total, from you round. Not after the last hand: the done screen
+  has it.
+  Neither is drawn while a trick is held (its timer still runs). Bots wait:
+  olBotKick skips while ol.ann is set, and olAnnounce re-runs prKick, which
+  waits until it clears.
 - Animations: a played card flies in from its seat (.in, --fx/--fy; yours
   from below the felt), the trick sweeps to the winner (.sweep, --wx/--wy),
   a new hand deals in (.deal, staggered), an illegal tap shakes (.nope), the
@@ -2245,6 +2263,16 @@ Page:
   buttons, the hook's banned bid struck through and disabled (olForbidden);
   trumps are five card tiles showing how many of each you hold. The server
   re-checks everything.
+- Pre-move (ol.pre, olPreTap, olPreCheck): off your turn in the play phase,
+  tap a card to queue it (it lifts with a dashed gold ring; the tray names
+  it); tap it again to cancel. Playing any card clears it. A card that
+  can't follow the suit already led is refused on the tap. Queued after
+  you've played to a trick, it's for the next one: queued while your card
+  is winning, it expects to lead, else to follow. When your turn comes
+  olApply plays it at once, or drops it with the reason in the tray: you
+  lost the lead (beaten or trumped), you're unexpectedly on lead, or it
+  can't follow suit. Tap only, no drag; Whist only. A new hand, leaving or
+  the card being gone clears it silently.
 - Bridge ready: seat placement (OL_SEATS, seatAt, cardAt), the chip's lower rows,
   the bar's trumps slot and the felt box are the parts bridge will swap
   content into (dummy face up, tricks by side, a contract, a bidding box);
@@ -2574,9 +2602,13 @@ every bump re-copies it and redeploys; the page triggers moves; online
 games with a bot are left out of online Elo and the Hall of Fame; Solo was
 removed and folded into online play (Play online, above); timed-out
 people keep the dumb auto-move; only the host
-adds bots, in the lobby.
-Server: cw-bot calls cw_ol_bot_know(code), null unless the turn is a
-bot's, else cw_ol__know for that seat: its own hand, settings, version,
+adds bots, in the lobby. Bridge tables use the same function and
+cw_ol_bot_* entry points, with an engine tools/cwbot.mjs writes (§18
+Online bots).
+Server: cw-bot calls cw_ol_bot_know(code), which claims the turn first
+(bot_claim, §3): null unless the turn is a bot's and no ping has claimed
+this version in the last 6s, so with several phones polling only the first
+ping searches. Else cw_ol__know for that seat: its own hand, settings, version,
 bids, tricks, trumps, this hand's plays, the trick, card counts and each
 finished hand's bids and tricks, never another hand or the deck. cw-bot
 builds prKnow's object from it (lead is left of the dealer, as before
@@ -2621,13 +2653,21 @@ strip, br-dummy, cw_br_call, brAdapt, act, seat, claim, Claim button,
 br-claim, brHandsHTML, all four hands, ol.hostGame, ol.brPartner,
 brPartner, brStart, bidding, house system, BR_RULES, brCtx, brExplain,
 brBook, brEval, brFits, brShown, brRk, RKCB, key cards, queen ask,
-phony club, alert, explainer, br-ac, br-why, ol.brWhy, Hint, ol.brHint
+phony club, alert, explainer, br-ac, br-why, ol.brWhy, Hint, ol.brHint,
+bots, Easy, BR_BOT, brKnow, brPolicy, brBotCall, brBotCard, brBotMove,
+brKick, brSeats, ol.brMode, With bots, Hot seat, Medium, Hard, brSearch,
+brSample, brWeight, brRoll, brDD, brDDAfter, BR_DBL, persona, ol.brLevel,
+bot lab, brLab, brLabStep, brLabHTML, IMPs, BR_IMP, online bots,
+stand-in, sub, cw_br__know, tools/cwbot.mjs, BRIDGE, brServerTable,
+pos, br-who, fixed compass
 ════════════════════════════════════════════════════════════
-Status: phases 1–4 of briefs/bridge.md, Dec 2026: the scoring core
-(pure functions at the end of index.html's game logic), a hot-seat
-practice table (Practice), the server and online page, and the house
-bidding rule table (Bidding). No bots yet. Admin only, like the Online
-tab (§14).
+Status: phases 1–6 of briefs/bridge.md, Dec 2026: the scoring core
+(pure functions at the end of index.html's game logic), a practice
+table (Practice), the server and online page, the house bidding rule
+table (Bidding), Easy, Medium and Hard bots in practice with a lab
+(Bots), and bots at online tables, standing in for timed-out players
+(Online bots).
+Admin only, like the Online tab (§14).
 The plan, the family bidding system and the open decisions stay in the
 brief until Bridge ships; this section takes each over as it lands.
 Model: seats N E S W are 0–3 and a side is seat & 1 (0 North-South, 1
@@ -2692,10 +2732,14 @@ moves the deal on at rubber and stays with the dealer at Chicago; the
 next deal's tray says so (B.note).
 Page: olSend routes moves to brAct when ol.local.bridge (calls as
 cw_br_call, cards as cw_ol_play, the names online uses) and viewOnline draws brTableHTML or
-brDoneHTML from brView. brView turns the table to the seat to act (eye),
-or to declarer when dummy plays; me is the seat whose card goes next and
-hand that seat's cards, so olLegal, tap and drag, olHold and Last work
-unchanged. The bar shows the deal (n/4 at Chicago), declarer's side's
+brDoneHTML from brView. eye is the seat to act, or declarer when dummy
+plays; me is the seat whose card goes next and hand that seat's cards,
+so olLegal, tap and drag, olHold and Last work unchanged. The compass
+stays put: brView sends pos 2 and brTableHTML lays the seats out from
+pos (online, which sends none, from eye), so North is always at the top
+and South's chip at the bottom; the hand below is eye's, labelled
+"East's hand" (.br-who) when it isn't South's. Until Dec 2026 the table
+turned to the seat to act. The bar shows the deal (n/4 at Chicago), declarer's side's
 tricks against tricks needed (blue once made), or Bidding and who is
 vulnerable, and the contract. Seat chips show each seat's last call
 during the auction, then declarer or dummy, and vul. Dummy goes face up
@@ -2713,10 +2757,12 @@ its rounds column holds finished deals, round_idx the deal in hand, cur
 the deal in play, cw_ol_seats.hand each live hand. Schema in §3.
 - cw_br_create(name, drink, public, form, device): as cw_ol_create, with
   settings {form rubber | chicago, bidMs 30000, playMs 60000, awayMs
-  8000}. Players join with cw_ol_join and leave with cw_ol_leave.
-- cw_br_start(code, token, partner): host only, exactly four seated, no
-  bot (Bridge bots aren't built). The host names a partner (blank: one at
-  random); the pair sit opposite, compass seats and first dealer random.
+  8000, botMs 10000}. Players join with cw_ol_join and leave with
+  cw_ol_leave.
+- cw_br_start(code, token, partner): host only, exactly four seated,
+  bots counting (until phase 6 it refused a bot). The host names a
+  partner (blank: one at random); the pair sit opposite, compass seats
+  and first dealer random.
 - cw_br__deal: 13 each from the dealer's left, vulnerability from
   cw_br__vul over the deals so far; the dealer calls first.
 - cw_br_call(code, token, call): calls are P (No bid), X, XX or a bid
@@ -2743,10 +2789,11 @@ the deal in play, cw_ol_seats.hand each live hand. Schema in §3.
   cw_br__trick_pts, cw_br__under, cw_br__honours and cw_br__rank; keep
   the two in step and check both after a change.
 - Clock: cw_br__turn sets 30s to call, 60s to play, 8s once the actor is
-  away. cw_ol_state runs cw_br__tick on a Bridge table: a timed-out
-  caller says No bid, a timed-out player plays its lowest legal card
-  (lowest non-trump when it can't follow). Dumb until Bridge bots take
-  over timed-out seats (phase 6).
+  away, 10s (botMs) for a bot. cw_ol_state runs cw_br__tick on a Bridge
+  table: a person who times out gets a stand-in bot (Online bots,
+  below); if that or a bot doesn't move in time, a caller says No bid
+  and a player plays its lowest legal card (lowest non-trump when it
+  can't follow).
 - View (cw_br__view, from cw_ol_state, cw_ol_play, cw_br_*): the online
   view's table fields plus game, form, dealNo, dealer, vul, auction,
   contract, declarer, dummy, act, tricks, dummyHand (only after the
@@ -2754,8 +2801,8 @@ the deal in play, cw_ol_seats.hand each live hand. Schema in §3.
   all four hands, deck left out). me and hand are the viewer's own seat.
 - cw_ol_start refuses a Bridge table; cw_ol_lobbies adds game and form;
   cw_ol__sweep closes a stale Bridge table through cw_br__close.
-  cw_ol_add_bot still seats a bot at a Bridge lobby, and cw_br_start then
-  refuses to deal.
+  cw_ol_add_bot seats a bot at a Bridge lobby as at Whist (Online bots,
+  below).
 Checks (Supabase SQL editor): a read-only scoring query on cw_br__sheet
 and a DO block that plays a full Chicago through the public functions
 (an illegal double, a call out of turn, a pass-out, a claim) and always
@@ -2767,9 +2814,10 @@ Online page (phase 3, Dec 2026):
   Seats and First hand for Rubber / Chicago (ol.brForm); olHost calls
   cw_br_create. Open tables lists a Bridge table as "Bridge · Rubber" or
   "Bridge · Chicago" (cw_ol_lobbies' game and form). Joining is Whist's.
-- Lobby (olLobbyHTML with br): no Add a bot; the host picks a partner
-  from the seated players or "Drawn at random" (ol.brPartner) and deals
-  with brStart (cw_br_start), enabled at four seated.
+- Lobby (olLobbyHTML with br): Add a bot as at Whist; the host picks a
+  partner from the seated players, bots included, or "Drawn at random"
+  (ol.brPartner) and deals with brStart (cw_br_start), enabled at four
+  seated.
 - olApply passes every Bridge view through brAdapt, which reshapes the
   server's view into brView's: seat and eye are your seat, eyeHand your
   hand, me and hand the seat and cards you play now (dummy's when you
@@ -2831,3 +2879,91 @@ settled and intuited rules) as BR_RULES, one ordered table in index.html.
   seats: every call legal, every auction ends, every call's explanation
   is the rule that chose it and fits the hand. It prints hands no rule
   fits, by role, and a few sample auctions; one at the opening fails.
+Bots (phase 5, Dec 2026): the engine and the practice table; online
+tables in Online bots, below.
+- Practice mode (ol.brMode): With bots (default) seats you South with
+  bots North, East and West at one level (ol.brLevel, Medium by default)
+  (brSeats: your name or "You", bot names from botNames, a random
+  persona each); Hot seat is the phase 2 table. players[i].bot is
+  {level, persona} or null.
+- brView with bots keeps the table on South (eye 2, seat 2); me is the
+  seat you play now (yours, or dummy's when you declare), else null, so
+  the bidding box and hand wake only on your turn. When your partner
+  declares, the bot plays your hand as dummy. brAct refuses a move for a
+  bot's seat.
+- brKick, as prKick (§17): when the seat to act (declarer for dummy) is
+  a bot, brBotMove after 0.7–1.3s (2s after a trick ends); olSend and
+  brStart kick it. A failed bot move says No bid or plays the first
+  legal card, with a console warning.
+- Bidding: brBotCall is brBook for the bot's own hand (§18 Bidding).
+- Play: brKnow gives the seat only what it may see: its hand, its
+  partner's when declaring, dummy after the opening lead, the auction
+  and the cards played. brPolicy: following, low when partner is
+  winning, second hand low, ruff low, fourth hand wins cheaply, third
+  hand a sure winner else its highest winner. Declarer leading: draw
+  trumps (a sure winner if held) while the defenders may hold any, then
+  cash sure winners, then low from the longest combined suit. Defender
+  leading: cash a sure winner, else partner's natural suit (top of a
+  doubleton, else low), top of an honour sequence, a singleton against a
+  suit contract with trumps in hand, else low from the longest suit.
+- Levels (BR_BOT, brBotCard). Easy: brPolicy, with 12% of cards a random
+  legal card. Medium: brSearch over 16 sampled deals (brSample: the
+  hidden cards dealt to the hidden seats by count, honouring voids, via
+  §17's bDeal), each legal card played out by brPolicy at every seat
+  (brRoll), scored for the bot's side with brDealScore; ties go to
+  brPolicy's card. Hard: 40 samples weighted by the auction (brWeight:
+  ×0.15 for each hidden seat's call whose rule the sampled hand doesn't
+  fit), and with 4 or fewer cards left an exact solve with every hand
+  open (brDD, alpha-beta) in place of the rollout.
+- Every level bids by the book; personas (§17's six) differ only in
+  doubling appetite (BR_DBL: Gambler 1, Shark and Hustler 0.5), which
+  lowers the penalty-double bar of brDown from 3 by that much.
+- Decided against the brief, Dec 2026: Hard is sampling plus an exact
+  ending, not a full double-dummy solve per sample, and runs on the main
+  thread, not a Web Worker. A full solver waits for post-deal review.
+- Bot lab (a fold in the Bridge panel; brLab, brLabStep, brLabHTML): two
+  levels, 20, 50 or 200 deals. Each deal (prDeck, dealer cycling, no one
+  vulnerable) is played twice through the referee (brLabTable, brDeal
+  with a fixed deck), the pairs swapped; the first level's edge is the
+  first table's N-S score less the second's, in IMPs (BR_IMP). Shows the
+  mean IMPs a deal ±2 standard errors, contracts made, and ms a move by
+  level. Main thread, 40ms slices; Stop or a new Run ends the old run
+  (brLab.gen).
+- Check: tools/bridgetest.mjs plays bot-only rubbers and Chicagos to 300
+  deals through the referee (any refused move fails) and prints how many
+  contracts were made (Easy 56%, Dec 2026), then a few Medium and Hard
+  deals, timed. Strength is measured in the Bot lab, not the check.
+Online bots (phase 6, Dec 2026): bots fill seats at online tables and
+stand in for people who time out.
+- Seating: the host adds bots in the Bridge lobby with Whist's Add a bot
+  (olBotPick, cw_ol_add_bot) and may pick one as partner; cw_br_start
+  deals at four seated, bots counting.
+- Engine: cw-bot (§17 Server bots) runs Bridge too. tools/cwbot.mjs
+  copies the Bridge functions out of index.html by name (bridgetest's
+  list) into cw-bot/index.ts between its "bridge engine" markers, wrapped
+  as BRIDGE so they can't clash with the Whist copy, with brServerTable,
+  think and safe. It first plays Easy, Medium and Hard deals through the
+  copy from server-shaped views (any failure writes nothing) and prints
+  the slowest move against the 2s CPU cap. Run it after any br* change,
+  then redeploy cw-bot. Bridge moves send no bot version (p_bv null).
+- Knowledge: on a Bridge table cw_ol_bot_know returns cw_br__know for
+  the turn seat when its actor (declarer for dummy) is a bot or stood in
+  for (cur.sub), else null, and null while a claim is up. cw_br__know
+  gives what brKnow allows: the seat's own hand, declarer's and dummy's
+  to declarer, dummy after the opening lead (other hands null), counts,
+  the auction, contract, plays, trick, tricks, vul and the actor's bot
+  {level, persona} (Medium Professor for a stand-in). brServerTable
+  rebuilds a referee table from it for brBotCall and brBotCard.
+- Moves: cw_ol_bot_move on a Bridge table checks version, turn seat and
+  actor (a bot, or the seat in cur.sub), logs a 'bot' event (sub true
+  for a stand-in) and moves through cw_br__call or cw_br__play; a
+  stand-in's move is auto, a bot's isn't.
+- Clock: cw_br__turn gives a bot actor botMs and clears cur.sub. When a
+  person's clock runs out cw_br__tick counts the timeout, marks them
+  away and starts a stand-in: cur.sub is the actor's seat and the clock
+  restarts at awayMs. If cw-bot hasn't moved by then the tick makes the
+  dumb move. The person can still move first; acting clears away. An
+  away person gets awayMs on each turn, then a stand-in.
+- Page: olBotKick times the actor (v.act ?? v.turn) and, at Bridge, also
+  pings for an away actor; the view doesn't carry sub, so a ping before
+  the stand-in starts comes back idle. No ping while a claim is up.

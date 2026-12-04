@@ -217,9 +217,12 @@ people. Until bots exist a timed-out seat gets Whist's dumb auto-move.
 4. The rule table and bid explainer, from the house rules above. Done
    Dec 2026 (HANDOFF §18 Bidding).
 5. Bridge bots, Easy to Hard, then the Bot lab. The practice table gains
-   you plus three bots.
+you plus three bots. Done Dec 2026 (HANDOFF §18 Bots). Hard is
+sampling plus an exact ending on the main thread; the full
+double-dummy solver moves to post-deal review.
 6. Bots at online tables, taking over timed-out seats. The runner is
-   shared with Whist (§13); land Whist V2 on it first.
+   shared with Whist (§13). Done Dec 2026 (HANDOFF §18 Online bots): a
+   timed-out person gets a Medium stand-in for that turn.
 7. Bridge Hall of Fame.
 8. Beginners' course, in parts: scripted deals on the practice table
    (fixed decks, as the Bot lab's same deals), each part a few hands

@@ -1,6 +1,7 @@
 // Bridge check (§18): index.html's own br* scoring and bidding functions against hand-checked cases. Node 18+ on the Mac.
 // node tools/bridgetest.mjs
 import { readFileSync } from "node:fs";
+import { webcrypto } from "node:crypto";
 
 const NAMES = ["brTrickPts", "brUnder", "brParts", "brDealScore", "brHonours", "brChicagoVul", "brVul", "brSheet"];
 
@@ -35,7 +36,7 @@ const C = (s, by=0)=>{ const m = /^([1-7])([CDHSN])(X{0,2})$/.exec(s); return { 
 
 [
   ["1N", 7, false, 90], ["3N", 9, false, 400], ["3N", 10, true, 630], ["4S", 10, false, 420],
-  ["4H", 11, true, 650], ["5D", 11, false, 400], ["2C", 10, false, 150], ["2SX", 8, false, 470],
+  ["4H", 11, true, 650], ["5D", 11, false, 400], ["2C", 10, false, 130], ["2SX", 8, false, 470],
   ["2SX", 8, true, 670], ["1CXX", 7, false, 230], ["1NXX", 7, false, 560], ["1NXX", 7, true, 760],
   ["4SX", 11, false, 690], ["4SXX", 11, true, 1480], ["6S", 12, false, 980], ["6N", 12, true, 1440],
   ["7N", 13, true, 2220], ["3N", 7, false, -100], ["4H", 8, true, -200], ["4HX", 7, true, -800],
@@ -95,8 +96,10 @@ eq("Chicago rows, pass-out included", c.rows.length, 5);
 const BID = ["OL_SUIT", "BR_NAMES", "brIsBid", "brRankOf", "brStrainHTML", "brCallHTML", "brLastBid", "brCalls", "BR_HCP", "brEval", "brSup", "brKeys",
   "brLen", "brUp", "brLegal", "brCheap", "brQStep", "brOpenIs", "brNat1", "brS2", "brPre", "brB1", "brBGen", "brRkEnd", "brNewSuits", "brLongest", "brFitLow",
   "brNewG", "brShown", "brCtx", "brRk", "brMissing", "brDown", "brFits", "brSuitToShow", "BR_RULES", "brWhen", "brCallsOf", "brOwner", "brMemo", "brExplain",
-  "brBook", "brShowsHTML", "brWhyHTML"];
-const R = new Function(BID.map(x=> grab(html, x)).join("\n") + "\nreturn { brEval, brBook, brExplain, brCalls, brCtx, brFits, brIsBid, brRankOf, brWhyHTML };")();
+  "brBook", "brShowsHTML", "brWhyHTML", ...NAMES, "OL_RANKS", "olRank", "BS", "prDeck", "prMs", "olTop", "brNew", "brDeal", "brCall", "brPlay", "brEnd",
+  "BR_BOT", "brKnow", "brPolicy", "brBotCall", "brBotCard", "BR_DBL", "brSample", "brWeight", "brRoll", "brDD", "brDDAfter", "brSearch",
+  "bShuffle", "bDeal", "bcStr", "bSuit", "bChoose"];
+const R = new Function("crypto", BID.map(x=> grab(html, x)).join("\n") + "\nreturn { brEval, brBook, brExplain, brCalls, brCtx, brFits, brIsBid, brRankOf, brWhyHTML, brNew, brCall, brPlay, brBotCall, brBotCard };")(webcrypto);
 const hand = s=> s.split(" ").flatMap(p=> [...p.slice(2)].map(r=> r + p[0]));
 const auc = (dealer, calls)=> calls.split(" ").filter(Boolean).map((call, i)=> ({ s:(dealer + i) % 4, call }));
 [
@@ -145,6 +148,37 @@ eq("random auctions: illegal, mismatched or endless calls", bad, 0);
 eq("random auctions: openings with no rule", gaps.open || 0, 0);
 console.log(`${played} random deals: ${out} passed out, ${games} games, ${slams} slams. No rule fitted, by role: ${JSON.stringify(gaps)}`);
 samples.forEach(x=> console.log("  " + x));
+
+// Easy bots (§18 Bots): bot-only rubbers and Chicagos through the referee, which throws on any illegal move.
+let errs = 0, dealsN = 0, contracts = 0, made = 0;
+for(let g = 0; dealsN < 300 && g < 200; g++){
+  const T = R.brNew(g % 2 ? "chicago" : "rubber", [0, 1, 2, 3].map(i=> ({ name:"Bot " + i, bot:{ level:"easy" } })));
+  for(let m = 0; T.status==="play" && m < 2000; m++){
+    const s = T.turn;
+    try{ if(T.phase==="auction") R.brCall(T, s, R.brBotCall(T, s)); else R.brPlay(T, s, R.brBotCard(T, s)); }
+    catch(e){ errs++; if(errs <= 5) console.log(`✗ bot game ${g}, ${T.phase}: ${e.message}`); break; }
+  }
+  for(const d of T.deals){ dealsN++; if(d.c){ contracts++; if(d.tricks >= d.c.level + 6) made++; } }
+}
+eq("bot games: moves the referee refused", errs, 0);
+console.log(`${dealsN} bot deals: ${contracts} contracts, ${made} made (${Math.round(100*made/Math.max(1, contracts))}%)`);
+
+// Medium and Hard bots (§18 Bots): a few whole deals through the referee, timed. Strength is the page's Bot lab's job.
+for(const [lv, want] of [["medium", 5], ["hard", 3]]){
+  let refused = 0, got = 0;
+  const t0 = Date.now();
+  for(let g = 0; got < want && g < 10; g++){
+    const T = R.brNew("chicago", [0, 1, 2, 3].map(i=> ({ name:"Bot " + i, bot:{ level:lv } })));
+    for(let m = 0; T.status==="play" && !T.deals.length && m < 200; m++){
+      const s = T.turn;
+      try{ if(T.phase==="auction") R.brCall(T, s, R.brBotCall(T, s)); else R.brPlay(T, s, R.brBotCard(T, s)); }
+      catch(e){ refused++; console.log(`✗ ${lv} deal ${g}, ${T.phase}: ${e.message}`); break; }
+    }
+    got++;
+  }
+  eq(`${lv} bots: moves the referee refused`, refused, 0);
+  console.log(`${lv}: ${got} deals in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+}
 
 console.log(fails ? `${fails} of ${n} checks failed` : `All ${n} checks pass`);
 process.exit(fails ? 1 : 0);
