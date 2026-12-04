@@ -603,7 +603,12 @@ eloStepsHTML, eloLadderHTML, Where the cards fall, next card, majors, mh, ms,
 Joker, rating formula, k factor, table size weight, deal share, hook,
 match history, histShown, phist, eloMove, eloMoveHTML, spark, sp-tip,
 tooltip, chart readout, linked tooltips, Open game, sp-go, openGame, gameNav,
-gnav, Older, Newer, opts.go, opts.keep
+gnav, Older, Newer, opts.go, opts.keep, seating, Seating, neighbours,
+Neighbours, seatOverviewHTML, SEAT_GROUPS, SEAT_SLOTS, SEAT_MIN, NB_MIN,
+st.slots, bid position, p.nb, p.nbD, seatSd, thorn in the side, good
+neighbour, hook setter, hooked, hookSet, nil denied, nilDenied, pMid,
+pBefore, spitedBy, Raised, hand sizes, handSizesHTML, st.handSizes, By hand
+size, butterfingers, small-hand master, hsMid, hsBig, dim
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
 (statFilter / statFilterTwist → countFilter). "All tables (3+)" leaves duels
@@ -623,7 +628,8 @@ every section is a collapsed fold (foldHTML, open state in state.folds so it
 survives re-renders): Player rankings (Whist: the Average score chart, then
 a Rating chart of ranked players from every Whist game, ignoring the size
 filter, bars floored 50 below the lowest rating via barChartSVG opts.min;
-Twist: Drinks per game), Records, Stats, Rivalries, Championship (Whist),
+Twist: Drinks per game), Records, Stats, Rivalries, Seating and Hand sizes
+(Whist, not in the duel view; see Seating below), Championship (Whist),
 100 Club, Recent games (game count in the summary). (Until Dec 2026 the
 filter was a fold of buttons, Records and Stats were Fun facts and Table
 awards, streaks were awards, Players was a fold near the foot of each mode,
@@ -895,8 +901,9 @@ raises, big talker, sandbagger), Trumps (trump hog, wallflower, trump
 closer, suit specialist), Contracts (sharpest, accurate, bust-prone, near
 miss = missed by one, car crash = average miss, nil merchant, trick
 hoover), Situations (dealer's curse, hook dodger = made while dealing,
-opening gambit = made bidding first, one-card wonder, big-hand master = 8+
-cards), Results (top dog, best average finish = share of the table
+opening gambit = made bidding first, one-card wonder, butterfingers = worst
+on 1-card hands, 10+ such hands, small-hand master = 2–3 card hands, 10+,
+big-hand master = 8+ cards), Results (top dog, best average finish = share of the table
 finished above, comeback kid = share of wins from behind at halfway,
 bridesmaid, spoon), How games go (fast starter = sole leader after hand 1,
 wire to wire = led or shared the lead after every hand and won, last-hand
@@ -956,7 +963,9 @@ they've shared a game with (pairRecord, pairLine: record, "+N pts a game"
 margin, games), most games first; a row
 opens compare on that pair (data-cmpa / data-cmpb, which also switches to
 the Players page). By table size is a table (games, won, win %, made %),
-hardest first. Five folds close the page: Match history (phist; every game
+hardest first. Whist adds By hand size (1, 2–3, 4–6, 7+ cards: made %,
+levelled vs avg, hands) and a Neighbours fold (pseat, see Seating). Five
+folds close the page: Match history (phist; every game
 of theirs in the dataset and filter showing, newest first, RECENT_PAGE at a
 time via Show more; state.histShown = {name, n}, so another player starts
 at 10 again; each row: place with = on a tie, Won / Shared win / "Nth of
@@ -1090,6 +1099,50 @@ always matched best hand. Until Dec 2026 streaks, flawless game and rough
 night were one-row-per-player awards, Twist had no flawless game, and live
 was a text badge. Clean sweep (everyone made) was dropped: the hook allows
 it only on a final hand. Biggest nil was dropped as too common.)
+Seating (Whist only; hidden in the duel view). players[] is the seating
+order: the deal passes left and bidOrder starts left of the dealer, so slot
+i+1 sits on i's left, bids straight after them (except when i deals) and
+plays after them. Only 3+ tables count.
+- Seating fold: bid position (st.slots, per table size, 6+ pooled) = made %
+  bidding first, middle, last before the dealer, dealing; then cards under
+  SEAT_GROUPS: Neighbours (thorn, goodNb) and The hook (hookSet, hooked).
+  Dec 2026: first was best and dealer worst at every size; at 3 players the
+  bidder before the dealer was lowest (46%).
+- Hooked: hook in force (settings.hook, not relaxed on the last hand), the
+  banned number 0 to cards, and the dealer missed by taking exactly it.
+  tal 'hooked' for the dealer and 'hookSet' for the player on the dealer's
+  right, who bids last before them; levelled, 10+ deals. nilDenied counts
+  the setter's deals where the ban was 0. The bids can't show intent, so
+  the stat records what happened, not why. Dec 2026: about 30% of hook
+  deals, over half of dealer misses; with 0 banned on 2–3 cards the dealer
+  was hooked 74–78% while the setter still made 74–81%.
+- Neighbour effect (p.nbD, 4+ tables only, NB_MIN = 5 games a side): v =
+  a player's average hand index in a game (score ÷ expectedScore) ÷ their
+  own usual (normSum ÷ normN). Per game, the v of the player on that side
+  minus the rest of the table's average v, which cancels the player's own
+  strength. 3-tables are left out because their two sides are exact
+  mirrors, which made "the stronger side" always look like an effect.
+  Thorn in the side / Good neighbour rank the weaker / stronger side, naming
+  it, with Left / Right views. A row is dim (faded, "could still be luck")
+  unless |mean| ≥ 2 × spread ÷ √games. awardRows opts.dim sets r.dim;
+  awardBoardHTML fades it. Dec 2026: Elle +21% left, Tom −14% right, both
+  13 games, at the edge of luck.
+- Neighbours fold (player page): left / right effect tiles, Hooks set
+  (with nil denied) and Hooked tiles; a table of everyone sat beside them,
+  each cell their own v averaged with that player on their left / right
+  (p.nb, 3+ tables, a figure from SEAT_MIN = 3 games, faded unless
+  |mean − 1| ≥ 2 × seatSd ÷ √games, seatSd = spread of all their v); and
+  Raised (p.spitedBy[raiser]: spite raises, by the spite award's rule,
+  made on them). Then their made % by bid position, levelled (tal 'open',
+  'pMid', 'pBefore', 'hook').
+- Hand sizes fold: made % per cards dealt, per table size (st.handSizes,
+  6+ pooled; a cell's title gives made of hands). Dec 2026: 1-card hands
+  89%, 9–10 cards 47–52%, 3-tables at 8–10 cards 33–36%. Player bands are
+  tal 'one', 'small', 'hsMid', 'hsBig', levelled by table size within the
+  band (not per card).
+Limits: a seat that never swaps can't be told from the line-up, and in Dec
+2026 no pair had more than 10 games side by side, so most cells are faded.
+Names must be entered in seating order for any of this to mean anything.
 Compare is not a drill-down: it swaps the Players page list for a picker
 inside that panel, so anyDrillIn must never include compareOn (it once did,
 which hid the picker and blanked the page). Compare takes up to
@@ -1310,6 +1363,10 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   (§15). Winner panel: entrance animation played once, from a one-shot flag
   set by finishIfDone on first finish only. All behind
   prefers-reduced-motion:no-preference, like elo-shine.
+- Seating and hand sizes (§10) are Whist only. Twist would need the same
+  tallies, hook block and post-pass in computeStatsTwist (none of it needs
+  trumps). Bid before / after per hand for non-neighbours isn't built: for
+  neighbours the seat decides it, and the other samples are thinner still.
 
 ════════════════════════════════════════════════════════════
 §14  ADMIN MODE

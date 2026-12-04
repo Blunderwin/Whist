@@ -408,6 +408,9 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
 .cmp th.cn{font-family:"Cinzel";font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--ink);border-top:3px solid var(--sw)}
 .cmp tr.grp td{font-family:"Cinzel";font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ash);text-align:left;padding-top:14px}
 .cmp.sizes tr:first-child th{font-family:"Cinzel";font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ash)}
+.cmp.seat td.luck{opacity:.4}
+.cmp.seat td small{display:block;font-family:"Spectral";font-size:10.5px;color:var(--ash)}
+.hof.board li.dim{opacity:.45}
 .fm-w,.fm-l,.fm-d{margin:0 1px}
 .fm-w{color:var(--blue);font-weight:700}
 .fm-l{color:var(--red)}
@@ -4779,6 +4782,12 @@ function findGameById(mode, id){
      nearMiss:   "How often this player's misses are by a single trick.",
      carCrash:   "How far off this player usually is when they miss.",
      hookDodger: "How often this player makes their contract when dealing.",
+     hooked:     "How often this player, dealing, takes exactly the number the hook stopped them bidding.",
+     hookSet:    "How often the dealer on this player's left takes exactly the number the hook stopped them bidding. This player bids last before that dealer.",
+     thorn:      "The player whose neighbour does worst next to them, against that neighbour's usual and the rest of the table.",
+     goodNb:     "The player whose neighbour does best next to them, against that neighbour's usual and the rest of the table.",
+     butter:     "How rarely this player makes their contract on one-card hands.",
+     smallHand:  "How often this player makes their contract on hands of two or three cards.",
      opener:     "How often this player makes their contract when bidding first.",
      oneCard:    "How often this player makes their contract on one-card hands.",
      bigHand:    "How often this player makes their contract on hands of eight cards or more.",
@@ -4885,7 +4894,7 @@ function awardRows(players, gt, fn, fmt, opts={}){
     .map(p=>({p, v:fn(p)}))
     .filter(x=>x.v!=null && !Number.isNaN(x.v))
     .sort(sorter)
-    .map(x=>({ name:x.p.name, player:x.p.name, val:fmt(x.v, x.p), lead: opts.lead ? opts.lead(x.v, x.p) : x.v>0 }));
+    .map(x=>({ name:x.p.name, player:x.p.name, val:fmt(x.v, x.p), lead: opts.lead ? opts.lead(x.v, x.p) : x.v>0, dim: opts.dim ? opts.dim(x.v, x.p) : false }));
 }
 // par labels a sizePar index; parOf(key, min) reads it once the player has
 // min chances; rawPct is the unlevelled rate; spread is the standard
@@ -4923,12 +4932,30 @@ const STAT_GROUPS = [
   ['Bidding',      ['bold','ghost','greedy','overbids','spite','bigTalker','sandbagger']],
   ['Trumps',       ['trumpHog','wallflower','closer','suit']],
   ['Contracts',    ['sharp','accurate','bust','nearMiss','carCrash','nil','hoover']],
-  ['Situations',   ['dealer','hookDodger','opener','oneCard','bigHand']],
+  ['Situations',   ['dealer','hookDodger','opener','oneCard','butter','smallHand','bigHand']],
   ['Results',      ['topDog','front','comebackKid','bridesmaid','spoon']],
   ['How games go', ['fastStart','wire','thief','bottle']],
   ['Form',         ['improved','steady','rollercoaster','halves']]
 ];
 const PAIR_GROUPS = [['', ['rivalry','winDiff','oneSided','grudge']]];
+// Seating and hand sizes (Whist). SEAT_MIN: games side by side before a
+// Neighbours cell shows a figure. NB_MIN: games at 4+ tables before a
+// neighbour-effect figure counts.
+const SEAT_MIN = 3, NB_MIN = 5;
+const SEAT_GROUPS = [['Neighbours', ['thorn','goodNb']], ['The hook', ['hookSet','hooked']]];
+const SEAT_SLOTS = ['First','Middle','Before the dealer','Dealer'];
+function seatOverviewHTML(st, defs){
+  const sizes = Object.keys(st.slots || {}).sort((a,b)=> parseInt(a,10)-parseInt(b,10));
+  const table = sizes.length ? `<table class="cmp sizes"><tr><th>Bidding</th>${sizes.map(k=>`<th>${k}p</th>`).join('')}</tr>${SEAT_SLOTS.map((l,q)=>`<tr><th>${l}</th>${sizes.map(k=>{ const c = st.slots[k][q]; return `<td>${c[1] ? Math.round(c[0]/c[1]*100)+'%' : '&ndash;'}</td>`; }).join('')}</tr>`).join('')}</table>` : '';
+  return `<div class="picker-hint">Contracts made by where a player bids, each table size on its own. The dealer bids last and carries the hook.</div>${table}${awardsGridHTML(defs, SEAT_GROUPS, `Neighbour stats go to players with ${HOF_MIN_GAMES}+ games.`)}`;
+}
+function handSizesHTML(st){
+  const hs = st.handSizes || {}, sizes = Object.keys(hs).sort((a,b)=> parseInt(a,10)-parseInt(b,10));
+  const cards = [...new Set(sizes.flatMap(k=> Object.keys(hs[k]).map(Number)))].sort((a,b)=> a-b);
+  if(!cards.length) return '<div class="picker-hint">No hands yet.</div>';
+  const cell = c=> c && c[1] ? `<td title="${c[0]} of ${c[1]}">${Math.round(c[0]/c[1]*100)}%</td>` : '<td>&ndash;</td>';
+  return `<div class="picker-hint">Contracts made by cards in the hand, each table size on its own. Each player's split is on their page.</div><table class="cmp sizes"><tr><th>Cards</th>${sizes.map(k=>`<th>${k}p</th>`).join('')}</tr>${cards.map(c=>`<tr><th>${c} card${c===1?'':'s'}</th>${sizes.map(k=> cell(hs[k][c])).join('')}</tr>`).join('')}</table>`;
+}
 function awardsGridHTML(defs, groups, empty){
   const card = a=>{
     const top = a.rows[0];
@@ -4945,7 +4972,7 @@ function awardBoardHTML(a, scope){
   const view = a.views ? (a.views[state.boardView] || a.views[0]) : null;
   const list = view ? view[1] : a.rows;
   const rows = list.map((r,i)=>{
-    const cls = `${r.player || r.game ? 'hof-row' : ''}${r.live ? ' is-live' : ''}`;
+    const cls = `${r.player || r.game ? 'hof-row' : ''}${r.live ? ' is-live' : ''}${r.dim ? ' dim' : ''}`;
     const tap = r.player ? ` data-player="${esc(r.player)}" style="cursor:pointer"`
       : r.game ? ` data-game="${esc(r.game)}" style="cursor:pointer"` : '';
     return `<li class="${cls}"${tap}${r.live ? ' title="Still going"' : ''}><span class="rk">${i+1}</span><span class="nv"><span class="nm">${esc(r.name)}</span><span class="aw-v">${r.val}</span></span>${tap?'<span class="chev">&rsaquo;</span>':'<span></span>'}</li>`;
@@ -4959,6 +4986,7 @@ function awardBoardHTML(a, scope){
     ${AWARD_DESC[a.key] ? `<div class="picker-hint" style="margin-top:8px">${AWARD_DESC[a.key]}</div>` : ''}
     ${a.views ? `<div class="seg">${a.views.map(([label],k)=>`<button class="btn sm ghost segbtn" data-bview="${k}" aria-pressed="${view===a.views[k]}">${label}</button>`).join('')}</div>` : ''}
     ${a.run ? `<div class="picker-hint" style="margin-top:8px">Highlighted runs are still going.</div>` : ''}
+    ${list.some(r=> r.dim) ? `<div class="picker-hint" style="margin-top:8px">Faded rows could still be luck.</div>` : ''}
     ${rows ? `<ul class="hof board" style="margin-top:10px">${rows}</ul>` : `<div class="empty">Nobody qualifies yet.</div>`}
   </section>`;
 }
@@ -5383,6 +5411,22 @@ function playerAwardsHTML(defs, name){
      });
      const histLeft = mine.length - histN;
      const histMore = histLeft>0 ? `<button class="btn ghost sm" id="moreHist" style="margin-top:12px">Show ${Math.min(RECENT_PAGE, histLeft)} more &middot; ${histLeft} left</button>` : '';
+     const rateRow = (lbl, key)=> pd.opp && pd.opp[key] ? `<tr><th>${lbl}</th><td>${rawPct(pd, key)}%</td><td>${pd.idx[key]!=null ? pctOff(pd.idx[key]) : '&ndash;'}</td><td>${pd.opp[key]}</td></tr>` : '';
+     const bands = twist ? '' : rateRow('1 card', 'one') + rateRow('2&ndash;3 cards', 'small') + rateRow('4&ndash;6 cards', 'hsMid') + rateRow('7+ cards', 'hsBig');
+     const nbG = y=> pd.nb && pd.nb[y] ? pd.nb[y].L[0] + pd.nb[y].R[0] : 0;
+     const nbNames = pd.nb && !st.duel ? [...new Set([...Object.keys(pd.nb), ...Object.keys(pd.spitedBy)])].sort((a,b)=> nbG(b)-nbG(a) || (pd.spitedBy[b]||0)-(pd.spitedBy[a]||0) || a.localeCompare(b)) : [];
+     const seatCell = c=>{
+       if(!c || !c[0]) return '<td>&ndash;</td>';
+       const m = c[1]/c[0], real = c[0]>=SEAT_MIN && pd.seatSd!=null && Math.abs(m-1) >= 2*pd.seatSd/Math.sqrt(c[0]);
+       return `<td${real ? '' : ' class="luck"'}>${c[0]>=SEAT_MIN ? pctOff(m) : '&middot;'}<small>${c[0]} game${s(c[0])}</small></td>`;
+     };
+     const nbSide = side=>{ const d = pd.nbD && pd.nbD[side]; return d && d.length>=NB_MIN ? pctOff(1 + d.reduce((a,x)=> a+x, 0)/d.length) : null; };
+     const nbTile = (side, lbl)=>{ const v = nbSide(side), k = pd.nbD ? pd.nbD[side].length : 0; return tile(v || '&ndash;', lbl, v ? `${k} games at 4+ tables` : `needs ${NB_MIN} games at 4+ tables`); };
+     const seatHTML = nbNames.length ? foldHTML('pseat', 'Neighbours', `<div class="picker-hint">Left bids and plays straight after them; right goes straight before, and is the last to bid when they deal. The first two tiles: how the player on each side scores next to them, against that player's usual and the rest of the table (tables of 4+). The table: their own score against their usual with each player beside them. Faded could be luck, and a seat that never swaps can't be told from the line-up. Raised: spite raises that player made on them.</div>
+       <div class="stat-grid">${nbTile('L', 'Player on their left')}${nbTile('R', 'Player on their right')}${pd.opp.hookSet ? tile(`${rawPct(pd, 'hookSet')}%`, 'Hooks set', `${pd.opp.hookSet} deals &middot; ${pd.nilDenied} nil denied`) : ''}${pd.opp.hooked ? tile(`${rawPct(pd, 'hooked')}%`, 'Hooked', `of ${pd.opp.hooked} deals`) : ''}</div>
+       <table class="cmp sizes seat"><tr><th>Player</th><th>Left</th><th>Right</th><th>Raised</th></tr>${nbNames.map(y=> `<tr><th>${esc(y)}</th>${seatCell(pd.nb[y] && pd.nb[y].L)}${seatCell(pd.nb[y] && pd.nb[y].R)}<td>${pd.spitedBy[y]||'&ndash;'}</td></tr>`).join('')}</table>
+       <h3 class="sec">By bid position</h3>
+       <table class="cmp sizes"><tr><th>Bidding</th><th>Made</th><th>vs avg</th><th>Hands</th></tr>${rateRow('First', 'open')}${rateRow('Middle', 'pMid')}${rateRow('Before the dealer', 'pBefore')}${rateRow('Dealer', 'hook')}</table>`, `${nbNames.filter(nbG).length} beside them`) : '';
      return `<section class="panel" id="playerDetail">${head}
        ${sub}
        ${pm}
@@ -5448,6 +5492,8 @@ function playerAwardsHTML(defs, name){
        ${opps.length ? `<div class="picker-hint">Finished above&ndash;below, then points margin. Tap one for the full comparison.</div><ul class="hof pairs">${opps.map(r=>`<li class="hof-row" data-cmpa="${esc(r.a)}" data-cmpb="${esc(r.b)}" style="cursor:pointer"><span class="nv"><span class="nm">${esc(r.b)}</span><span class="aw-v">${pairLine(r)}</span></span><span class="chev">&rsaquo;</span></li>`).join('')}</ul>` : `<div class="picker-hint">No shared games yet.</div>`}
        <h3 class="sec">By table size</h3>
        <table class="cmp sizes"><tr><th>Table</th><th>Games</th><th>Won</th><th>Win</th><th>Made</th></tr>${sizes.map(nc=>{ const g = pd.gamesByCount[nc], w = pd.winsByCount[nc]||0; return `<tr><th>${nc} players</th><td>${g}</td><td>${w}</td><td>${pct(w, g)}%</td><td>${pct(pd.contractsByCount[nc]||0, pd.roundsByCount[nc]||0)}%</td></tr>`; }).join('')}</table>
+       ${bands ? `<h3 class="sec">By hand size</h3><table class="cmp sizes"><tr><th>Hand</th><th>Made</th><th>vs avg</th><th>Hands</th></tr>${bands}</table>` : ''}
+       ${seatHTML}
        ${foldHTML('phist', 'Match history', `<ul class="hof">${hist}</ul>${histMore}`, `${mine.length} game${s(mine.length)}`)}
        ${elo && elo.ranked.length ? foldHTML('pcards', 'Where the cards fall', eloLadderHTML(elo, pd.name), myCard ? myCard.name : 'face down') : ''}
        ${foldHTML('prank', 'Where they rank', playerAwardsHTML(awardDefs, pd.name), tops ? `${tops} top spot${s(tops)}` : '')}
@@ -6177,13 +6223,15 @@ function computeStatsWhist(games, countFilter){
     allTimePoints:[],                                  // all game scores for baseline
     runnerUps:0, spoons:0, perfectGames:0, lastHandSteals:0, spoonGames:0, trumpsFair:0,
     tricksFair:0, frontSum:0, normPoints:[],
-    hardestPerfect:null, bestGameTag:'', roundsByCount:{}, contractsByCount:{}
+    hardestPerfect:null, bestGameTag:'', roundsByCount:{}, contractsByCount:{},
+    nb:{}, spitedBy:{}, seatVs:[], seatSd:null, nbD:{L:[], R:[]}, nilDenied:0   // seating
   });
   const { tal, finish } = sizePar();
   const records = gameRecords(fin, { expectedScore, standardTotal });   // fun-fact tiles and their record boards
   // Head-to-head ledger: h2h[a][b] = {w,l,d} from a's perspective vs b
   const h2h = {};
   const h2hRec = (a,b)=> (h2h[a]=h2h[a]||{})[b] = h2h[a][b] || {w:0,l:0,d:0};
+  const slots = {}, handSizes = {}, seatGames = [];   // made by bid position / by cards, per table size; per-game hand index
 
   fin.forEach(g=>{
     const t = totals(g);
@@ -6242,10 +6290,11 @@ function computeStatsWhist(games, countFilter){
       const a=g.players[i], b=g.players[j];
       if(t[i]>t[j]){ h2hRec(a,b).w++; h2hRec(b,a).l++; }
       else if(t[i]<t[j]){ h2hRec(a,b).l++; h2hRec(b,a).w++; }
-      else { h2hRec(a,b).d++; h2hRec(b,a).d++; }
-    }
+        else { h2hRec(a,b).d++; h2hRec(b,a).d++; }
+      }
 
-    let hk = -1;
+      const gE = Array(n).fill(0), gH = Array(n).fill(0);   // this game's hand-index sum and hands, for seating
+      let hk = -1;
     g.rounds.forEach(r=>{
       if(!r.recorded) return;
       hk++;
@@ -6261,13 +6310,25 @@ function computeStatsWhist(games, countFilter){
         const rs = roundScore(bid, tr, g.settings);
         if(rs > s.bestHand) s.bestHand = rs;
         const eScore = expectedScore(r.cards, n);
-        if(eScore>0){ s.normSum += rs/eScore; s.normN++; }
+        if(eScore>0){ s.normSum += rs/eScore; s.normN++; gE[i] += rs/eScore; gH[i]++; }
         if(bid===tr) s.contracts++; else { s.busts++; s.missMarginSum += Math.abs(bid-tr); }
         s.roundsByCount[n] = (s.roundsByCount[n]||0)+1;
         if(bid===tr) s.contractsByCount[n] = (s.contractsByCount[n]||0)+1;
         s.bidErrSum += Math.abs(bid-tr);
         if(bid===0){ s.nilBids++; if(tr===0) s.nilMade++; }
         const made = bid===tr, off = Math.abs(bid-tr);
+        const pos = (i - r.dealerIndex - 1 + n) % n, slot = pos===n-1 ? 3 : pos===0 ? 0 : pos===n-2 ? 2 : 1;
+        if(slot===1) tal(s, n, 'pMid', made);
+        if(slot===2) tal(s, n, 'pBefore', made);
+        if(r.cards>=2 && r.cards<=3) tal(s, n, 'small', made);
+        else if(r.cards>=4 && r.cards<=6) tal(s, n, 'hsMid', made);
+        else if(r.cards>=7) tal(s, n, 'hsBig', made);
+        if(n>=3){
+          const sk = n>=6 ? '6+' : String(n), sl = slots[sk] || (slots[sk] = [[0,0],[0,0],[0,0],[0,0]]);
+          sl[slot][0] += +made; sl[slot][1]++;
+          const hc = handSizes[sk] || (handSizes[sk] = {}), hcc = hc[r.cards] || (hc[r.cards] = [0,0]);
+          hcc[0] += +made; hcc[1]++;
+        }
         tal(s, n, 'made', made);
         tal(s, n, 'bust', !made);
         tal(s, n, 'err', off);
@@ -6295,8 +6356,20 @@ function computeStatsWhist(games, countFilter){
         s.trumpsFair += 1/n;
         s.tricksFair += r.cards/n;
       });
+      // Hooked: the hook was in force and banned a real number, and the dealer
+      // took exactly that number. hookSet goes to the dealer's right, who bid last before them.
+      const dl = r.dealerIndex, dTr = r.tricks[dl];
+      if(n>=3 && g.settings.hook && !(g.settings.relaxLast && r===g.rounds[g.rounds.length-1]) && dTr!=null && r.bids.every(x=> x!=null)){
+        const banned = r.cards - r.bids.reduce((a,x,k)=> a + (k===dl ? 0 : x), 0);
+        if(banned>=0 && banned<=r.cards){
+          const bit = dTr===banned && r.bids[dl]!==dTr, setter = ensure(g.players[(dl+n-1)%n]);
+          tal(ensure(g.players[dl]), n, 'hooked', bit);
+          tal(setter, n, 'hookSet', bit);
+          if(banned===0) setter.nilDenied++;
+        }
+      }
       // Overbid pass: walking bid order, who took the lead from a prior bidder?
-      let runMax = -1;
+      let runMax = -1, runWho = -1;
       bidOrder(r, n).forEach((pi,k)=>{
         const b = r.bids[pi];
         if(b==null) return;
@@ -6307,14 +6380,19 @@ function computeStatsWhist(games, countFilter){
           // count as spiteful — nudging a nil/opening bid up to 1 is normal play,
           // not a needle. Only counts if the raiser goes on to hold the highest
           // bid of the round (i.e. the raise actually won them the trumps).
-          if(b - runMax === 1 && runMax >= 1 && pi === hb) s.minRaises++;
+          if(b - runMax === 1 && runMax >= 1 && pi === hb){
+            s.minRaises++;
+            const v = ensure(g.players[runWho]).spitedBy, by = g.players[pi];
+            v[by] = (v[by]||0) + 1;
+          }
         }
         const over = k>0 && runMax>=0 && b>runMax;
         tal(ensure(g.players[pi]), n, 'over', over);
         tal(ensure(g.players[pi]), n, 'spite', over && b - runMax === 1 && runMax >= 1 && pi === hb);
-        if(b > runMax) runMax = b;
+        if(b > runMax){ runMax = b; runWho = pi; }
       });
     });
+    if(n>=3) seatGames.push({ g, e: gE.map((v,i)=> gH[i] ? v/gH[i] : null) });
   });
 
   // Longest win streak — needs chronological order, so a separate pass.
@@ -6378,6 +6456,26 @@ function computeStatsWhist(games, countFilter){
       rivalries.push({leader: aLeads?a:b, trail: aLeads?b:a, w, l, d, total, margin:w-l, share:w/total});
     });
   });
+  // Seating: v = a player's average hand index in one game ÷ their own usual.
+  // p.nb[name] files v under whoever sat on their left / right (3+ tables).
+  // p.nbD[side] = per game at 4+ tables, the v of the player on that side
+  // minus the rest of the table's average v (a 3-table's two sides mirror).
+  seatGames.forEach(({ g, e })=>{
+    const n = g.players.length;
+    const v = e.map((x,i)=>{ const p = byName[g.players[i]]; return x!=null && p.normN && p.normSum>0 ? x/(p.normSum/p.normN) : null; });
+    g.players.forEach((nm,i)=>{
+      const s = byName[nm], sides = [['L', (i+1)%n], ['R', (i+n-1)%n]];
+      if(v[i]!=null){
+        s.seatVs.push(v[i]);
+        sides.forEach(([side, b])=>{ const y = g.players[b], c = (s.nb[y] || (s.nb[y] = {L:[0,0], R:[0,0]}))[side]; c[0]++; c[1] += v[i]; });
+      }
+      if(n>=4) sides.forEach(([side, b])=>{
+        const rest = v.filter((x,k)=> k!==i && k!==b && x!=null);
+        if(v[b]!=null && rest.length) s.nbD[side].push(v[b] - rest.reduce((a,x)=> a+x, 0)/rest.length);
+      });
+    });
+  });
+  Object.values(byName).forEach(p=>{ p.seatSd = spread(p.seatVs, 3); });
   finish(Object.values(byName));
 
   Object.values(byName).forEach(p=>{
@@ -6389,7 +6487,7 @@ function computeStatsWhist(games, countFilter){
     (b.normAvg - a.normAvg) ||
     a.name.localeCompare(b.name));
   const totalRounds = fin.reduce((a,g)=>a+g.rounds.filter(r=>r.recorded).length,0);
-  return { players, counts, gamesPlayed:fin.length, totalRounds, records, recent:[...chron].reverse(), rivalries, h2h, duel:countFilter==="2" };
+  return { players, counts, gamesPlayed:fin.length, totalRounds, records, recent:[...chron].reverse(), rivalries, h2h, slots, handSizes, duel:countFilter==="2" };
 }
 
 function viewStatsWhist(modeSeg){
@@ -6435,6 +6533,16 @@ function viewStatsWhist(modeSeg){
   const rivalRows    = pairRows(pairs, (x,y)=> x.margin/x.total - y.margin/y.total || y.total-x.total, rv=>`${pairRec(rv)} in ${rv.total}`);
   const winDiffRows  = pairRows(pairs.filter(rv=>rv.margin>0), (x,y)=> y.margin-x.margin || y.total-x.total, rv=>`+${rv.margin} · ${pairRec(rv)}`);
   const oneSidedRows = pairRows(pairs.filter(rv=>rv.margin>0), (x,y)=> y.share-x.share || y.total-x.total, rv=>`${Math.round(rv.share*100)}% won · ${pairRec(rv)}`);
+  // Neighbour effect (p.nbD): a fixed side, or null to take the player's stronger side.
+  const SIDE = {L:'left', R:'right'};
+  const nbOf = (p, side)=>{ const d = p.nbD && p.nbD[side]; return d && d.length>=NB_MIN ? d.reduce((a,x)=> a+x, 0)/d.length : null; };
+  const nbPick = (p, worst)=>{ const l = nbOf(p, 'L'), r = nbOf(p, 'R'); return l==null ? (r==null ? null : 'R') : r==null ? 'L' : (worst ? l<=r : l>=r) ? 'L' : 'R'; };
+  const nbLuck = (p, side)=>{ const d = p.nbD[side], dev = spread(d, NB_MIN); return dev==null || Math.abs(nbOf(p, side)) < 2*dev/Math.sqrt(d.length); };
+  const nbRows = (side, worst)=>{
+    const sideOf = p=> side || nbPick(p, worst);
+    return R(p=>{ const k = sideOf(p); return k ? nbOf(p, k) : null; }, (v,p)=>`${pctOff(1+v)} for the player on their ${SIDE[sideOf(p)]}`, {asc:worst, lead:v=> worst ? v<0 : v>0, dim:(v,p)=> nbLuck(p, sideOf(p))});
+  };
+  const thornRows = nbRows(null, true), goodRows = nbRows(null, false);
   const halfRows = (fn, asc)=> R(p=>{ const g = halfGap(p, MIN); return g==null ? null : fn(g); }, (v,p)=>halfVal(p, MIN), {asc, lead:v=> asc ? v<=-0.05 : v>=0.05});
   const swingRows = halfRows(Math.abs);
   const awardDefs = [
@@ -6472,6 +6580,12 @@ function viewStatsWhist(modeSeg){
     {key:'rivalry',    label:'Biggest rivalry',       rows:rivalRows},
     {key:'winDiff',    label:'Biggest win difference', rows:winDiffRows},
     {key:'oneSided',   label:'Most one-sided',        rows:oneSidedRows},
+    {key:'thorn',      label:'Thorn in the side',     rows:thornRows, views:[['Either side', thornRows], ['Left', nbRows('L', true)], ['Right', nbRows('R', true)]]},
+    {key:'goodNb',     label:'Good neighbour',        rows:goodRows, views:[['Either side', goodRows], ['Left', nbRows('L', false)], ['Right', nbRows('R', false)]]},
+    {key:'hookSet',    label:'Hook setter',           rows:R(parOf('hookSet',10), (v,p)=>`${rawPct(p,'hookSet')}% hooked · ${pct(p.nilDenied, p.opp.hookSet)}% nil denied · ${par(v)}`, {lead:v=>v>1})},
+    {key:'hooked',     label:'Hooked',                rows:R(parOf('hooked',10), (v,p)=>`${rawPct(p,'hooked')}% of their deals · ${par(v)}`, {lead:v=>v>1})},
+    {key:'butter',     label:'Butterfingers',         rows:R(parOf('one',10), (v,p)=>`${rawPct(p,'one')}% of 1-card hands · ${par(v)}`, {asc:true, lead:v=>v<1})},
+    {key:'smallHand',  label:'Small-hand master',     rows:R(parOf('small',10), (v,p)=>`${rawPct(p,'small')}% of 2&ndash;3 card hands · ${par(v)}`, {lead:v=>v>1})},
     {key:'improved',   label:'Most improved',         rows:R(p=>p.improvement, v=>`${v>0?'+':'&minus;'}${Math.abs(v).toFixed(1)} pts recent`, {lead:v=>v>0.5})},
     {key:'steady',     label:'Old reliable',          rows:R(p=>spread(p.normPoints, MING), v=>`&plusmn;${v.toFixed(1)} pts a game`, {asc:true, lead:()=>true})},
     {key:'rollercoaster', label:'Rollercoaster',      rows:R(p=>spread(p.normPoints, MING), v=>`&plusmn;${v.toFixed(1)} pts a game`)},
@@ -6533,6 +6647,7 @@ function viewStatsWhist(modeSeg){
     ${foldHTML('records', 'Records', `<div class="picker-hint">Every finished game counts. Tap a tile for the top ${RECORD_ROWS}.</div>${recordTilesHTML(recDefs)}`)}
     ${foldHTML('stats', 'Stats', `<div class="picker-hint">Tap a card for its full leaderboard. Players with ${HOF_MIN_GAMES}+ games.</div>${PAR_EXPLAIN}${awards}${eloGrid}`)}
     ${foldHTML('pairs', 'Rivalries', pairsGrid)}
+    ${st.duel ? '' : foldHTML('seats', 'Seating', seatOverviewHTML(st, awardDefs)) + foldHTML('hands', 'Hand sizes', handSizesHTML(st))}
     ${st.duel ? '' : championshipHTML(state.games.whist) + hundredClubHTML(state.games.whist)}
     ${foldHTML('recent', 'Recent games', `<ul class="hof">${recent}</ul>${recentMore}`, `${st.recent.length} game${st.recent.length===1?'':'s'}`)}`}
     </section>`;
