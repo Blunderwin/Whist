@@ -13,10 +13,10 @@ function roundScore(bid, tricks, st){
   return st.failTricks ? tricks : 0;
 }
 
-const BOT_VERSION = 2;
+const BOT_VERSION = 3;
 const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,   bidSamples:0,   voids:false, weigh:false, temp:0 },
-  medium: { eps:0,   bidNoise:0, samples:12,  bidSamples:12,  voids:true,  weigh:false, temp:1 },
+  medium: { eps:0,   bidNoise:0, samples:12,  bidSamples:12,  voids:true,  weigh:false, temp:1, v3:{ samples:30, bidSamples:30, weigh:true, temp:0.5 } },
   hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true }
 };
 const BOT_PERSONAS = [
@@ -139,8 +139,9 @@ function bWeight(k, hs){
   return Math.exp(Math.max(lw, -8));
 }
 
+function bCfg(k){ const C = BOT_CFG[k.level]; return k.v >= 3 && C.v3 ? { ...C, ...C.v3 } : C; }
 function botBid(k){
-  const P = k.persona, C = BOT_CFG[k.level], n = k.n, opts = [];
+  const P = k.persona, C = bCfg(k), n = k.n, opts = [];
   for(let b=0;b<=k.cards;b++) if(b!==k.ban) opts.push(b);
   if(!C.bidSamples){
     const e = bEst(k.hand, null, n) + P.bias*0.4 + (Math.random()*2-1)*C.bidNoise;
@@ -177,7 +178,7 @@ function botBid(k){
   return opts[bChoose(opts.map((b,j)=> (U[j] + Math.max(...UT[j]))/W + P.bias*b), C.temp)];
 }
 function botTrumps(k){
-  const C = BOT_CFG[k.level], codes = ["N","S","H","D","C"], ts = [-1,0,1,2,3];
+  const C = bCfg(k), codes = ["N","S","H","D","C"], ts = [-1,0,1,2,3];
   if(!C.samples) return codes[ts.indexOf(bBestTrump(k.hand, k.n))];
   const U = [0,0,0,0,0], zero = Array(k.n).fill(0);
   let W = 0;
@@ -189,7 +190,7 @@ function botTrumps(k){
   return codes[bChoose(U.map(u=> u/W), C.temp)];
 }
 function botPlay(k){
-  const C = BOT_CFG[k.level], led = k.trick.length ? bSuit(k.trick[0].c) : -1, legal = bLegal(k.hand, led);
+  const C = bCfg(k), led = k.trick.length ? bSuit(k.trick[0].c) : -1, legal = bLegal(k.hand, led);
   if(legal.length===1) return legal[0];
   const t = k.trumps, need = k.bids[k.me] - k.won[k.me];
   if(!C.samples){

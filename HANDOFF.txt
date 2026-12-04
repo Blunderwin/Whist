@@ -71,7 +71,7 @@ KEYWORDS: what it is, pub scorekeeper, tabs, GitHub Pages, live URL, deploy
 ════════════════════════════════════════════════════════════
 A phone-first pub scorekeeper for Contract Whist. Four tabs: Whist (the
 straight game), Twist (the same game plus drinks, §6), Online (Whist played
-from different places, server-dealt, §16; admin only for now, §14) and
+from different places, server-dealt, §16; open to all since Dec 2026) and
 Stats (the Hall of Fame, §10).
 Up to 13 players (maxPlayersFor); 7 online.
 Live at https://blunderwin.github.io/Whist/ — GitHub Pages serving index.html
@@ -1552,8 +1552,8 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   mid-game is only saved (as abandoned) when the 6-hour sweep runs, which
   needs someone to open a table. Anyone with the anon key can open tables
   (no rate limit). Online Twist isn't built.
-- Hiding Online behind admin (§14) is a UI lock: the cw_ol_* functions
-  still answer anyone with the anon key.
+- Hiding the Bot lab and Bridge behind admin (§14) is a UI lock: the
+  cw_ol_* and cw_br_* functions still answer anyone with the anon key.
 - Server bots (§17): bots play at online tables, and Solo has folded into
   online play (Play online). Practice bots think on the phone, on the main
   thread (the Bot lab uses workers); move Practice to a worker if phones
@@ -1563,11 +1563,9 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   searches 240 deals a card (216 a bid): watch the function's logs for
   CPU-limit failures, which fall to the bot clock. Bots move only while
   someone at the table polls; a table you walk away from waits for the
-  6-hour sweep. BOT_ELO is a guess until the Bot lab sets it.
-- Bots V3 (§17, Bots V3 on trial): Medium recalibrated on the page; tune
-  BOT_CFG.medium.v3 by 1000-game all-levels lab runs until Medium sits
-  near the midpoint of Easy and Hard in lab Elo, then set BOT_ELO from
-  the final run, re-copy cw-bot (bCfg included) and redeploy.
+  6-hour sweep.
+- Bots V3 (§17, Bots V3): final on the page and in cw-bot. Medium now
+  searches 30 weighted samples a move; watch cw-bot's logs for it.
 - Bots V2 (§17, Bots V2): the own trump call, on the page and in cw-bot
   at BOT_VERSION 2. Watch cw-bot's logs for CPU-limit failures (the local
   lab reads ×1.6 V1's ms a move, most of it in bids); a failure falls to
@@ -1645,10 +1643,12 @@ Gated features:
   that prompts for a roster name (Devices.link → cw_link_device, §3; blank
   unlinks, an unknown name alerts). One person's devices are tied together
   by linking each to the same player. devicesSeq drops a stale load.
-- Online (§16) and bots (§17). setTab hides the Online tab button and
-  render sends an online tab back to Whist, so a saved tab or a ?t= link
-  lands on Whist. The Hall of Fame's Over the table / Online switch is
-  hidden, and leaving admin mode resets hofScope to table.
+- Bot lab (§17) and Bridge (§18). The Practice panel's Bot lab, the
+  Bridge panel and the Host form's Whist / Bridge switch show only in
+  admin mode; olHost opens a bridge table only while it is on. A public
+  bridge table can still be joined from Open tables. History: until Dec
+  2026 the whole Online tab and the Hall of Fame's Online switch were
+  admin only.
 Tracking runs for everyone, not just admins. deviceId keeps a random id in
 localStorage (cw_device). Devices.touch calls cw_touch_device at boot and on
 visibilitychange, only while visible and at most once per DEVICE_GAP (30
@@ -2111,8 +2111,8 @@ cw_ol_leave, cw_ol_lobbies, cw_ol__tick, turn timer, away, auto-play,
 hofScope, withOnlineGames, Over the table, card record, forfeit, forfeits,
 left_at, cw_ol__close, cw_ol__sweep, device, devices, turnMs, awayMs
 ════════════════════════════════════════════════════════════
-Status: built Dec 2026, first version. Whist only; no Twist online. Admin
-only for now (§14). Practice against bots (§17) draws on this table view.
+Status: built Dec 2026, first version. Whist only; no Twist online. Open
+to everyone since Dec 2026 (admin only before, §14). Practice against bots (§17) draws on this table view.
 The server deals and referees. Postgres holds the deck, every hand, the
 turn and the rules; the page sends moves and draws what cw_ol_state
 returns. A hand only ever leaves the server in its owner's own view, so
@@ -2169,9 +2169,12 @@ bidMs, bidAuto, trumps, trumpsBy, trumpsMs, trumpsAuto, lead, plays
 endedAt, plus bidsLocked and recorded so every existing stat reads it.
 Cards are rank + suit, 23456789TJQKA × SHDC ("TS" is the ten of spades).
 Page:
-- Online tab, between Twist and Hall of Fame. viewOnline picks home (name,
-  Host / Join, Open tables), connecting, lobby (code, share link, seats,
-  host deals), table, done or closed.
+- Online tab, between Twist and Hall of Fame. viewOnline picks home,
+  connecting, lobby (code, share link, seats, host deals), table, done or
+  closed. Home (olHomeHTML), top to bottom: Play online (name, then Host a
+  game / Join a game / With bots, ol.form), Open tables, Practice (§17),
+  Bridge (admin, §18). (Until Dec 2026 Open tables came last and playing
+  bots online sat in a Play the bots panel with Practice.)
 - ol holds client state (not in state). The seat token persists in
   localStorage cw_online {code, token}; the name in cw_ol_name.
 - olPoll runs every OL_POLL_MS while the tab is visible. With no table it
@@ -2307,8 +2310,7 @@ carries its deviceId so admin links (§14) can tie seats to players later.
 
 ════════════════════════════════════════════════════════════
 §17  Bots & Practice
-§18  Bridge
-KEYWORDS: bot, bots, practice, Play the bots, Play online, prOnline,
+KEYWORDS: bot, bots, practice, With bots, ol.botLevel, Play online, prOnline,
 BOT_ELO, BOT_VERSION, bot version, server bots, cw-bot, olBotKick,
 olBotPick, cw_ol_add_bot, cw_ol_bot_move, botMs, BOT_NAMES, botNames,
 bot names, hidden persona,
@@ -2329,13 +2331,13 @@ resampling, exact endings, local lab, botlab.mjs, tools/botlab.mjs,
 VARIANTS, ms a move, engine errors, V3, Bots V3, bCfg, v3, calibration,
 level ladder
 ════════════════════════════════════════════════════════════
-Status: built Dec 2026, page bots at V3 on trial (BOT_VERSION 3, Medium only), cw-bot at V2, admin only (§14). Practice games are
+Status: built Dec 2026, page bots and cw-bot at V3 (BOT_VERSION 3, final); open to all, Bot lab admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Online games with bots
 (Server bots, below) are saved but rated nowhere. Neither reaches Elo
 over the table or online, stats or unlocks.
-Practice: the Online home's "Play the bots" panel picks players (2–7, you
-plus bots), first hand (capped by startCap) and one level for the table,
-then Practice or Play online. prSeat seats you at slot 0 and gives each bot a
+Practice: the Online home's Practice panel picks players (2–7, you
+plus bots), first hand (capped by startCap) and one level for the table
+(ol.prLevel, Hard by default), then Deal. prSeat seats you at slot 0 and gives each bot a
 name from botNames, a different hidden persona while they last and a random
 drink for the game from the everyday unlocks (UNLOCKS lock S), no two alike
 while they last; prView passes each seat's drink and a bot's level (bot)
@@ -2378,7 +2380,7 @@ Levels (BOT_CFG): one engine, with less search lower down.
   random legal card; trumps bBestTrump.
 - Medium: Monte Carlo, 12 samples. bSample / bDeal deal the unseen cards at
   random to fit card counts and voids; each option is rolled out; softmax
-  on average utility at temperature 1 (BOT_CFG.temp). V3 (on trial):
+  on average utility at temperature 1 (BOT_CFG.temp). V3:
   BOT_CFG.medium.v3, merged in by bCfg for a seat at k.v >= 3: 30
   samples, weighed (bWeight), temperature 0.5.
 - Hard: 240 samples (216 for bids), each weighted by how well the deal fits
@@ -2422,7 +2424,7 @@ named for their persona and the panel listed each one's blurb.
 Check: on a 1000-game run every
 persona's win share sits within its margin of fair share; one of six
 missing in a run is expected, so only a repeat counts.
-Bot lab (in the practice panel): 10–1000 bot-only games at the panel's size and
+Bot lab (in the Practice panel, admin only, §14): 10–1000 bot-only games at the panel's size and
 first hand, each seat a random persona and a random level unless the level
 picker locks one (lab.lvPick, locked at Run as lab.level), played in
 parallel workers (Lab workers, below). Each seat is named for its level and
@@ -2479,15 +2481,18 @@ For checking Hard > Medium > Easy, tuning BOT_CFG and BOT_PERSONAS, and
 testing the Elo factors (§10 Hall of Fame — Stats): if the size, length
 and deal-share factors are right, the Hard − Easy gap holds across table
 sizes and first hands.
-Play online (the panel's second button, prOnline): opens a private table
-(cw_ol_create at the panel's size and first hand), adds a bot for every
-other seat at the panel's level (cw_ol_add_bot; name, persona and drink by
+With bots (Play online's third form, ol.form "bots"; prOnline): opens a
+private table (cw_ol_create at ol.seats and ol.cards, shared with Host),
+adds a bot for every other seat at ol.botLevel (Hard by default, shared
+with the lobby's Add a bot) (cw_ol_add_bot; name, persona and drink by
 olBotPick), deals (cw_ol_start) and enters it (olEnter, in a finally, so
 a failure partway lands you in that table's lobby to finish by hand).
 From there it is an ordinary online game (§16) with server bots (Server
 bots, below): 30s turns for you, saved to cw_online_games with bots,
-rated nowhere. BOT_ELO (easy 1400, medium 1500, hard 1600) only sets a
-bot's rating card; guesses until the Bot lab sets them.
+rated nowhere. BOT_ELO (easy 1385, medium 1491, hard 1623) only sets a
+bot's rating card: lab Elo from the final V3 run (Bots V3, below).
+History: until Dec 2026 it was the Play the bots panel's second button,
+and BOT_ELO guessed 1400 / 1500 / 1600.
 History: Solo (Dec 2026) dealt each hand on the server but played on the
 phone, which held the bots' hands, with a personal rating against bots at
 fixed Elo (soloElo) and a cw_solo resume. It was removed when bots moved
@@ -2545,15 +2550,16 @@ BOT_VERSION stayed 2:
   hand of the sample in view): +1.6 ±0.5, below the own call alone
   (−1.1 ±0.8 points, −3.3 ±2.8 win share) at ×6.0 the cost. Solving a
   sample with every hand seen trusts endings the bot can't see.
-Bots V3 on trial (Dec 2026): Medium recalibrated, page only; Easy and
-Hard play exactly as V2. Aim: an even ladder, Medium near the midpoint
-of Easy and Hard in lab Elo. Before it (page lab, all levels, 4 players,
-first hand 10, 250 games): Easy 1387, Medium 1456, Hard 1656; win share
-11%, 21%, 43%. BOT_CFG.medium.v3 holds the V3 settings, merged over
-BOT_CFG.medium by bCfg (every bot function reads its settings through
-it) for a seat at k.v >= 3. Temperature is the dial (up for weaker),
-samples the cost. Tweaks while on trial need no bump: the page alone
-plays V3 and nothing is saved.
+Bots V3 (Dec 2026, final): Medium recalibrated; Easy and Hard play
+exactly as V2. Aim: an even ladder, Medium near the midpoint of Easy and
+Hard in lab Elo. Before it (page lab, all levels, 4 players, first hand
+10, 250 games): Easy 1387, Medium 1456, Hard 1656; win share 11%, 21%,
+43%. Final (1000 games, same setup): Easy 1385, Medium 1491, Hard 1623;
+win share 8%, 28%, 41%; Hard − Easy 238. BOT_CFG.medium.v3 holds the V3
+settings, merged over BOT_CFG.medium by bCfg (every bot function reads
+its settings through it) for a seat at k.v >= 3. Temperature is the dial
+(up for weaker), samples the cost. cw-bot runs V3 since Dec 2026 (before
+that, online Medium bots played V2's Medium).
 Local lab (tools/botlab.mjs, Dec 2026): a same-deals tournament on the
 Mac under Node, for comparisons too big for the page lab. It reads the
 engine out of index.html (labWorkerURL's list plus prNew and the
@@ -2597,7 +2603,7 @@ Server bots (Dec 2026): bots sit at online tables and think on Supabase,
 in the cw-bot Edge Function (supabase/functions/cw-bot/index.ts, deployed
 from the dashboard's Edge Functions editor, Verify JWT on). Decisions:
 the engine is copied into the function by hand (BOT_VERSION through
-botPlay, plus roundScore and OL_RANKS; at V2), so
+botPlay, plus roundScore and OL_RANKS; at V3, bCfg included), so
 every bump re-copies it and redeploys; the page triggers moves; online
 games with a bot are left out of online Elo and the Hall of Fame; Solo was
 removed and folded into online play (Play online, above); timed-out
@@ -2667,7 +2673,7 @@ table (Practice), the server and online page, the house bidding rule
 table (Bidding), Easy, Medium and Hard bots in practice with a lab
 (Bots), and bots at online tables, standing in for timed-out players
 (Online bots).
-Admin only, like the Online tab (§14).
+Admin only (§14), though a public bridge table can be joined from Open tables.
 The plan, the family bidding system and the open decisions stay in the
 brief until Bridge ships; this section takes each over as it lands.
 Model: seats N E S W are 0–3 and a side is seat & 1 (0 North-South, 1

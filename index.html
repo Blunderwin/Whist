@@ -1425,7 +1425,7 @@ body{background:
   <nav class="tabs" id="tabs">
     <button data-view="whist" aria-selected="true">Whist</button>
     <button data-view="twist">Twist</button>
-    <button data-view="online" hidden>Online</button>
+    <button data-view="online">Online</button>
     <button data-view="stats">Hall of Fame</button>
   </nav>
 
@@ -1992,7 +1992,6 @@ function wireTabs(){
   $$("#tabs button").forEach(b=> b.onclick = ()=>{ state.tab=b.dataset.view; state.editing=null; LS.set(TAB_KEY, state.tab); render(); });
 }
 function setTab(){
-  const on = $('#tabs [data-view="online"]'); if(on) on.hidden = !state.admin;
   $$("#tabs button").forEach(b=> b.setAttribute("aria-selected", b.dataset.view===state.tab));
 }
 
@@ -2009,7 +2008,6 @@ async function toggleAdmin(){
     if(state.admin){
       if(!confirm("Leave admin mode?")) return;
       state.admin = false;
-      state.hofScope = "table";
       const g = state.tab!=="stats" ? state.active[state.tab] : null;
       if(g && g.finishedAt) state.editing = null;
     } else {
@@ -2176,7 +2174,6 @@ async function syncWakeLock(){
 }
 
 function render(){
-  if(state.tab==="online" && !state.admin) state.tab = "whist";
   setTab();
   syncWakeLock();
   const app = $("#app"), wasTbl = document.body.classList.contains("ol-on");
@@ -6237,10 +6234,10 @@ function playerAwardsHTML(defs, name){
 
 function viewStats(){
   const sm = state.statMode || "whist", online = state.hofScope==="online";
-  const scopeSeg = state.admin ? `<div class="seg sp-mode">
+  const scopeSeg = `<div class="seg sp-mode">
     <button class="btn sm ghost segbtn" data-hof="table" aria-pressed="${!online}">Over the table</button>
     <button class="btn sm ghost segbtn" data-hof="online" aria-pressed="${online}">Online</button>
-  </div>` : "";
+  </div>`;
   const modeSeg = `${scopeSeg}<div class="seg modes${online ? ' ol3' : ''}">
     <button class="btn sm ghost segbtn" data-sm="whist" aria-pressed="${sm==='whist'}">Whist</button>
     ${online ? '' : `<button class="btn sm ghost segbtn" data-sm="twist" aria-pressed="${sm==='twist'}">Twist</button>`}
@@ -7775,7 +7772,7 @@ const OL_SUIT = { S:"\u2660\uFE0E", H:"\u2665\uFE0E", D:"\u2666\uFE0E", C:"\u266
 const OL_RANKS = "23456789TJQKA";
 const ol = { code:null, token:null, view:null, err:"", busy:false, polling:false, form:"", joinCode:"", seats:4, cards:10, pub:false,
   lobbies:null, lobbyTick:0, skew:0, sel:null, hold:null, holdT:null, seenTrick:null, shown:new Set(), dealt:null, peek:false, turnKey:null, warned:null,
-  local:null, prSeats:4, prCards:10, prLevel:"medium", botLevel:"medium", botT:null, botAt:null, sheet:false, sheetY:0, brForm:"rubber", brLv:null,
+  local:null, prSeats:4, prCards:10, prLevel:"hard", botLevel:"hard", botT:null, botAt:null, sheet:false, sheetY:0, brForm:"rubber", brLv:null,
   hostGame:"whist", brPartner:"", brWhy:null, brHint:false, brMode:"bots", brLevel:"medium", ann:null, annT:null, pre:null };
 
 const Online = {
@@ -7879,7 +7876,7 @@ function olForget(){
 async function olHost(){
   const name = olName();
   if(!name) throw new Error("Enter your name first.");
-  const r = ol.hostGame==="bridge"
+  const r = state.admin && ol.hostGame==="bridge"
     ? await Online.rpc("cw_br_create", { p_name:name, p_drink:drinkFor(name), p_public:ol.pub, p_form:ol.brForm, p_device:deviceId() })
     : await Online.rpc("cw_ol_create", { p_name:name, p_drink:drinkFor(name), p_public:ol.pub, p_seats:ol.seats, p_cards:ol.cards, p_device:deviceId() });
   PlayerDirectory.upsert([name]);
@@ -7962,7 +7959,7 @@ function olAnnEnd(){
   if(ol.local && !ol.local.bridge) prKick();
 }
 // A bot's turn at an online table (§17), or at Bridge an away actor's, whom a stand-in bot may play for (§18 Online bots): after any trick hold or
-// trumps overlay, wait as prKick does, then ask cw-bot to move, once per version.
+// felt overlay, wait as prKick does, then ask cw-bot to move, once per version.
 function olBotKick(){
   const v = ol.view, p = v && v.turn!=null ? v.players[v.act ?? v.turn] || {} : {};
   clearTimeout(ol.botT);
@@ -7982,15 +7979,15 @@ function olBotPick(v){
   const drinks = UNLOCKS.filter(u=> u.lock==='S' && DRINKS.some(d=> d.key===u.key)).map(u=> u.key), free = drinks.filter(d=> !held.has(d)), pool = free.length ? free : drinks;
   return { persona:per.key, name:botNames(1, v.players.map(p=> p.name))[0], drink:pool.length ? pool[Math.floor(Math.random()*pool.length)] : null };
 }
-// Play the bots online (§17): a private table of you and server bots at the panel's size, first hand and level, dealt at once.
+// With bots (§17): a private table of you and server bots at the form's seats, first hand and level, dealt at once.
 async function prOnline(){
   const name = olName();
   if(!name) throw new Error("Enter your name first.");
-  const r = await Online.rpc("cw_ol_create", { p_name:name, p_drink:drinkFor(name), p_public:false, p_seats:ol.prSeats, p_cards:ol.prCards, p_device:deviceId() });
+  const r = await Online.rpc("cw_ol_create", { p_name:name, p_drink:drinkFor(name), p_public:false, p_seats:ol.seats, p_cards:ol.cards, p_device:deviceId() });
   PlayerDirectory.upsert([name]);
   try{
     let v = await Online.rpc("cw_ol_state", { p_code:r.code, p_token:r.token, p_since:null });
-    for(let i=1;i<ol.prSeats;i++){ const b = olBotPick(v); v = await Online.rpc("cw_ol_add_bot", { p_code:r.code, p_token:r.token, p_level:ol.prLevel, p_persona:b.persona, p_drink:b.drink, p_name:b.name }); }
+    for(let i=1;i<ol.seats;i++){ const b = olBotPick(v); v = await Online.rpc("cw_ol_add_bot", { p_code:r.code, p_token:r.token, p_level:ol.botLevel, p_persona:b.persona, p_drink:b.drink, p_name:b.name }); }
     await Online.rpc("cw_ol_start", { p_code:r.code, p_token:r.token });
   }finally{ await olEnter(r); }
 }
@@ -8023,16 +8020,22 @@ function viewOnline(){
 }
 function olHomeHTML(fb){
   const names = [...new Set(state.knownPlayerNames || [])], f = ol.form;
-  const br = ol.hostGame==="bridge";
-  const host = `
-    <div class="seg sp-mode">${[["whist","Whist"],["bridge","Bridge"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-olgame="${k}" aria-pressed="${ol.hostGame===k}">${l}</button>`).join("")}</div>
-    ${br ? `<div class="seg sp-mode">${[["rubber","Rubber"],["chicago","Chicago"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-brform="${k}" aria-pressed="${ol.brForm===k}">${l}</button>`).join("")}</div>` : `<div class="row">
-      <div><label class="fld" for="olSeats">Seats</label><select id="olSeats">${[2,3,4,5,6,7].map(k=>`<option value="${k}"${k===ol.seats ? " selected" : ""}>${k}</option>`).join("")}</select></div>
+  const br = state.admin && ol.hostGame==="bridge";
+  const size = `<div class="row">
+      <div><label class="fld" for="olSeats">${f==="bots" ? "Players" : "Seats"}</label><select id="olSeats">${[2,3,4,5,6,7].map(k=>`<option value="${k}"${k===ol.seats ? " selected" : ""}>${k}</option>`).join("")}</select></div>
       <div><label class="fld" for="olCards">First hand</label><select id="olCards">${Array.from({length:13}, (_,i)=> 13-i).map(k=>`<option value="${k}"${k===ol.cards ? " selected" : ""}>${k} card${k===1 ? "" : "s"}</option>`).join("")}</select></div>
-    </div>`}
+    </div>`;
+  const host = `
+    ${state.admin ? `<div class="seg sp-mode">${[["whist","Whist"],["bridge","Bridge"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-olgame="${k}" aria-pressed="${ol.hostGame===k}">${l}</button>`).join("")}</div>` : ""}
+    ${br ? `<div class="seg sp-mode">${[["rubber","Rubber"],["chicago","Chicago"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-brform="${k}" aria-pressed="${ol.brForm===k}">${l}</button>`).join("")}</div>` : size}
     <div class="seg sp-mode"><button type="button" class="btn sm ghost segbtn" data-olpub="0" aria-pressed="${!ol.pub}">Private</button><button type="button" class="btn sm ghost segbtn" data-olpub="1" aria-pressed="${ol.pub}">Public</button></div>
     <div class="picker-hint">${ol.pub ? "Listed under Open tables for anyone to join." : "Only people with the code can join."} ${br ? "Four players in two partnerships. 30 seconds to call, 60 to play." : "The first hand is cut to fit the table when you deal: 13 for two, 10 for three to five, 8 for six, 7 for seven."}</div>
     <button type="button" class="btn" id="olCreate">Open a table</button>`;
+  const bots = `
+    ${size}
+    <div class="seg modes ol3">${BOT_LEVELS.map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-olbotlv="${k}" aria-pressed="${ol.botLevel===k}">${l}</button>`).join("")}</div>
+    <div class="picker-hint">A private table of you and bots, dealt at once. 30 seconds a turn; saved but not rated. The first hand is cut to fit the table.</div>
+    <button type="button" class="btn" id="olBots">Deal</button>`;
   const join = `
     <label class="fld" for="olCode">Table code</label>
     <div class="row ol-join"><input type="text" id="olCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" value="${esc(ol.joinCode)}" /><button type="button" class="btn" id="olJoin">Join</button></div>`;
@@ -8042,16 +8045,16 @@ function olHomeHTML(fb){
     <label class="fld" for="olName">Your name</label>
     <input type="text" id="olName" maxlength="24" autocomplete="off" list="olNames" placeholder="Name" value="${esc(LS.get(OL_NAME_KEY) || "")}" />
     <datalist id="olNames">${names.map(n=>`<option value="${esc(n)}"></option>`).join("")}</datalist>
-    <div class="seg sp-mode"><button type="button" class="btn sm ghost segbtn" data-olform="host" aria-pressed="${f==="host"}">Host a game</button><button type="button" class="btn sm ghost segbtn" data-olform="join" aria-pressed="${f==="join"}">Join a game</button></div>
-    ${f==="host" ? host : f==="join" ? join : ""}
+    <div class="seg modes ol3">${[["host","Host a game"],["join","Join a game"],["bots","With bots"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-olform="${k}" aria-pressed="${f===k}">${l}</button>`).join("")}</div>
+    ${f==="host" ? host : f==="join" ? join : f==="bots" ? bots : ""}
     ${fb}
   </section>
-  ${prPanelHTML()}
-  ${brPanelHTML()}
   <section class="panel">
     <div class="hof-head"><h2>Open tables</h2><button type="button" class="btn sm ghost" id="olRefresh">Refresh</button></div>
     <div id="olLobbies">${olLobbiesHTML()}</div>
-  </section>`;
+  </section>
+  ${prPanelHTML()}
+  ${state.admin ? brPanelHTML() : ""}`;
 }
 function olLobbiesHTML(){
   const L = ol.lobbies;
@@ -8305,6 +8308,8 @@ function wireOnline(){
     code.onkeydown = e=>{ if(e.key==="Enter"){ e.preventDefault(); olAct(()=> olJoin(ol.joinCode)); } };
   }
   const create = $("#olCreate"); if(create) create.onclick = ()=> olAct(olHost);
+  $$("#app [data-olbotlv]").forEach(b=> b.onclick = ()=>{ ol.botLevel = b.dataset.olbotlv; render(); });
+  const withBots = $("#olBots"); if(withBots) withBots.onclick = ()=> olAct(prOnline);
   const join = $("#olJoin"); if(join) join.onclick = ()=> olAct(()=> olJoin(ol.joinCode));
   const refresh = $("#olRefresh"); if(refresh) refresh.onclick = ()=>{ ol.lobbies = null; $("#olLobbies").innerHTML = olLobbiesHTML(); olLoadLobbies(); };
   olWireJoins($("#app"));
@@ -8370,13 +8375,13 @@ function wireOnline(){
 }
 
 /* ---------------------------------------------------------------
-   BOTS & PRACTICE  (§17, admin only)
-   A local referee with the §16 rules builds the view cw_ol_state
-   returns, so practice games draw on the online table. A bot sees its
-   own hand and public facts only (prKnow).
-   --------------------------------------------------------------- */
-   const BOT_LEVELS = [["easy","Easy"],["medium","Medium"],["hard","Hard"]];
-   const BOT_ELO = { easy:1400, medium:1500, hard:1600 };
+BOTS & PRACTICE  (§17; Bot lab admin only)
+A local referee with the §16 rules builds the view cw_ol_state
+returns, so practice games draw on the online table. A bot sees its
+own hand and public facts only (prKnow).
+--------------------------------------------------------------- */
+const BOT_LEVELS = [["easy","Easy"],["medium","Medium"],["hard","Hard"]];
+const BOT_ELO = { easy:1385, medium:1491, hard:1623 };
    const BOT_VERSION = 3;
 const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,   bidSamples:0,   voids:false, weigh:false, temp:0 },
@@ -8958,18 +8963,15 @@ function labPaint(){
 
 function prPanelHTML(){
   return `<section class="panel">
-  <h2>Play the bots</h2>
-  <div class="sub">You and up to six bots. Practice is dealt on this phone and never saved. Play online opens a private table of you and server bots: saved but not rated, with 30 seconds a turn.</div>
+  <h2>Practice</h2>
+  <div class="sub">You against up to six bots, dealt on this phone. No clock, never saved.</div>
     <div class="row">
       <div><label class="fld" for="prSeats">Players</label><select id="prSeats">${[2,3,4,5,6,7].map(k=>`<option value="${k}"${k===ol.prSeats ? " selected" : ""}>${k}</option>`).join("")}</select></div>
       <div><label class="fld" for="prCards">First hand</label><select id="prCards">${Array.from({length:13}, (_,i)=> 13-i).map(k=>`<option value="${k}"${k===ol.prCards ? " selected" : ""}>${k} card${k===1 ? "" : "s"}</option>`).join("")}</select></div>
     </div>
     <div class="seg modes ol3">${BOT_LEVELS.map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-prlevel="${k}" aria-pressed="${ol.prLevel===k}">${l}</button>`).join("")}</div>
-    <div class="row">
-      <div><button type="button" class="btn ghost" id="prDeal">Practice</button></div>
-      <div><button type="button" class="btn" id="prOnline">Play online</button></div>
-    </div>
-    <details class="devices" id="labBox" style="margin:16px 0 0"${lab.open ? " open" : ""}><summary>Bot lab</summary>
+    <button type="button" class="btn" id="prDeal">Deal</button>
+    ${state.admin ? `<details class="devices" id="labBox" style="margin:16px 0 0"${lab.open ? " open" : ""}><summary>Bot lab</summary>
     <div class="picker-hint">Bots play each other at the size and first hand above, each seat a random style, and a random level unless you pick one. Against an older version, every deal is played twice with the versions swapped seat for seat.</div>
     <div class="row">
       <div><select id="labGames">${[10,25,100,250,1000].map(k=>`<option value="${k}"${k===lab.games ? " selected" : ""}>${k} games</option>`).join("")}</select></div>
@@ -8979,7 +8981,7 @@ function prPanelHTML(){
       <div><button type="button" class="btn sm ghost" id="labCopy">Copy</button></div>
       </div>
       <div id="labOut">${labHTML()}</div>
-    </details>
+    </details>` : ""}
   </section>`;
 }
 function prWire(){
@@ -8987,7 +8989,6 @@ function prWire(){
   const c = $("#prCards"); if(c) c.onchange = ()=>{ ol.prCards = +c.value; };
   $$("#app [data-prlevel]").forEach(b=> b.onclick = ()=>{ ol.prLevel = b.dataset.prlevel; render(); });
   const d = $("#prDeal"); if(d) d.onclick = ()=> olAct(async ()=> prStart());
-  const so = $("#prOnline"); if(so) so.onclick = ()=> olAct(prOnline);
   const a = $("#prAgain"); if(a) a.onclick = ()=> olAct(async ()=> prStart());
   const lb = $("#labBox"); if(lb) lb.ontoggle = ()=>{ lab.open = lb.open; };
   const g = $("#labGames"); if(g) g.onchange = ()=>{ lab.games = +g.value; };
