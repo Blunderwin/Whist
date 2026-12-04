@@ -8154,11 +8154,11 @@ function wireOnline(){
    --------------------------------------------------------------- */
    const BOT_LEVELS = [["easy","Easy"],["medium","Medium"],["hard","Hard"]];
    const BOT_ELO = { easy:1400, medium:1500, hard:1600 };
-   const BOT_VERSION = 1;
+   const BOT_VERSION = 2;
 const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,   bidSamples:0,   voids:false, weigh:false, temp:0 },
   medium: { eps:0,   bidNoise:0, samples:12,  bidSamples:12,  voids:true,  weigh:false, temp:1 },
-  hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0 }
+  hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true, fit:0.5 }
 };
 const BOT_PERSONAS = [
   { key:"banker",    name:"Banker",    bias:-0.15, grab:0    },
@@ -8304,6 +8304,25 @@ function bWeight(k, hs){
   }
   return Math.exp(Math.max(lw, -8));
 }
+// How well a sampled deal fits how each opponent has played this hand (V2): every real choice bPolicy would have made differently costs fit.
+function bFit(k, hs, fit){
+  if(!k.hist) return 1;
+  const h = hs.map((x,s)=> s===k.me ? [] : x.concat(k.playedBy[s])), won = Array(k.n).fill(0);
+  let lw = 0;
+  for(const tk of [...k.hist, k.trick]){
+    const tr = [];
+    for(const e of tk){
+      if(e.s!==k.me){
+        const hd = h[e.s], need = k.bids[e.s] - won[e.s];
+        if(bLegal(hd, tr.length ? bSuit(tr[0].c) : -1).length > 1 && bPolicy(hd, tr, k.trumps, need < 0 || need > hd.length ? 1 : need, k.n)!==e.c) lw -= fit;
+        hd.splice(hd.indexOf(e.c), 1);
+      }
+      tr.push(e);
+    }
+    if(tr.length===k.n){ let w = tr[0]; for(const e of tr) if(bBeats(e.c, w.c, k.trumps)) w = e; won[w.s]++; }
+  }
+  return Math.exp(Math.max(lw, -8));
+}
 
 function botBid(k){
   const P = k.persona, C = BOT_CFG[k.level], n = k.n, opts = [];
@@ -8316,7 +8335,7 @@ function botBid(k){
   const order = []; for(let i=1;i<=n;i++) order.push((k.dealer+i) % n);
   const later = order.slice(order.indexOf(k.me)+1);
   const hookOn = k.settings.hook && !(k.lastHand && k.settings.relaxLast);
-  const U = opts.map(()=> 0), zero = Array(n).fill(0);
+  const U = opts.map(()=> 0), UT = opts.map(()=> [0,0,0,0,0]), zero = Array(n).fill(0), own = k.v >= 2 && C.own;
   let W = 0;
   for(let i=0; i<C.bidSamples; i++){
     const hs = bSample(k, false), w = C.weigh ? bWeight(k, hs) : 1, est = hs.map(h=> bEst(h, null, n)), tr = hs.map(h=> bBestTrump(h, n));
@@ -8332,11 +8351,15 @@ function botBid(k){
         bids[s] = x;
       }
       let pk = order[0]; for(const s of order) if(bids[s] > bids[pk]) pk = s;
+      if(own && pk===k.me){
+        for(let q=0;q<5;q++) UT[j][q] += w * (bUtil(k, bids, bRollout(hs, bids, zero, [], order[0], q-1, n)) + P.grab);
+        return;
+      }
       const won = bRollout(hs, bids, zero, [], order[0], tr[pk], n);
       U[j] += w * (bUtil(k, bids, won) + (pk===k.me ? P.grab : 0));
     });
   }
-  return opts[bChoose(opts.map((b,j)=> U[j]/W + P.bias*b), C.temp)];
+  return opts[bChoose(opts.map((b,j)=> (U[j] + Math.max(...UT[j]))/W + P.bias*b), C.temp)];
 }
 function botTrumps(k){
   const C = BOT_CFG[k.level], codes = ["N","S","H","D","C"], ts = [-1,0,1,2,3];
@@ -8361,7 +8384,7 @@ function botPlay(k){
   const U = legal.map(()=> 0);
   let W = 0;
   for(let i=0; i<C.samples; i++){
-    const hs = bSample(k, C.voids), w = C.weigh ? bWeight(k, hs) : 1;
+    const hs = bSample(k, C.voids), w = C.weigh ? bWeight(k, hs) * (k.v >= 2 && C.fit ? bFit(k, hs, C.fit) : 1) : 1;
     W += w;
     legal.forEach((c,j)=>{ U[j] += w * bUtil(k, k.bids, bRollout(hs, k.bids, k.won, k.trick, k.me, t, k.n, c)); });
   }
@@ -8466,7 +8489,7 @@ function prKnow(P, s){
   const bot = P.players[s].bot;
   return { n, me:s, settings:P.settings, cards:c.cards, dealer:c.dealerIndex, lead:c.lead, lastHand:P.roundIdx===P.settings.startCards-1,
     hand:c.hands[s].map(bcInt), bids:c.bids.slice(), trumps:c.trumps==null ? null : BS.indexOf(c.trumps), trumpsBy:c.trumpsBy,
-    won:c.tricks.slice(), trick:P.trick.map(e=> ({ s:e.s, c:bcInt(e.c) })), played, playedBy, voids,
+    won:c.tricks.slice(), trick:P.trick.map(e=> ({ s:e.s, c:bcInt(e.c) })), hist:c.plays.map(x=> x.cards.map(e=> ({ s:e.s, c:bcInt(e.c) }))), played, playedBy, voids,
     counts:c.hands.map(h=> h.length), tot:totals(prGame(P)), ban:P.phase==="bid" ? prBan(P) : null,
     persona:bot.persona, level:bot.level, v:bot.v || BOT_VERSION, left:P.settings.startCards - 1 - P.roundIdx };
 }
@@ -8626,7 +8649,7 @@ function labStop(){
 // The workers' script: this page's own engine and referee, so it can't drift from what Practice plays.
 function labWorkerURL(){
   if(lab.url) return lab.url;
-  const fns = [bidOrder, highestBidder, roundScore, totals, bShuffle, bBeats, bLegal, bPolicy, bRollout, bEst, bBestTrump, bChoose, bUtil, bDeal, bSample, bWeight, botBid, botTrumps, botPlay,
+  const fns = [bidOrder, highestBidder, roundScore, totals, bShuffle, bBeats, bLegal, bPolicy, bRollout, bEst, bBestTrump, bChoose, bUtil, bDeal, bSample, bWeight, bFit, botBid, botTrumps, botPlay,
     prDeck, prDeal, prMs, prBan, prBid, prTrumps, prPlay, prGame, prKnow, prBotMove, labDeal, labMove];
   const src = [
     `const OL_RANKS = ${JSON.stringify(OL_RANKS)};`, `const BS = ${JSON.stringify(BS)};`, `const BOT_VERSION = ${BOT_VERSION};`, `const BOT_CFG = ${JSON.stringify(BOT_CFG)};`,
@@ -8744,7 +8767,7 @@ function prPanelHTML(){
     <div class="picker-hint">Bots play each other at the size and first hand above, each seat a random style, and a random level unless you pick one. Against an older version, every deal is played twice with the versions swapped seat for seat.</div>
     <div class="row">
       <div><select id="labGames">${[10,25,100,250,1000].map(k=>`<option value="${k}"${k===lab.games ? " selected" : ""}>${k} games</option>`).join("")}</select></div>
-      <div><select id="labVs">${[0, ...Array.from({length:BOT_VERSION-2}, (_,i)=> BOT_VERSION-1-i)].map(x=>`<option value="${x}"${x===lab.ab ? " selected" : ""}>v${BOT_VERSION}${x ? ` against v${x}` : " only"}</option>`).join("")}</select></div>
+      <div><select id="labVs">${[0, ...Array.from({length:BOT_VERSION-1}, (_,i)=> BOT_VERSION-1-i)].map(x=>`<option value="${x}"${x===lab.ab ? " selected" : ""}>v${BOT_VERSION}${x ? ` against v${x}` : " only"}</option>`).join("")}</select></div>
       <div><select id="labLv">${[["","All levels"], ...BOT_LEVELS].map(([k,l])=>`<option value="${k}"${k===lab.lvPick ? " selected" : ""}>${k ? l+" only" : l}</option>`).join("")}</select></div>
       <div><button type="button" class="btn sm" id="labRun">${lab.run ? "Stop" : "Run"}</button></div>
       <div><button type="button" class="btn sm ghost" id="labCopy">Copy</button></div>
