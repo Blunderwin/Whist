@@ -121,7 +121,9 @@ Intuited
   support and 15+.
 - The bot doubles only when it expects the contract to go 2+ down.
 - Targets: game 25 combined, small slam 33, grand slam 37.
-- A passed-out deal is redealt by the next dealer.
+- A passed-out deal is redealt by the next dealer at rubber. At Chicago
+  the same dealer redeals, so everyone deals once and the four-deal
+  vulnerability holds (Dec 2026).
 - Chicago counts honours too.
 
 For the family
@@ -155,7 +157,8 @@ For the family
   compact strip along the top; portrait only]
 - Server shape: share cw_ol_tables (a game column, one lobby list and code
   space) with Bridge-only move functions, or keep fully separate tables.
-  [shared lobby; cw_br_bid, cw_br_play and cw_br_claim]
+[shared lobby; built Dec 2026 as cw_br_call, cw_br_claim, and play
+through cw_ol_play, which hands Bridge tables to cw_br__play]
 - One file (§0.1): Bridge adds roughly 4-6k lines. [keep one file]
 
 ## Record per deal
@@ -186,27 +189,43 @@ New for Bridge:
 - Easy: rule-table bids, the play policy with random slips. Medium:
   Monte Carlo rollouts as in Whist. Hard: more samples, deals weighted
   by the auction, then double-dummy solving (all hands visible) per
-  sample. Run it in a Web Worker; the Whist bots think on the main
-  thread.
+sample. Run it in a Web Worker; the Whist bots think on the main
+thread.
+- Server CPU: Edge Functions cap a request at about 2s of CPU, and
+double-dummy per sample won't fit. Server Hard gets a fixed sample
+budget sized from the local lab's ms a move; full Hard stays on the page.
 - The double-dummy solver also powers post-deal review ("10 tricks were
   makeable").
 - Ceiling: beginner to intermediate overall. Strongest as declarer, since
   dummy halves the guessing; weakest in bidding and defence.
 
 ## Phases
-1. Scoring core: pure functions plus seeded test deals. The over-the-
-   table scorer, if wanted.
-2. The rule table and bid explainer, from the house rules above.
-3. Bridge practice table: you plus three bots, refereed on the phone as
-   in §17 and never saved. Proves the auction, dummy and declarer play
-   without a server.
-4. Bridge bots, Easy to Hard, then the Bot lab.
-5. Server: auction, declarer and dummy, play, claims, scoring, card
-   record. Testable from the SQL editor.
-6. Online page on the server, with bots at online tables. Required, not
-   optional. The runner is shared with Whist (§13), so build it for
-   Whist first if that hasn't happened.
+People first, bots second (re-ordered Dec 2026): the family can play
+while the bidding bots, the riskiest part, are built.
+1. Scoring core: pure functions plus seeded test deals. Done Dec 2026
+   (HANDOFF §18, tools/bridgetest.mjs). The over-the-table scorer isn't
+   built: online first; revisit once the practice table exists.
+2. Hot-seat practice table: one phone takes all four seats in turn,
+   refereed on the phone as in §17 and never saved. Proves the auction,
+   dummy, declarer play and scoring without a server or bots. Done Dec
+   2026 (HANDOFF §18), with no curtain between turns; the all-hands
+   review, claims and bid explanations wait for later phases.
+3. Server: auction, declarer and dummy, play, claims, scoring, card
+   record. Testable from the SQL editor. Then the online page for four
+people. Until bots exist a timed-out seat gets Whist's dumb auto-move.
+   Done Dec 2026: server and online page (HANDOFF §18).
+4. The rule table and bid explainer, from the house rules above.
+5. Bridge bots, Easy to Hard, then the Bot lab. The practice table gains
+   you plus three bots.
+6. Bots at online tables, taking over timed-out seats. The runner is
+   shared with Whist (§13); land Whist V2 on it first.
 7. Bridge Hall of Fame.
+8. Beginners' course, in parts: scripted deals on the practice table
+   (fixed decks, as the Bot lab's same deals), each part a few hands
+   with prompts and the rule table's explanations. Draft order: cards
+   and tricks; trumps and no-trumps; dummy and declarer; counting
+   points; opening; responding; the phony club; game and scoring;
+   competing; slams and RKCB.
 
 ## Rules
 - Bridge never shares game storage with Whist, as Twist doesn't (§0.3).

@@ -37,9 +37,12 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
 ════════════════════════════════════════════════════════════
 1. One file. All code ships in index.html: no build, no framework, no
    charting library (charts are hand-rolled SVG). A dependency is a decision.
-   The only other served files are the icons (§11 Look & Feel). The one
-   other code file is the cw-bot Edge Function (supabase/functions/cw-bot/
-   index.ts, §17), which runs on Supabase, not Pages, and holds no secret.
+   The only other served files are the icons (§11 Look & Feel). Three other
+   code files: the cw-bot Edge Function (supabase/functions/cw-bot/
+   index.ts, §17), which runs on Supabase, not Pages, and holds no secret;
+   tools/botlab.mjs, the local lab (§17), which runs under Node on the
+   Mac, reads its engine out of index.html and is never loaded by the page;
+   and tools/bridgetest.mjs, the Bridge scoring check (§18), the same way.
 2. All game persistence goes through `Storage`. Views never call fetch or
    localStorage for games. The roster has its own adapter, PlayerDirectory.
 3. Whist and Twist never share storage. tableName, gamesKey and activeKey
@@ -82,7 +85,7 @@ Clone at ~/Whist, remote git@github-personal:Blunderwin/Whist.git (§12).
 History is GitHub web uploads of index.html; an earlier whist.html was renamed
 into it. Nothing besides the app, the icons (icon.svg, apple-touch-icon.png),
 this file, CLAUDE.md, .gitignore, .claude/settings.json, supabase/functions/
-(the cw-bot Edge Function, §17) and briefs/ is
+(the cw-bot Edge Function, §17), tools/ (the local lab, §17) and briefs/ is
 tracked. briefs/ holds session briefs for open work (§15); each brief is
 deleted once its work lands.
 
@@ -153,6 +156,18 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   granted to anon. Added Dec 2026 (§17, Server bots). cw_ol_add_bot takes
   the bot's seat name as p_name (default null, seated as "Bot"); until the
   hidden-persona change (Dec 2026) it named the bot for its persona.
+  cw_ol_tables.game ('whist' | 'bridge', not null, default 'whist') marks a
+  Bridge table (§18 Server), whose rounds hold finished deals and whose
+  phase is auction or play; the phase check allows 'auction'. Added Dec 2026.
+- cw_bridge_games — closed Bridge games: id, created_at, started_at,
+  finished_at, code, players (jsonb by seat N E S W), drinks, settings
+  (form, bidMs, playMs, awayMs), start_dealer, deals (each deal's full
+  record, §18), totals [N-S, E-W], winner 'NS' | 'EW' (null on a tie or
+  abandoned), timeouts, forfeits, devices, status 'done' | 'abandoned'.
+  Anon RLS: select only ("anon read"; table grants revoked, select
+  granted); written by cw_br__close, never the page. Bridge functions:
+  cw_br_create, cw_br_start, cw_br_call, cw_br_claim granted to anon; the
+  cw_br__* helpers internal. Added Dec 2026 (§18).
 History: cw_solo_live, cw_solo_games and the cw_solo_* functions held Solo
 (Dec 2026); all were dropped when Solo folded into online play (§17).
 The setup SQL is also in a comment above CONFIG in index.html (§13); it
@@ -1543,12 +1558,14 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   someone at the table polls; a table you walk away from waits for the
   6-hour sweep. BOT_ELO is a guess until the Bot lab sets it.
 - Bots V2 (§17, Bots V2 on trial): own trump call and play fit are built on
-  the page and together beat V1 clearly (§17). Next, the split run with
-  BOT_CFG.hard.fit 0 against V1; keep each only on a clear win, else
-  remove it and its flag. If V2 is kept, re-copy cw-bot
-  (its know builder must add hist, or play fit stays off there) and watch
-  its CPU. Next candidates: exact play of the last two or three tricks in
-  each sample instead of rollouts; tree search over what each seat can
+  the page and together beat V1 clearly (§17). Weighted resampling (rs)
+  and exact endings (exact) are built but off on the page. Next, a local
+  lab run (§17, Local lab) of V1 and V2.1–V2.5 to split them; keep each
+  only on a clear win, else remove it and its flag, and turn on in
+  BOT_CFG.hard (bumping BOT_VERSION) any new one that wins. If V2 is kept,
+  re-copy cw-bot (its know builder must add hist, or play fit stays off
+  there) and watch its CPU against the local lab's ms a move. Next
+  candidates: tree search over what each seat can
   know (ISMCTS) in place of flat rollouts, the big build; then models
   fitted from lab data for later bidders, bWeight's spread and bUtil's
   spread, and a void-safe bDeal. Untested: banking alone on V1's rules.
@@ -1562,9 +1579,23 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
 - PlayerDirectory carries a stray shufDraft property, and a state-field
   comment fused onto the "Shuffle set" comment line above setShuffle.
   Harmless; tidy when next in there.
-- Bridge isn't built. briefs/bridge.md scopes it: online for four on the
+- Bridge: the scoring core, a hot-seat practice table, the server and the
+  online page are in (§18). No Bridge Hall of Fame yet (cw_bridge_games
+  isn't read by the page).
+  A rubber stopped early isn't scored; no pass-the-phone curtain, no
+  all-hands review after a deal, no claims or bid explanations yet.
+  briefs/bridge.md scopes the rest: online for four on the
   §16 engine, bots, and the family bidding system, with its gaps and the
-  decisions still open.
+  decisions still open. People first, bots second; a beginners' course
+  in parts comes last.
+- Whist tutorial isn't built: a guided run of about a minute through
+  every scenario on scripted deals (Practice with fixed decks, as the Bot
+  lab's same deals): bidding, the hook, picking trumps, following suit,
+  trumping in, scoring a made and a missed contract, a zero bid, the
+  relaxed final hand.
+- cw-bot runs one search per polling phone (§17 Server bots); have the
+  first ping claim the move before Bots V2 is copied across, and check
+  V2's ms a move against the 2s CPU cap.
 - Linked identity (§14) covers online seats only. Table games
   record just the scorer's device, so they still key on the typed name. A
   seat typed as a linked player's name from an unlinked device still
@@ -2245,7 +2276,8 @@ closes the table row and logs finish or abandon. Device stamps: every seat
 carries its deviceId so admin links (§14) can tie seats to players later.
 
 ════════════════════════════════════════════════════════════
-§17  BOTS & PRACTICE
+§17  Bots & Practice
+§18  Bridge
 KEYWORDS: bot, bots, practice, Play the bots, Play online, prOnline,
 BOT_ELO, BOT_VERSION, bot version, server bots, cw-bot, olBotKick,
 olBotPick, cw_ol_add_bot, cw_ol_bot_move, botMs, BOT_NAMES, botNames,
@@ -2263,7 +2295,9 @@ lab.twin, lab.level, level lock, bBudget, P.labPick, labCopy, Copy, one
 card, 1 after a 1, snipe, trumps off best suit, audit, ×12, lab workers,
 labWorkerURL, labPool, labSend, labDone, labStop, labFail, labMove, at once,
 V1, Bots V1, Bots V2, V2 on trial, own trump call, own, play fit, fit,
-bFit, k.hist
+bFit, k.hist, rs, weighted resampling, bDraw, exact, exact endings,
+bSolve, bPlayOut, local lab, botlab.mjs, tools/botlab.mjs, V2.1, V2.2,
+V2.3, V2.4, V2.5, variants, ms a move, engine errors
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, page bots at V2 on trial (BOT_VERSION 2), cw-bot at V1, admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Online games with bots
@@ -2473,6 +2507,32 @@ share against V1, the biggest clear win yet; lab Elo 1531 v 1469. Bids
   trick, and takes fit off the log weight each time bPolicy, given a real
   choice, would have played another card; floored like bWeight. With no
   k.hist (cw-bot's V1 builder) it weighs nothing.
+- Weighted resampling (rs, bDraw; off on the page): botPlay draws rs times
+  its samples, weighs them all (bWeight, bFit), keeps samples of them in
+  proportion to weight (systematic) and rolls each kept deal out once,
+  weighted by how often it was kept, so rollouts go to deals that fit.
+  Play only; bidding and trumps draw as before.
+- Exact endings (exact, bSolve, bPlayOut; off on the page): every play-out
+  (bid search, trumps, play) goes through bPlayOut, which solves it
+  exactly when each hand's card count factorial multiplies to at most
+  exact (2000: any 2-card ending, 3-card endings at 4 players), else rolls
+  out. bSolve sees every hand of the sample: each seat plays its best for
+  itself, the bot by bUtil, a rival by its own hand's score.
+Local lab (tools/botlab.mjs, Dec 2026): a same-deals tournament on the
+Mac under Node, for comparisons too big for the page lab. It reads the
+engine out of index.html (labWorkerURL's list plus prNew and the
+constants it needs, each by name), so it can't drift; a renamed or
+duplicated top-level name stops it with an error. Variants are its own
+labels, not BOT_VERSIONs: V1; V2.1 own call only (fit 0); V2.2 play fit
+only (own off); V2.3 both, the live V2; V2.4 V2.3 plus rs 4; V2.5 V2.3
+plus exact 2000. Each is a Hard seat whose BOT_CFG.hard is swapped in
+before its move. Every match-up gets the same number of jobs; a job is one
+seating and one deck per hand, played twice with the two variants on
+alternate seats and then swapped, as the page lab's A/B. It prints
+ratings against V1 from all match-ups pooled (least squares, ±95% by
+bootstrap over each match-up's pairs), ms a move per variant, engine
+errors (moves where prBotMove played safe; any is a bug), and head to
+head grids in points and win share. Ctrl-C stops and prints what's done.
 Lab readings that still hold: read only the final same-deals ranges, never
 a lead partway through a run; per-level, per-persona and per-seat margins
 in an A/B run are too narrow (the twin replays the deals) and noisy at a
@@ -2538,3 +2598,184 @@ to the bot clock. Storage.getGames("online") asks for bots=is.null, so
 bot games reach no online Elo, stat, award or Bot lab people row; the
 done screen says "saved, not rated: bots played" and drops the
 Championship tag.
+
+════════════════════════════════════════════════════════════
+§18  BRIDGE
+KEYWORDS: bridge, contract bridge, scoring, rubber, Chicago, brTrickPts,
+brUnder, brParts, brDealScore, brHonours, brChicagoVul, brVul, brSheet,
+vulnerable, vulnerability, partscore, game, slam, insult, honours,
+doubled, redoubled, above the line, below the line, bridgetest,
+tools/bridgetest.mjs, briefs/bridge.md, practice, hot seat, brStart,
+brNew, brDeal, brCalls, brCall, brPlay, brEnd, brAct, brView, eye,
+brTableHTML, brSheetHTML, brDoneHTML, brPanelHTML, brWire, BR_NAMES,
+BR_STRAINS, brRankOf, ol.brForm, ol.brLv, bidding box, br-box, dummy
+strip, br-dummy, cw_br_call, brAdapt, act, seat, claim, Claim button,
+br-claim, brHandsHTML, all four hands, ol.hostGame, ol.brPartner,
+brPartner, brStart
+════════════════════════════════════════════════════════════
+Status: phases 1 and 2 of briefs/bridge.md, Dec 2026: the scoring core
+(pure functions at the end of index.html's game logic) and a hot-seat
+practice table (Practice, below). Admin only, like the Online tab (§14).
+The plan, the family bidding system and the open decisions stay in the
+brief until Bridge ships; this section takes each over as it lands.
+Model: seats N E S W are 0–3 and a side is seat & 1 (0 North-South, 1
+East-West). A contract is {level, strain, dbl, by}: strain is the card
+suit letter (C D H S) or N for no trumps; dbl 0, 1 doubled, 2
+redoubled; by is declarer's seat. null is a passed-out deal. tricks
+counts declarer's side.
+Scoring (the standard laws):
+- brTrickPts: 20 a trick in clubs and diamonds, 30 in hearts and
+  spades, no trumps 40 then 30; ×2 doubled, ×4 redoubled.
+- brParts splits one deal: below (contract points), over (overtricks:
+  trick value, or 100 / 200 each doubled not vulnerable / vulnerable,
+  twice that redoubled), insult (50 doubled, 100 redoubled), slam (small
+  500 / 750, grand 1000 / 1500) and under (brUnder: 50 / 100 a trick
+  undoubled; doubled not vulnerable 100, 200, 200, then 300 each;
+  vulnerable 200, then 300 each; twice that redoubled).
+- brDealScore: one deal, duplicate style, for declarer's side: 50 for a
+  partscore, 300 / 500 for a game. For the bots' utility and the deal
+  review; the table itself scores through brSheet.
+- brHonours: from the dealt hands, by side, defenders included: 4 of the
+  trump A K Q J T in one hand 100, all 5 150; at no trumps all four aces
+  in one hand 150.
+- brSheet(deals, form) folds deals {dealer, c, tricks, hands} into a
+  sheet: above and below the line by side, part (the open game's
+  partscores), games, rows (each deal's points, its vulnerability and
+  whether it made game), played, done, total, winner (null on a tie).
+  Contract points build to game (100) below the line and a game wipes
+  both sides' partscores; everything else goes above. Deals after done
+  are ignored. brVul(sheet, dealer) gives the next deal's vulnerability
+  by side.
+- Rubber: a side with a game is vulnerable; the first to two games ends
+  it, 700 for 2–0, 500 for 2–1. A rubber stopped early has no score (the
+  standard 300 for a game, 100 for an open partscore isn't built).
+- Chicago: four played deals; brChicagoVul: deal 1 none, deals 2 and 3
+  the dealer's side, deal 4 both. 300 / 500 for each game as it's made; a
+  partscore on deal 4 that isn't a game gets 100, earlier open
+  partscores nothing. A pass-out isn't one of the four; the same dealer
+  redeals (brief). Honours count, as at rubber.
+Check: tools/bridgetest.mjs reads the br* functions out of index.html
+by name, as the local lab (§17) does, and runs hand-checked deals
+(well-known scores such as 470, 690, 760, 1480 and 2220), honours, a
+rubber and a Chicago. It prints each miss and exits 1 on any. Run it
+after every change to a br* scoring function.
+Practice (phase 2, Dec 2026): a Bridge panel on the Online home picks
+Rubber or Chicago (ol.brForm) and deals (brStart). One phone takes all
+four seats in turn: hot seat, no bots, no curtain between turns, never
+saved. Seats are North, East, South, West (BR_NAMES); the first dealer
+is random.
+Referee (br*, held in ol.local with bridge true, so the §16 table
+plumbing carries it): brDeal deals 13 each from the dealer's left
+(prDeck) and takes vulnerability from brVul. The dealer calls first.
+brCalls gives what a seat may call: a bid above the last (1♣ lowest,
+then ♦ ♥ ♠ NT up the levels, brRankOf), Double over an opponent's bid,
+Redouble over an opponent's double, or No bid. Four No bids pass the
+deal out; a bid then three No bids ends the auction. Declarer is the
+first of the winning side to name the strain, dummy sits opposite, left
+of declarer leads. Follow suit; highest trump, else highest of the suit
+led (olTop); tricks count by side. brEnd records the deal {dealer, vul,
+c, tricks, hands, auction, plays, declarer, lead, dealtAt, endedAt} and
+deals the next, or ends the game once brSheet says done. A pass-out
+moves the deal on at rubber and stays with the dealer at Chicago; the
+next deal's tray says so (B.note).
+Page: olSend routes moves to brAct when ol.local.bridge (calls as
+cw_br_call, cards as cw_ol_play, the names online uses) and viewOnline draws brTableHTML or
+brDoneHTML from brView. brView turns the table to the seat to act (eye),
+or to declarer when dummy plays; me is the seat whose card goes next and
+hand that seat's cards, so olLegal, tap and drag, olHold and Last work
+unchanged. The bar shows the deal (n/4 at Chicago), declarer's side's
+tricks against tricks needed (blue once made), or Bidding and who is
+vulnerable, and the contract. Seat chips show each seat's last call
+during the auction, then declarer or dummy, and vul. Dummy goes face up
+after the opening lead as a strip above the felt (.br-dummy); on
+dummy's turn its cards are the playable ones and the hand below is
+declarer's own. Bidding box (.br-box in .ol-box): levels 1–7 (ol.brLv,
+starting at the lowest legal), the five strains, and No bid / Double /
+Redouble, each disabled when illegal. The tray lists the auction so far.
+Scores opens brSheetHTML: each deal's contract with declarer's initial,
+its result, points below (bold) and above the line by side, then totals.
+Server (phase 3, Dec 2026): Bridge shares the online
+lobby, codes, seats, seat tokens, events log, polling and version counter
+(§16). A table is a cw_ol_tables row with game 'bridge' and max_seats 4;
+its rounds column holds finished deals, round_idx the deal in hand, cur
+the deal in play, cw_ol_seats.hand each live hand. Schema in §3.
+- cw_br_create(name, drink, public, form, device): as cw_ol_create, with
+  settings {form rubber | chicago, bidMs 30000, playMs 60000, awayMs
+  8000}. Players join with cw_ol_join and leave with cw_ol_leave.
+- cw_br_start(code, token, partner): host only, exactly four seated, no
+  bot (Bridge bots aren't built). The host names a partner (blank: one at
+  random); the pair sit opposite, compass seats and first dealer random.
+- cw_br__deal: 13 each from the dealer's left, vulnerability from
+  cw_br__vul over the deals so far; the dealer calls first.
+- cw_br_call(code, token, call): calls are P (No bid), X, XX or a bid
+  ("1C" … "7N"). cw_br__call checks them as the page's brCalls does,
+  ends the auction after a bid and three passes (contract, declarer
+  first of the side to name the strain, dummy, lead left of declarer)
+  or passes the deal out after four passes.
+- Play goes through cw_ol_play, which hands Bridge tables to cw_br__play:
+  the caller must be the actor (cw_br__actor: declarer when dummy is to
+  play), so dummy's player only watches. Follow suit, trumps by the
+  contract's strain, tricks by side, last_trick as Whist's.
+- cw_br_claim(code, token, act): declarer, on lead with an empty trick,
+  claims every trick left ('claim'); both defenders 'accept', or either
+  'reject' and play goes on. A defender who has left counts as accepted.
+  While a claim is up nobody can play and the view shows declarer's hand
+  (claimHand). An agreed claim adds the tricks and ends the deal; one
+  that times out is dropped without marking anyone away.
+- cw_br__end records the deal (cur less tricks and contract, plus c, won
+  [N-S, E-W], tricks for declarer's side, endedAt) and deals the next
+  (a Chicago pass-out stays with its dealer) or closes the game when
+  cw_br__sheet says done. cw_br__close writes cw_bridge_games, with
+  forfeits by Whist's rule (§16).
+- Scoring on the server: cw_br__sheet ports brSheet (same fields) with
+  cw_br__trick_pts, cw_br__under, cw_br__honours and cw_br__rank; keep
+  the two in step and check both after a change.
+- Clock: cw_br__turn sets 30s to call, 60s to play, 8s once the actor is
+  away. cw_ol_state runs cw_br__tick on a Bridge table: a timed-out
+  caller says No bid, a timed-out player plays its lowest legal card
+  (lowest non-trump when it can't follow). Dumb until Bridge bots take
+  over timed-out seats (phase 6).
+- View (cw_br__view, from cw_ol_state, cw_ol_play, cw_br_*): the online
+  view's table fields plus game, form, dealNo, dealer, vul, auction,
+  contract, declarer, dummy, act, tricks, dummyHand (only after the
+  opening lead), claim, claimHand, and deals (every finished deal with
+  all four hands, deck left out). me and hand are the viewer's own seat.
+- cw_ol_start refuses a Bridge table; cw_ol_lobbies adds game and form;
+  cw_ol__sweep closes a stale Bridge table through cw_br__close.
+  cw_ol_add_bot still seats a bot at a Bridge lobby, and cw_br_start then
+  refuses to deal.
+Checks (Supabase SQL editor): a read-only scoring query on cw_br__sheet
+and a DO block that plays a full Chicago through the public functions
+(an illegal double, a call out of turn, a pass-out, a claim) and always
+ends by raising "passed" or "failed", so it leaves nothing behind. The
+cw_br__* helpers can't be called by the personal-db MCP (execute revoked),
+so the scoring query runs in the SQL editor only.
+Online page (phase 3, Dec 2026):
+- Hosting: the Host form's Whist / Bridge switch (ol.hostGame) swaps
+  Seats and First hand for Rubber / Chicago (ol.brForm); olHost calls
+  cw_br_create. Open tables lists a Bridge table as "Bridge · Rubber" or
+  "Bridge · Chicago" (cw_ol_lobbies' game and form). Joining is Whist's.
+- Lobby (olLobbyHTML with br): no Add a bot; the host picks a partner
+  from the seated players or "Drawn at random" (ol.brPartner) and deals
+  with brStart (cw_br_start), enabled at four seated.
+- olApply passes every Bridge view through brAdapt, which reshapes the
+  server's view into brView's: seat and eye are your seat, eyeHand your
+  hand, me and hand the seat and cards you play now (dummy's when you
+  declare and dummy is to play), else null and none. So olLegal, tap and
+  drag, olHold, Last, olBuzz and the Practice table code serve online
+  play unchanged. viewOnline draws brTableHTML once a Bridge table is in
+  play or done; the lobby and closed screens are Whist's.
+- Table, as Practice with: the bidding box only on your call ("Your
+  call"); no dummy strip when you are dummy (your hand is below); the
+  tray names who is to play when it isn't you ("from dummy" when
+  declarer plays it); away seats dim. Turn timer as §16: the bar on the
+  actor's chip, or the tray with seconds on your turn; olTurnLeft reads
+  bidMs or playMs for a Bridge table and times the actor (v.act).
+- Claims: declarer, on lead with an empty trick, gets Claim at the
+  felt's bottom right (confirm first). While a claim is up the box
+  shows the claimer and declarer's hand; a defender gets Accept or Play
+  on, others wait. Not in Practice.
+- Scores sheet: brSheetHTML adds a fold with all four hands of the last
+  deal (brHandsHTML). Done (brDoneHTML): the winning pair by name, both
+  totals, "Table CODE · saved" online, Back to the lobby; Deal again in
+  Practice only.
