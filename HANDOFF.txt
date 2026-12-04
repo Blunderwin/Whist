@@ -29,6 +29,7 @@ SECTION INDEX
 §14  Admin Mode
 §15  Drink Unlocks
 §16  Online Play
+§17  Bots & Practice
 
 ════════════════════════════════════════════════════════════
 §0  GLOBAL INVARIANTS
@@ -44,7 +45,9 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
    cw_active) so old data is never orphaned.
 4. The game in progress is device-local. Only finished games reach Supabase,
    and saveGame writes locally first so a result is never lost. Online games
-   are the exception: the server holds them throughout (§16).
+   are the exception: the server holds them throughout (§16). Solo games sit
+   between: play stays on the phone, the server deals each hand and keeps
+   every finished one (§17).
 5. Stats are derived, never stored. Every Hall of Fame figure is computed
    client-side from stored games.
 6. A player is a slot. players[] is ordered; bids, tricks and giveTo are
@@ -84,7 +87,7 @@ deleted once its work lands.
 §3  STORAGE ADAPTER & SUPABASE
 KEYWORDS: Storage, LocalAdapter, SupabaseAdapter, CONFIG.backend, cw_games,
 cw_twist_games, cw_players, cw_devices, cw_touch_device, cw_label_device, RLS,
-offline cache, shared project
+offline cache, shared project, cw_solo_live, cw_solo_games
 ════════════════════════════════════════════════════════════
 CONFIG.backend picks the adapter: "supabase" (live) or "local". Both expose
 getActive / setActive / clearActive / getGames / saveGame / label.
@@ -128,9 +131,23 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   table and sequence grants revoked from anon: reached only through the
   SECURITY DEFINER cw_ol_* functions (§16). Internal cw_ol__* helpers have
   execute revoked from public, anon and authenticated. Added Dec 2026.
+- cw_solo_live — Solo games in play (§17): token_hash, name, level, players
+  (names, the human first), bots (per seat {persona, level}, null for the
+  human), settings, start_dealer, round_idx, deck (the hand being played),
+  rounds (finished hands, full card record), started_at, updated_at. RLS
+  on, no policies, all grants revoked from anon and authenticated.
+- cw_solo_games — closed Solo games: cw_solo_live's game columns plus
+  finished_at, winner (done games only) and status 'done' | 'abandoned'.
+  Anon RLS: select only; written by cw_solo__close, never the page.
+  tableName("solo") / gamesKey("solo") route Storage.getGames to it;
+  rowToGame adds startedAt, status, level and bots for it.
+- Solo functions, all SECURITY DEFINER: cw_solo_start, cw_solo_round and
+  cw_solo_quit granted to anon; cw_solo__deck, cw_solo__close and
+  cw_solo__sweep with execute revoked from public, anon and authenticated.
+  Tokens hash through cw_ol__hash. Added Dec 2026.
 The setup SQL is also in a comment above CONFIG in index.html (§13); it
-predates cw_devices and the online tables, whose SQL lives only in this
-section's history.
+predates cw_devices and the online and Solo tables, whose SQL lives only in
+this section's history.
 
 ════════════════════════════════════════════════════════════
 §4  GAME DATA MODEL
@@ -1495,9 +1512,23 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   bot games out of online Elo and stats. Bots think on the main thread (a
   Hard move is tens of ms); move them to a Worker if phones stutter.
   BOT_CFG and BOT_PERSONAS aren't tuned against the Bot lab yet.
+- Solo (§17) trusts the phone: it holds the bots' hands, and the server
+  checks each hand's deal but not its play, so Solo ratings stay personal.
+  Making them public needs the bots on the server (an Edge Function copy of
+  the engine). SOLO_BOT_ELO is a guess until the Bot lab sets it. The
+  6-hour sweep only runs when someone starts or saves a Solo hand.
+- Online forfeits aren't built: eloRatings ignores timeouts and away seats,
+  so a dropped player is auto-played to the end and rated on it. Proposed:
+  a leaver not back by the end is rated last against everyone and the rest
+  among themselves only; strikes (3 forfeits in 20 games) bar public tables
+  for 24 hours rather than costing extra Elo. Strikes need names tied to a
+  device or token first.
 - PlayerDirectory carries a stray shufDraft property, and a state-field
   comment fused onto the "Shuffle set" comment line above setShuffle.
   Harmless; tidy when next in there.
+- Bridge isn't built. briefs/bridge.md scopes it: online for four on the
+  §16 engine, bots, and the family bidding system, with its gaps and the
+  decisions still open.
 
 ════════════════════════════════════════════════════════════
 §14  ADMIN MODE
@@ -1971,7 +2002,6 @@ level; and a Pimm's name, because no brand names are allowed.)
 
 ════════════════════════════════════════════════════════════
 §16  Online Play
-§17  Bots & Practice
 KEYWORDS: online, Online tab, viewOnline, wireOnline, ol, Online.rpc, olPoll,
 olApply, olHold, olClock, olBoot, olLegal, olForbidden, olGame, lobby, host,
 join, public, private, table code, ?t= link, seat token, cw_online,
@@ -1981,7 +2011,7 @@ cw_ol_leave, cw_ol_lobbies, cw_ol__tick, turn timer, away, auto-play,
 hofScope, withOnlineGames, Over the table, card record
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, first version. Whist only; no Twist online. Admin
-only for now (§14). Practice against bots (§17) draws on this table view.
+only for now (§14). Practice and Solo against bots (§17) draw on this table view.
 The server deals and referees. Postgres holds the deck, every hand, the
 turn and the rules; the page sends moves and draws what cw_ol_state
 returns. A hand only ever leaves the server in its owner's own view, so
@@ -2055,21 +2085,24 @@ the public list; any table idle 6h is marked abandoned the next time
 someone opens one.
 
 ════════════════════════════════════════════════════════════
-§17  BOTS & PRACTICE
+§17  Bots, Practice & Solo
 KEYWORDS: bot, bots, practice, Practice against bots, persona, BOT_PERSONAS,
 BOT_LEVELS, BOT_CFG, easy, medium, hard, botBid, botTrumps, botPlay,
 bPolicy, bRollout, bSample, bDeal, bWeight, bEst, bBestTrump, bUtil,
-bChoose, spite, hunt, grab, hook, prNew, prDeal, prBid, prTrumps, prPlay,
-prBan, prView, prKnow, prBotMove, prKick, prStart, ol.local, Bot lab, lab
+bChoose, spite, grab, hook, prNew, prDeal, prBid, prTrumps, prPlay,
+prBan, prView, prKnow, prBotMove, prKick, prStart, ol.local, Bot lab, lab,
+labElo, lab Elo, Hard − Easy gap
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, first version, admin only (§14). Practice games are
-dealt and refereed on the phone and never saved, so bots never reach Elo,
+dealt and refereed on the phone and never saved. Solo games (below) are
+saved and rated on their own. Neither reaches Elo over the table or online,
 stats or unlocks.
-Practice: the Online home's "Practice against bots" panel picks players
-(2–7, you plus bots), first hand (capped by startCap) and one level for
-the table. prStart seats you at slot 0 and gives each bot a different
-persona (dropping one whose name matches yours); the first dealer is
-random. ol.local holds the game. While it is set, viewOnline draws
+Practice: the Online home's "Play the bots" panel picks players (2–7, you
+plus bots), first hand (capped by startCap) and one level for the table,
+then Practice or Solo. prSeat seats you at slot 0 and gives each bot a
+different persona (dropping one whose name matches yours). prStart deals a
+Practice game with a random first dealer; prBegin hands a game to
+ol.local. While it is set, viewOnline draws
 olTableHTML or olDoneHTML from prView, which builds the same view
 cw_ol_state returns (§16), so the felt, hand, bids, trumps, holds and
 animations are the online ones. olSend routes moves to prBid / prTrumps /
@@ -2107,19 +2140,66 @@ later bidders bid bEst on their sampled hand (the dealer stepping off the
 hook), the highest bidder picks bBestTrump, the round is rolled out and
 scored. Trumps: all five options rolled out. Play: each legal card forced
 first, then rolled out.
-Utility (bUtil): own roundScore minus spite × each other seat's
-roundScore, weighted 1 + hunt if level with or ahead of the bot, else
-1 − hunt/2. Spite is why a bot hooks the table as dealer, raises a bid to
-take tricks someone needs, and once its own contract is gone feeds tricks
-to players who need none, starves those who need them, or trumps in. All
-of it comes from the one score, not separate rules.
-Personas (BOT_PERSONAS): bias (points per bid trick; + bids up), grab
-(points for being the trump picker), spite, hunt, temp. Banker (low bids,
-little spite), Gambler (bids up to pick trumps), Spoiler (spite 0.9),
-Professor (coldest, pure percentages), Shark (hunts the leader), Nan
-(fair, almost no spite).
+Utility (bUtil): own roundScore minus spite × the best total any other
+seat reaches after the hand (game total plus this hand's score). Every bot
+plays to make its contract and win: spite only bites where it moves the
+bot's own chance of winning, against the leader or whoever this hand
+would make leader, never someone already out of it. Spite tops out at
+0.35, so a bot never trades its own contract (a 10-point swing) to break
+someone else's (about 3.5). Within that it hooks the table as dealer,
+nudges a bid to take tricks a rival needs, and once its own contract is
+gone feeds or starves a rival, or trumps in, when that helps it win. All
+of it comes from the one score, not separate rules. (The first version,
+Dec 2026, summed every seat with spite up to 0.9, and bots wrecked their
+own hands for it.)
+Personas (BOT_PERSONAS): small nudges on that shared goal. bias (points
+per bid trick; + leans up), grab (points for being the trump picker),
+spite, temp. Banker (leans low), Gambler (leans up, likes picking
+trumps), Hustler (most spite), Professor (coldest), Shark (cold, some
+spite), Nan (almost no spite). (Gambler started at bias 1.5 and grab 3:
+far too loose.)
 Bot lab (in the practice panel): N bot-only games at the panel's size and
 first hand, each seat a random level and persona, run in 40ms slices
-(labStep) so the page stays live. Shows per level and per persona: seats,
-win share against fair share, average points, contracts made. Not saved.
-For checking Hard > Medium > Easy and tuning BOT_CFG and BOT_PERSONAS.
+(labStep) so the page stays live. Each seat is named for its level and
+persona ("Hard Shark"; " II" on a repeated persona at 7 seats) and lab.who
+maps the name back, so a run's games are rated by eloRatings as they stand
+(labElo; the Twist-only missMult is stripped from the copied DEFAULTS;
+duels unrated). Shows per level and per persona: seats, win share against
+fair share, average points, contracts made and Elo (games-weighted average
+of its seats' ratings), with the Hard − Easy gap in the header. Not saved.
+For checking Hard > Medium > Easy, tuning BOT_CFG and BOT_PERSONAS, and
+testing the Elo factors (§10 Hall of Fame — Stats): if the size, length
+and deal-share factors are right, the Hard − Easy gap holds across table
+sizes and first hands.
+Solo (the panel's Solo button): Practice with the server dealing and
+keeping the record, so a game is saved, rated and a quit is known. The bots
+still think on the phone, which holds their hands, so a Solo rating is
+personal: never on a leaderboard, never mixed with Elo over the table or
+online. cw_solo_start (name, level, bots, first hand) caps the first hand
+by startCap's rule, draws the first dealer and returns {id, token, name,
+startDealer, settings, deck}; prNew builds the game from it and prDeal
+deals the server's deck. Every move stamps ms since the last move (prMs).
+At a hand's end prPlay keeps the full card record (deck, dealt hands, bids
+and bidMs, trumps, trumpsBy, trumpsMs, lead, plays with each card's ms,
+dealtAt, endedAt) and sets phase "wait"; prKick hands it to soloNext, which
+sends it to cw_solo_round. That checks the deck, dealer, card count and
+every dealt hand against what it issued, that tricks sum to the cards and
+that bids are in range (play is not re-refereed), then returns the next
+deck, {done} after the last hand, or {closed} if the game was already
+forfeited. A failed send shows Try again (soloRetry). prKick saves the game
+to localStorage cw_solo after every move (soloSave) and olBoot resumes it,
+so a reload, crash or lost signal costs nothing.
+Forfeit: Leave mid-game calls cw_solo_quit. A live game with no hand saved
+for 6 hours is closed as abandoned by cw_solo__sweep, which start and round
+run first. Starting a new Solo game doesn't forfeit a live one, so nobody
+can forfeit someone else's game by typing their name. An abandoned game
+counts as last place against every bot.
+Rating (soloElo): replays each name's Solo games (the human is players[0])
+by start time from ELO_START. Every bot is a fixed opponent at
+SOLO_BOT_ELO for the table's level (easy 1400, medium 1500, hard 1600:
+guesses until the Bot lab sets them; changing them re-rates history). Only
+the human moves, by eloK (shared with eloRatings) at the planned length.
+Duels aren't rated. Face down until ELO_RANKING_GAMES, then the rating's
+card. Shown under the panel's buttons (soloLineHTML) and on the done screen
+(soloMoveHTML, going in → coming out). Solo games load into
+state.games.solo and feed nothing else.
