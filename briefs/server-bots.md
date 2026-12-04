@@ -1,7 +1,11 @@
 # Server bots brief: bots at online tables, and Solo on the server
 
-Parked Dec 2026. Open a new session with: "Read briefs/server-bots.md.
-Settle the open decisions with me first, then build phase 1."
+Decisions settled and phases 1-3 built Dec 2026 (HANDOFF §17, Server
+bots). Open a new session with: "Read briefs/server-bots.md and HANDOFF
+§17. Build phase 4, then 5." Settled: 1a (hand copy), 2a, 3a, 5 and 6 as
+recommended, 7 and 8 as recommended. Decision 4 changed: Solo goes
+entirely; its games become ordinary online games with bots, left out of
+ratings like any other (3a), so cw_solo_games and soloElo retire too.
 
 ## Goal
 Bots think on the server, not the phone. That lets them sit at online

@@ -37,7 +37,9 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
 ════════════════════════════════════════════════════════════
 1. One file. All code ships in index.html: no build, no framework, no
    charting library (charts are hand-rolled SVG). A dependency is a decision.
-   The only other served files are the icons (§11 Look & Feel).
+   The only other served files are the icons (§11 Look & Feel). The one
+   other code file is the cw-bot Edge Function (supabase/functions/cw-bot/
+   index.ts, §17), which runs on Supabase, not Pages, and holds no secret.
 2. All game persistence goes through `Storage`. Views never call fetch or
    localStorage for games. The roster has its own adapter, PlayerDirectory.
 3. Whist and Twist never share storage. tableName, gamesKey and activeKey
@@ -80,7 +82,8 @@ KEYWORDS: clone, remote, history, whist.html
 Clone at ~/Whist, remote git@github-personal:Blunderwin/Whist.git (§12).
 History is GitHub web uploads of index.html; an earlier whist.html was renamed
 into it. Nothing besides the app, the icons (icon.svg, apple-touch-icon.png),
-this file, CLAUDE.md, .gitignore, .claude/settings.json and briefs/ is
+this file, CLAUDE.md, .gitignore, .claude/settings.json, supabase/functions/
+(the cw-bot Edge Function, §17) and briefs/ is
 tracked. briefs/ holds session briefs for open work (§15); each brief is
 deleted once its work lands.
 
@@ -131,7 +134,9 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
 - cw_online_games — closed online games: cw_games' shape without device,
   plus started_at, timeouts (jsonb per seat), forfeits (jsonb per seat,
   §16; null on games before Dec 2026), code, devices (jsonb per seat, each
-  seat's deviceId; null before Dec 2026) and status 'done' | 'abandoned'
+  seat's deviceId; null before Dec 2026), bots (jsonb per seat, the
+  seat's {level, persona, v} or null for a person; null when no bot sat,
+  §17) and status 'done' | 'abandoned'
   (not null, default 'done'). Rounds carry the full card record (§16), an
   abandoned game's completed hands only. Anon RLS: select only; written by
   cw_ol__close, never the page. tableName("online") / gamesKey("online")
@@ -141,6 +146,12 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   table and sequence grants revoked from anon: reached only through the
   SECURITY DEFINER cw_ol_* functions (§16). Internal cw_ol__* helpers have
   execute revoked from public, anon and authenticated. Added Dec 2026.
+  cw_ol_seats.bot (jsonb {level, persona, v}, null for a person) marks a
+  bot seat, whose token_hash and device are null; the check
+  cw_ol_seats_bot_token keeps bot and token_hash exclusive. cw_ol_bot_know
+  and cw_ol_bot_move are granted to service_role only, for the cw-bot Edge
+  Function; cw_ol__know is internal. cw_ol_add_bot and cw_ol_drop_bot are
+  granted to anon. Added Dec 2026 (§17, Server bots).
 - cw_solo_live — Solo games in play (§17): token_hash, name, device (the
   human's deviceId), level, players
   (names, the human first), bots (per seat {persona, level}, null for the
@@ -1532,10 +1543,13 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   (no rate limit). Online Twist isn't built.
 - Hiding Online behind admin (§14) is a UI lock: the cw_ol_* functions
   still answer anyone with the anon key.
-- Bots (§17) play only on the phone (Practice, Solo, Bot lab). Seating
-  them at online tables and moving Solo's bots to the server is scoped in
-  briefs/server-bots.md. Bots think on the main thread (a Hard move is
-  tens of ms); move them to a Worker if phones stutter.
+- Server bots (§17): the server side and cw-bot are built; the page (Add
+  bot in the lobby, the ping, the stats filter) and folding Solo into
+  online play are still to do, per briefs/server-bots.md. Until then bots
+  play only on the phone (Practice, Solo, Bot lab), on the main thread (a
+  Hard move is tens of ms); move them to a Worker if phones stutter.
+  cw-bot's engine is a hand copy, so a BOT_VERSION bump means re-copying
+  and redeploying it.
 - Solo (§17) trusts the phone: it holds the bots' hands, and the server
   checks each hand's deal but not its play, so Solo ratings stay personal
   until briefs/server-bots.md lands. SOLO_BOT_ELO is a guess until the Bot
@@ -2222,9 +2236,10 @@ labGridHTML, labChecksHTML, labDeal, fairness checks, bGone, top card,
 A/B, lab.ab, lab.vs, banking, sure tricks, drawing trumps, temp, labGame,
 labTally, labCount, labHuman, lab.people, P.labEst, Bots v people, win
 chance, k.left, boost, games a minute, duplicate, same deals, labDup,
-lab.twin, lab.level, level lock
+lab.twin, lab.level, level lock, bBudget, P.labPick, labCopy, Copy, one
+card, 1 after a 1, snipe, trumps off best suit
 ════════════════════════════════════════════════════════════
-Status: built Dec 2026, bots at BOT_VERSION 6, admin only (§14). Practice games are
+Status: built Dec 2026, bots at BOT_VERSION 8, admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Solo games (below) are
 saved and rated on their own. Neither reaches Elo over the table or online,
 stats or unlocks.
@@ -2289,7 +2304,7 @@ Levels (BOT_CFG):
 - Medium: Monte Carlo, 12 samples. bSample / bDeal deal the unseen cards at
   random to fit card counts and voids; each option is rolled out; softmax
   on average utility at temperature 1 (BOT_CFG.temp); half spite.
-- Hard: 40 samples (36 for bids; twice that from v7, BOT_CFG.boost), each weighted by how well the deal fits
+- Hard: 40 samples (36 for bids; ×2 at v7, ×6 from v8: BOT_CFG.boost keyed by version, read by bBudget, so the lab plays each version at its own budget), each weighted by how well the deal fits
   every bid made so far (bWeight; the picker's judged with trumps), in
   bidding as well as trumps and play (v1 bid unweighted); full
   spite; temperature 0, so always its best-scoring option.
@@ -2354,7 +2369,15 @@ taking 1, 2 or 3+ tricks, each for all bots, for Hard alone (the fairest
 match for people; labCount also keys every tally by level) and for people.
 People's games mix house rules (hook off, other first hands). Bots only:
 zeros made by level, and by hand worth (bEst of the dealt hand, P.labEst,
-filled by labDeal). Then the fairness checks: trumps picked
+filled by labDeal). Tactics, bots and people: on one card, share and made
+of a 1 bid after an earlier 1 (keys o0, o1; the dealer is left out, as the
+hook can force it) and the picker's made rate when all bid 0 (key pz; the
+first bidder picks, and a blind pick makes (n−1)/n). Bots only: how often
+the trump picker leaves bBestTrump's suit (labStep stores it in P.labPick
+just before the pick), and the picker's made rate on and off it, by table.
+The header names table size and first hand, and Copy (labCopy) puts the
+panel's text on the clipboard, so a pasted run carries its setup.
+Then the fairness checks: trumps picked
 by call (the four suits should match; no trumps is its own call), aces
 dealt by seat from the dealer's left (labDeal, at each hand's first bid;
 should be even), bids v cards for bots and people (over, level, under),
@@ -2464,5 +2487,21 @@ Result, 250 games against v2, all levels: v7 23% ±4%, v2 27% ±4%; Hard v7
 36%, v2 42% (each ±7%). No gain and possibly a loss. Suspect: the
 win-chance score weighs each rival at about a third, a total rival weight
 near the bot's own, like the v1 spite that wrecked hands, on rival scores
-the rollouts only guess. Next: duplicate, Hard only, v7 against v6, then
-again with hard boost 1, to split the two changes.
+the rollouts only guess.
+Duplicate, Hard only: v7 against v6 +4.6 ±5.4 win share, +2.5 ±1.7 points
+a game (clear on points); v7 against v2 +3.2 ±5.6, +0.5 ±1.8 (level). So
+the v3–v6 rules may cost Hard about 2 points a game and v7 only wins them
+back. Untested: v7's utility on v2's rules. The boost 1 split never ran.
+Tactics found by search, not written as rules (Medium and Hard; Easy has
+none): on one card a 1 after a 1 loses, because the bid search gives
+trumps to the earlier 1 (ties go to the earlier bidder); when all bid 0
+botTrumps rolls out all five calls and dodges the trick; an underbid table
+can call a weak suit the same way. Gap: the bid search assumes the picker
+calls bBestTrump, so a bidder can't see a snipe call coming; fixing it
+nests a five-call search in every bid sample. Lab rows above check all
+three against people.
+Version 8 (Dec 2026): Hard searches six times v1's deals (three times
+v7's). More samples cut noise by the square root, but the rollouts still
+play bPolicy, so gains should flatten. Test: duplicate, Hard only, v8
+against v7, 1000 games. If clear, try ×12; if not, the ceiling is the
+rollout policy. Watch games a minute and how quick Hard feels on a phone.
