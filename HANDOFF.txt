@@ -39,7 +39,8 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
 ════════════════════════════════════════════════════════════
 1. One file. All code ships in index.html: no build, no framework, no
    charting library (charts are hand-rolled SVG). A dependency is a decision.
-   The only other served files are the icons (§11 Look & Feel). Three other
+   The only other served files are the icons (§11 Look & Feel) and sw.js,
+   the offline service worker (§1 Product & Deploy). Three other
    code files: the cw-bot Edge Function (supabase/functions/cw-bot/
    index.ts, §17), which runs on Supabase, not Pages, and holds no secret;
    tools/botlab.mjs, the local lab (§17), which runs under Node on the
@@ -70,7 +71,8 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
 
 ════════════════════════════════════════════════════════════
 §1  PRODUCT & DEPLOY
-KEYWORDS: what it is, pub scorekeeper, tabs, GitHub Pages, live URL, deploy
+KEYWORDS: what it is, pub scorekeeper, tabs, GitHub Pages, live URL, deploy,
+service worker, sw.js, offline launch
 ════════════════════════════════════════════════════════════
 A phone-first pub scorekeeper for Contract Whist. Three tabs: Whist, Online
 (Whist played from different places, server-dealt, §16; open to all since
@@ -81,6 +83,15 @@ was its own fourth tab.)
 Up to 13 players (maxPlayersFor); 7 online.
 Live at https://blunderwin.github.io/Whist/ — GitHub Pages serving index.html
 from main. Deploy = push to main; Pages rebuilds in about a minute.
+Offline launch (Dec 2026): sw.js, registered after load at the end of the
+script, caches the page, the icons and the Google Fonts. The page is
+network-first: a push lands on the next online launch, and after 3s with
+no answer, or offline, the saved copy loads. Icons and fonts serve the saved
+copy and refresh behind it. Only the app root and index.html are saved as
+the page; Supabase traffic is never touched. Bump the cw-shell / cw-fonts
+cache names only when sw.js's own logic changes. A device needs one online
+load after deploy before it can launch offline. Online play and fresh Stats
+still need the server (§3, §16).
 
 ════════════════════════════════════════════════════════════
 §2  REPO & GIT
@@ -88,7 +99,7 @@ KEYWORDS: clone, remote, history, whist.html
 ════════════════════════════════════════════════════════════
 Clone at ~/Whist, remote git@github-personal:Blunderwin/Whist.git (§12).
 History is GitHub web uploads of index.html; an earlier whist.html was renamed
-into it. Nothing besides the app, the icons (icon.svg, apple-touch-icon.png),
+into it. Nothing besides the app, sw.js (§1), the icons (icon.svg, apple-touch-icon.png),
 this file, CLAUDE.md, .gitignore, .claude/settings.json, supabase/functions/
 (the cw-bot Edge Function, §17), tools/ (the local lab, §17) and briefs/ is
 tracked. briefs/ holds session briefs for open work (§15); each brief is
@@ -2348,7 +2359,8 @@ V1, Bots V1, Bots V2, own trump call, own, play fit, weighted
 resampling, exact endings, local lab, botlab.mjs, tools/botlab.mjs,
 VARIANTS, ms a move, engine errors, V3, Bots V3, bCfg, v3, calibration,
 level ladder, tutorial, Whist tutorial, WH_TUT, WH_TUT_KEY, cw_wh_tut,
-basics, The basics, BASICS, BA_KEY, cw_basics, baStart, baHTML, ol.ba,
+basics, The basics, BASICS, WH_BASICS, BR_BASICS, baSteps, BA_KEY,
+cw_basics, baStart, baHTML, ol.ba, who, handLbl,
 ol.tuBridge, data-tufrom, data-ba,
 tuStart, tuNext, tuStep, tuDeck, tuCardHTML, P.tut, P.coach, coach,
 tuttest.mjs, tools/tuttest.mjs
@@ -2376,11 +2388,15 @@ Tutorial: open to all. The Practice panel's tutorial button (data-ba
 tutorial (data-tufrom), and Play it again (tuStart) deals it directly.
 tuStart seats you with two Medium bots and deals WH_TUT, three scripted
 hands of 3, 2 and 1 cards from fixed decks (tuDeck through prNew's fix),
-you dealing the first; about a minute. Hand 1 (Bidding): you bid 0 with
-no ace or king, follow suit three times, a bot trumps in and another
-takes more than it bid (a miss); the wrap-up names the hook, which
-barred your 1. Hand 2: you hold A♥ K♥, bid 2, pick hearts and trump a
-diamond with the king; the dealer is hooked off 0 and misses. Hand 3:
+you dealing the first; about a minute. Hand 1 (Bidding): you deal and
+bid last; the bid tip explains the hook, which bars your 1, while the
+struck-through bid is on screen. You bid 0 with no ace or king, follow
+suit three times (the tip names the first lead, left of the dealer, and
+the tie rule for trumps), a bot trumps in and another takes more than it
+bid (a miss). Hand 2: you hold A♥ 5♥, bid 2, pick hearts, trump a
+diamond with the 5 (the ace is coached: spent first, the dealer's K♥
+beats your 5) and lead the ace to catch the king; the dealer is hooked
+off 0 and misses. Hand 3:
 one card; you bid 1 and pick spades; the dealer evens the bids, the hook
 being off on the last hand. Final scores
 33, 12, 31. Bots play the script (tuNext, in prBotMove). A legal move of
@@ -2393,18 +2409,27 @@ sets cw_wh_tut in localStorage when it ends, which ticks the button.
 Never saved. tools/tuttest.mjs plays the script on the page's own
 referee: the deal, the bids, the hook, the tricks, the scores, and that
 each wrong move is coached.
-The basics (BASICS, baStart, baHTML; ol.ba = { then, i, pick }): four
-steps of the rules of play shared by Whist and Bridge, drawn in place of
-the Online page while ol.ba is set: a trick and card rank, the suit led,
-follow suit (the one rule that's always true) and trumps. Each shows a
-trick, plus your hand for follow suit, and you tap a card: the right one
-shows its yes line and Next, a wrong one its no line or miss. The end
-sends Whist to the tutorial, and Bridge to course part 1 or the Whist
-tutorial as an optional warm-up (ol.tuBridge, whose done screen then
-offers part 1). Finishing sets cw_basics (BA_KEY) for the tick. prBegin,
-brGo and olForget clear ol.ba. No tool checks it. History: until Dec
-2026 there were no basics, hand 1 opened on the hook and hand 2 bid 2
-on A♣ 4♥.
+The basics (BASICS, WH_BASICS, BR_BASICS, baSteps, baStart, baHTML;
+ol.ba = { then, i, pick }): four steps of the rules of play shared by
+Whist and Bridge (a trick and card rank, the suit led, follow suit, the
+one rule that's always true, and trumps), then the game's own, chosen by
+baSteps. Whist: your contract and scoring (bid 0, play low to keep it)
+and how many to bid (a 7-card hand; tap the surest trick, then count to
+about 2). Bridge: partners (don't beat partner's winner), the contract
+(tricks over six, trumps or no trumps) and declarer and dummy (you pick
+dummy's card). Drawn in place of the Online page while ol.ba is set.
+Each shows a trick (who labels its seats, else "led"; an empty trick is
+not drawn), a hand (handLbl, else "Your hand"), or both, and you tap a
+card: the right one shows its yes line and Next, a wrong one its no line
+or miss. The end sends Whist to the tutorial, and Bridge to course part
+1 or the Whist tutorial as an optional warm-up (ol.tuBridge, whose done
+screen then offers part 1). Finishing either sets cw_basics (BA_KEY) for
+the tick. prBegin, brGo and olForget clear ol.ba. No tool checks it.
+History: until Dec 2026 there were no basics, hand 1 opened on the hook
+and hand 2 bid 2 on A♣ 4♥. Later that month hand 2 held A♥ K♥ and
+refused the ace though either heart won; the hook was told only in hand
+1's five-second summary; and the basics had no contract, scoring,
+bidding, partners or dummy.
 Referee (pr*): the §16 rules exactly. prDeck shuffles with crypto, dealt
 one at a time from the dealer's left; bids from the dealer's left with the
 dealer hooked (prBan, relaxed on the final hand); highestBidder picks

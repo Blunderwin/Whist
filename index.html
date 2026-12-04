@@ -8842,25 +8842,25 @@ const WH_TUT = [
   { t:"Bidding", hands:["5D 3C 4H", "AD 9C KS", "7D QC KH"], bids:[0, 1, 1], trumps:"S",
     plays:["AD","7D","5D", "9C","QC","3C", "KH","4H","KS"],
     you:[
-      { say:"Whist adds one thing to the basics: before each hand, everyone bids the exact number of tricks they'll win, and scores only by hitting it. Three low cards, no ace or king: you won't win a trick, so bid 0.",
+      { say:"You dealt, so you bid last, and the dealer carries the hook: the dealer's bid can't make the bids add up to the cards in the hand. The others are bidding 1 and 1 with 3 cards each, so 1 is barred for you. The hook means someone misses every hand. Your hand has no ace or king, so bid 0.",
         no:"Nothing in this hand wins a trick: no ace, no king. Bid 0." },
-      { say:"The highest bidder picks trumps, and picked {S}. Diamonds are led and you have one, so you must follow suit: play your diamond." },
+      { say:"The highest bidder picks trumps (a tie goes to whoever bid first), and they picked {S}. The player on the dealer's left leads first. Diamonds were led and you have one, so you must follow suit: play your diamond." },
       { say:"Clubs led: follow suit again with your club." },
       { say:"Hearts led: follow with your 4{H}. Watch the next player: no hearts, so they can trump in, and any trump beats every other suit." }
     ],
-    after:"You bid 0 and took 0: made, 10 points. Hitting your bid scores 10 plus a point a trick; a miss scores just the tricks. One more rule, the hook: the dealer bids last and can't make the bids add up to the cards, so someone always misses. You dealt, so you couldn't have bid 1. One player bid 1 and took 2: a miss, 2 points." },
-  { t:"Picking trumps", hands:["AH KH", "9D KC", "QD 3C"], bids:[2, 1, 0], trumps:"H",
-    plays:["QD","KH","9D", "AH","KC","3C"],
+    after:"You bid 0 and took 0: made, 10. One player bid 1 and took 2: a miss, just 2. The deal passes on, one card fewer each hand." },
+  { t:"Picking trumps", hands:["AH 5H", "KH 9D", "QD 3C"], bids:[2, 1, 0], trumps:"H",
+    plays:["QD","5H","9D", "AH","KH","3C"],
     you:[
-      { say:"The ace and king of hearts. The highest bid picks trumps: bid 2, make {H} trumps, and nothing can beat your two top trumps.",
-        no:"Bid 2: as the highest bidder you'll pick {H}, and then the A{H} and K{H} can't be beaten." },
+      { say:"The A{H} and 5{H}, and no diamonds. Bid 2: you'll pick {H}, the ace can't be beaten, and the 5 can trump a diamond.",
+        no:"Bid 2: with {H} trumps your ace is unbeatable and the 5{H} can trump a diamond." },
       { say:"The highest bid picks trumps, and that's you. Pick {H}.",
-        no:"Pick {H}: it makes your two hearts the top trumps." },
-      { say:"Diamonds led and you have none, so you may play anything. Trump in: any heart beats every diamond. Play the K{H} and keep the ace.",
-        no:"Play the K{H}: it's a trump, so it wins, and the A{H} waits to win the next trick." },
-      { say:"You won the trick, so you lead. Lead the A{H}." }
+        no:"Pick {H}: it makes both your hearts trumps." },
+      { say:"Diamonds led and you have none, so you may play anything. Trump in cheaply with the 5{H}: any trump beats every diamond. Keep the ace.",
+        no:"Play the 5{H}: it wins this trick just as well. Spend the ace now and the K{H} is still out there to beat your 5." },
+      { say:"You won the trick, so you lead. Lead the A{H}: anyone holding a heart must follow, and the ace beats it." }
     ],
-    after:"Bid 2, took 2: made, 12. The dealer was hooked: after bids of 0 and 2, a 0 would have made the bids add up to the 2 cards. They bid 1, took nothing, and a miss scores 0." },
+    after:"Bid 2, took 2: made, 12. The 5{H} took the diamond and your ace caught the dealer's K{H}. Hooked off 0, the dealer bid 1, took nothing and scored 0." },
   { t:"The last hand", hands:["AS", "6D", "8C"], bids:[1, 0, 0], trumps:"S",
     plays:["AS","6D","8C"],
     you:[
@@ -8870,7 +8870,7 @@ const WH_TUT = [
         no:"Pick {S}: make your own suit trumps and nothing can beat the ace." },
       { say:"Lead your ace." }
     ],
-    after:"That's every rule: exact bids, the hook, trumps and following suit. Most points after the last hand wins. Try Practice with bots next." }
+    after:"That's every rule: exact bids, the hook, trumps and following suit. A full game is the same, starting with more cards and one fewer each hand down to 1. Most points wins. Try Practice with bots next." }
 ];
 const WH_TUT_KEY = "cw_wh_tut";
 // Three hands as a deck prDeal deals back out from the dealer's left.
@@ -8929,6 +8929,46 @@ const BASICS = [
     no:{ AH:"The A{H} is the highest heart, but a trump beats every card of another suit: the 3{S} wins." },
     miss:"Spades are trumps: look for the spade." }
 ];
+const WH_BASICS = [
+  { t:"Your contract", trick:["9D","KD"], hand:["AD","2D","QS"],
+    say:["Whist adds one thing: a bid. Before each hand, everyone says exactly how many tricks they'll win. That's their contract.",
+      "Hit it exactly and score 10, plus a point for each trick. Miss, over or under, and score just a point a trick. Bid 2 and take 2: 12. Bid 2 and take 3: only 3. Bid 0 and take 0: 10.",
+      "So the aim isn't the most tricks, it's exactly your number. Sometimes that means losing a trick on purpose."],
+    ask:"You bid 0 and have no tricks yet. Diamonds were led. Tap the card that keeps your contract.", ok:"2D",
+    yes:"Right: the 2{D} follows suit and loses to the K{D}. Still on 0.",
+    no:{ AD:"The A{D} would win the trick, and a trick you didn't bid breaks your 0. Play low.", QS:"You hold diamonds, so you must follow suit." },
+    miss:"Follow suit, and play low." },
+  { t:"How many to bid", trick:[], hand:["AS","KH","QC","9D","6S","4C","2H"],
+    say:["To bid, count the cards likely to win a trick. An ace nearly always does, unless it's trumped. A king often does: only the ace beats it. A queen sometimes. Low cards rarely.",
+      "After the bidding, the highest bidder picks trumps (a tie goes to whoever bid first). So a big bid wins you trumps, and with trumps your own, even a low one can win when someone else can't follow suit."],
+    ask:"Seven cards. Tap the card surest to win a trick.", ok:"AS",
+    yes:"Right: the A{S}. The K{H} likely wins too, the Q{C} maybe, and the 9, 6, 4 and 2 probably lose. That's a bid of about 2.",
+    no:{ KH:"The K{H} is good, but the A{H} could beat it. Which card can nothing in its suit beat?", QC:"The Q{C} can lose to the ace or king. Look higher." },
+    miss:"Low cards rarely win. Look for the highest card there is." }
+];
+const BR_BASICS = [
+  { t:"Partners", trick:["5H","AH","9H"], who:["West · led","North","East"], hand:["KH","3H","QC"],
+    say:["Bridge is four players in two pairs. You sit South; your partner North sits opposite. East and West are the other pair.",
+      "Tricks belong to the pair: when North wins one, it's yours too. So don't waste a high card beating your partner."],
+    ask:"Hearts led, and North's A{H} is winning. Tap the card to play.", ok:"3H",
+    yes:"Right: North's ace already wins the trick for your pair. Keep your K{H} for a trick it can win on its own.",
+    no:{ KH:"The trick is already your pair's: North's ace is winning. Save the K{H} and play low.", QC:"You hold hearts, so you must follow suit." },
+    miss:"Follow suit, and play low." },
+  { t:"The contract", trumps:"H", trick:["KS"], who:["East · led"], hand:["2H","9D","QC"],
+    say:["Before the play, the four players bid in an auction for the contract: how many tricks a pair promises, and which suit is trumps, or no trumps.",
+      "A contract counts tricks over six: 1{S} promises 7 of the 13 tricks with spades trumps, 3NT promises 9 with no trumps, 4{H} promises 10 with hearts trumps. Make it and your pair scores; fall short and the other pair does."],
+    ask:"You're playing 4{H}. Spades were led and you have none. Tap the card that wins.", ok:"2H",
+    yes:"Right: hearts are trumps, so even the 2{H} beats the K{S}.",
+    miss:"Neither a spade nor a trump: it can't win. Look for a heart." },
+  { t:"Declarer and dummy", trick:["KD"], who:["West · led"], hand:["AD","5D","7C"], handLbl:"Dummy's hand (North)",
+    say:["The player of the winning pair who first named the contract's suit is declarer. Their partner is dummy.",
+      "After the first card is led, dummy lays all 13 cards face up and sits out. Declarer plays both hands, their own and dummy's, and everyone can see dummy."],
+    ask:"You're declarer and North is dummy. West led the K{D}, and it's dummy's turn. Tap the card you play from dummy.", ok:"AD",
+    yes:"Right: you choose dummy's card too. The A{D} takes West's king.",
+    no:{ 5D:"Dummy can beat the king: play the A{D}.", 7C:"Dummy holds diamonds, so it must follow suit too." },
+    miss:"Dummy can beat the king: play the A{D}." }
+];
+const baSteps = then=> BASICS.concat(then==="bridge" ? BR_BASICS : WH_BASICS);
 const BA_KEY = "cw_basics";
 function baStart(then){ ol.ba = { then, i:0, pick:null }; render(); }
 function baCard(c, tap, S, pick){
@@ -8936,21 +8976,21 @@ function baCard(c, tap, S, pick){
   return `<${tag}${tap ? ` type="button" data-bacard="${c}"` : ""} class="olc${olRed(c) ? " r" : ""}${c[1]===S.trumps ? " tr" : ""}${pick===c ? (c===S.ok ? " ok" : " miss") : ""}" aria-label="${nm}">${olFace(c)}</${tag}>`;
 }
 function baHTML(){
-  const B = ol.ba, S = BASICS[B.i], br = B.then==="bridge";
+  const B = ol.ba, steps = baSteps(B.then), S = steps[B.i], br = B.then==="bridge";
   if(!S) return `<section class="panel">
     <h2>That's the basics</h2>
-    <div class="sub">Tricks, the suit led, following suit and trumps: the rules of play are the same in Whist and Bridge. ${br ? "Bridge adds partners, dummy and an auction for the contract." : "Whist adds a bid: exactly how many tricks you'll win."}</div>
+    <div class="sub">${br ? "Tricks, the suit led, following suit and trumps, then partners, the contract and dummy. Part 1 puts them at a real table." : "Tricks, the suit led, following suit, trumps and your bid. One rule is left, the hook, and the first hand shows it."}</div>
     ${br ? `<button type="button" class="btn" data-brcourse="0" style="margin-top:14px">Next: part 1 · ${esc(BR_COURSE[0].t)}</button>
     <button type="button" class="btn ghost" data-tufrom="bridge" style="margin-top:10px">Warm up with the Whist tutorial first</button>` : `<button type="button" class="btn" data-tufrom="whist" style="margin-top:14px">Deal the first hand</button>`}
     <button type="button" class="btn ghost" id="baBack" style="margin-top:10px">Back</button>
   </section>`;
   const right = B.pick===S.ok, fb = !B.pick ? "" : right ? `<p>&#10003; ${brSay(S.yes)}</p>` : `<p class="br-coach">${brSay((S.no || {})[B.pick] || S.miss)}</p>`;
   return `<section class="panel">
-    <h2>The basics · ${B.i + 1} of ${BASICS.length}</h2>
-    <div class="br-lesson"><b>${esc(S.t)}</b>${S.say.map(p=> `<p>${brSay(p)}</p>`).join("")}<p class="br-goal">${brSay(S.ask)}</p>${fb}</div>
-    ${S.trumps ? `<div class="picker-hint">Trumps: ${brStrainHTML(S.trumps)}</div>` : ""}
-    <div class="ba-row"><small>${S.hand ? "Played so far" : "The trick"}</small>${S.trick.map((c, i)=> `<span class="ba-c">${baCard(c, !S.hand && !right, S, B.pick)}<small>${i ? "&nbsp;" : "led"}</small></span>`).join("")}</div>
-    ${S.hand ? `<div class="ba-row"><small>Your hand</small>${S.hand.map(c=> baCard(c, !right, S, B.pick)).join("")}</div>` : ""}
+  <h2>The basics · ${B.i + 1} of ${steps.length}</h2>
+  <div class="br-lesson"><b>${esc(S.t)}</b>${S.say.map(p=> `<p>${brSay(p)}</p>`).join("")}<p class="br-goal">${brSay(S.ask)}</p>${fb}</div>
+  ${S.trumps ? `<div class="picker-hint">Trumps: ${brStrainHTML(S.trumps)}</div>` : ""}
+  ${S.trick.length ? `<div class="ba-row"><small>${S.hand ? "Played so far" : "The trick"}</small>${S.trick.map((c, i)=> `<span class="ba-c">${baCard(c, !S.hand && !right, S, B.pick)}<small>${S.who ? esc(S.who[i]) : i ? "&nbsp;" : "led"}</small></span>`).join("")}</div>` : ""}
+  ${S.hand ? `<div class="ba-row"><small>${S.handLbl || "Your hand"}</small>${S.hand.map(c=> baCard(c, !right, S, B.pick)).join("")}</div>` : ""}
     ${right ? `<button type="button" class="btn" id="baNext" style="margin-top:14px">Next</button>` : ""}
     <button type="button" class="btn ghost" ${br ? 'id="baBack"' : 'data-tufrom="whist"'} style="margin-top:10px">${br ? "Back" : "Skip to the hands"}</button>
   </section>`;
@@ -9203,7 +9243,7 @@ function prWire(){
   const tu = $("#tuStart"); if(tu) tu.onclick = ()=> olAct(async ()=> tuStart());
   $$("#app [data-ba]").forEach(b=> b.onclick = ()=> baStart(b.dataset.ba));
   $$("#app [data-bacard]").forEach(b=> b.onclick = ()=>{ ol.ba.pick = b.dataset.bacard; render(); });
-  const bn = $("#baNext"); if(bn) bn.onclick = ()=>{ Object.assign(ol.ba, { i:ol.ba.i + 1, pick:null }); if(ol.ba.i >= BASICS.length) LS.set(BA_KEY, "1"); render(); };
+  const bn = $("#baNext"); if(bn) bn.onclick = ()=>{ Object.assign(ol.ba, { i:ol.ba.i + 1, pick:null }); if(ol.ba.i >= baSteps(ol.ba.then).length) LS.set(BA_KEY, "1"); render(); };
   const bb = $("#baBack"); if(bb) bb.onclick = ()=>{ ol.ba = null; render(); };
   $$("#app [data-tufrom]").forEach(b=> b.onclick = ()=> olAct(async ()=>{ ol.tuBridge = b.dataset.tufrom==="bridge"; tuStart(); }));
   const lb = $("#labBox"); if(lb) lb.ontoggle = ()=>{ lab.open = lb.open; };
@@ -9760,7 +9800,7 @@ const BR_COURSE = [
     hands:["S:K32 H:KQ2 D:KQJ2 C:432", "S:JT98 H:JT9 D:T98 C:JT9", "S:AQ4 H:A43 D:A43 C:AKQ5", "S:765 H:8765 D:765 C:876"],
     learn:["The rules of play are the basics: follow suit if you can, the highest card of the suit led wins, the winner leads next. Bridge is four players in two pairs: you sit South, your partner North, against East and West. Everyone holds 13 cards, and a trick is four cards.",
       "Tricks belong to the pair, not the player: when North wins a trick, it's yours too.",
-      "Here the bidding is done: you're playing 3NT, no trumps. After the first lead North's hand goes face up as dummy, and you play it as well as your own."],
+      "Here the bidding is done: you're playing 3NT, nine tricks with no trumps. After the first lead North's hand goes face up as dummy, and you play it as well as your own."],
     goal:"Play the first four tricks: follow suit, and win them with your high cards.",
     after:"That's every trick in bridge. Played out, your high cards take at least nine tricks, and nine at no trumps is a game. The later parts show how the bidding gets you here." },
   { t:"Trumps and no trumps", dealer:3, k:"4S", by:2, stop:4,
@@ -10201,6 +10241,7 @@ function ottWire(){
 }
 
 boot();
+if("serviceWorker" in navigator) addEventListener("load", ()=> navigator.serviceWorker.register("sw.js").catch(e=> console.warn("Service worker not registered:", e)));
 </script>
 </body>
 </html>
