@@ -1340,7 +1340,8 @@ KEYWORDS: theme, The Deck, tokens, paper, card, ink, red, blue, gold, navy,
 card back, court frame, royal flush, hand, pc, court, suits ornament, tabs,
 corner index, idx, pip, ace of spades, aceSpade, fonts, icon, favicon,
 king of hearts, apple-touch-icon, home screen, theme-color, champCup, CHAMP_ICON,
-kCorner, aCorner, dark mode, prefers-color-scheme, color-scheme, --track
+kCorner, aCorner, dark mode, prefers-color-scheme, color-scheme, --track,
+felt, card table, olc
 ════════════════════════════════════════════════════════════
 Theme "The Deck", taken from a royal flush in spades: white card faces on a
 pale paper table, ink and card red for the suits, and royal blue, gold and
@@ -1402,6 +1403,12 @@ Ornament, all CSS plus one SVG symbol:
   game-detail trumps, Hall of Fame rows, suit specialist) are the character
   followed by U+FE0E, the text-presentation selector, so iOS and macOS don't
   swap in the emoji. Any new ♠ ♥ ♣ ♦ needs it too; ♛ has no emoji form.
+- Card table (§16): navy felt (the card back) with a gold-dk rim and a faint
+  gold lattice. Cards (.olc) have a top-left corner index (rank over suit)
+  and a centre pip; a trump wears a gold bar along its foot. Cards, the
+  trumps card and the trumps tiles are fixed light colours (#fff, #15161b,
+  #c8102e) in both schemes, like real cards. On the table gold means "now":
+  the seat to play, your tray on your turn, the timer bar, the winning card.
 (Until Nov 2026 stout browns and cream; until 30 Nov 2026 a black table with
 card red as the main accent.)
 Dark mode: follows the system setting (prefers-color-scheme); no toggle,
@@ -2008,7 +2015,8 @@ level; and a Pimm's name, because no brand names are allowed.)
 ════════════════════════════════════════════════════════════
 §16  Online Play
 KEYWORDS: online, Online tab, viewOnline, wireOnline, ol, Online.rpc, olPoll,
-olApply, olHold, olClock, olBoot, olLegal, olForbidden, olGame, lobby, host,
+olApply, olHold, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
+olTurnLeft, olPlayHint, olBuzz, table view, ol-on, ledger, Last, peek, lobby, host,
 join, public, private, table code, ?t= link, seat token, cw_online,
 cw_ol_tables, cw_ol_seats, cw_ol_events, cw_online_games, cw_ol_state,
 cw_ol_create, cw_ol_join, cw_ol_start, cw_ol_bid, cw_ol_trumps, cw_ol_play,
@@ -2078,13 +2086,49 @@ Page:
 - olApply keeps the server clock skew and renders on a new version only. A
   new last_trick starts olHold: the trick stays 1.4s, sweeps to the
   winner, then the table moves on; a new hand is held back until then.
-- Animations: a played card flies in from its seat (.in, --fx/--fy), the
-  trick sweeps (.sweep, --wx/--wy), a new hand deals in (.deal, staggered).
-  ol.shown and ol.dealt stop re-renders replaying them. Reduced motion
-  skips them.
-- Play: tap a card to lift it, tap again to play; illegal cards dim on your
-  turn. Bids are buttons, the hook's banned bid disabled (olForbidden).
-  The server re-checks everything.
+- Table view (olTableHTML), one screen top to bottom: a bar (hand n/N,
+  cards, the bid meter — running total, then over/under once all are in —
+  the trumps card and who called it, and Last), the felt, your tray, your
+  hand. The score ledger and Leave sit below. While it shows, render sets
+  body.ol-on, which hides the page header, footer and admin devices (the
+  tabs stay so you can step away) and scrolls to the top.
+- Seats: you are never on the felt; the others sit on an arc from your
+  left over the top to your right, in play order. Each shows name, dealer
+  D, contract (bid n, then won/bid: blue made, red once it can't be made)
+  and cards held (count). 6+ seats shrink. Your name, contract and seconds
+  sit in the tray.
+- Turn and timer: the seat to play glows gold; on your turn the tray does,
+  pulsing once per new turn (ol.turnKey). olClock sets --t (time left, 0–1)
+  on .tbl, which drives a bar on the active seat or your tray, red in the
+  last 27% (.low); olTurnLeft scales by 30s, or 8s for an away seat.
+  Practice has no deadline, so no bar.
+- Trick: cards land between the centre and their player with a small fixed
+  tilt; the card winning so far is ringed (olTop, display only). During
+  olHold a banner names the winner and, at the end of a hand, your result.
+  Last toggles ol.peek to show the previous trick; any new version clears it.
+- Solo's wait phase (§17): the finished hand's contracts stay up as
+  tricks/bid, the hold banner carries your result, and the tray shows it
+  with "Saving the hand…", or the error in red with Try again (soloRetry).
+- Animations: a played card flies in from its seat (.in, --fx/--fy; yours
+  from below the felt), the trick sweeps to the winner (.sweep, --wx/--wy),
+  a new hand deals in (.deal, staggered), an illegal tap shakes (.nope), the
+  banner pops. ol.shown and ol.dealt stop re-renders replaying them; a peek
+  never touches ol.shown. Reduced motion skips them all.
+- Play: your hand fans (--r, --y) and squeezes to fit any width (--gaps).
+  On your turn legal cards rise, illegal ones sink and dim. Tap to lift (the
+  tray names the card), tap again to play: it leaves at once (.going) and
+  a re-render brings it back if the move fails. Tapping the felt drops a
+  lifted card. Bids are a grid of buttons, the hook's banned bid struck
+  through and disabled (olForbidden); trumps are five card tiles showing how
+  many of each you hold. The server re-checks everything.
+- Haptics (olBuzz, navigator.vibrate; Android only, iOS has none): your
+  turn, 5s left, lift, play, an illegal card, winning a trick.
+- Done (olDoneHTML): the ace winner panel as over the table (Championship
+  tag online only; Practice or Solo by v.code, Solo "saved" with its rating
+  move from soloMoveHTML), standings with places (ties share) and contracts
+  made, and a Hand by hand fold (tricks/bid per hand, trumps under each hand).
+  (Until Dec 2026 a panel with an elliptical felt and your seat on it, a
+  thin timer bar above, recap chips and a separate scores pad.)
 - ?t=CODE opens the Online tab with the code filled in, then strips the
   query (olBoot). The wake lock is held while an online game is in play.
 Hall of Fame: an Over the table / Online switch (state.hofScope). Online
