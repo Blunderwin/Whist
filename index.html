@@ -8079,7 +8079,7 @@ function wireOnline(){
    --------------------------------------------------------------- */
    const BOT_LEVELS = [["easy","Easy"],["medium","Medium"],["hard","Hard"]];
    const SOLO_BOT_ELO = { easy:1400, medium:1500, hard:1600 };
-   const BOT_VERSION = 5;
+   const BOT_VERSION = 6;
 const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,  bidSamples:0,  voids:false, weigh:false, spite:0,   temp:0 },
   medium: { eps:0,   bidNoise:0, samples:12, bidSamples:12, voids:true,  weigh:false, spite:0.5, temp:1 },
@@ -8132,9 +8132,10 @@ function bPolicy(hand, trick, t, need, n, gone, v){
   let best = trick[0].c;
   for(const e of trick) if(bBeats(e.c, best, t)) best = e.c;
   let wLo = -1, wHi = -1, lHi = -1;
+  const dz = v >= 6 ? c=> bRank(c)*2 + (bSuit(c)===t ? 1 : 0) : pw;
   for(const c of legal){
     if(bBeats(c, best, t)){ if(wLo < 0 || pw(c) < pw(wLo)) wLo = c; if(wHi < 0 || pw(c) > pw(wHi)) wHi = c; }
-    else if(lHi < 0 || pw(c) > pw(lHi)) lHi = c;
+    else if(lHi < 0 || dz(c) > dz(lHi)) lHi = c;
   }
   if(need > 0) return wLo < 0 ? lo : (trick.length===n-1 || bSuit(wHi)!==led) ? wLo : wHi;
   return lHi >= 0 ? lHi : wHi;
@@ -8518,22 +8519,43 @@ function labTally(P){
   lab.rated.push({ ...g, settings:st, finishedAt:new Date().toISOString() });
   P.players.forEach((p,i)=>{
     const made = P.rounds.filter(r=> r.bids[i]===r.tricks[i]).length;
-    for(const key of ["L"+p.bot.level, "P"+p.bot.persona.key, "C"+p.bot.level+p.bot.persona.key, "S"+((i - P.startDealer - 1 + P.n) % P.n), "V"+p.bot.v]){
+    for(const key of ["L"+p.bot.level, "P"+p.bot.persona.key, "C"+p.bot.level+p.bot.persona.key, "S"+((i - P.startDealer - 1 + P.n) % P.n), "V"+p.bot.v, "X"+p.bot.v+p.bot.level]){
       const r = lab.by[key] || (lab.by[key] = { g:0, w:0, f:0, pts:0, m:0, h:0 });
       r.g++; r.f += 1/P.n; r.pts += ld.totals[i]; r.m += made; r.h += P.rounds.length;
       if(ld.winners.includes(i)) r.w += 1/ld.winners.length;
     }
   });
-  for(const r of P.rounds){
-    const x = lab.x, d = r.bids.reduce((a,b)=> a+b, 0) - r.cards;
-    x.tr[r.trumps] = (x.tr[r.trumps]||0) + 1; x.hands++;
-    if(d > 0) x.over++; else if(d < 0) x.under++; else x.level++;
-    r.bids.forEach((b,i)=>{ const o = x.bb[Math.min(b,3)] || (x.bb[Math.min(b,3)] = { h:0, m:0 }); o.h++; if(b===r.tricks[i]) o.m++; });
-  }
+  P.rounds.forEach((r,ri)=>{
+    lab.x.tr[r.trumps] = (lab.x.tr[r.trumps]||0) + 1;
+    labCount(lab.x, r, P.players.map(p=> p.bot.level), (P.labEst||[])[ri]);
+  });
 }
 function labDeal(P){
   const c = P.cur, n = P.n;
   c.hands.forEach((h,s)=>{ const q = (s - c.dealerIndex - 1 + n) % n; lab.x.aces[q] = (lab.x.aces[q]||0) + h.filter(x=> x[0]==="A").length; });
+  (P.labEst || (P.labEst = [])).push(c.hands.map(h=> bEst(h.map(bcInt), null, n)));
+}
+// One hand into a tally: bids by value, and zero bids by table, level (lv), hand estimate (est) and tricks taken.
+function labCount(x, r, lv, est){
+  const d = r.bids.reduce((a,b)=> a+b, 0) - r.cards, side = d > 0 ? "over" : d < 0 ? "under" : "level";
+  x.hands++; x[side]++;
+  r.bids.forEach((b,i)=>{
+    const add = key=>{ const o = x.bb[key] || (x.bb[key] = { h:0, m:0 }); o.h++; if(b===r.tricks[i]) o.m++; };
+    add(Math.min(b,3));
+    if(b) return;
+    add("z"+side);
+    if(lv) add("z"+lv[i]);
+    if(est) add("e"+(est[i] < 0.5 ? 0 : est[i] < 1 ? 1 : 2));
+    if(r.tricks[i]) add("t"+Math.min(r.tricks[i],3));
+  });
+}
+function labHuman(n){
+  const x = { hands:0, over:0, under:0, level:0, bb:{} };
+  for(const g of [...(state.games.whist||[]), ...(state.games.twist||[]), ...(state.games.online||[])]){
+    if(!g || !g.finishedAt || !g.players || g.players.length!==n) continue;
+    for(const r of g.rounds || []) if(r.recorded!==false && r.bids && r.tricks && r.bids.every(b=> b!=null) && r.tricks.every(t=> t!=null)) labCount(x, r);
+  }
+  return x;
 }
 function labStep(gen){
   if(!lab.run || gen!==lab.gen) return;
@@ -8551,7 +8573,7 @@ function labStep(gen){
 }
 function labToggle(){
   if(lab.run){ lab.run = false; labPaint(); return; }
-  Object.assign(lab, { run:true, done:0, total:lab.games, P:null, by:{}, rated:[], who:{}, gen:lab.gen+1, seats:ol.prSeats, cards:ol.prCards, vs:lab.ab,
+  Object.assign(lab, { run:true, done:0, total:lab.games, P:null, by:{}, rated:[], who:{}, gen:lab.gen+1, seats:ol.prSeats, cards:ol.prCards, vs:lab.ab, people:labHuman(ol.prSeats),
     x:{ tr:{}, hands:0, over:0, under:0, level:0, bb:[], aces:[] } });
   labPaint();
   const gen = lab.gen; setTimeout(()=> labStep(gen), 0);
@@ -8562,7 +8584,7 @@ function labElo(){
   const elo = eloRatings(lab.rated);
   for(const e of [...elo.ranked, ...elo.ranking]){
     const w = lab.who[e.name]; if(!w) continue;
-    for(const key of ["L"+w.L, "P"+w.P, "C"+w.L+w.P, "V"+w.V]){ const o = out[key] || (out[key] = { r:0, g:0 }); o.r += e.rating*e.games; o.g += e.games; }
+    for(const key of ["L"+w.L, "P"+w.P, "C"+w.L+w.P, "V"+w.V, "X"+w.V+w.L]){ const o = out[key] || (out[key] = { r:0, g:0 }); o.r += e.rating*e.games; o.g += e.games; }
   }
   return out;
 }
@@ -8575,20 +8597,30 @@ function labHTML(){
     <ul class="ol-list">${lab.vs ? [BOT_VERSION, lab.vs].map(v=> row("v"+v, "V"+v)).join("") : ""}${BOT_LEVELS.map(([k,l])=> row(l, "L"+k)).join("")}${BOT_PERSONAS.map(p=> row(p.name, "P"+p.key)).join("")}</ul>${labGridHTML(pct, rt)}${labChecksHTML(pct, row)}`;
 }
 function labGridHTML(pct, rt){
-const cell = key=>{ const r = lab.by[key], e = rt(key); return r ? `<td>${pct(r.w/r.g)}<small>${e==null ? "–" : e} · ${r.g}</small></td>` : "<td></td>"; };
-return `<h3 class="sec">Each persona at each level</h3><div class="picker-hint">Won, then Elo · seats. Under about 200 seats a cell is mostly noise.</div>
-  <table class="cmp sizes seat"><tr><th></th>${BOT_LEVELS.map(([,l])=>`<th>${l}</th>`).join("")}</tr>${BOT_PERSONAS.map(p=>`<tr><th>${esc(p.name)}</th>${BOT_LEVELS.map(([k])=> cell("C"+k+p.key)).join("")}</tr>`).join("")}</table>`;
+  const cell = key=>{ const r = lab.by[key], e = rt(key); return r ? `<td>${pct(r.w/r.g)}<small>${e==null ? "–" : e} · ${r.g}</small></td>` : "<td></td>"; };
+  const grid = (title, rows)=> `<h3 class="sec">${title}</h3><table class="cmp sizes seat"><tr><th></th>${BOT_LEVELS.map(([,l])=>`<th>${l}</th>`).join("")}</tr>${rows.map(([label, key])=>`<tr><th>${esc(label)}</th>${BOT_LEVELS.map(([k])=> cell(key(k))).join("")}</tr>`).join("")}</table>`;
+  return `<div class="picker-hint">Grids: won, then Elo · seats. Under about 200 seats a cell is mostly noise.</div>${lab.vs ? grid("Each version at each level", [BOT_VERSION, lab.vs].map(v=> ["v"+v, k=> "X"+v+k])) : ""}${grid("Each persona at each level", BOT_PERSONAS.map(p=> [p.name, k=> "C"+k+p.key]))}`;
 }
 function labChecksHTML(pct, row){
-const x = lab.x, n = lab.seats, ord = q=> ["1st","2nd","3rd"][q] || (q+1) + "th", aces = x.aces.reduce((a,b)=> a+b, 0);
-if(!x.hands) return "";
-const bb = [0,1,2,3].map(b=> x.bb[b] ? `${b===3 ? "3+" : b} ${pct(x.bb[b].m/x.bb[b].h)}` : "").filter(Boolean).join(" · ");
-return `<h3 class="sec">Fairness checks</h3><ul class="ol-list">
-  <li><span><b>Trumps picked</b><br><small>${SUITS.map(([c,s])=> `${s} ${pct((x.tr[c]||0)/x.hands)}`).join(" · ")} · the four suits should match</small></span></li>
-  <li><span><b>Aces dealt by seat</b><br><small>${Array.from({length:n}, (_,q)=> pct((x.aces[q]||0)/(aces||1))).join(" · ")} · dealer's left first, each should be ${pct(1/n)}</small></span></li>
-  <li><span><b>Bids v cards</b><br><small>over ${pct(x.over/x.hands)} · level ${pct(x.level/x.hands)} · under ${pct(x.under/x.hands)} · ${x.hands} hands</small></span></li>
-  <li><span><b>Made by bid</b><br><small>${bb}</small></span></li>
-  ${Array.from({length:n}, (_,q)=> row(`${ord(q)} to bid in hand one`, "S"+q)).join("")}</ul>`;
+  const x = lab.x, h = lab.people, n = lab.seats, ord = q=> ["1st","2nd","3rd"][q] || (q+1) + "th", aces = x.aces.reduce((a,b)=> a+b, 0);
+  if(!x.hands) return "";
+  const bids = o=> [0,1,2,3].reduce((a,b)=> a + (o.bb[b] ? o.bb[b].h : 0), 0), zeros = o=> o.bb[0] ? o.bb[0].h : 0;
+  const cell = (o, k, den)=>{ const c = o.bb[k]; return c ? `<td>${pct(den ? c.h/den(o) : c.m/c.h)}<small>${c.h}</small></td>` : "<td>–</td>"; };
+  const tr = (label, k, den, people)=> `<tr><th>${label}</th>${cell(x, k, den)}${people ? cell(h, k, den) : "<td></td>"}</tr>`;
+  const side = o=> o.hands ? `over ${pct(o.over/o.hands)} · level ${pct(o.level/o.hands)} · under ${pct(o.under/o.hands)} · ${o.hands} hands` : "none yet";
+  return `<h3 class="sec">Bots v people</h3><div class="picker-hint">People: every finished game at ${n} players. Each cell is a share or a made rate, then the bids behind it. Hand worth: the bot's rough trick count for its hand at the deal.</div>
+    <table class="cmp sizes seat"><tr><th></th><th>Bots</th><th>People</th></tr>
+    ${[0,1,2,3].map(b=> tr(`Bid ${b===3 ? "3+" : b}, share`, b, bids, true)).join("")}
+    ${[0,1,2,3].map(b=> tr(`Bid ${b===3 ? "3+" : b}, made`, b, null, true)).join("")}
+    ${["over","level","under"].map(s=> tr(`0 made, table ${s}`, "z"+s, null, true)).join("")}
+    ${[1,2,3].map(t=> tr(`0 bids taking ${t===3 ? "3+" : t}`, "t"+t, zeros, true)).join("")}
+    ${BOT_LEVELS.map(([k,l])=> tr(`0 made, ${l}`, "z"+k, null, false)).join("")}
+    ${["under 0.5","0.5 to 1","1 or more"].map((l,e)=> tr(`0 made, hand worth ${l}`, "e"+e, null, false)).join("")}</table>
+    <h3 class="sec">Fairness checks</h3><ul class="ol-list">
+    <li><span><b>Trumps picked</b><br><small>${SUITS.map(([c,s])=> `${s} ${pct((x.tr[c]||0)/x.hands)}`).join(" · ")} · the four suits should match</small></span></li>
+    <li><span><b>Aces dealt by seat</b><br><small>${Array.from({length:n}, (_,q)=> pct((x.aces[q]||0)/(aces||1))).join(" · ")} · dealer's left first, each should be ${pct(1/n)}</small></span></li>
+    <li><span><b>Bids v cards</b><br><small>bots ${side(x)}<br>people ${side(h)}</small></span></li>
+    ${Array.from({length:n}, (_,q)=> row(`${ord(q)} to bid in hand one`, "S"+q)).join("")}</ul>`;
 }
 function labPaint(){
   const o = $("#labOut"); if(o) o.innerHTML = labHTML();
@@ -8614,7 +8646,7 @@ function prPanelHTML(){
       <div class="picker-hint">Bots play each other at the size and first hand above, each seat a random level and style.</div>
       <div class="row">
       <div><select id="labGames">${[10,25,100,250,1000].map(k=>`<option value="${k}"${k===lab.games ? " selected" : ""}>${k} games</option>`).join("")}</select></div>
-      <div><select id="labVs"><option value="0">v${BOT_VERSION} only</option><option value="1"${lab.ab ? " selected" : ""}>v${BOT_VERSION} against v${lab.rival}</option></select></div>
+        <div><select id="labVs">${[0, ...Array.from({length:BOT_VERSION-2}, (_,i)=> BOT_VERSION-1-i)].map(x=>`<option value="${x}"${x===lab.ab ? " selected" : ""}>v${BOT_VERSION}${x ? ` against v${x}` : " only"}</option>`).join("")}</select></div>
         <div><button type="button" class="btn sm" id="labRun">${lab.run ? "Stop" : "Run"}</button></div>
       </div>
       <div id="labOut">${labHTML()}</div>

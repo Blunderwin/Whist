@@ -1532,17 +1532,15 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   (no rate limit). Online Twist isn't built.
 - Hiding Online behind admin (§14) is a UI lock: the cw_ol_* functions
   still answer anyone with the anon key.
-- Bots (§17) only play practice games on one phone. Seating them at online
-  tables needs a seat per bot, driven from the host's browser (which could
-  then see the bots' hands) or by a server-side runner, plus a rule keeping
-  bot games out of online Elo and stats. Bots think on the main thread (a
-  Hard move is tens of ms); move them to a Worker if phones stutter.
-  BOT_CFG and BOT_PERSONAS aren't tuned against the Bot lab yet.
+- Bots (§17) play only on the phone (Practice, Solo, Bot lab). Seating
+  them at online tables and moving Solo's bots to the server is scoped in
+  briefs/server-bots.md. Bots think on the main thread (a Hard move is
+  tens of ms); move them to a Worker if phones stutter.
 - Solo (§17) trusts the phone: it holds the bots' hands, and the server
-  checks each hand's deal but not its play, so Solo ratings stay personal.
-  Making them public needs the bots on the server (an Edge Function copy of
-  the engine). SOLO_BOT_ELO is a guess until the Bot lab sets it. The
-  6-hour sweep only runs when someone starts or saves a Solo hand.
+  checks each hand's deal but not its play, so Solo ratings stay personal
+  until briefs/server-bots.md lands. SOLO_BOT_ELO is a guess until the Bot
+  lab sets it. The 6-hour sweep only runs when someone starts or saves a
+  Solo hand.
 - Online strikes aren't built. A forfeit (§16) costs rating only. Proposed:
   3 forfeits in a rolling 20 games bar public tables for 24 hours, shown on
   the player page, rather than costing extra Elo. Needs strikes counted by
@@ -2266,7 +2264,10 @@ wanting tricks, with a top trump in hand and at least as many trumps as are
 still unseen (opponents' or undealt), it leads its top trumps first, so its
 side winners can't be trumped later. Banking comes first. Following, wanting
 tricks, it wins cheaply (lowest winner when last to play or trumping, else
-highest); wanting none it plays its highest card that still loses.
+highest); wanting none it plays its highest card that still loses. From v6
+that ranks by card rank, trumps only breaking a tie, so when void it sheds a
+side ace before a losing low trump (by power it kept the ace, which later
+broke its zero).
 Only facts go into this rule-set. Style (which low card to lead, which suit
 to void, when to throw middles) is left to the Monte Carlo search, which
 re-searches every move: hand-written style would bias the bots the way human
@@ -2330,11 +2331,20 @@ of its seats' ratings), with BOT_VERSION and the Hard − Easy gap in the
 header. Not saved. Timers stall in a background tab or on a locked phone,
 so a long run needs the page in front. Below that, labGridHTML gives win
 share, Elo and seats for each persona at each level (lab.by keys
-C+level+persona). Then labChecksHTML, the fairness checks: trumps picked
+C+level+persona) and, in an A/B run, for each version at each level (keys
+X+version+level). Easy plays bPolicy directly, so a rule change shows most
+there. Then labChecksHTML. First, Bots v people: labCount tallies each hand
+for the bots and, through labHuman (lab.people, built at Run), for every
+finished table, Twist and online game at the lab's size: bid share and made
+by bid (0, 1, 2, 3+), zeros made by table (over, level, under) and zeros
+taking 1, 2 or 3+ tricks. Bots only: zeros made by level, and by hand worth
+(bEst of the dealt hand, P.labEst, filled by labDeal). Dec 2026 at 4
+players: people made 78% of zeros (166 bids), the bots 68%; bids of 1
+matched (48% v 49%). Then the fairness checks: trumps picked
 by call (the four suits should match; no trumps is its own call), aces
 dealt by seat from the dealer's left (labDeal, at each hand's first bid;
-should be even), bids v cards (over, level, under), contracts made by bid
-(0, 1, 2, 3+), and win share by seat counted from hand one's first bidder
+should be even), bids v cards for bots and people (over, level, under),
+and win share by seat counted from hand one's first bidder
 (keys S+q). An edge there can be real, not a bug: the first hand rarely
 divides by the table, so some seats deal once more. Run locks the table
 size and first hand (lab.seats, lab.cards), so changing the panel mid-run
@@ -2400,3 +2410,7 @@ a strength ceiling, either an Expert level (needs cw_solo_start's level
 check widened and a SOLO_BOT_ELO entry) or a stronger Hard: more samples.
 Version 5 (Dec 2026): drawing trumps (above); temperature by level alone
 (Medium 1, Hard 0) and persona bias and grab cut to tie-break size.
+Version 6 (Dec 2026): discards ranked by card rank when wanting none
+(above). Open: zero bids. Suspects: Easy's ±1 bid noise and 20% random
+card; and bid rollouts in which nobody tries to break a zero, while
+spiteful Medium and Hard players do, so 0 looks safer than it is.
