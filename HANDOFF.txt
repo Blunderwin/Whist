@@ -30,6 +30,8 @@ SECTION INDEX
 §15  Drink Unlocks
 §16  Online Play
 §17  Bots & Practice
+§18  Bridge
+§19  OTT — Bridge Over the Table
 
 ════════════════════════════════════════════════════════════
 §0  GLOBAL INVARIANTS
@@ -47,7 +49,8 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
    localStorage for games. The roster has its own adapter, PlayerDirectory.
 3. Whist and Twist never share storage. tableName, gamesKey and activeKey
    decide every name. Whist keeps the original unsuffixed names (cw_games,
-   cw_active) so old data is never orphaned.
+   cw_active) so old data is never orphaned. The OTT Bridge card (§19) has
+   its own active key, cw_active_ott.
 4. The game in progress is device-local. Only finished games reach Supabase,
    and saveGame writes locally first so a result is never lost. Online games
    are the exception: the server holds them throughout (§16), bot seats
@@ -72,7 +75,8 @@ KEYWORDS: what it is, pub scorekeeper, tabs, GitHub Pages, live URL, deploy
 A phone-first pub scorekeeper for Contract Whist. Four tabs: Whist (the
 straight game), Twist (the same game plus drinks, §6), Online (Whist played
 from different places, server-dealt, §16; open to all since Dec 2026) and
-Stats (the Hall of Fame, §10).
+Stats (the Hall of Fame, §10). The Whist tab's Whist / Bridge switch opens
+a Bridge score card for real cards (§19 OTT).
 Up to 13 players (maxPlayersFor); 7 online.
 Live at https://blunderwin.github.io/Whist/ — GitHub Pages serving index.html
 from main. Deploy = push to main; Pages rebuilds in about a minute.
@@ -1602,11 +1606,6 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   last deal; no PBN export; the Bridge Hall of Fame keys on typed names
   (no linked identity, §14). The brief can go once its family bidding
   system and open questions move into §18.
-- Whist tutorial isn't built: a guided run of about a minute through
-  every scenario on scripted deals (Practice with fixed decks, as the Bot
-  lab's same deals): bidding, the hook, picking trumps, following suit,
-  trumping in, scoring a made and a missed contract, a zero bid, the
-  relaxed final hand.
 - cw-bot (§17 Server bots): check V2's ms a move against the 2s CPU cap in
   the function's logs.
 - Linked identity (§14) covers online seats only. Table games
@@ -2282,8 +2281,8 @@ Page:
   is winning, it expects to lead, else to follow. When your turn comes
   olApply plays it at once, or drops it with the reason in the tray: you
   lost the lead (beaten or trumped), you're unexpectedly on lead, or it
-  can't follow suit. Tap only, no drag; Whist only. A new hand, leaving or
-  the card being gone clears it silently.
+  can't follow suit. Tap only, no drag. A new hand, leaving or the card
+  being gone clears it silently. Bridge has its own (§18 Bridge, Pre-move).
 - Bridge ready: seat placement (OL_SEATS, seatAt, cardAt), the chip's lower rows,
   the bar's trumps slot and the felt box are the parts bridge will swap
   content into (dummy face up, tricks by side, a contract, a bidding box);
@@ -2337,7 +2336,9 @@ labWorkerURL, labPool, labSend, labDone, labStop, labFail, labMove, at once,
 V1, Bots V1, Bots V2, own trump call, own, play fit, weighted
 resampling, exact endings, local lab, botlab.mjs, tools/botlab.mjs,
 VARIANTS, ms a move, engine errors, V3, Bots V3, bCfg, v3, calibration,
-level ladder
+level ladder, tutorial, Whist tutorial, WH_TUT, WH_TUT_KEY, cw_wh_tut,
+tuStart, tuNext, tuStep, tuDeck, tuCardHTML, P.tut, P.coach, coach,
+tuttest.mjs, tools/tuttest.mjs
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, page bots and cw-bot at V3 (BOT_VERSION 3, final); open to all, Bot lab admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Online games with bots
@@ -2357,6 +2358,24 @@ olTableHTML or olDoneHTML from prView, which builds the same view
 cw_ol_state returns (§16), so the felt, hand, bids, trumps, holds and
 animations are the online ones. olSend routes moves to prBid / prTrumps /
 prPlay, olPoll skips, olForget clears it. No turn timer.
+Tutorial: open to all. The Practice panel's tutorial button (tuStart)
+seats you with two Medium bots and deals WH_TUT, three scripted hands of
+3, 2 and 1 cards from fixed decks (tuDeck through prNew's fix), you
+dealing the first; about a minute. Hand 1: you're hooked off 1 and bid 0,
+follow suit three times, a bot trumps in and another takes more than it
+bid (a miss). Hand 2: you bid 2, pick hearts and trump in; the dealer is
+hooked off 0 and misses. Hand 3: one card; you bid 1 and pick spades; the
+dealer evens the bids, the hook being off on the last hand. Final scores
+33, 12, 31. Bots play the script (tuNext, in prBotMove). A legal move of
+yours off the script is refused with a coach line (prAct sets P.coach)
+and changes nothing; an illegal one the table stops as always.
+tuCardHTML draws the lesson card above the felt: the tip for your next
+move (tuStep), then the hand's summary while its last trick sweeps and
+its result shows. olDoneHTML adds the wrap-up and Play it again. prKick
+sets cw_wh_tut in localStorage when it ends, which ticks the button.
+Never saved. tools/tuttest.mjs plays the script on the page's own
+referee: the deal, the bids, the hook, the tricks, the scores, and that
+each wrong move is coached.
 Referee (pr*): the §16 rules exactly. prDeck shuffles with crypto, dealt
 one at a time from the dealer's left; bids from the dealer's left with the
 dealer hooked (prBan, relaxed on the final hand); highestBidder picks
@@ -2667,6 +2686,7 @@ brNew, brDeal, brCalls, brCall, brPlay, brEnd, brAct, brView, eye,
 brTableHTML, brSheetHTML, brDoneHTML, brPanelHTML, brWire, BR_NAMES,
 BR_STRAINS, brRankOf, ol.brForm, ol.brLv, bidding box, br-box, dummy
 strip, br-dummy, cw_br_call, brAdapt, act, seat, claim, Claim button,
+pre-move, queued card, ol.brPre, brPreTap, brPreCheck,
 br-claim, brHandsHTML, all four hands, ol.hostGame, ol.brPartner,
 brPartner, brStart, bidding, house system, BR_RULES, brCtx, brExplain,
 brBook, brEval, brFits, brShown, brRk, RKCB, key cards, queen ask,
@@ -2713,7 +2733,8 @@ Scoring (the standard laws):
   trump A K Q J T in one hand 100, all 5 150; at no trumps all four aces
   in one hand 150.
 - brSheet(deals, form) folds deals {dealer, c, tricks, hands} into a
-  sheet: above and below the line by side, part (the open game's
+  sheet, honours from hands or, with no hands, from a typed hon [ns, ew]
+  (§19 OTT): above and below the line by side, part (the open game's
   partscores), games, rows (each deal's points, its vulnerability and
   whether it made game), played, done, total, winner (null on a tie).
   Contract points build to game (100) below the line and a game wipes
@@ -2770,6 +2791,14 @@ dummy's turn its cards are the playable ones and the hand below is
 declarer's own. Bidding box (.br-box in .ol-box): levels 1–7 (ol.brLv,
 starting at the lowest legal), the five strains, and No bid / Double /
 Redouble, each disabled when illegal. The tray lists the auction so far.
+Pre-move (ol.brPre, brPreTap, brPreCheck; Dec 2026): Whist's (§16) with
+one queued card per hand you play, keyed by seat: your own, and dummy's
+too when you declare (once dummy is face up), so both can wait at once.
+A hand's cards stay tappable off its turn, including while you play the
+other hand; the tray lists each queue. Lead/follow expectation and drops
+as Whist, worded for dummy ("dummy lost the lead"). Off for dummy's owner,
+hot-seat practice (no seat) and during a claim; a new deal (dealNo) clears
+it. Kept apart from ol.pre because olPlayCard clears ol.pre on every play.
 Scores opens brSheetHTML: each deal's contract with declarer's initial,
 its result, points below (bold) and above the line by side, then totals.
 Server (phase 3, Dec 2026): Bridge shares the online
@@ -3036,3 +3065,34 @@ Professor bots elsewhere, nobody vulnerable.
   then 4NT, 5♥, 6♠).
 - Check: tools/bridgetest.mjs checks each part's deck, that the book
   bids each auc exactly, and plays every part out with Easy bots.
+
+════════════════════════════════════════════════════════════
+§19  OTT — BRIDGE OVER THE TABLE
+KEYWORDS: OTT, over the table, bridge score card, real cards, ott,
+ott.on, cw_ott_on, cw_active_ott, OTT_HON, ottViewHTML, ottWire,
+ottSwitchHTML, ottWireSwitch, ottDealer, ottEnd, typed honours, hon
+════════════════════════════════════════════════════════════
+Status: Dec 2026. A score card for Rubber or Chicago played with real
+cards. The phone deals nothing and only keeps the score.
+- Entry: the Whist / Bridge switch (ottSwitchHTML) sits on the Whist
+  tab's New Game screen and on the card. ott.on (localStorage
+  cw_ott_on) makes render draw ottViewHTML in the Whist tab. The switch
+  isn't on the Whist game screen: finish a Whist game first.
+- Setup: Rubber or Chicago, four optional names (North, East, South,
+  West; blank keeps the seat name) and the first dealer.
+- A deal: declarer, level, strain, doubled, tricks won by declarer's
+  side (0–13) and honours (OTT_HON: none, or 100 / 150 to one side). A
+  preview runs brSheet with the draft appended and shows each side's
+  points. Passed out is one tap (confirmed). ottDealer moves the deal
+  left, except that a Chicago pass-out redeals by the same dealer, as in
+  brEnd.
+- Scoring is brSheet, and the sheet is brSheetHTML. Deals carry
+  hon [ns, ew], which brSheet uses when a deal has no hands. The server's
+  cw_br__sheet never sees hon.
+- Undo pops the last deal and refills the form with it (confirmed), so it
+  also corrects a wrong deal. When done: winner, sheet, Undo, New game
+  (keeps the names and form). Abandon (confirmed) clears the card.
+- Storage: device-local through Storage under "ott" (activeKey
+  cw_active_ott). Never sent to Supabase and never in the Hall of Fame.
+  Saving finished games and Hall of Fame stats are open.
+- Check: tools/bridgetest.mjs checks typed honours.

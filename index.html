@@ -132,6 +132,9 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,7
 .setup-pick{margin:0 0 12px}
 .seg.sp-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 8px}
 .seg.sp-mode .segbtn{width:100%}
+.seg.ott{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;margin:0 0 6px}
+.seg.ott .segbtn{width:100%;padding-left:2px;padding-right:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ott-pad .r{color:var(--red)}
 .draghandle{cursor:grab;touch-action:none;user-select:none;font-size:16px}
 .draghandle:active{cursor:grabbing}
 .namebox{position:relative;flex:1;min-width:0}
@@ -715,6 +718,7 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .br-strip .olc.tr::after{left:3px;right:3px;bottom:3px}
 .br-strip .olc.no{filter:brightness(.6) saturate(.4)}
 .br-strip .olc.sel{transform:translateY(-5px);box-shadow:0 0 0 2px var(--gold)}
+.br-strip .olc.pre{transform:translateY(-5px);outline:2px dashed var(--gold);outline-offset:2px}
 .br-box{padding:9px 10px 10px}
 .br-box .ol-bids{gap:4px;margin-top:8px}
 .br-box .ol-bid{height:36px;font-size:15px}
@@ -1553,7 +1557,7 @@ const CONFIG = {
 
 // Per-mode storage keys / table names. Whist keeps the original,
 // unsuffixed keys + table so existing data isn't orphaned.
-function activeKey(mode){ return mode==="twist" ? "cw_active_twist" : "cw_active"; }
+function activeKey(mode){ return mode==="twist" ? "cw_active_twist" : mode==="ott" ? "cw_active_ott" : "cw_active"; }
 function gamesKey(mode){ return mode==="twist" ? "cw_games_twist" : mode==="online" ? "cw_games_online" : "cw_games"; }
 function tableName(mode){ return mode==="twist" ? "cw_twist_games" : mode==="online" ? "cw_online_games" : "cw_games"; }
 
@@ -1907,7 +1911,7 @@ function brSheet(deals, form){
     if(s.done) break;
     if(!d.c){ s.rows.push({ dealer:d.dealer, passed:true }); continue; }
     const side = d.c.by & 1, opp = 1 - side, vul = brVul(s, d.dealer), last = form==="chicago" && s.played===3;
-    const p = brParts(d.c, d.tricks, vul[side]), hon = d.hands ? brHonours(d.hands, d.c.strain) : [0, 0];
+    const p = brParts(d.c, d.tricks, vul[side]), hon = d.hands ? brHonours(d.hands, d.c.strain) : d.hon || [0, 0];
     const row = { dealer:d.dealer, side, vul, made:p.made, game:false, below:[0, 0], above:hon.slice() };
     if(p.made){
       row.below[side] = p.below;
@@ -1971,6 +1975,7 @@ async function boot(){
   try{
     state.active.whist = await Storage.getActive("whist");
     state.active.twist = await Storage.getActive("twist");
+    ott.g = await Storage.getActive("ott");
     state.games.whist  = await Storage.getGames("whist");
     state.games.twist  = await Storage.getGames("twist");
     const og = await Storage.getGames("online");
@@ -2200,6 +2205,7 @@ function render(){
     wireOnline(); return;
   }
   const mode = state.tab; // "whist" | "twist"
+  if(mode==="whist" && ott.on){ app.innerHTML = ottViewHTML(); ottWire(); return; }
   if(!state.active[mode]){ app.innerHTML = viewSetup(mode); wireSetup(mode); return; }
   app.innerHTML = viewGame(mode);
   wireGame(mode);
@@ -2228,6 +2234,7 @@ function viewSetup(mode){
   const sub = mode==="whist" ? `Add the table. 2–${maxP} players.` : `Add the table. 2–${maxP} players. Bring pints.`;
   return `
   <section class="panel">
+    ${mode==="whist" ? ottSwitchHTML() : ""}
     <h2>${title}</h2>
     <div class="sub">${sub}</div>
     <div class="player-list" id="playerList" style="margin-top:14px">${rows}</div>
@@ -2271,6 +2278,7 @@ function wireSetup(mode){
   wireReorder(mode);
     wireNameSuggest(mode);
     wireSetupDrinks(mode);
+    ottWireSwitch();
   }
   function setupName(nm){
     const t = (nm||"").trim();
@@ -7791,7 +7799,7 @@ const OL_RANKS = "23456789TJQKA";
 const ol = { code:null, token:null, view:null, err:"", busy:false, polling:false, form:"", joinCode:"", seats:4, cards:10, pub:false,
   lobbies:null, lobbyTick:0, skew:0, sel:null, hold:null, holdT:null, seenTrick:null, shown:new Set(), dealt:null, peek:false, turnKey:null, warned:null,
   local:null, prSeats:4, prCards:10, prLevel:"hard", botLevel:"hard", botT:null, botAt:null, sheet:false, sheetY:0, brForm:"rubber", brLv:null,
-  hostGame:"whist", brPartner:"", brWhy:null, brHint:false, brMode:"bots", brLevel:"medium", ann:null, annT:null, pre:null };
+  hostGame:"whist", brPartner:"", brWhy:null, brHint:false, brMode:"bots", brLevel:"medium", ann:null, annT:null, pre:null, brPre:null };
 
 const Online = {
   async rpc(fn, args){
@@ -7882,7 +7890,7 @@ function olName(){
   return v;
 }
 async function olEnter(r){
-  Object.assign(ol, { code:r.code, token:r.token, view:null, err:"", form:"", sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, ann:null, pre:null });
+  Object.assign(ol, { code:r.code, token:r.token, view:null, err:"", form:"", sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, ann:null, pre:null, brPre:null });
   LS.set(OL_KEY, JSON.stringify({ code:r.code, token:r.token }));
   olApply(await Online.rpc("cw_ol_state", { p_code:r.code, p_token:r.token, p_since:null }));
 }
@@ -7890,7 +7898,7 @@ function olForget(){
   clearTimeout(ol.holdT); clearTimeout(ol.botT); clearTimeout(ol.annT);
   if(ol.local) clearTimeout(ol.local.timer);
   LS.del(OL_KEY);
-  Object.assign(ol, { code:null, token:null, view:null, sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, lobbies:null, local:null, sheet:false, ann:null, pre:null });
+  Object.assign(ol, { code:null, token:null, view:null, sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, lobbies:null, local:null, sheet:false, ann:null, pre:null, brPre:null });
 }
 async function olHost(){
   const name = olName();
@@ -8223,7 +8231,7 @@ function olTableHTML(v, fb){
   const live = ["bid","trumps","play"].includes(v.phase) ? `<tr class="editing"><td class="rh">${v.cards}c</td>${seq.map(s=>{ const k = ct(s); return `<td class="sc"><span class="ol-ct ${k.c}">${k.t || "·"}</span></td>`; }).join("")}</tr>` : "";
   const pad = `<div class="pad ol-ledger"><h3>Hand by hand</h3><table><thead><tr><th>Rnd</th>${seq.map(s=> `<th${s===me ? ' class="me"' : ""} title="${esc(names[s])}"><span class="nm">${esc(names[s])}</span>${v.players[s].away ? "<small>away</small>" : ""}</th>`).join("")}</tr></thead><tbody>${rows + live || `<tr><td colspan="${n+1}" class="rh" style="text-align:center">No hands played yet</td></tr>`}</tbody><tfoot><tr><td>Total</td>${seq.map(s=> `<td${ahead(s) ? ' class="lead"' : ""}>${tot[s]}</td>`).join("")}</tr></tfoot></table></div>`;
   const sheet = ol.sheet ? `<button type="button" class="ol-shade" data-olsheet aria-label="Close scores"></button><div class="ol-sheet" role="dialog" aria-modal="true" aria-label="Scores"><div class="sh-hd"><div><h3>Scores</h3><small>Hand ${v.roundIdx+1} of ${v.settings.startCards} · ${v.cards} card${v.cards===1 ? "" : "s"}</small></div><button type="button" class="ol-x" data-olsheet aria-label="Close scores">&times;</button></div>${shelf(g, tot, ld, null, ol.local ? null : "online", v.players.map(p=> p.drink))}${pad}</div>` : "";
-  return `<div class="tbl${tl && tl.left < tl.len*.27 ? " low" : ""}" style="--t:${tl ? Math.min(1, tl.left/tl.len).toFixed(3) : 1}">${bar}${felt}${tray}<div class="ol-hand${myPlay ? " mine" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div></div>
+  return `${v.tut ? tuCardHTML(v, between ? hold.r : annR ? ann.r : null) : ""}<div class="tbl${tl && tl.left < tl.len*.27 ? " low" : ""}" style="--t:${tl ? Math.min(1, tl.left/tl.len).toFixed(3) : 1}">${bar}${felt}${tray}<div class="ol-hand${myPlay ? " mine" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div></div>
   <button type="button" class="btn ghost" id="olLeave" style="margin-top:14px">Leave the game</button>${sheet}`;
 }
 function olDoneHTML(v){
@@ -8243,11 +8251,12 @@ function olDoneHTML(v){
       <h2>${w} win${ld.winners.length===1 ? "s" : ""}</h2>
       ${you ? `<div class="sub">${you}</div>` : ""}
       <div class="sub">${ol.local ? esc(v.code) : `Table ${esc(v.code)}`} · ${tableTag(g.players.length, R.length)} · ${ol.local ? "not saved" : bots ? (people>=2 ? "saved, rated without the bots" : "saved, not rated: bots played") : "saved to the online Hall of Fame"}</div>
+      ${v.tut ? `<div class="sub">${brSay(WH_TUT.at(-1).after)}</div>` : ""}
       <div class="suits" aria-hidden="true"><span>&spades;&#xFE0E;</span><span class="r">&hearts;&#xFE0E;</span><span>&clubs;&#xFE0E;</span><span class="r">&diams;&#xFE0E;</span></div>
     </div>
     <ul class="standings">${order.map(i=>`<li class="${ld.winners.includes(i) ? "win" : ""}${v.me===i ? " is-live" : ""}"><span><span class="pos">${pos(i)}</span>${esc(g.players[i])}</span><span class="pts">${ld.totals[i]}</span><span class="ol-made">made ${made(i)} of ${R.length}</span></li>`).join("")}</ul>
     ${hbh}
-    ${ol.local ? `<button type="button" class="btn" id="prAgain" style="margin-top:14px">Deal again</button>` : ""}
+    ${ol.local ? `<button type="button" class="btn" id="${v.tut ? "tuStart" : "prAgain"}" style="margin-top:14px">${v.tut ? "Play it again" : "Deal again"}</button>` : ""}
     <button type="button" class="btn${ol.local ? " ghost" : ""}" id="olBack" style="margin-top:10px">Back to the lobby</button>
   </section>`;
 }
@@ -8258,9 +8267,10 @@ function olPlayCard(b, c){
   ol.sel = null; ol.pre = null; if(b) b.classList.add("going"); olBuzz(12);
   olAct(async ()=>{ try{ await olSend("cw_ol_play", { p_card:c }); }catch(e){ render(); throw e; } });
 }
-// Pre-move (§16): off your turn, tap a card to queue it, again to cancel. One that can't follow the suit already led is refused.
+// Pre-move (§16): off your turn, tap a card to queue it, again to cancel. One that can't follow the suit already led is refused. Bridge has its own (brPreTap).
 function olPreTap(b, v, c){
-  if(v.bridge || v.status!=="play" || v.phase!=="play" || v.me==null || (ol.hold && ol.hold.r!==v.roundIdx)) return;
+  if(v.bridge) return brPreTap(b, v, c);
+  if(v.status!=="play" || v.phase!=="play" || v.me==null || (ol.hold && ol.hold.r!==v.roundIdx)) return;
   if(ol.pre && ol.pre.c===c){ ol.pre = null; olBuzz(8); render(); return; }
   const t = v.trick || [], played = t.some(e=> e.s===v.me), top = played ? olTop(t, v.trumps) : null;
   if(!played && t.length && c[1]!==t[0].c[1] && (v.hand || []).some(x=> x[1]===t[0].c[1])){
@@ -8274,10 +8284,11 @@ function olPreTap(b, v, c){
 }
 // Each new view: play the queued card the moment your turn comes, or drop it if you lost the lead it was queued for or it can't follow suit.
 function olPreCheck(v){
+  if(v.bridge) return brPreCheck(v);
   const p = ol.pre;
   if(!p) return;
   const drop = why=>{ ol.pre = null; if(why){ ol.err = `Queued card dropped: ${why}.`; olBuzz([30,40,30]); } };
-  if(v.bridge || v.status!=="play" || v.roundIdx!==p.r || !(v.hand || []).includes(p.c)) return drop("");
+  if(v.status!=="play" || v.roundIdx!==p.r || !(v.hand || []).includes(p.c)) return drop("");
   const lt = v.lastTrick;
   if(p.lead && (v.trickNo || 0)!==p.t && !(lt && lt.win===v.me)) return drop("you lost the lead");
   if(v.phase!=="play" || v.me==null || v.turn!==v.me) return;
@@ -8363,7 +8374,7 @@ function wireOnline(){
   $$("#app [data-olcard]").forEach(b=> b.onclick = ()=>{
     const v = ol.view, c = b.dataset.olcard, legal = v ? olLegal(v) : new Set();
     if(ol.busy || Date.now() - (ol.dragAt || 0) < 400) return;
-    if(!legal.size){ if(v) olPreTap(b, v, c); return; }
+    if(!legal.size || (v.bridge && !(v.hand || []).includes(c))){ if(v) olPreTap(b, v, c); return; }
     if(!legal.has(c)){
       b.classList.remove("nope"); void b.offsetWidth; b.classList.add("nope");
       olBuzz([30,40,30]);
@@ -8696,6 +8707,11 @@ function prPlay(P, s, card){
   P.version++;
 }
 function prAct(P, fn, a){
+  if(P.tut && P.status==="play" && P.turn===0){
+    const [f, x] = tuNext(P), c = P.cur, got = fn==="cw_ol_bid" ? a.p_bid : fn==="cw_ol_trumps" ? a.p_suit : a.p_card;
+    P.coach = null;
+    if(f===fn && got!==x){ const st = tuStep(P.roundIdx, c.bids[0], c.trumpsBy, c.cards - c.hands[0].length); P.coach = st.no || st.say; return; }
+  }
   if(fn==="cw_ol_bid") prBid(P, 0, a.p_bid);
   else if(fn==="cw_ol_trumps") prTrumps(P, 0, a.p_suit);
   else if(fn==="cw_ol_play") prPlay(P, 0, a.p_card);
@@ -8704,12 +8720,12 @@ function prAct(P, fn, a){
 function prGame(P){ return { players:P.players.map(p=> p.name), settings:P.settings, rounds:P.rounds.map(r=> ({ ...r, recorded:true })) }; }
 function prView(P, me){
   const c = P.cur;
-  return { code:"Practice", status:P.status, public:false, maxSeats:P.n, settings:P.settings, version:P.version, now:Date.now(),
+  return { code:P.tut ? "Tutorial" : "Practice", status:P.status, public:false, maxSeats:P.n, settings:P.settings, version:P.version, now:Date.now(),
     players:P.players.map((p,i)=> ({ name:p.name, seat:i, host:i===me, drink:p.drink || null, bot:p.bot ? p.bot.level : null, away:false, timeouts:0, live:true, count:c.hands[i].length })),
     me, meName:P.players[me].name, isHost:true, hand:c.hands[me].slice(), roundIdx:P.roundIdx, startDealer:P.startDealer,
     rounds:P.rounds.map(r=> ({ ...r })), cards:c.cards, dealer:c.dealerIndex, bids:c.bids.slice(), tricks:c.tricks.slice(),
     trumps:c.trumps, trumpsBy:c.trumpsBy, lead:c.lead, phase:P.phase, turn:P.turn, deadline:null,
-    trick:P.trick.slice(), trickNo:P.trickNo, lastTrick:P.lastTrick, gameId:null };
+    trick:P.trick.slice(), trickNo:P.trickNo, lastTrick:P.lastTrick, gameId:null, tut:P.tut ? { coach:P.coach || null } : null };
 }
 // Everything seat s may know: its own hand and public facts, never another hand.
 function prKnow(P, s){
@@ -8729,6 +8745,7 @@ function prKnow(P, s){
 function prBotMove(P){
   const s = P.turn;
   try{
+    if(P.tut){ const [fn, x] = tuNext(P); return fn==="cw_ol_bid" ? prBid(P, s, x) : fn==="cw_ol_trumps" ? prTrumps(P, s, x) : prPlay(P, s, x); }
     const k = prKnow(P, s);
     if(P.phase==="bid") prBid(P, s, botBid(k));
     else if(P.phase==="trumps") prTrumps(P, s, botTrumps(k));
@@ -8744,7 +8761,8 @@ function prKick(){
   const P = ol.local;
   if(!P) return;
   clearTimeout(P.timer);
-  if(P.status!=="play" || !P.players[P.turn].bot) return;
+  if(P.status!=="play"){ if(P.tut) LS.set(WH_TUT_KEY, "1"); return; }
+  if(!P.players[P.turn].bot) return;
   const wait = Math.max(P.lastTrick && P.lastTrick!==P.kicked ? 2000 : 650 + Math.random()*650, ol.ann ? ol.ann.until - Date.now() + 500 : 0);
   P.kicked = P.lastTrick;
   P.timer = setTimeout(()=>{ if(ol.local!==P) return; prBotMove(P); olApply(prView(P, 0)); prKick(); }, wait);
@@ -8767,6 +8785,71 @@ function prStart(){
   const name = olName();
   if(!name) throw new Error("Enter your name first.");
   prBegin(prNew(prSeat(name), ol.prCards));
+}
+
+// Whist tutorial (§17 Tutorial): scripted hands of 3, 2 and 1 cards, you dealing the first. hands and bids are [you, left, right]; plays in table order.
+// you: your moves in order (bid, trumps when you pick, each card), each a tip (say) and a coach line (no) for a legal move off the script. Suits in the text are {S} {H} {D} {C}.
+const WH_TUT = [
+  { t:"Bidding and the hook", hands:["5D 3C 4H", "AD 9C KS", "7D QC KH"], bids:[0, 1, 1], trumps:"S",
+    plays:["AD","7D","5D", "9C","QC","3C", "KH","4H","KS"],
+    you:[
+      { say:"Bid the exact number of tricks you'll take. You deal, so you bid last, and the hook bars the one bid that makes the bids add up to the 3 cards: someone has to miss. No ace, no king here: bid 0.",
+        no:"Nothing in this hand wins a trick: no ace, no king. Bid 0." },
+      { say:"The highest bidder picked trumps: {S}. Diamonds are led, and you must follow suit when you can: play your diamond." },
+      { say:"Clubs led: follow suit again with your club." },
+      { say:"Hearts led: follow with your 4{H}. Watch the next player: no hearts, so they can trump in, and any trump beats every other suit." }
+    ],
+    after:"You bid 0 and took 0: made, 10 points. A made bid scores 10 plus a point a trick. The bids came to 2 of 3, so someone had to take more: one player bid 1 and took 2, a miss, which scores just the 2 tricks." },
+  { t:"Picking trumps", hands:["AC 4H", "9D KC", "QD 3C"], bids:[2, 1, 0], trumps:"H",
+    plays:["QD","4H","9D", "AC","KC","3C"],
+    you:[
+      { say:"Your A{C} should win a trick. The highest bid picks trumps: bid 2, pick {H}, and your 4{H} wins one too.",
+        no:"Bid 2: the A{C} is one trick, and with {H} as trumps the 4{H} is another." },
+      { say:"The highest bid picks trumps, and that's you. Pick {H}.",
+        no:"Pick {H}: it turns your 4{H} into a trump." },
+      { say:"Diamonds led and you have none, so any card goes. Trump in with the 4{H}: a trump beats every card of another suit.",
+        no:"The A{C} can't win this trick: it isn't a diamond and isn't a trump. Trump in with the 4{H}." },
+      { say:"You won the trick, so you lead. Lead the A{C}." }
+    ],
+    after:"Bid 2, took 2: made, 12. The dealer was hooked off 0, bid 1 and took nothing: a miss scores 0." },
+  { t:"The last hand", hands:["AS", "6D", "8C"], bids:[1, 0, 0], trumps:"S",
+    plays:["AS","6D","8C"],
+    you:[
+      { say:"One card each, and you lead. An ace you lead wins unless it's trumped: bid 1.",
+        no:"Your ace leads and nothing ranks higher: bid 1." },
+      { say:"Watch the dealer: bids adding up to the cards are barred by the hook, but not on the last hand, so everyone can make it. Then pick {S}.",
+        no:"Pick {S}: make your own suit trumps and nothing can beat the ace." },
+      { say:"Lead your ace." }
+    ],
+    after:"That's every rule: exact bids, the hook, trumps and following suit. Most points after the last hand wins. Try Practice with bots next." }
+];
+const WH_TUT_KEY = "cw_wh_tut";
+// Three hands as a deck prDeal deals back out from the dealer's left.
+function tuDeck(hands, dealer){
+  const hs = hands.map(h=> h.split(" ")), n = hs.length, deck = [];
+  for(let i = 0; i < hs[0].length*n; i++) deck.push(hs[(dealer + 1 + i) % n][Math.floor(i / n)]);
+  return deck;
+}
+function tuNext(P){
+  const S = WH_TUT[P.roundIdx], c = P.cur;
+  return P.phase==="bid" ? ["cw_ol_bid", S.bids[P.turn]] : P.phase==="trumps" ? ["cw_ol_trumps", S.trumps] : ["cw_ol_play", S.plays[c.plays.length*P.n + P.trick.length]];
+}
+function tuStep(r, bid, by, played){
+  const y = WH_TUT[r].you;
+  return y[Math.min(y.length - 1, (bid!=null ? 1 : 0) + (by===0 ? 1 : 0) + played)];
+}
+function tuStart(){
+  const me = olName() || "You", per = BOT_PERSONAS.find(p=> p.key==="professor");
+  const P = prNew([{ name:me, bot:null }, ...botNames(2, [me]).map(name=> ({ name, bot:{ persona:per, level:"medium", v:BOT_VERSION } }))], WH_TUT.length,
+    { dealer:0, decks:WH_TUT.map((S, r)=> tuDeck(S.hands, r % 3)) });
+  Object.assign(P, { tut:true, coach:null });
+  prBegin(P);
+}
+function tuCardHTML(v, done){
+  const r = done ?? v.roundIdx, S = WH_TUT[r];
+  if(!S) return "";
+  const p = done!=null ? S.after : tuStep(r, v.bids[0], v.trumpsBy, v.cards - v.hand.length).say;
+  return `<div class="br-lesson"><b>Hand ${r + 1} of ${WH_TUT.length} · ${esc(S.t)}</b><p class="br-goal">${brSay(p)}</p>${done==null && v.tut.coach ? `<p class="br-coach">${brSay(v.tut.coach)}</p>` : ""}</div>`;
 }
 
 // Bot lab: bot-only games played in parallel workers (labSend), else in 40ms slices on the page (labStep), tallied per level and per persona.
@@ -8993,6 +9076,7 @@ function prPanelHTML(){
     </div>
     <div class="seg modes ol3">${BOT_LEVELS.map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-prlevel="${k}" aria-pressed="${ol.prLevel===k}">${l}</button>`).join("")}</div>
     <button type="button" class="btn" id="prDeal">Deal</button>
+    <button type="button" class="btn ghost" id="tuStart" style="margin-top:10px">${LS.get(WH_TUT_KEY) ? "&#10003; The tutorial again" : "New to Whist? A one-minute tutorial"}</button>
     ${state.admin ? `<details class="devices" id="labBox" style="margin:16px 0 0"${lab.open ? " open" : ""}><summary>Bot lab</summary>
     <div class="picker-hint">Bots play each other at the size and first hand above, each seat a random style, and a random level unless you pick one. Against an older version, every deal is played twice with the versions swapped seat for seat.</div>
     <div class="row">
@@ -9012,6 +9096,7 @@ function prWire(){
   $$("#app [data-prlevel]").forEach(b=> b.onclick = ()=>{ ol.prLevel = b.dataset.prlevel; render(); });
   const d = $("#prDeal"); if(d) d.onclick = ()=> olAct(async ()=> prStart());
   const a = $("#prAgain"); if(a) a.onclick = ()=> olAct(async ()=> prStart());
+  const tu = $("#tuStart"); if(tu) tu.onclick = ()=> olAct(async ()=> tuStart());
   const lb = $("#labBox"); if(lb) lb.ontoggle = ()=>{ lab.open = lb.open; };
   const g = $("#labGames"); if(g) g.onchange = ()=>{ lab.games = +g.value; };
   const vs = $("#labVs"); if(vs) vs.onchange = ()=>{ lab.ab = +vs.value; };
@@ -9514,6 +9599,42 @@ function brAdapt(v){
     hand:mine ? (v.turn===seat ? v.hand || [] : v.dummyHand || []) : [],
     deals:v.deals || [], auction:v.auction || [], vul:v.vul || [false, false], trick:v.trick || [], tricks:v.tricks || [0, 0] };
 }
+// Pre-move (§18): one queued card per hand you play, your own and dummy's when you declare. Tap to queue, again to cancel; otherwise Whist's rules (§16).
+function brPreTap(b, v, c){
+  const seat = v.seat;
+  if(seat==null || seat===v.dummy || v.status!=="play" || v.phase!=="play" || v.claim || (ol.hold && ol.hold.r!==v.dealNo)) return;
+  const h = (v.eyeHand || []).includes(c) ? seat : seat===v.declarer && (v.dummyHand || []).includes(c) ? v.dummy : null;
+  if(h==null) return;
+  const q = ol.brPre || (ol.brPre = {}), hand = h===seat ? v.eyeHand : v.dummyHand;
+  if(q[h] && q[h].c===c){ delete q[h]; olBuzz(8); render(); return; }
+  const t = v.trick || [], played = t.some(e=> e.s===h), top = played ? olTop(t, v.contract.strain) : null;
+  if(!played && t.length && c[1]!==t[0].c[1] && hand.some(x=> x[1]===t[0].c[1])){
+    b.classList.remove("nope"); void b.offsetWidth; b.classList.add("nope");
+    olBuzz([30,40,30]);
+    olFlash(`Follow suit: ${h===seat ? "you have" : "dummy has"} ${OL_SUIT[t[0].c[1]]}.`);
+    return;
+  }
+  q[h] = { c, d:v.dealNo, t:v.trickNo || 0, lead:!!top && top.s===h };
+  olBuzz(8); render();
+}
+function brPreCheck(v){
+  const q = ol.brPre;
+  if(!q) return;
+  for(const h of Object.keys(q).map(Number)){
+    const p = q[h], dm = h!==v.seat, hand = dm ? v.dummyHand : v.eyeHand, t = v.trick || [], lt = v.lastTrick;
+    const drop = why=>{ delete q[h]; if(why){ ol.err = `Queued ${dm ? "dummy " : ""}card dropped: ${why}.`; olBuzz([30,40,30]); } };
+    const lost = dm ? "dummy lost the lead" : "you lost the lead";
+    if(v.status!=="play" || v.phase!=="play" || v.dealNo!==p.d || !(hand || []).includes(p.c)){ drop(""); continue; }
+    if(p.lead && (v.trickNo || 0)!==p.t && !(lt && lt.win===h)){ drop(lost); continue; }
+    if(v.me!==h) continue;
+    if(p.lead && t.length){ drop(lost); continue; }
+    if(!p.lead && !t.length){ drop(dm ? "dummy is on lead" : "you're on lead"); continue; }
+    if(!olLegal(v).has(p.c)){ drop(`follow suit, ${dm ? "dummy has" : "you have"} ${OL_SUIT[t[0].c[1]]}`); continue; }
+    delete q[h];
+    const c = p.c;
+    setTimeout(()=>{ if(ol.view===v) olPlayCard($(`#app [data-olcard="${c}"]`), c); }, 0);
+  }
+}
 function brAct(B, fn, a){
   B.note = null; B.coach = null;
   const act = B.phase==="play" && B.turn===B.cur.dummy ? B.cur.declarer : B.turn;
@@ -9631,7 +9752,7 @@ function brCourse(i){
 function brGo(B){
   if(ol.local) clearTimeout(ol.local.timer);
   clearTimeout(ol.holdT);
-  Object.assign(ol, { local:B, view:null, err:"", sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, sheet:false, brLv:null, brWhy:null, brHint:false });
+  Object.assign(ol, { local:B, view:null, err:"", sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, sheet:false, brLv:null, brWhy:null, brHint:false, brPre:null });
   olApply(brView(B));
   brKick();
 }
@@ -9704,6 +9825,9 @@ function brTableHTML(v, fb){
   if(hold) call = `<b>${esc(names[hold.win])}</b> takes the trick${res ? `<br>${res}` : ""}`;
   else if(peek) call = `Last trick · <b>${esc(names[peek.win])}</b> took it`;
   const legal = olLegal(v), fromDummy = v.phase==="play" && v.me!=null && v.me===v.dummy, mine = legal.size>0 && !fromDummy;
+  const bq = ol.brPre || {}, pq = v.phase==="play" && seat!=null && seat!==v.dummy && !between && !cl, preOwn = pq && !mine, preDum = pq && seat===v.declarer && !fromDummy;
+  const qs = pq ? [seat, v.dummy].filter(h=> bq[h]).map(h=> `${olCardName(bq[h].c)} queued${h===seat ? "" : " from dummy"}${bq[h].lead ? " to lead" : ""}`) : [];
+  const qLine = qs.length ? `<br><span class="q">${qs.join(" · ")} · tap to cancel</span>` : "";
   const hand = between ? [] : olSortHand(v.eyeHand, trOf);
   const deal = !between && ol.dealt!==v.dealNo;
   if(!between) ol.dealt = v.dealNo;
@@ -9712,16 +9836,16 @@ function brTableHTML(v, fb){
   const handHTML = hand.map((c, i)=>{
     const d = i - mid, brk = i>0 && c[1]!==hand[i-1][1], sn = (SUITS.find(x=> x[0]===c[1]) || [])[2] || "";
     if(brk) sg++;
-    const cls = `olc${olRed(c) ? " r" : ""}${c[1]===trOf ? " tr" : ""}${brk ? " sg" : ""}${mine && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${deal ? " deal" : ""}`;
+    const cls = `olc${olRed(c) ? " r" : ""}${c[1]===trOf ? " tr" : ""}${brk ? " sg" : ""}${mine && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${bq[seat] && bq[seat].c===c ? " pre" : ""}${deal ? " deal" : ""}`;
     const st = `--r:${(d*step).toFixed(1)}deg;--y:${(d*d*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}`;
-    return mine ? `<button type="button" class="${cls}" data-olcard="${c}" aria-label="${c[0]==="T" ? "10" : c[0]} of ${sn}" style="${st}">${olFace(c)}</button>` : `<span class="${cls}" style="${st}">${olFace(c)}</span>`;
+    return mine || preOwn ? `<button type="button" class="${cls}" data-olcard="${c}" aria-label="${c[0]==="T" ? "10" : c[0]} of ${sn}" style="${st}">${olFace(c)}</button>` : `<span class="${cls}" style="${st}">${olFace(c)}</span>`;
   }).join("");
   let dm = "";
   if(v.dummyHand && !between && v.dummy!==eye){
     const dh = olSortHand(v.dummyHand, trOf);
     const cards = dh.map((c, i)=>{
-      const cls = `olc${olRed(c) ? " r" : ""}${c[1]===trOf ? " tr" : ""}${i>0 && c[1]!==dh[i-1][1] ? " sg" : ""}${fromDummy && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}`;
-      return fromDummy ? `<button type="button" class="${cls}" data-olcard="${c}">${olFace(c)}</button>` : `<span class="${cls}">${olFace(c)}</span>`;
+      const cls = `olc${olRed(c) ? " r" : ""}${c[1]===trOf ? " tr" : ""}${i>0 && c[1]!==dh[i-1][1] ? " sg" : ""}${fromDummy && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${bq[v.dummy] && bq[v.dummy].c===c ? " pre" : ""}`;
+      return fromDummy || preDum ? `<button type="button" class="${cls}" data-olcard="${c}">${olFace(c)}</button>` : `<span class="${cls}">${olFace(c)}</span>`;
     }).join("");
     dm = `<div class="br-dummy${fromDummy ? " mine" : ""}"><small>Dummy<b>${esc(names[v.dummy])}</b></small><div class="br-strip">${cards}</div></div>`;
   }
@@ -9745,8 +9869,8 @@ function brTableHTML(v, fb){
   if(between) say = "Deal over. Dealing the next…";
   else if(cl) say = `${esc(names[cl.by])} claims the rest`;
   else if(auc) say = v.auction.length ? brAuctionHTML(v, names) : v.note ? esc(v.note) : `${esc(names[v.dealer])} deals and calls first`;
-  else if(v.me!=null) say = `<b>${esc(names[v.me])}</b>${fromDummy ? " (dummy)" : ""} · <span id="olHint">${olPlayHint(v)}</span>`;
-  else if(v.status==="play" && act!=null) say = `${esc(names[act])} to play${act!==v.turn ? " from dummy" : ""}…`;
+    else if(v.me!=null) say = `<b>${esc(names[v.me])}</b>${fromDummy ? " (dummy)" : ""} · <span id="olHint">${olPlayHint(v)}</span>${qLine}`;
+    else if(v.status==="play" && act!=null) say = `${esc(names[act])} to play${act!==v.turn ? " from dummy" : ""}…${qLine}`;
   const myTurn = !between && v.me!=null;
   const meCol = `<div class="ol-me"><span class="ol-top"><span class="nm">${esc(names[pos])}</span>${v.dealer===pos ? '<span class="dl" title="Dealer">D</span>' : ""}</span>${info(pos)}</div>`;
   const tray = `<div class="ol-act${myTurn ? " mine" : ""}">${myTurn && timed ? '<i class="ol-tm"></i>' : ""}${meCol}<div class="say">${say}${fb}</div>${myTurn && timed ? '<span class="ol-secs" id="olSecs"></span>' : ""}</div>`;
@@ -9882,6 +10006,94 @@ function brWire(){
     if(b.dataset.brclaim==="claim" && !confirm("Claim all the remaining tricks?")) return;
     olAct(()=> olSend("cw_br_claim", { p_act:b.dataset.brclaim }));
   });
+}
+
+/* ---------------------------------------------------------------
+   OTT (§19): a Bridge score card for a game over the table. Real cards;
+   the phone keeps the score through brSheet. Device-local, never saved.
+   --------------------------------------------------------------- */
+const OTT_ON_KEY = "cw_ott_on", OTT_HON = [[0, 0], [100, 0], [150, 0], [0, 100], [0, 150]];
+const ott = { on:LS.get(OTT_ON_KEY)==="1", g:null, d:ottBlank(), form:"rubber", names:["", "", "", ""], first:0 };
+function ottBlank(){ return { by:null, level:null, strain:null, dbl:0, tricks:null, hon:0 }; }
+function ottSave(){ if(ott.g) Storage.setActive("ott", ott.g); else Storage.clearActive("ott"); }
+function ottNames(g){ return g.names.map((n, i)=> n || BR_NAMES[i]); }
+function ottDealer(g){ const l = g.deals.at(-1); return !l ? g.first : l.c || g.form!=="chicago" ? (l.dealer + 1) % 4 : l.dealer; }
+function ottSwitchHTML(){
+  return `<div class="seg sp-mode">${[["whist","Whist"],["bridge","Bridge"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-ottgame="${k}" aria-pressed="${ott.on===(k==="bridge")}">${l}</button>`).join("")}</div>`;
+}
+function ottViewHTML(){
+  const g = ott.g;
+  if(!g) return `<section class="panel ott-pad">${ottSwitchHTML()}
+    <h2>New Game · Bridge</h2>
+    <div class="sub">A score card for a game with real cards. Enter each deal's contract and tricks; the card does the rest. Kept on this phone only.</div>
+    <div class="seg sp-mode">${[["rubber","Rubber"],["chicago","Chicago"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-ottform="${k}" aria-pressed="${ott.form===k}">${l}</button>`).join("")}</div>
+    ${BR_NAMES.map((s, i)=> `<label class="fld" for="ottN${i}">${s}${i < 2 ? ` (partners ${BR_NAMES[i + 2]})` : ""}</label><input type="text" id="ottN${i}" data-ottname="${i}" value="${esc(ott.names[i])}" placeholder="${s}" maxlength="16" autocomplete="off"/>`).join("")}
+    <label class="fld" for="ottFirst">First dealer</label>
+    <select id="ottFirst">${BR_NAMES.map((s, i)=> `<option value="${i}"${i===ott.first ? " selected" : ""}>${s}</option>`).join("")}</select>
+    <button type="button" class="btn" id="ottStart" style="margin-top:18px">Start the score card</button>
+  </section>`;
+  const s = brSheet(g.deals, g.form), names = ottNames(g), chi = g.form==="chicago";
+  const v = { deals:g.deals, form:g.form, players:names.map(name=> ({ name })) };
+  const undo = `<button type="button" class="btn ghost" id="ottUndo" style="margin-top:14px"${g.deals.length ? "" : " disabled"}>Undo the last deal</button>`;
+  if(s.done){
+    const pair = i=> `${esc(names[i])} &amp; ${esc(names[i + 2])}`;
+    return `<section class="panel ott-pad">${ottSwitchHTML()}
+    <h2>${s.winner==null ? "A tie" : `${pair(s.winner)} win`}</h2>
+    <div class="sub">${chi ? "Chicago" : "Rubber"} · N–S ${s.total[0]} · E–W ${s.total[1]} · kept on this phone only</div>
+    ${brSheetHTML(v)}
+    ${undo}
+    <button type="button" class="btn" id="ottNew" style="margin-top:10px">New game</button>
+  </section>`;
+  }
+  const dl = ottDealer(g), vul = brVul(s, dl), d = ott.d, no = g.deals.filter(x=> !chi || x.c).length + 1;
+  const row = (key, n, opts)=> `<div class="seg ott" style="--n:${n}">${opts.map(([val, lab])=> `<button type="button" class="btn sm ghost segbtn" data-ott="${key}" data-v="${val}" aria-pressed="${d[key]===val}">${lab}</button>`).join("")}</div>`;
+  const draft = d.by!=null && d.level && d.strain && d.tricks!=null ? { dealer:dl, c:{ level:d.level, strain:d.strain, dbl:d.dbl, by:d.by }, tricks:d.tricks, hon:OTT_HON[d.hon] } : null;
+  const r = draft ? brSheet([...g.deals, draft], g.form).rows.at(-1) : null;
+  const pv = r ? `${brContractHTML(draft.c)} by ${esc(names[d.by])} · ${brResultText(draft)} · N–S +${r.below[0] + r.above[0]} · E–W +${r.below[1] + r.above[1]}` : "Pick declarer, contract and tricks.";
+  return `<section class="panel ott-pad">${ottSwitchHTML()}
+    <h2>Deal ${no}${chi ? " of 4" : ""}</h2>
+    <div class="sub">${esc(names[dl])} deals · ${["Nobody", "N–S", "E–W", "Both"][(vul[0] ? 1 : 0) + (vul[1] ? 2 : 0)]} vulnerable${chi ? "" : ` · games ${s.games[0]}–${s.games[1]}`}</div>
+    <label class="fld">Declarer</label>${row("by", 4, names.map((n, i)=> [i, esc(n)]))}
+    <label class="fld">Contract</label>${row("level", 7, [1, 2, 3, 4, 5, 6, 7].map(L=> [L, L]))}${row("strain", 5, [...BR_STRAINS].map(st=> [st, brStrainHTML(st)]))}${row("dbl", 3, [[0, "Undoubled"], [1, "Doubled"], [2, "Redoubled"]])}
+    <label class="fld">Tricks won by declarer's side</label>${row("tricks", 7, Array.from({ length:14 }, (_, t)=> [t, t]))}
+    <label class="fld">Honours</label>${row("hon", 5, OTT_HON.map((h, i)=> [i, i ? `${h[0] ? "N–S" : "E–W"} ${h[0] || h[1]}` : "None"]))}
+    <div class="picker-hint" style="margin-top:12px">${pv}</div>
+    <button type="button" class="btn" id="ottScore"${draft ? "" : " disabled"}>Score the deal</button>
+    <button type="button" class="btn ghost" id="ottPass" style="margin-top:10px">Passed out</button>
+    <div style="margin-top:16px">${brSheetHTML(v)}</div>
+    ${undo}
+    <button type="button" class="btn ghost" id="ottAbandon" style="margin-top:10px">Abandon this game</button>
+  </section>`;
+}
+function ottWireSwitch(){
+  $$("#app [data-ottgame]").forEach(b=> b.onclick = ()=>{ ott.on = b.dataset.ottgame==="bridge"; LS.set(OTT_ON_KEY, ott.on ? "1" : "0"); render(); });
+}
+function ottEnd(){ Object.assign(ott, { form:ott.g.form, names:ott.g.names.slice(), g:null, d:ottBlank() }); ottSave(); render(); }
+function ottWire(){
+  ottWireSwitch();
+  $$("#app [data-ottform]").forEach(b=> b.onclick = ()=>{ ott.form = b.dataset.ottform; render(); });
+  $$("#app [data-ottname]").forEach(i=> i.oninput = ()=>{ ott.names[+i.dataset.ottname] = i.value; });
+  const f = $("#ottFirst"); if(f) f.onchange = ()=>{ ott.first = +f.value; };
+  const st = $("#ottStart"); if(st) st.onclick = ()=>{
+    ott.g = { form:ott.form, names:ott.names.map(n=> n.trim()), first:ott.first, deals:[], startedAt:new Date().toISOString() };
+    ott.d = ottBlank(); ottSave(); render();
+  };
+  $$("#app [data-ott]").forEach(b=> b.onclick = ()=>{ const k = b.dataset.ott; ott.d[k] = k==="strain" ? b.dataset.v : +b.dataset.v; render(); });
+  const g = ott.g, push = deal=>{ g.deals.push(deal); ott.d = ottBlank(); ottSave(); render(); };
+  const sc = $("#ottScore"); if(sc) sc.onclick = ()=>{
+    const d = ott.d;
+    if(d.by==null || !d.level || !d.strain || d.tricks==null) return;
+    push({ dealer:ottDealer(g), c:{ level:d.level, strain:d.strain, dbl:d.dbl, by:d.by }, tricks:d.tricks, hon:OTT_HON[d.hon].slice() });
+  };
+  const ps = $("#ottPass"); if(ps) ps.onclick = ()=>{ if(confirm("Passed out?")) push({ dealer:ottDealer(g), c:null, tricks:0 }); };
+  const un = $("#ottUndo"); if(un) un.onclick = ()=>{
+    if(!g.deals.length || !confirm(`Undo deal ${g.deals.length}?`)) return;
+    const x = g.deals.pop();
+    ott.d = x.c ? { by:x.c.by, level:x.c.level, strain:x.c.strain, dbl:x.c.dbl, tricks:x.tricks, hon:Math.max(0, OTT_HON.findIndex(h=> x.hon && h[0]===x.hon[0] && h[1]===x.hon[1])) } : ottBlank();
+    ottSave(); render();
+  };
+  const ab = $("#ottAbandon"); if(ab) ab.onclick = ()=>{ if(confirm("Abandon this game? Its score card is lost.")) ottEnd(); };
+  const nw = $("#ottNew"); if(nw) nw.onclick = ottEnd;
 }
 
 boot();

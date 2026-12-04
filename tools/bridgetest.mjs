@@ -75,6 +75,7 @@ eq("rubber games", r.games, [1, 2]);
 eq("rubber done", r.done, true);
 eq("rubber winner", r.winner, 1);
 eq("rubber ignores deals after the end", r.rows.length, 6);
+eq("typed honours go above the line", B.brSheet([{ dealer:0, c:C("4S", 0), tricks:10, hon:[0, 100] }], "rubber").above, [0, 100]);
 
 const c = B.brSheet([
   { dealer:0, c:C("3N", 0), tricks:9 },
