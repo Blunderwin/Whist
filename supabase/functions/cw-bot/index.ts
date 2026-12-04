@@ -12,20 +12,19 @@ function roundScore(bid, tricks, st){
   return st.failTricks ? tricks : 0;
 }
 
-const BOT_VERSION = 8;
+const BOT_VERSION = 1;
 const BOT_CFG = {
-  easy:   { eps:0.2, bidNoise:1, samples:0,  bidSamples:0,  voids:false, weigh:false, spite:0,   temp:0, boost:{} },
-  medium: { eps:0,   bidNoise:0, samples:12, bidSamples:12, voids:true,  weigh:false, spite:0.5, temp:1, boost:{} },
-  hard:   { eps:0,   bidNoise:0, samples:40, bidSamples:36, voids:true,  weigh:true,  spite:1,   temp:0, boost:{ 7:2, 8:6 } }
+  easy:   { eps:0.2, bidNoise:1, samples:0,   bidSamples:0,   voids:false, weigh:false, temp:0 },
+  medium: { eps:0,   bidNoise:0, samples:12,  bidSamples:12,  voids:true,  weigh:false, temp:1 },
+  hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0 }
 };
-function bBudget(C, v, n){ let m = 1; for(const [ver, x] of Object.entries(C.boost)) if(v >= +ver) m = x; return n*m; }
 const BOT_PERSONAS = [
-  { key:"banker",    name:"Banker",    bias:-0.15, grab:0,    spite:0.1,  blurb:"bids low and banks it" },
-  { key:"gambler",   name:"Gambler",   bias:0.15,  grab:0.5,  spite:0.15, blurb:"backs a long suit to pick trumps" },
-  { key:"hustler",   name:"Hustler",   bias:0,     grab:0.25, spite:0.35, blurb:"breaks a rival's contract when it pays" },
-  { key:"professor", name:"Professor", bias:0,     grab:0,    spite:0.25, blurb:"plays the percentages" },
-  { key:"shark",     name:"Shark",     bias:0.1,   grab:0.25, spite:0.3,  blurb:"keeps the leader honest" },
-  { key:"nan",       name:"Nan",       bias:-0.1,  grab:0,    spite:0.05, blurb:"plays fair, mostly" }
+  { key:"banker",    name:"Banker",    bias:-0.15, grab:0,    blurb:"bids low and banks it" },
+  { key:"gambler",   name:"Gambler",   bias:0.15,  grab:0.5,  blurb:"backs a long suit to pick trumps" },
+  { key:"hustler",   name:"Hustler",   bias:0,     grab:0.25, blurb:"breaks a rival's contract when it pays" },
+  { key:"professor", name:"Professor", bias:0,     grab:0,    blurb:"plays the percentages" },
+  { key:"shark",     name:"Shark",     bias:0.1,   grab:0.25, blurb:"keeps the leader honest" },
+  { key:"nan",       name:"Nan",       bias:-0.1,  grab:0,    blurb:"plays fair, mostly" }
 ];
 
 const BS = "SHDC";
@@ -37,50 +36,34 @@ function bShuffle(a){ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.r
 function bBeats(c, b, t){ const sc = bSuit(c), sb = bSuit(b); return sc===sb ? bRank(c) > bRank(b) : sc===t; }
 function bLegal(hand, led){ if(led < 0) return hand; const f = hand.filter(c=> bSuit(c)===led); return f.length ? f : hand; }
 
-function bGone(cards){ const g = [0,0,0,0]; for(const c of cards) g[bSuit(c)] |= 1 << bRank(c); return g; }
-function bPolicy(hand, trick, t, need, n, gone, v){
+function bPolicy(hand, trick, t, need, n){
   const led = trick.length ? bSuit(trick[0].c) : -1, legal = bLegal(hand, led);
   if(legal.length===1) return legal[0];
   const pw = c=> bRank(c) + (bSuit(c)===t ? 13 : 0);
-  const seen = bGone(hand); if(gone) for(let s=0;s<4;s++) seen[s] |= gone[s];
-  const top = c=> (seen[bSuit(c)] >> (bRank(c)+1)) === (8191 >> (bRank(c)+1));
-  if(v >= 4 && need > 0 && t >= 0 && need <= hand.filter(c=> bSuit(c)===t && top(c)).length) need = 0;
   let lo = legal[0];
   for(const c of legal) if(pw(c) < pw(lo)) lo = c;
   if(led < 0){
-    if(v < 3){
-      if(need <= 0) return lo;
-      const lv = c=> bRank(c)*2 + (bSuit(c)===t ? 1 : 0);
-      return legal.reduce((a,c)=> lv(c) > lv(a) ? c : a);
-    }
-    let pick = -1;
-    if(v >= 5 && need > 0 && t >= 0){
-      let out = 13; for(let x = seen[t]; x; x &= x-1) out--;
-      if(out && legal.filter(c=> bSuit(c)===t).length >= out) for(const c of legal) if(bSuit(c)===t && top(c) && (pick < 0 || pw(c) < pw(pick))) pick = c;
-      if(pick >= 0) return pick;
-    }
-    for(const c of legal) if(top(c)===(need > 0) && (pick < 0 || pw(c) < pw(pick))) pick = c;
-    return pick < 0 ? lo : pick;
+    if(need <= 0) return lo;
+    const lv = c=> bRank(c)*2 + (bSuit(c)===t ? 1 : 0);
+    return legal.reduce((a,c)=> lv(c) > lv(a) ? c : a);
   }
   let best = trick[0].c;
   for(const e of trick) if(bBeats(e.c, best, t)) best = e.c;
   let wLo = -1, wHi = -1, lHi = -1;
-  const dz = v >= 6 ? c=> bRank(c)*2 + (bSuit(c)===t ? 1 : 0) : pw;
   for(const c of legal){
     if(bBeats(c, best, t)){ if(wLo < 0 || pw(c) < pw(wLo)) wLo = c; if(wHi < 0 || pw(c) > pw(wHi)) wHi = c; }
-    else if(lHi < 0 || dz(c) > dz(lHi)) lHi = c;
+    else if(lHi < 0 || pw(c) > pw(lHi)) lHi = c;
   }
   if(need > 0) return wLo < 0 ? lo : (trick.length===n-1 || bSuit(wHi)!==led) ? wLo : wHi;
   return lHi >= 0 ? lHi : wHi;
 }
-function bRollout(hands, bids, won, trick, turn, t, n, first, gone, v){
-  hands = hands.map(h=> h.slice()); won = won.slice(); trick = trick.slice(); gone = gone ? gone.slice() : [0,0,0,0];
+function bRollout(hands, bids, won, trick, turn, t, n, first){
+  hands = hands.map(h=> h.slice()); won = won.slice(); trick = trick.slice();
   while(hands[turn].length){
     const h = hands[turn], need = bids[turn] - won[turn];
-    const c = first!=null ? first : bPolicy(h, trick, t, need < 0 || need > h.length ? 1 : need, n, gone, v);
+    const c = first!=null ? first : bPolicy(h, trick, t, need < 0 || need > h.length ? 1 : need, n);
     first = null;
     h.splice(h.indexOf(c), 1);
-    gone[bSuit(c)] |= 1 << bRank(c);
     trick.push({ s:turn, c });
     if(trick.length===n){ let w = trick[0]; for(const e of trick) if(bBeats(e.c, w.c, t)) w = e; won[w.s]++; trick = []; turn = w.s; }
     else turn = (turn+1) % n;
@@ -112,18 +95,11 @@ function bChoose(U, temp){
   for(let i=0;i<p.length;i++){ r -= p[i]; if(r < 0) return i; }
   return m;
 }
-function bUtil(k, bids, won, lam){
-  const u = roundScore(bids[k.me], won[k.me], k.settings);
-  if(k.v >= 7){
-    const sc = 7*Math.sqrt(k.left) + 2, me = k.tot[k.me] + u;
-    let p = 1;
-    for(let s=0;s<k.n;s++) if(s!==k.me) p /= 1 + Math.exp((k.tot[s] + roundScore(bids[s], won[s], k.settings) - me)/sc);
-    return 0.75 * p * sc * 2**k.n / (k.n - 1) + 0.25 * u;
-  }
-  if(!lam) return u;
-  let top = -Infinity;
-  for(let s=0;s<k.n;s++) if(s!==k.me) top = Math.max(top, k.tot[s] + roundScore(bids[s], won[s], k.settings));
-  return u - lam * top;
+function bUtil(k, bids, won){
+  const u = roundScore(bids[k.me], won[k.me], k.settings), sc = 7*Math.sqrt(k.left) + 2, me = k.tot[k.me] + u;
+  let p = 1;
+  for(let s=0;s<k.n;s++) if(s!==k.me) p /= 1 + Math.exp((k.tot[s] + roundScore(bids[s], won[s], k.settings) - me)/sc);
+  return 0.75 * p * sc * 2**k.n / (k.n - 1) + 0.25 * u;
 }
 function bDeal(pool, caps, voids){
   const m = caps.length, open = (s, bit)=> !(voids && (voids[s] & bit));
@@ -173,9 +149,9 @@ function botBid(k){
   const order = []; for(let i=1;i<=n;i++) order.push((k.dealer+i) % n);
   const later = order.slice(order.indexOf(k.me)+1);
   const hookOn = k.settings.hook && !(k.lastHand && k.settings.relaxLast);
-  const lam = P.spite*C.spite, U = opts.map(()=> 0), zero = Array(n).fill(0);
+  const U = opts.map(()=> 0), zero = Array(n).fill(0);
   let W = 0;
-  for(let i=0, N = bBudget(C, k.v, C.bidSamples); i<N; i++){
+  for(let i=0; i<C.bidSamples; i++){
     const hs = bSample(k, false), w = C.weigh ? bWeight(k, hs) : 1, est = hs.map(h=> bEst(h, null, n)), tr = hs.map(h=> bBestTrump(h, n));
     W += w;
     opts.forEach((b,j)=>{
@@ -189,8 +165,8 @@ function botBid(k){
         bids[s] = x;
       }
       let pk = order[0]; for(const s of order) if(bids[s] > bids[pk]) pk = s;
-      const won = bRollout(hs, bids, zero, [], order[0], tr[pk], n, null, null, k.v);
-      U[j] += w * (bUtil(k, bids, won, lam) + (pk===k.me ? P.grab : 0));
+      const won = bRollout(hs, bids, zero, [], order[0], tr[pk], n);
+      U[j] += w * (bUtil(k, bids, won) + (pk===k.me ? P.grab : 0));
     });
   }
   return opts[bChoose(opts.map((b,j)=> U[j]/W + P.bias*b), C.temp)];
@@ -198,29 +174,29 @@ function botBid(k){
 function botTrumps(k){
   const C = BOT_CFG[k.level], codes = ["N","S","H","D","C"], ts = [-1,0,1,2,3];
   if(!C.samples) return codes[ts.indexOf(bBestTrump(k.hand, k.n))];
-  const lam = k.persona.spite*C.spite, U = [0,0,0,0,0], zero = Array(k.n).fill(0);
+  const U = [0,0,0,0,0], zero = Array(k.n).fill(0);
   let W = 0;
-  for(let i=0, N = bBudget(C, k.v, C.samples); i<N; i++){
+  for(let i=0; i<C.samples; i++){
     const hs = bSample(k, false), w = C.weigh ? bWeight(k, hs) : 1;
     W += w;
-    ts.forEach((t,j)=>{ U[j] += w * bUtil(k, k.bids, bRollout(hs, k.bids, zero, [], k.lead, t, k.n, null, null, k.v), lam); });
+    ts.forEach((t,j)=>{ U[j] += w * bUtil(k, k.bids, bRollout(hs, k.bids, zero, [], k.lead, t, k.n)); });
   }
   return codes[bChoose(U.map(u=> u/W), C.temp)];
 }
 function botPlay(k){
   const C = BOT_CFG[k.level], led = k.trick.length ? bSuit(k.trick[0].c) : -1, legal = bLegal(k.hand, led);
   if(legal.length===1) return legal[0];
-  const t = k.trumps, need = k.bids[k.me] - k.won[k.me], gone = bGone(k.played);
+  const t = k.trumps, need = k.bids[k.me] - k.won[k.me];
   if(!C.samples){
     if(Math.random() < C.eps) return legal[Math.floor(Math.random()*legal.length)];
-    return bPolicy(k.hand, k.trick, t, need < 0 || need > k.hand.length ? 1 : need, k.n, gone, k.v);
+    return bPolicy(k.hand, k.trick, t, need < 0 || need > k.hand.length ? 1 : need, k.n);
   }
-  const lam = k.persona.spite*C.spite, U = legal.map(()=> 0);
+  const U = legal.map(()=> 0);
   let W = 0;
-  for(let i=0, N = bBudget(C, k.v, C.samples); i<N; i++){
+  for(let i=0; i<C.samples; i++){
     const hs = bSample(k, C.voids), w = C.weigh ? bWeight(k, hs) : 1;
     W += w;
-    legal.forEach((c,j)=>{ U[j] += w * bUtil(k, k.bids, bRollout(hs, k.bids, k.won, k.trick, k.me, t, k.n, c, gone, k.v), lam); });
+    legal.forEach((c,j)=>{ U[j] += w * bUtil(k, k.bids, bRollout(hs, k.bids, k.won, k.trick, k.me, t, k.n, c)); });
   }
   return legal[bChoose(U.map(u=> u/W), C.temp)];
 }

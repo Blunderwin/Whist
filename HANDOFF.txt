@@ -1412,8 +1412,10 @@ Ornament, all CSS plus one SVG symbol:
   followed by U+FE0E, the text-presentation selector, so iOS and macOS don't
   swap in the emoji. Any new ♠ ♥ ♣ ♦ needs it too; ♛ has no emoji form.
 - Card table (§16): green baize felt (navy until Dec 2026) with a gold-dk rim and a faint
-  gold lattice. Cards (.olc) have a top-left corner index (rank over suit)
-  and a centre pip; a trump wears a gold bar along its foot. Cards, the
+  gold lattice, a rounded rectangle (an oval until Dec 2026). Cards (.olc)
+  have a top-left corner index (rank over suit) and a centre pip, court
+  cards included (a framed court design was mocked up in Dec 2026 and
+  dropped); a trump wears a gold bar along its foot. Cards, the
   trumps card and the trumps tiles are fixed light colours (#fff, #15161b,
   #c8102e) in both schemes, like real cards. On the table gold means "now":
   the seat to play, your tray on your turn, the timer bar, the winning card.
@@ -1529,17 +1531,26 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
 - Hiding Online behind admin (§14) is a UI lock: the cw_ol_* functions
   still answer anyone with the anon key.
 - Server bots (§17): bots play at online tables, and Solo has folded into
-  online play (Play online). Practice and the Bot lab still think on the
-  phone, on the main thread; move them to a Worker if phones stutter.
-  cw-bot's engine is a hand copy, so a BOT_VERSION bump means re-copying
-  and redeploying it. Every polling phone pings, so k people at a table
-  can cost k searches per bot move (only the first lands). Hard at v8
-  searches six times v1's deals: watch the function's logs for CPU-limit
-  failures, which fall to the bot clock. cw-bot stays at v8 while the lab
-  tests the play rules one step at a time (v9 on); copy over once they settle.
-  Bots move only while someone at the
-  table polls; a table you walk away from waits for the 6-hour sweep.
-  BOT_ELO is a guess until the Bot lab sets it.
+  online play (Play online). Practice bots think on the phone, on the main
+  thread (the Bot lab uses workers); move Practice to a worker if phones
+  stutter. cw-bot's engine is a hand copy, so a BOT_VERSION bump means
+  re-copying and redeploying it. Every polling phone pings, so k people at a
+  table can cost k searches per bot move (only the first lands). Hard
+  searches 240 deals a card (216 a bid): watch the function's logs for
+  CPU-limit failures, which fall to the bot clock. Bots move only while
+  someone at the table polls; a table you walk away from waits for the
+  6-hour sweep. BOT_ELO is a guess until the Bot lab sets it.
+- Bots V2 (§17, Bots V1): candidates, each tested same deals, Hard only,
+  1000 games against V1, kept only on a clear win. In order: (1) the bid
+  search plays the bot's own trump call as it really will when it would be
+  the picker (all five calls rolled out, the best on average), closing the
+  snipe gap for its own hands; (2) exact play of the last two or three
+  tricks in each sample instead of rollouts; (3) tree search over what
+  each seat can know (ISMCTS) in place of flat rollouts, the big build;
+  then models fitted from lab data for later bidders, bWeight's spread and
+  bUtil's spread, and a void-safe bDeal. Untested: banking alone on V1's
+  rules. Strength against people is unmeasured; online games with bots
+  will show it.
 - Online strikes aren't built. A forfeit (§16) costs rating only. Proposed:
   3 forfeits in a rolling 20 games bar public tables for 24 hours, shown on
   the player page, rather than costing extra Elo. Needs strikes counted by
@@ -2051,7 +2062,8 @@ level; and a Pimm's name, because no brand names are allowed.)
 KEYWORDS: online, Online tab, viewOnline, wireOnline, ol, Online.rpc, olPoll,
 olApply, olHold, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
 olTurnLeft, olPlayHint, olBuzz, olDrag, olPlayCard, olCardsHTML, drag, drop,
-rating cards, shelf, scorepad, table view, ol-on, ledger, Last, peek, lobby, host,
+rating cards, shelf, scorepad, scores sheet, ol.sheet, olPips, pips, olOrd, place,
+table view, ol-on, ledger, Last, peek, bid box, compass, suit gap, bridge ready, lobby, host,
 join, public, private, table code, ?t= link, seat token, cw_online,
 cw_ol_tables, cw_ol_seats, cw_ol_events, cw_online_games, cw_ol_state,
 cw_ol_create, cw_ol_join, cw_ol_start, cw_ol_bid, cw_ol_trumps, cw_ol_play,
@@ -2129,22 +2141,32 @@ Page:
   winner, then the table moves on; a new hand is held back until then.
 - Table view (olTableHTML), one screen top to bottom: a bar (hand n/N,
   cards, the bid meter — running total, then over/under once all are in —
-  the trumps card and who called it, and Last), the felt (green baize),
+  the trumps card and who called it, and Scores), the felt (green baize),
   your tray, your hand. Below sit the shelf (§9 Game Screen; each seat's
-  drink: its pick at join online, a bot's drink for the game, §17), the
-  scorepad (.ol-ledger: a column per seat from you, a row per finished hand
-  as on the Whist scorepad, the hand in play highlighted with its live
-  contracts, totals underneath, the leader gold) and Leave. (Until Dec 2026
-  a This hand / Last / Total ledger and no shelf.) While it shows, render sets
-  body.ol-on, which hides the page header, footer and admin devices (the
-  tabs stay so you can step away) and scrolls to the top.
-- Seats: you are never on the felt; the others sit on an arc from your
-  left over the top to your right, in play order. Each shows name, dealer
-  D, contract (bid n, then won/bid: blue made, red once it can't be made)
-  and cards held (count). 6+ seats shrink. Your name, contract and seconds
-  sit in the tray.
-- Rating cards (olCardsHTML, §10): each seat wears its card on its top-left
-  corner (D is top-right); yours leads the tray's name row. Online by the
+  drink: its pick at join online, a bot's drink for the game, §17) and
+  Leave. Scores opens a sheet over the table (ol.sheet; the shade or ×
+  closes it; its scroll survives re-renders through ol.sheetY): standings
+  by total with each seat's live contract, then the scorepad (.ol-ledger:
+  a column per seat from you, a row per finished hand as on the Whist
+  scorepad, the hand in play highlighted with its live contracts, totals
+  underneath, the leader gold). (Until Dec 2026 the scorepad sat below the
+  table; before that a This hand / Last / Total ledger and no shelf.) While
+  it shows, render sets body.ol-on, which hides the page header, footer
+  and admin devices (the tabs stay so you can step away) and scrolls to
+  the top.
+- Seats: you are never on the felt. At four seats the others sit at fixed
+  compass points (left, top, right), the layout bridge will use; otherwise
+  on an arc from your left over the top to your right, in play order, kept
+  inside the felt. Each chip shows its rating card and name, dealer D, the
+  contract as pips (olPips: a dot per trick bid, filled blue as won, red
+  past the bid; a zero bid is a ring; text only above 7) with won/bid
+  beside it (blue made, red once it can't be made), and its running total
+  with its place (olOrd, ties share; none before the first hand ends), the
+  leader's total gold. Five seats narrow the chips; 6+ shrink them and drop
+  the place. Your name, contract, total, place and seconds sit in the tray.
+  (Until Dec 2026 a chip showed cards held, not the total.)
+- Rating cards (olCardsHTML, §10): each seat's card leads its name row, in
+  the tray too. Online by the
   online Elo (eloChipHTML, face down until ranked), in Practice too; a bot
   by BOT_ELO for its level (Easy the
   Joker, Medium the Jack of Diamonds, Hard the Queen of Spades). None at two
@@ -2155,7 +2177,10 @@ Page:
   last 27% (.low); olTurnLeft scales by 30s, 8s for an away seat, 10s for a bot.
   Practice has no deadline, so no bar.
 - Trick: cards land between the centre and their player with a small fixed
-  tilt; the card winning so far is ringed (olTop, display only). During
+  tilt; the led card wears a small led tag and the card winning so far is
+  ringed (olTop, display only). On your turn a dashed outline marks where
+  your card lands. Last sits at the felt's bottom left, hidden while a bid
+  box shows or a trick is held. During
   olHold a banner names the winner and, at the end of a hand, your result.
   Last toggles ol.peek to show the previous trick; any new version clears it.
 - Animations: a played card flies in from its seat (.in, --fx/--fy; yours
@@ -2163,7 +2188,10 @@ Page:
   a new hand deals in (.deal, staggered), an illegal tap shakes (.nope), the
   banner pops. ol.shown and ol.dealt stop re-renders replaying them; a peek
   never touches ol.shown. Reduced motion skips them all.
-- Play: your hand fans (--r, --y) and squeezes to fit any width (--gaps).
+- Play: your hand is sorted trumps first, then the other suits so red and
+  black alternate (olSortHand), with a gap between suits (.sg, --sg). It
+  fans (--r, --y) and squeezes to fit any width (--gaps, --ov); cards are
+  70×100, smaller on short or narrow screens.
   On your turn legal cards rise, illegal ones sink and dim. Tap to lift (the
   tray names the card), tap again to play: it leaves at once (.going) and
   a re-render brings it back if the move fails. Tapping the felt drops a
@@ -2172,9 +2200,16 @@ Page:
   and letting go there plays it from where it is (olPlayCard, shared with
   tap); anywhere else it snaps back. A click within 400ms of a drag
   (ol.dragAt) is ignored. Legal cards on your turn set touch-action:none so
-  a drag doesn't scroll the page. Bids are a grid of buttons, the hook's banned bid struck
-  through and disabled (olForbidden); trumps are five card tiles showing how
-  many of each you hold. The server re-checks everything.
+  a drag doesn't scroll the page. Bids and trumps come up in a box at the
+  foot of the felt (.ol-box), the felt's middle being empty then, so the
+  tray keeps its height and your hand stays in view: bids are a grid of
+  buttons, the hook's banned bid struck through and disabled (olForbidden);
+  trumps are five card tiles showing how many of each you hold. The server
+  re-checks everything.
+- Bridge ready: seat placement (pt, seatAt, cardAt), the chip's lower row,
+  the bar's trumps slot and the felt box are the parts bridge will swap
+  content into (dummy face up, tricks by side, a contract, a bidding box);
+  the Whist rules stay in the server and the pr* referee.
 - Haptics (olBuzz, navigator.vibrate; Android only, iOS has none): your
   turn, 5s left, lift, play, an illegal card, winning a trick.
 - Done (olDoneHTML): the ace winner panel as over the table (Championship
@@ -2219,9 +2254,10 @@ labTally, labCount, labHuman, lab.people, P.labEst, Bots v people, win
 chance, k.left, boost, games a minute, duplicate, same deals, labDup,
 lab.twin, lab.level, level lock, bBudget, P.labPick, labCopy, Copy, one
 card, 1 after a 1, snipe, trumps off best suit, audit, ×12, lab workers,
-labWorkerURL, labPool, labSend, labDone, labStop, labFail, labMove, at once
+labWorkerURL, labPool, labSend, labDone, labStop, labFail, labMove, at once,
+V1, Bots V1, Bots V2
 ════════════════════════════════════════════════════════════
-Status: built Dec 2026, bots at BOT_VERSION 10 (cw-bot at 8), admin only (§14). Practice games are
+Status: built Dec 2026, bots at V1 (BOT_VERSION 1, cw-bot too), admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Online games with bots
 (Server bots, below) are saved but rated nowhere. Neither reaches Elo
 over the table or online, stats or unlocks.
@@ -2250,83 +2286,63 @@ What a bot knows (prKnow): its own hand plus public facts — bids, trumps
 and who picked, tricks won, every card played this round, card counts,
 voids (a seat that didn't follow a led suit has none left), game totals
 and the hook's banned bid. Never another hand.
-Engine: cards are 0–51 (suit × 13 + rank, suits SHDC as BS). bPolicy is a
-fast contract-aware player that remembers every card played (gone, a
-bitmask per suit; bGone builds one). A card is top when every higher card
-of its suit is gone or in the same hand. Leading, wanting tricks, it cashes
-its lowest top card (side suits before trumps), else leads its lowest card;
-wanting none, it leads its lowest card that isn't top. From v4 it banks:
-when its top trumps alone cover the tricks it still needs (a top trump wins
-whenever it is played), it plays every other card to lose, so losers go
-while they still lose and the trumps take the tricks at the end. Bids gain
-too, since every bid is judged by these rollouts. From v5 it draws trumps:
-wanting tricks, with a top trump in hand and at least as many trumps as are
-still unseen (opponents' or undealt), it leads its top trumps first, so its
-side winners can't be trumped later. Banking comes first. Following, wanting
-tricks, it wins cheaply (lowest winner when last to play or trumping, else
-highest); wanting none it plays its highest card that still loses. From v6
-that ranks by card rank, trumps only breaking a tie, so when void it sheds a
-side ace before a losing low trump (by power it kept the ace, which later
-broke its zero).
-Only facts go into this rule-set. Style (which low card to lead, which suit
-to void, when to throw middles) is left to the Monte Carlo search, which
-re-searches every move: hand-written style would bias the bots the way human
-heuristics would bias a chess engine. v1 led its top trump, even a lone low
-one; v2 led its highest-ranked card, so a king into an unplayed ace. The v2
-lead stays behind bot.v < 3 and v3's play without banking behind bot.v < 4,
-both for the lab's A/B (bPolicy and bRollout take the bot's version);
-remove each once the newer version is confirmed. A seat whose
-contract is gone chases every trick, since a miss still scores its tricks.
-bRollout plays a round out with bPolicy for every seat. bEst is a rough
-trick count for easy bids, sampled opponents' bids and weighting. Every
-non-trump honour, ace included, scales with table size (crowd).
-Levels (BOT_CFG):
+Engine (Bots V1): cards are 0–51 (suit × 13 + rank, suits SHDC as BS).
+bPolicy is a fast contract-aware player with two rules. Leading, it plays
+its highest-ranked card when it wants tricks (a trump breaks a tie), else
+its lowest by power (rank, trumps above every side suit). Following,
+wanting tricks, it wins cheaply (lowest winner when last to play or
+trumping, else highest); wanting none, it plays its highest card that still
+loses, else its highest winner. A seat whose contract is gone, or can't be
+made, chases every trick, since a miss still scores its tricks. bRollout
+plays a round out with bPolicy for every seat. bEst is a rough trick count
+for Easy's bids, the bid search's later bidders, bWeight and bBestTrump;
+every non-trump honour, ace included, scales with table size (crowd).
+No style goes into bPolicy: the Monte Carlo search re-searches every move,
+and in the lab every rule added to bPolicy (card memory and a top-card
+lead, banking, drawing trumps, discards by rank) made Hard weaker (Bots V1
+history, below).
+Levels (BOT_CFG): one engine, with less search lower down.
 - Easy: bids bEst plus persona bias and ±1 noise; plays bPolicy with a 20%
-  random legal card; trumps bBestTrump; no spite.
+  random legal card; trumps bBestTrump.
 - Medium: Monte Carlo, 12 samples. bSample / bDeal deal the unseen cards at
   random to fit card counts and voids; each option is rolled out; softmax
-  on average utility at temperature 1 (BOT_CFG.temp); half spite.
-- Hard: 40 samples (36 for bids; ×2 at v7, ×6 from v8: BOT_CFG.boost keyed by version, read by bBudget, so the lab plays each version at its own budget), each weighted by how well the deal fits
-  every bid made so far (bWeight; the picker's judged with trumps), in
-  bidding as well as trumps and play (v1 bid unweighted); full
-  spite; temperature 0, so always its best-scoring option.
-Bidding (medium/hard): one shared set of samples. For each legal bid,
-later bidders bid bEst on their sampled hand (the dealer stepping off the
-hook), the highest bidder picks bBestTrump, the round is rolled out and
-scored. Trumps: all five options rolled out. Play: each legal card forced
-first, then rolled out.
-Utility (bUtil): own roundScore minus spite × the best total any other
-seat reaches after the hand (game total plus this hand's score). Every bot
-plays to make its contract and win: spite only bites where it moves the
-bot's own chance of winning, against the leader or whoever this hand
-would make leader, never someone already out of it. Spite tops out at
-0.35, so a bot never trades its own contract (a 10-point swing) to break
-someone else's (about 3.5). Within that it hooks the table as dealer,
-nudges a bid to take tricks a rival needs, and once its own contract is
-gone feeds or starves a rival, or trumps in, when that helps it win. All
-of it comes from the one score, not separate rules. (The first version,
-Dec 2026, summed every seat with spite up to 0.9, and bots wrecked their
-own hands for it.)
-From v7 bUtil scores the chance of finishing first instead: for each rival,
-a logistic on the gap between totals after this hand, spread by
-7 × √(hands left after it, k.left) + 2, multiplied across rivals. That is
-scaled to read as points near level (× spread × 2^n ÷ (n − 1), three
-quarters of the weight) plus a quarter of the hand's own score, so a
-decided game still plays sensibly. Early it behaves like points with spite
-of about 1 ÷ (n − 1) towards each rival; late it protects a lead or gambles
-from behind; on the last hand it is nearly exact. Persona spite is ignored
-from v7; the spite above stays for older versions in the lab.
+  on average utility at temperature 1 (BOT_CFG.temp).
+- Hard: 240 samples (216 for bids), each weighted by how well the deal fits
+  every bid made so far (bWeight; the picker's judged with its call), in
+  bidding, trumps and play; temperature 0, so always its best-scoring
+  option. More samples stopped paying at this size.
+Bidding (Medium, Hard): one shared set of samples. For each legal bid,
+later bidders bid round(bEst) on their sampled hand (the dealer stepping
+off the hook), the highest bidder picks bBestTrump, the round is rolled out
+and scored. Trumps: all five calls rolled out. Play: each legal card forced
+first, then rolled out. Exact ties go to the first option (the lowest bid,
+the first legal card, N S H D C).
+Utility (bUtil): the chance of finishing first. For each rival, a logistic
+on the gap between totals after this hand, spread by 7 × √(hands left
+after it, k.left) + 2, multiplied across rivals. That is scaled to read as
+points near level (× spread × 2^n ÷ (n − 1), three quarters of the weight)
+plus a quarter of the hand's own score (roundScore), so a decided game
+still plays sensibly. Early it weighs each rival's point at about
+1 ÷ (n − 1) of its own; late it protects a lead or gambles from behind; on
+the last hand it is nearly exact. Hooking the table as dealer, taking a
+trick a rival needs, feeding or starving a rival once its own contract is
+gone: all of it comes from this one score, not separate rules.
+Tactics found by search, not written as rules (Medium and Hard): on one
+card a 1 after a 1 loses, because the bid search gives trumps to the
+earlier 1 (ties go to the earlier bidder), and Hard almost never bids it;
+when all bid 0 the picker's five-call search dodges the trick (Hard made
+84–90% against a blind 75% at 4 players); an underbid table can call a
+weak suit the same way. Gap: the bid search assumes the picker calls
+bBestTrump, so a bidder can't see a snipe call coming (§13, Bots V2).
 Personas (BOT_PERSONAS): style, not strength. Temperature belongs to the
-level (BOT_CFG.temp). bias (points per bid trick; + leans up) and grab
-(points for being the trump picker) are tie-break sized, under a point
-between neighbouring bids, so a persona only shows where options are close.
-Spite differs by persona as part of the shared goal. Banker (leans low),
-Gambler (leans up, likes picking trumps), Hustler (most spite), Professor
-(neutral), Shark (leans up a touch, some spite), Nan (almost no spite).
-(Gambler started at bias 1.5 and grab 3, then 0.4 and 1 with temp 0.7, ×2.5
-at Medium: both far too loose. Until v5 persona temp set strength: in v1
-Professor won 36% and Nan 9%.) Check: on a 1000-game run every persona's
-win share sits within its margin of fair share at each level.
+level. bias (points per bid trick; + leans up) and grab (points for being
+the trump picker) are tie-break sized, under a point between neighbouring
+bids, so a persona only shows where options are close: Banker and Nan lean
+low, Gambler and Shark lean up, Gambler most likes picking trumps, Hustler
+and Shark a little, Professor is neutral. The blurbs for Hustler and Shark
+describe what every bot does through bUtil. Check: on a 1000-game run every
+persona's win share sits within its margin of fair share; one of six
+missing in a run is expected, so only a repeat counts.
 Bot lab (in the practice panel): 10–1000 bot-only games at the panel's size and
 first hand, each seat a random persona and a random level unless the level
 picker locks one (lab.lvPick, locked at Run as lab.level), played in
@@ -2355,7 +2371,7 @@ filled by labDeal). Tactics, bots and people: on one card, share and made
 of a 1 bid after an earlier 1 (keys o0, o1; the dealer is left out, as the
 hook can force it) and the picker's made rate when all bid 0 (key pz; the
 first bidder picks, and a blind pick makes (n−1)/n). Bots only: how often
-the trump picker leaves bBestTrump's suit (labStep stores it in P.labPick
+the trump picker leaves bBestTrump's suit (labMove stores it in P.labPick
 just before the pick), and the picker's made rate on and off it, by table.
 The header names table size and first hand, and Copy (labCopy) puts the
 panel's text on the clipboard, so a pasted run carries its setup.
@@ -2369,7 +2385,7 @@ divides by the table, so some seats deal once more. Run locks the table
 size and first hand (lab.seats, lab.cards), so changing the panel mid-run
 doesn't mix them. A/B: the lab's second picker (lab.ab, locked at Run as
 lab.vs: the rival's version, or 0 for none) seats BOT_VERSION against any
-earlier version back to 2, half of each table each,
+earlier version back to V1 (none until V2), half of each table each,
 on alternating seats, the version in each seat's name so each is rated
 apart. Duplicate: labGame draws each game's personas, levels, first dealer
 and one deck per hand (prNew's fix, P.decks, read by prDeal), and in an A/B
@@ -2400,127 +2416,44 @@ to the server; its tables and functions were dropped (§3).
 Bot version: bump BOT_VERSION whenever BOT_CFG, BOT_PERSONAS or the engine
 changes how a bot plays, and re-copy cw-bot's engine (Server bots,
 below). cw_ol_bot_move stamps cw-bot's version on every bot seat (bot.v,
-kept in cw_online_games.bots) and the Bot lab shows it in its header.
-Nothing needs wiping on a bump: the lab and Practice keep nothing, and
-bot games are rated nowhere. Version 1 is the
-persona set after the Dec 2026 retune (Hustler for Spoiler, hunt removed).
-Version 2 (Dec 2026): bPolicy leads by rank, Hard weighs its bid samples,
-bEst scales aces by table size. Open: Medium made contracts no more often than
-Easy in v1 (its 2.5× temperature) and persona strength followed temp; check
-on a 1000-game v2 run before retuning. Version 3 (Dec 2026): card memory
-in bPolicy (top cards, above). Practice and online bots always play
-BOT_VERSION; only the lab seats the rival. Version 4 (Dec 2026): banking (above). Open:
-a strength ceiling, either an Expert level (needs cw_ol_add_bot's level
-check widened and a BOT_ELO entry) or a stronger Hard: more samples.
-Version 5 (Dec 2026): drawing trumps (above); temperature by level alone
-(Medium 1, Hard 0) and persona bias and grab cut to tie-break size.
-Version 6 (Dec 2026): discards ranked by card rank when wanting none
-(above). prSeat stamps bot.v.
-Lab findings, Dec 2026, 4 players, first hand 10, 250 games a run:
-- v3–v6 rules showed no overall gain on v2's (25.5% v 24.5% over two
-  runs). By level they looked better on Easy and Medium, which play them
-  directly, and no better on Hard, whose search makes up for them. Strength
-  came from dropping randomness: Hard − Easy Elo gap 135 at v1, about 180
-  since v5.
-- Zeros: people make 78%, Hard bots 76%, Medium 70%, Easy 59%; the gap is
-  the lower levels' deliberate handicap, not a bug. Zeros bid on hands
-  worth 0.5 or more (about a fifth of bot zeros, mostly Easy's bid noise)
-  make about half. A broken zero takes 2+ tricks twice as often as people's,
-  by design: every trick then scores.
-- Win share by seat: no reliable pattern. Two runs had the 1st and 4th
-  bidders low, a third had the 3rd lowest (18%); over three runs only the
-  2nd stood out. (A dealer-hook reading was recorded here too early.)
-- An A/B lead swings early and settles; read only the final ± margins, and
-  between versions only the duplicate ranges.
-- Bids of 3+: all bots bid them more than people (21% v 16%) and make them
-  less (38% v 44%), but that is Easy and Medium. Hard bids 3+ on 29% of
-  its bids and makes 46%; its zeros make 75% (people 78%).
-Version 7 (Dec 2026): bUtil scores the chance of finishing first (above);
-Hard searches twice the deals (boost 2). The lab header shows games a
-minute, so the cost of boost is visible. Test: Hard v7 against Hard v2
-in the version grid; a clear win is 5+ points of win share. If it wins,
-rerun with hard boost 1 to see which change earned it. Left alone: later
-bidders in bid rollouts still bid round(bEst); doing better means nested
-search, too slow on a phone.
-Result, 250 games against v2, all levels: v7 23% ±4%, v2 27% ±4%; Hard v7
-36%, v2 42% (each ±7%). No gain and possibly a loss. Suspect: the
-win-chance score weighs each rival at about a third, a total rival weight
-near the bot's own, like the v1 spite that wrecked hands, on rival scores
-the rollouts only guess.
-Duplicate, Hard only: v7 against v6 +4.6 ±5.4 win share, +2.5 ±1.7 points
-a game (clear on points); v7 against v2 +3.2 ±5.6, +0.5 ±1.8 (level). So
-the v3–v6 rules may cost Hard about 2 points a game and v7 only wins them
-back. Untested: v7's utility on v2's rules. The boost 1 split never ran.
-Tactics found by search, not written as rules (Medium and Hard; Easy has
-none): on one card a 1 after a 1 loses, because the bid search gives
-trumps to the earlier 1 (ties go to the earlier bidder); when all bid 0
-botTrumps rolls out all five calls and dodges the trick; an underbid table
-can call a weak suit the same way. Gap: the bid search assumes the picker
-calls bBestTrump, so a bidder can't see a snipe call coming; fixing it
-nests a five-call search in every bid sample. Lab rows above check all
-three against people.
-Version 8 (Dec 2026): Hard searches six times v1's deals (three times
-v7's). More samples cut noise by the square root, but the rollouts still
-play bPolicy, so gains should flatten. Test: duplicate, Hard only, v8
-against v7, 1000 games. If clear, try ×12; if not, the ceiling is the
-rollout policy. Watch games a minute and how quick Hard feels on a phone.
-Result, 100 games (50 pairs), Hard only: v8 against v7 +2.7 ±2.3 points a
-game (clear, low end +0.4), +6 ±9.2 win share (not clear). Samples still
-paid at ×6. Tactic rows, Hard, 1000 hands: no 1 after an earlier 1 on one
-card; all-0 picker made 4 of 5 (too few). Trumps off the best suit made
-less than on it at every table (39% v 55% under, 44% v 54% over), but that
-compares different hands, so it can't say whether off-best calls pay.
-Level tables are almost all the last hand (the hook bars level elsewhere),
-where the win-chance score gambles for first place, so made rate misleads
-there; exact ties between calls go to the first in N S H D C order
-(bChoose at temperature 0), which also counts as off best.
-Audit, Dec 2026 (at v8): engine and lab read line by line; no bug that
-changes play. Checked: bSample / bDeal card counts and voids (the undealt
-rest is its own unconstrained slot); prKnow leaks nothing; bWeight judges
-the picker with its call and everyone else blind; trick winners in suit,
-trumps and no trumps; the winner leads; gone; every version gate; bUtil
-against roundScore (near level a point is a point, each rival weighs
-1 ÷ (n − 1)); the bid search's hook, relaxLast and picker tie-break;
-bBudget; softmax; the lab's twin pairing, version swap, seat and labCount
-keys. Held for a later bump: bDeal drops every void after 12 failed tries,
-so late in a hand at 5–7 players a sample can give a seat a suit it showed
-out of (small; fix by dealing the most-restricted suits first). Reading
-results: the lab's v2 is not the shipped v2. Only the lead (v < 3),
-banking (v4), drawing (v5), discard order (v6), utility (v7) and budget are
-gated; void sampling, bid weighting and the chase rule are today's for
-every version. In an A/B run the twin replays the same deals, so the
-per-level, per-persona and per-seat margins are too narrow; only labDup's
-ranges are paired.
-Version 9, first try (Dec 2026): Hard at twelve times v1's deals (boost
-9:12). Duplicate, Hard only, 1000 games against v8: −0.2 ±0.7 points a
-game, −1.3 ±2.6 win share. No gain: ×6 is the ceiling and the limit is
-the rollout policy. Dropped; no saved game carried it. Same run: the all-0
-picker on one card made 86% of 71 against a blind 75% (the snipe dodge
-works); off-best trump calls made about as often as best-suit ones when
-the table was over or under (57% v 59%, 55% v 58%) and 75% v 90% on level
-tables (the last hand, where the score gambles for first); every persona's
-win share sat within its margin of fair.
-Version 9 (Dec 2026): v8's search and utility on v2's play rules. bPolicy
-reads any v ≥ 9 as 2 (v2's lead, no banking, no drawing, discards by
-power), so every rollout, and Easy's play, runs v2's rules. Tests the hint
-that the v3–v6 rules cost Hard about 2 points. Test: duplicate, Hard only,
-v9 against v8, 1000 games. If v9 wins, keep v2's rules for Hard and test
-Easy and Medium on their own (they looked better on the newer rules); if
-not, revert to v8. Experiments after that, none built: a picker that always
-calls bBestTrump (do off-best calls pay?); a bid search that rolls out the
-picker's five calls (snipes, ×5 per bid sample); later bidders bidding by
-a quick search, not round(bEst); the void-safe bDeal.
-cw-bot stays at v8 until the play rules settle (§13).
-Result (Dec 2026), Hard only, 1000 games: v9 against v8 +1.6 ±0.8 points
-a game, +4.9 ±2.9 win share, clear on both (the first clear win share):
-under today's search the v3–v6 rules make Hard weaker; why is open. Hard
-bid 0 more (36% of bids; v8 31%, people 35%) and made them as often.
-Next: Easy only and Medium only, v9 against v8 (Easy plays bPolicy
-directly, Medium's rollouts use it); if either loses, the rules go by level.
-Version 10 (Dec 2026): bPolicy reads v ≥ 10 as 3 (v2 plus v3's lead by card
-memory), v9 still as 2. Test: duplicate, Hard only, v10 against v9. Then
-v11 (adds banking) against v10, v12 (adds drawing) against v11, and v12
-against v8 for v6's discard order. Keep a step only on a clear win.
+kept in cw_online_games.bots), prSeat stamps Practice seats, and the Bot
+lab shows it in its header. Nothing needs wiping on a bump: the lab and
+Practice keep nothing, and bot games are rated nowhere. prKnow passes the
+seat's version (k.v) for a future A/B gate; V1 has none, so the lab's A/B
+picker offers nothing until V2. Easy and Medium are tuned only after Hard.
+Bots V1 (Dec 2026): the engine above, renumbered from lab version 9 when
+it was finalised; the gates and code of lab versions 1–10 are gone. No
+saved game carried any of them (Practice is unsaved, Solo had none, online
+bots ran 8 and no bot game was saved). History, Dec 2026, duplicate runs
+at 4 players, first hand 10, Hard only, 1000 games unless noted:
+- Versions 1–6 grew bPolicy (card memory and a top-card lead, banking,
+  drawing trumps, discards by rank) and cut persona temperature, bias and
+  grab to tie-break size (in v1 persona temperature set strength:
+  Professor won 36%, Nan 9%). The first utility summed every seat with
+  spite up to 0.9 and wrecked hands; then the top rival, up to 0.35.
+- v7, the win-chance bUtil and twice the search: +2.5 ±1.7 points a game
+  against v6 (250 games), level with v2 (+0.5 ±1.8).
+- v8, six times the search: +2.7 ±2.3 against v7 (100 games).
+- Twelve times: −0.2 ±0.7 against v8. Dropped; the limit is the rollout
+  policy, not the sample count.
+- v9, v2's play rules under v8's search and utility: +1.6 ±0.8 points,
+  +4.9 ±2.9 win share against v8, the first clear win share. Became V1.
+- v10, v9 plus v3's card-memory lead: −2.0 ±0.8 points, −3.1 ±2.9 win
+  share against v9. Banking alone on V1's rules was never tested.
+- Audit at v8: no bug that changes play. bDeal drops every void after 12
+  failed tries, so late in a hand at 5–7 players a sample can give a seat
+  a suit it showed out of (small; §13, Bots V2).
+Lab readings that still hold: read only the final same-deals ranges, never
+a lead partway through a run; per-level, per-persona and per-seat margins
+in an A/B run are too narrow (the twin replays the deals) and noisy at a
+few hundred seats; seat win share showed no reliable pattern. Hard against
+people at 4 players: zeros made 76–79% (people 78%); bids of 3+ on 25% of
+its bids (people 16%), made 39–42% (people 44%); the table overbid on 60%
+of hands (people 46%). Trumps off the best suit (by the rough count) made
+about as often as best-suit calls at over and under tables; level tables
+are almost all the last hand, where the score gambles for first, so made
+rate misleads there, and exact ties between calls go to N first, which
+also counts as off best.
 Lab workers (Dec 2026): Run starts min(8, cores − 1) workers, at least one
 (labPool; the header shows how many play at once). labWorkerURL builds
 their script from this page's own functions (engine, referee without
@@ -2538,8 +2471,7 @@ Server bots (Dec 2026): bots sit at online tables and think on Supabase,
 in the cw-bot Edge Function (supabase/functions/cw-bot/index.ts, deployed
 from the dashboard's Edge Functions editor, Verify JWT on). Decisions:
 the engine is copied into the function by hand (BOT_VERSION through
-botPlay with bBudget, plus roundScore and OL_RANKS; at BOT_VERSION 8, held
-there while the lab tests v9, §13), so
+botPlay, plus roundScore and OL_RANKS; at V1), so
 every bump re-copies it and redeploys; the page triggers moves; online
 games with a bot are left out of online Elo and the Hall of Fame; Solo was
 removed and folded into online play (Play online, above); timed-out
