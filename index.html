@@ -1597,7 +1597,7 @@ const SupabaseAdapter = {
   async getGames(mode){
     const table = tableName(mode);
     try{
-      const res = await fetch(this._url(`${table}?select=*&finished_at=not.is.null${mode==="online" ? "&status=eq.done&bots=is.null" : ""}&order=finished_at.asc`), { headers:this._h() });
+      const res = await fetch(this._url(`${table}?select=*&finished_at=not.is.null${mode==="online" ? "&status=eq.done" : ""}&order=finished_at.asc`), { headers:this._h() });
       if(!res.ok) throw new Error("HTTP "+res.status);
       const games = (await res.json()).map(row=>rowToGame(row,mode));
       try{ const m={}; games.forEach(g=>m[g.id]=g); LS.set(gamesKey(mode), JSON.stringify(m)); }catch{} // mirror for offline
@@ -1622,7 +1622,7 @@ function gameToRow(g){ return { id:g.id, created_at:g.createdAt, finished_at:g.f
   players:g.players, settings:g.settings, start_dealer:g.startDealer, rounds:g.rounds, winner:g.winner||null, drinks:g.drinks||null, device:g.device||null }; }
 function rowToGame(r,mode){ return { id:r.id, mode, createdAt:r.created_at, finishedAt:r.finished_at,
   players:r.players, settings:r.settings, startDealer:r.start_dealer, rounds:r.rounds, winner:r.winner, drinks:r.drinks||null, device:r.device||null,
-  ...(mode==="online" ? { startedAt:r.started_at, status:r.status, code:r.code, forfeits:r.forfeits||null, timeouts:r.timeouts||null, devices:r.devices||null } : {}) }; }
+  ...(mode==="online" ? { startedAt:r.started_at, status:r.status, code:r.code, forfeits:r.forfeits||null, timeouts:r.timeouts||null, devices:r.devices||null, bots:r.bots||null } : {}) }; }
 
 const Storage = CONFIG.backend === "supabase" ? SupabaseAdapter : LocalAdapter;
 
@@ -1973,7 +1973,9 @@ async function boot(){
     state.active.twist = await Storage.getActive("twist");
     state.games.whist  = await Storage.getGames("whist");
     state.games.twist  = await Storage.getGames("twist");
-    state.games.online = await Storage.getGames("online");
+    const og = await Storage.getGames("online");
+    state.games.online = og.filter(g=> !g.bots);
+    state.games.onlineBots = og.filter(g=> g.bots);
     state.games.bridge = await brGames();
   }catch(e){
     console.warn("Boot storage read failed — starting fresh:", e);
@@ -2162,6 +2164,7 @@ function linkGame(g){
 }
 function relinkGames(){
   state.games.online = (state.games.online || []).map(linkGame);
+  state.games.onlineBots = (state.games.onlineBots || []).map(linkGame);
 }
 
 // Keep the phone awake while a hand is in play. No-op where unsupported.
@@ -6243,18 +6246,18 @@ function playerAwardsHTML(defs, name){
 }
 
 function viewStats(){
-  const sm = state.statMode || "whist", online = state.hofScope==="online";
+  const online = state.hofScope==="online", br = online && state.admin, sm = state.statMode==="bridge" && !br ? "whist" : state.statMode || "whist";
   const scopeSeg = `<div class="seg sp-mode">
     <button class="btn sm ghost segbtn" data-hof="table" aria-pressed="${!online}">Over the table</button>
     <button class="btn sm ghost segbtn" data-hof="online" aria-pressed="${online}">Online</button>
   </div>`;
-  const modeSeg = `${scopeSeg}<div class="seg modes">
+  const modeSeg = `${scopeSeg}<div class="seg modes${online && !br ? ' ol3' : ''}">
     <button class="btn sm ghost segbtn" data-sm="whist" aria-pressed="${sm==='whist'}">Whist</button>
-    ${online ? `<button class="btn sm ghost segbtn" data-sm="bridge" aria-pressed="${sm==='bridge'}">Bridge</button>` : `<button class="btn sm ghost segbtn" data-sm="twist" aria-pressed="${sm==='twist'}">Twist</button>`}
+    ${br ? `<button class="btn sm ghost segbtn" data-sm="bridge" aria-pressed="${sm==='bridge'}">Bridge</button>` : online ? '' : `<button class="btn sm ghost segbtn" data-sm="twist" aria-pressed="${sm==='twist'}">Twist</button>`}
     <button class="btn sm ghost segbtn" data-sm="players" aria-pressed="${sm==='players'}">Players</button>
     <button class="btn sm ghost segbtn" data-sm="elo" aria-pressed="${sm==='elo'}">Ratings</button>
   </div>${sm==='players' && !online ? pmSegHTML() : ''}`;
-  if(online && sm==='bridge') return viewStatsBridge(modeSeg);
+  if(br && sm==='bridge') return viewStatsBridge(modeSeg);
   return statDataset()==="twist" && !online ? viewStatsTwist(modeSeg) : viewStatsWhist(modeSeg);
 }
 // The dataset behind whatever is showing: the Players page reads playerMode.
@@ -6347,34 +6350,38 @@ function pmSegHTML(){
    // Each player keeps hist (rating after every game), opp (opponents' average
    // going in, summed), exp / act (expected / actual share of the table beaten,
    // summed), upsets and falls; log holds one entry per game for the table records.
-   function eloK(n, rounds){ return ELO_K/Math.sqrt(n-1)*Math.sqrt(rounds/NORM_STANDARD_CARDS)*Math.min(1, rounds/n); }
+   function eloK(n, rounds, seats=n){ return ELO_K/Math.sqrt(n-1)*Math.sqrt(rounds/NORM_STANDARD_CARDS)*Math.min(1, rounds/seats); }
    function eloRatings(games){
      const m = {}, log = [];
      const get = nm=> m[nm] || (m[nm] = {name:nm, rating:ELO_START, peak:null, low:null, games:0, hist:[], rg:0, opp:0, exp:0, act:0, upsets:0, falls:0});
-     (games||[]).filter(g=>g.finishedAt && !isDuel(g) && !(g.settings && g.settings.missMult!=null) && !g.players.some(p=>(p||"").includes('+')))
+     // The online list (also state.games.whist inside withOnlineGames) brings the bot tables with it.
+     const list = games && games===state.games.online ? [...games, ...(state.games.onlineBots || [])] : games;
+     (list||[]).filter(g=>g.finishedAt && !isDuel(g) && !(g.settings && g.settings.missMult!=null) && !g.players.some(p=>(p||"").includes('+')))
        .sort((a,b)=> new Date(a.finishedAt) - new Date(b.finishedAt))
        .forEach(g=>{
-         const n = g.players.length; if(n<2) return;
-         const t = totals(g).map((v,i)=> g.forfeits && g.forfeits[i] ? -Infinity : v), es = g.players.map(get), pre = es.map(e=>e.rating), k = eloK(n, g.rounds.length);
-         const top = Math.max(...t), lo = Math.min(...t), sum = pre.reduce((a,b)=>a+b, 0), sh = [], d = [], gn = es.map(e=> e.games), rk = gn.map(v=> v>=ELO_RANKING_GAMES);
-         es.forEach((e,i)=>{
-           let ex = 0, ac = 0;
-           for(let j=0;j<n;j++) if(j!==i){ ex += 1/(1+10**((pre[j]-pre[i])/400)); ac += t[i]>t[j] ? 1 : t[i]<t[j] ? 0 : 0.5; }
+         const N = g.players.length, b = g.bots || [], H = g.players.map((_,i)=> i).filter(i=> !b[i]), n = H.length; if(n<2) return;
+         const tot = totals(g), z = ()=> Array(N).fill(null), t = z(), es = z(), pre = z(), gn = z(), sh = z(), d = z(), k = eloK(n, g.rounds.length, N);
+         H.forEach(i=>{ t[i] = g.forfeits && g.forfeits[i] ? -Infinity : tot[i]; es[i] = get(g.players[i]); pre[i] = es[i].rating; gn[i] = es[i].games; });
+         const ht = H.map(i=> t[i]), hp = H.map(i=> pre[i]), top = Math.max(...ht), lo = Math.min(...ht), sum = hp.reduce((a,c)=>a+c, 0);
+         H.forEach(i=>{
+           const e = es[i]; let ex = 0, ac = 0;
+           H.forEach(j=>{ if(j!==i){ ex += 1/(1+10**((pre[j]-pre[i])/400)); ac += t[i]>t[j] ? 1 : t[i]<t[j] ? 0 : 0.5; } });
            const oa = (sum-pre[i])/(n-1);
            d[i] = k*(ac-ex); sh[i] = ex/(n-1);
-           if(!rk[i]) return;
+           if(gn[i]<ELO_RANKING_GAMES) return;
            e.rg++; e.exp += sh[i]; e.act += ac/(n-1); e.opp += oa;
            if(n<4) return;
-           if(t[i]===top && pre.every((p,j)=> j===i || p>pre[i]) && oa-pre[i]>=ELO_UPSET_GAP) e.upsets++;
-           if(t[i]===lo && t[i]!==top && pre.every((p,j)=> j===i || p<pre[i]) && pre[i]-oa>=ELO_UPSET_GAP) e.falls++;
+           if(t[i]===top && H.every(j=> j===i || pre[j]>pre[i]) && oa-pre[i]>=ELO_UPSET_GAP) e.upsets++;
+           if(t[i]===lo && t[i]!==top && H.every(j=> j===i || pre[j]<pre[i]) && pre[i]-oa>=ELO_UPSET_GAP) e.falls++;
          });
-         es.forEach((e,i)=>{
+         H.forEach(i=>{
+           const e = es[i];
            e.rating = pre[i] + d[i]; e.games++; e.hist.push(e.rating);
            if(e.games>=ELO_RANKING_GAMES && (e.peak==null || e.rating>e.peak)) e.peak = e.rating;
            if(e.games>=ELO_RANKING_GAMES && (e.low==null || e.rating<e.low)) e.low = e.rating;
          });
-         const win = t.map((v,i)=> v===top ? i : -1).filter(i=>i>=0).sort((a,b)=> sh[a]-sh[b])[0];
-         log.push({ g, mean:sum/n, spread:Math.max(...pre)-Math.min(...pre), win, winSh:sh[win], d, pre, gn });
+         const win = H.filter(i=> t[i]===top).sort((a,c)=> sh[a]-sh[c])[0];
+         log.push({ g: b.length ? { ...g, players:g.players.map((p,i)=> b[i] ? null : p) } : g, mean:sum/n, spread:Math.max(...hp)-Math.min(...hp), win, winSh:sh[win], d, pre, gn });
        });
      const all = Object.values(m).sort((a,b)=> b.rating-a.rating || a.name.localeCompare(b.name));
      return { ranked: all.filter(e=>e.games>=ELO_RANKING_GAMES), ranking: all.filter(e=>e.games<ELO_RANKING_GAMES), log };
@@ -7799,7 +7806,8 @@ const Online = {
 // swaps the online games in for one render, then puts the table games back.
 function withOnlineGames(fn){
   const table = state.games;
-  state.games = { whist:table.online || [], twist:[], online:table.online || [], bridge:table.bridge || [], table };
+  const on = table.online || [];
+  state.games = { whist:on, twist:[], online:on, onlineBots:table.onlineBots || [], bridge:table.bridge || [], table };
   try{ return fn(); } finally{ state.games = table; }
 }
 
@@ -7935,7 +7943,7 @@ function olApply(v){
   if(prev && v.status==="play" && v.me!=null && v.turn===v.me && (prev.turn!==v.me || prev.phase!==v.phase || prev.roundIdx!==v.roundIdx)) olBuzz(25);
   if(v.status==="done" && (!prev || prev.status!=="done")){
     if(v.bridge){ if(!ol.local) brGames().then(gs=>{ state.games.bridge = gs; }); }
-    else Storage.getGames("online").then(gs=>{ state.games.online = gs.map(linkGame); }).catch(()=>{});
+    else Storage.getGames("online").then(gs=>{ state.games.online = gs.filter(g=> !g.bots); state.games.onlineBots = gs.filter(g=> g.bots); relinkGames(); }).catch(()=>{});
   }
   if(ol.sel && !(v.hand||[]).includes(ol.sel)) ol.sel = null;
   if(state.tab==="online") render();
@@ -8220,7 +8228,7 @@ function olTableHTML(v, fb){
 }
 function olDoneHTML(v){
   const g = olGame(v), ld = leaders(g), R = g.rounds, order = g.players.map((_,i)=> i).sort((a,b)=> ld.totals[b] - ld.totals[a]);
-  const bots = v.players.some(p=> p.bot);
+  const bots = v.players.some(p=> p.bot), people = v.players.filter(p=> !p.bot).length;
   const w = ld.winners.map(i=> esc(g.players[i])).join(" &amp; ");
   const pos = i=> 1 + ld.totals.filter(x=> x > ld.totals[i]).length, made = i=> R.filter(r=> r.bids[i]===r.tricks[i]).length;
   const you = v.me==null ? "" : pos(v.me)===1 ? (ld.winners.length>1 ? "You share the win." : "You win.") : `You finish ${["","1st","2nd","3rd"][pos(v.me)] || pos(v.me) + "th"} on ${ld.totals[v.me]}.`;
@@ -8234,7 +8242,7 @@ function olDoneHTML(v){
       ${!ol.local && !bots && isChampionship(g) ? `<div class="champ-tag">Championship ${CHAMP_ICON}</div>` : ""}
       <h2>${w} win${ld.winners.length===1 ? "s" : ""}</h2>
       ${you ? `<div class="sub">${you}</div>` : ""}
-      <div class="sub">${ol.local ? esc(v.code) : `Table ${esc(v.code)}`} · ${tableTag(g.players.length, R.length)} · ${ol.local ? "not saved" : bots ? "saved, not rated: bots played" : "saved to the online Hall of Fame"}</div>
+      <div class="sub">${ol.local ? esc(v.code) : `Table ${esc(v.code)}`} · ${tableTag(g.players.length, R.length)} · ${ol.local ? "not saved" : bots ? (people>=2 ? "saved, rated without the bots" : "saved, not rated: bots played") : "saved to the online Hall of Fame"}</div>
       <div class="suits" aria-hidden="true"><span>&spades;&#xFE0E;</span><span class="r">&hearts;&#xFE0E;</span><span>&clubs;&#xFE0E;</span><span class="r">&diams;&#xFE0E;</span></div>
     </div>
     <ul class="standings">${order.map(i=>`<li class="${ld.winners.includes(i) ? "win" : ""}${v.me===i ? " is-live" : ""}"><span><span class="pos">${pos(i)}</span>${esc(g.players[i])}</span><span class="pts">${ld.totals[i]}</span><span class="ol-made">made ${made(i)} of ${R.length}</span></li>`).join("")}</ul>

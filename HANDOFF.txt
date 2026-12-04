@@ -142,7 +142,8 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   (not null, default 'done'). Rounds carry the full card record (§16), an
   abandoned game's completed hands only. Anon RLS: select only; written by
   cw_ol__close, never the page. tableName("online") / gamesKey("online")
-  route Storage.getGames to it, done games with no bot only (§17).
+  route Storage.getGames to it, done games only; the page splits off
+  those with bots (state.games.onlineBots), which only the rating reads (§17).
 - cw_ol_tables, cw_ol_seats, cw_ol_events — live online tables, seats
   (hands, seat-token hashes) and the action log. RLS on, no anon policies,
   table and sequence grants revoked from anon: reached only through the
@@ -785,6 +786,14 @@ finishes below everyone who stayed and level with any other forfeiter,
 whatever its score (eloRatings scores it −Infinity); the rest are rated on
 their scores among themselves. Still zero-sum. Upsets and falls read the
 same order.
+Online tables with bots (state.games.onlineBots, §17): only the people
+are rated, against each other, by seat (g.bots), so a bot that shares a
+person's name never touches their rating; one person alone with bots is
+not rated. n is the people; the deal-share factor keeps the whole table
+(eloK's seats). The log entry carries the game with bot seats as null
+names and null in pre / d / gn, so table records (which need every seat
+ranked) skip it. eloRatings adds onlineBots when handed state.games.online
+itself (by identity; withOnlineGames passes the same array as whist).
 How one game is rated. Each pair at the table is a head-to-head: finishing
 above someone scores 1 against them, a tie ½, below 0. Actual is the sum
 over the n − 1 opponents; expected is the sum of
@@ -1644,8 +1653,9 @@ Gated features:
   unlinks, an unknown name alerts). One person's devices are tied together
   by linking each to the same player. devicesSeq drops a stale load.
 - Bot lab (§17) and Bridge (§18). The Practice panel's Bot lab, the
-  Bridge panel and the Host form's Whist / Bridge switch show only in
-  admin mode; olHost opens a bridge table only while it is on. A public
+  Bridge panel, the Host form's Whist / Bridge switch and the Hall of
+  Fame's Online › Bridge button show only in admin mode; olHost opens a
+  bridge table only while it is on. A public
   bridge table can still be joined from Open tables. History: until Dec
   2026 the whole Online tab and the Hall of Fame's Online switch were
   admin only.
@@ -2333,8 +2343,9 @@ level ladder
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, page bots and cw-bot at V3 (BOT_VERSION 3, final); open to all, Bot lab admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Online games with bots
-(Server bots, below) are saved but rated nowhere. Neither reaches Elo
-over the table or online, stats or unlocks.
+(Server bots, below) are saved; online Elo rates the people at them
+against each other, ignoring bot seats (§10), and nothing else reads
+them: no Elo over the table, stats, awards or unlocks.
 Practice: the Online home's Practice panel picks players (2–7, you
 plus bots), first hand (capped by startCap) and one level for the table
 (ol.prLevel, Hard by default), then Deal. prSeat seats you at slot 0 and gives each bot a
@@ -2489,7 +2500,7 @@ olBotPick), deals (cw_ol_start) and enters it (olEnter, in a finally, so
 a failure partway lands you in that table's lobby to finish by hand).
 From there it is an ordinary online game (§16) with server bots (Server
 bots, below): 30s turns for you, saved to cw_online_games with bots,
-rated nowhere. BOT_ELO (easy 1385, medium 1491, hard 1623) only sets a
+not rated (one person). BOT_ELO (easy 1385, medium 1491, hard 1623) only sets a
 bot's rating card: lab Elo from the final V3 run (Bots V3, below).
 History: until Dec 2026 it was the Play the bots panel's second button,
 and BOT_ELO guessed 1400 / 1500 / 1600.
@@ -2502,7 +2513,7 @@ changes how a bot plays, and re-copy cw-bot's engine (Server bots,
 below). cw_ol_bot_move stamps cw-bot's version on every bot seat (bot.v,
 kept in cw_online_games.bots), prSeat stamps Practice seats, and the Bot
 lab shows it in its header. Nothing needs wiping on a bump: the lab and
-Practice keep nothing, and bot games are rated nowhere. prKnow passes the
+Practice keep nothing, and bot seats are never rated. prKnow passes the
 seat's version (k.v); each change gates on it (k.v >= 2) and on a BOT_CFG
 flag, so a V1 seat plays V1 exactly. The lab's A/B picker offers every
 earlier version back to V1. Easy and Medium are tuned only after Hard.
@@ -2605,7 +2616,7 @@ from the dashboard's Edge Functions editor, Verify JWT on). Decisions:
 the engine is copied into the function by hand (BOT_VERSION through
 botPlay, plus roundScore and OL_RANKS; at V3, bCfg included), so
 every bump re-copies it and redeploys; the page triggers moves; online
-games with a bot are left out of online Elo and the Hall of Fame; Solo was
+games with a bot are left out of the Hall of Fame and rate only their people (§10); Solo was
 removed and folded into online play (Play online, above); timed-out
 people keep the dumb auto-move; only the host
 adds bots, in the lobby. Bridge tables use the same function and
@@ -2640,10 +2651,12 @@ can remove it (×). At the table a bot wears its level's card
 olBotKick: on a bot's turn with no trick hold running (olHold calls it
 when one ends) it waits 0.65–1.3s, as prKick does, then posts {code} to
 cw-bot once per table version (ol.botAt) and polls; a failed ping is left
-to the bot clock. Storage.getGames("online") asks for bots=is.null, so
-bot games reach no online Elo, stat, award or Bot lab people row; the
-done screen says "saved, not rated: bots played" and drops the
-Championship tag.
+to the bot clock. Storage.getGames("online") loads every done game and
+boot / olApply split those with bots into state.games.onlineBots, so they
+reach online Elo (people only, §10) but no stat, award or Bot lab people
+row. The done screen says "saved, rated without the bots" (2+ people) or
+"saved, not rated: bots played", and drops the Championship tag.
+History: until Dec 2026 bot games were left out of online Elo entirely.
 
 ════════════════════════════════════════════════════════════
 §18  BRIDGE
@@ -2979,7 +2992,9 @@ stand in for people who time out.
   pings for an away actor; the view doesn't carry sub, so a ping before
   the stand-in starts comes back idle. No ping while a claim is up.
 Hall of Fame (phase 7, Dec 2026): Hall of Fame › Online › Bridge, admin
-only as the Online scope is. Decisions: separate from Whist's stats;
+only like the rest of Bridge (§14); the Online scope itself is open to
+everyone, so others see Whist, Players and Ratings there. Decisions:
+separate from Whist's stats;
 people only, games with a bot left out (cw_bridge_games.bots, filled by
 cw_br__close; the page asks for status done and bots=is.null); names as
 typed, no linked identity.
