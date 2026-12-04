@@ -1536,8 +1536,8 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   can cost k searches per bot move (only the first lands). Hard at v8
   searches six times v1's deals: watch the function's logs for CPU-limit
   failures, which fall to the bot clock. cw-bot stays at v8 while the lab
-  tests v9 (×12 doubles its CPU cost); copy v9 over only if it wins on
-  same deals and v8's logs are clean. Bots move only while someone at the
+  tests v9 (v2's play rules); copy v9 over only if it wins on same deals.
+  Bots move only while someone at the
   table polls; a table you walk away from waits for the 6-hour sweep.
   BOT_ELO is a guess until the Bot lab sets it.
 - Online strikes aren't built. A forfeit (§16) costs rating only. Proposed:
@@ -2286,7 +2286,7 @@ Levels (BOT_CFG):
 - Medium: Monte Carlo, 12 samples. bSample / bDeal deal the unseen cards at
   random to fit card counts and voids; each option is rolled out; softmax
   on average utility at temperature 1 (BOT_CFG.temp); half spite.
-- Hard: 40 samples (36 for bids; ×2 at v7, ×6 at v8, ×12 from v9: BOT_CFG.boost keyed by version, read by bBudget, so the lab plays each version at its own budget), each weighted by how well the deal fits
+- Hard: 40 samples (36 for bids; ×2 at v7, ×6 from v8: BOT_CFG.boost keyed by version, read by bBudget, so the lab plays each version at its own budget), each weighted by how well the deal fits
   every bid made so far (bWeight; the picker's judged with trumps), in
   bidding as well as trumps and play (v1 bid unweighted); full
   spite; temperature 0, so always its best-scoring option.
@@ -2491,13 +2491,25 @@ gated; void sampling, bid weighting and the chase rule are today's for
 every version. In an A/B run the twin replays the same deals, so the
 per-level, per-persona and per-seat margins are too narrow; only labDup's
 ranges are paired.
-Version 9 (Dec 2026): Hard searches twelve times v1's deals (boost 9:12),
-nothing else changed. Test: duplicate, Hard only, v9 against v8, 1000
-games. If clear, keep it and check phone speed; if not, ×6 is the ceiling.
-Experiments after that, none built: v7's utility on v2's play rules; a
-picker that always calls bBestTrump (do off-best calls pay?); a bid search
-that rolls out the picker's five calls (snipes, ×5 per bid sample); later
-bidders bidding by a quick search, not round(bEst); the void-safe bDeal.
+Version 9, first try (Dec 2026): Hard at twelve times v1's deals (boost
+9:12). Duplicate, Hard only, 1000 games against v8: −0.2 ±0.7 points a
+game, −1.3 ±2.6 win share. No gain: ×6 is the ceiling and the limit is
+the rollout policy. Dropped; no saved game carried it. Same run: the all-0
+picker on one card made 86% of 71 against a blind 75% (the snipe dodge
+works); off-best trump calls made about as often as best-suit ones when
+the table was over or under (57% v 59%, 55% v 58%) and 75% v 90% on level
+tables (the last hand, where the score gambles for first); every persona's
+win share sat within its margin of fair.
+Version 9 (Dec 2026): v8's search and utility on v2's play rules. bPolicy
+reads any v ≥ 9 as 2 (v2's lead, no banking, no drawing, discards by
+power), so every rollout, and Easy's play, runs v2's rules. Tests the hint
+that the v3–v6 rules cost Hard about 2 points. Test: duplicate, Hard only,
+v9 against v8, 1000 games. If v9 wins, keep v2's rules for Hard and test
+Easy and Medium on their own (they looked better on the newer rules); if
+not, revert to v8. Experiments after that, none built: a picker that always
+calls bBestTrump (do off-best calls pay?); a bid search that rolls out the
+picker's five calls (snipes, ×5 per bid sample); later bidders bidding by
+a quick search, not round(bEst); the void-safe bDeal.
 cw-bot stays at v8 until v9 is confirmed (§13).
 Lab workers (Dec 2026): Run starts min(8, cores − 1) workers, at least one
 (labPool; the header shows how many play at once). labWorkerURL builds
