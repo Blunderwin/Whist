@@ -167,7 +167,9 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   finished_at, code, players (jsonb by seat N E S W), drinks, settings
   (form, bidMs, playMs, awayMs), start_dealer, deals (each deal's full
   record, §18), totals [N-S, E-W], winner 'NS' | 'EW' (null on a tie or
-  abandoned), timeouts, forfeits, devices, status 'done' | 'abandoned'.
+  abandoned), timeouts, forfeits, devices, status 'done' | 'abandoned',
+  bots (each seat's bot level, null for a person; the column is null
+  when no bot sat; added Dec 2026 for the Hall of Fame, §18).
   Anon RLS: select only ("anon read"; table grants revoked, select
   granted); written by cw_br__close, never the page. Bridge functions:
   cw_br_create, cw_br_start, cw_br_call, cw_br_claim granted to anon; the
@@ -1585,14 +1587,12 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
 - PlayerDirectory carries a stray shufDraft property, and a state-field
   comment fused onto the "Shuffle set" comment line above setShuffle.
   Harmless; tidy when next in there.
-- Bridge: the scoring core, a practice table (hot seat or with bots),
-  the server, the online page, the bidding rule table with its
-  explainer, claims, and Easy, Medium and Hard bots in practice and
-  online are in (§18). No Bridge Hall of Fame yet (cw_bridge_games isn't
-  read by the page). A rubber stopped early isn't scored; no
-  pass-the-phone curtain; no review of all four hands after each deal
-  beyond the Scores sheet's last deal. briefs/bridge.md scopes the rest:
-  the Hall of Fame, then a beginners' course in parts.
+- Bridge: all eight phases of briefs/bridge.md are in (§18), admin
+  only. A rubber stopped early isn't scored; no pass-the-phone curtain;
+  no review of all four hands after each deal beyond the Scores sheet's
+  last deal; no PBN export; the Bridge Hall of Fame keys on typed names
+  (no linked identity, §14). The brief can go once its family bidding
+  system and open questions move into §18.
 - Whist tutorial isn't built: a guided run of about a minute through
   every scenario on scripted deals (Practice with fixed decks, as the Bot
   lab's same deals): bidding, the hook, picking trumps, following suit,
@@ -2665,14 +2665,19 @@ brKick, brSeats, ol.brMode, With bots, Hot seat, Medium, Hard, brSearch,
 brSample, brWeight, brRoll, brDD, brDDAfter, BR_DBL, persona, ol.brLevel,
 bot lab, brLab, brLabStep, brLabHTML, IMPs, BR_IMP, online bots,
 stand-in, sub, cw_br__know, tools/cwbot.mjs, BRIDGE, brServerTable,
-pos, br-who, fixed compass
+pos, br-who, fixed compass, Hall of Fame, brGames, brStats,
+viewStatsBridge, BR_HOF_MIN, BR_ELO_K, partner-adjusted Elo,
+partnerships, cw_bridge_games.bots, course, beginners' course,
+BR_COURSE, brCourse, brCourseDeal, brDeckOf, brGo, brSay, coach,
+B.coach, br-lesson, ol.brLearn, cw_br_course
 ════════════════════════════════════════════════════════════
 Status: phases 1–6 of briefs/bridge.md, Dec 2026: the scoring core
 (pure functions at the end of index.html's game logic), a practice
 table (Practice), the server and online page, the house bidding rule
 table (Bidding), Easy, Medium and Hard bots in practice with a lab
-(Bots), and bots at online tables, standing in for timed-out players
-(Online bots).
+(Bots), bots at online tables, standing in for timed-out players
+(Online bots), a Hall of Fame (Hall of Fame) and a beginners' course
+(Course): phases 1–8.
 Admin only (§14), though a public bridge table can be joined from Open tables.
 The plan, the family bidding system and the open decisions stay in the
 brief until Bridge ships; this section takes each over as it lands.
@@ -2973,3 +2978,48 @@ stand in for people who time out.
 - Page: olBotKick times the actor (v.act ?? v.turn) and, at Bridge, also
   pings for an away actor; the view doesn't carry sub, so a ping before
   the stand-in starts comes back idle. No ping while a claim is up.
+Hall of Fame (phase 7, Dec 2026): Hall of Fame › Online › Bridge, admin
+only as the Online scope is. Decisions: separate from Whist's stats;
+people only, games with a bot left out (cw_bridge_games.bots, filled by
+cw_br__close; the page asks for status done and bots=is.null); names as
+typed, no linked identity.
+- brGames loads the games at boot and when an online Bridge game
+  finishes (olApply), mirrored to localStorage cw_games_bridge for
+  offline; withOnlineGames carries state.games.bridge through the online
+  scope.
+- brStats, oldest game first: Elo per player adjusted for partner (each
+  side rated as its pair's mean, start 1500, K 24, a tie a half; a side
+  with a forfeit loses unless both have one), pair records (games, won,
+  mean margin), declaring (contracts, made), defending (contracts
+  defended, beaten) and records (most points on one made deal, biggest
+  winning margin, every slam made).
+- viewStatsBridge: folds for Ratings (ranked from BR_HOF_MIN, 3 games;
+  the rest named as waiting), Partnerships, Declaring, Defending,
+  Records and Recent games (the last 10).
+Course (phase 8, Dec 2026): a Beginners' course fold in the Bridge
+panel lists ten parts (BR_COURSE), ticked once finished (localStorage
+cw_br_course; brKick calls brCourseMark when a course table ends). Each
+part is one scripted deal on the practice table: you South, Medium
+Professor bots elsewhere, nobody vulnerable.
+- A part: t, learn (paragraphs), goal, after (the wrap-up), dealer,
+  hands [N, E, S, W] ("S:AKQ H:…"; brDeckOf lays them out for brDeal),
+  then either k and by (a fixed contract that starts at the opening
+  lead: parts 1–3) or auc (the auction the book bids: parts 4–10).
+  Suits in the text are {S} {H} {D} {C} (brSay).
+- brCourse(i) seats the table, brCourseDeal deals it and sets any fixed
+  contract (shared with the check), and brGo starts it, as for brStart.
+  brEnd ends a course table after its one deal.
+- Coach: in a course brAct refuses any call of yours that isn't the
+  book's and shows the book's call and its meaning (B.coach) in the
+  lesson card. Hint works as in practice; card play is free.
+- Table: the lesson card (.br-lesson) above the table, with its learn
+  text in a fold open at the start (ol.brLearn), the goal and any
+  coaching. Done: the result, the wrap-up, all four hands, then Next,
+  Play it again or Back.
+- Parts: cards and tricks (3NT); trumps (4♠, ruffing hearts); dummy and
+  declarer (4♥, draw trumps); counting points (open 1♥); opening (1NT,
+  partner 3NT); responding (raise 1♥ to 2♥); the phony club (1♦ under
+  5); game (1♠, 3♠, 4♠); competing (overcall 1♠ over 1♥); slams (3♠,
+  then 4NT, 5♥, 6♠).
+- Check: tools/bridgetest.mjs checks each part's deck, that the book
+  bids each auc exactly, and plays every part out with Easy bots.

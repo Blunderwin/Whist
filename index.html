@@ -739,6 +739,15 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .br-why b{color:var(--ink);font-weight:600}
 .br-why .al{color:var(--gold-dk)}
 .ol-box .br-hint{margin-top:6px;color:var(--ink)}
+.br-lesson{margin:0 0 12px;padding:12px 14px;border-radius:14px;background:var(--card);box-shadow:0 0 0 1px var(--line),var(--shadow);font-size:14px;line-height:1.45}
+.br-lesson summary{cursor:pointer;font-weight:700}
+.br-lesson p{margin:8px 0 0}
+.br-lesson .br-goal{font-weight:600}
+.br-coach{padding:8px 10px;border-radius:10px;background:rgba(232,181,44,.16)}
+.br-lesson .r,.br-after .r{color:var(--red)}
+.br-after{margin:12px 0 0;line-height:1.45}
+.br-course{display:grid;gap:8px}
+.br-course .btn{text-align:left}
 @media (prefers-reduced-motion:no-preference){
   .ol-trick .olc.in{animation:olIn .34s cubic-bezier(.2,.7,.3,1)}
   .ol-hand .olc.deal{animation:olDeal .42s cubic-bezier(.2,.7,.3,1) backwards}
@@ -1965,6 +1974,7 @@ async function boot(){
     state.games.whist  = await Storage.getGames("whist");
     state.games.twist  = await Storage.getGames("twist");
     state.games.online = await Storage.getGames("online");
+    state.games.bridge = await brGames();
   }catch(e){
     console.warn("Boot storage read failed — starting fresh:", e);
   }
@@ -6238,12 +6248,13 @@ function viewStats(){
     <button class="btn sm ghost segbtn" data-hof="table" aria-pressed="${!online}">Over the table</button>
     <button class="btn sm ghost segbtn" data-hof="online" aria-pressed="${online}">Online</button>
   </div>`;
-  const modeSeg = `${scopeSeg}<div class="seg modes${online ? ' ol3' : ''}">
+  const modeSeg = `${scopeSeg}<div class="seg modes">
     <button class="btn sm ghost segbtn" data-sm="whist" aria-pressed="${sm==='whist'}">Whist</button>
-    ${online ? '' : `<button class="btn sm ghost segbtn" data-sm="twist" aria-pressed="${sm==='twist'}">Twist</button>`}
+    ${online ? `<button class="btn sm ghost segbtn" data-sm="bridge" aria-pressed="${sm==='bridge'}">Bridge</button>` : `<button class="btn sm ghost segbtn" data-sm="twist" aria-pressed="${sm==='twist'}">Twist</button>`}
     <button class="btn sm ghost segbtn" data-sm="players" aria-pressed="${sm==='players'}">Players</button>
     <button class="btn sm ghost segbtn" data-sm="elo" aria-pressed="${sm==='elo'}">Ratings</button>
   </div>${sm==='players' && !online ? pmSegHTML() : ''}`;
+  if(online && sm==='bridge') return viewStatsBridge(modeSeg);
   return statDataset()==="twist" && !online ? viewStatsTwist(modeSeg) : viewStatsWhist(modeSeg);
 }
 // The dataset behind whatever is showing: the Players page reads playerMode.
@@ -7653,7 +7664,7 @@ function wireStats(){
   const resetDrill = ()=>{ state.playerDetail=null; state.compareOn=false; state.compareSel=[]; state.gameDetail=null; state.awardDetail=null; state.drinkEdit=null; state.recentShown=RECENT_PAGE; };
   $$('#app select[data-size]').forEach(s=> s.onchange = ()=>{ if(s.dataset.size==='twist') state.statFilterTwist = s.value; else state.statFilter = s.value; if(state.playerDetail) state.drinkEdit=null; else resetDrill(); render(); });
   $$('#app [data-sm]').forEach(b=> b.onclick = ()=>{ if(b.dataset.sm==='players' && state.statMode!=='players') state.playerMode = statDataset(); state.statMode = b.dataset.sm; resetDrill(); render(); });
-  $$('#app [data-hof]').forEach(b=> b.onclick = ()=>{ state.hofScope = b.dataset.hof; if(state.hofScope==='online'){ if(state.statMode==='twist') state.statMode = 'whist'; state.playerMode = 'whist'; } resetDrill(); render(); });
+  $$('#app [data-hof]').forEach(b=> b.onclick = ()=>{ state.hofScope = b.dataset.hof; if(state.hofScope==='online'){ if(state.statMode==='twist') state.statMode = 'whist'; state.playerMode = 'whist'; } else if(state.statMode==='bridge') state.statMode = 'whist'; resetDrill(); render(); });
   $$('#app [data-pm]').forEach(b=> b.onclick = ()=>{ state.playerMode = b.dataset.pm; state.drinkEdit=null; render(); });
   $$('#app select[data-psort]').forEach(s=> s.onchange = ()=>{ state.playerSort = s.value; render(); });
   $$('#app details[data-fold]').forEach(d=> d.addEventListener('toggle', ()=>{ state.folds[d.dataset.fold] = d.open; }));
@@ -7788,7 +7799,7 @@ const Online = {
 // swaps the online games in for one render, then puts the table games back.
 function withOnlineGames(fn){
   const table = state.games;
-  state.games = { whist:table.online || [], twist:[], online:table.online || [], table };
+  state.games = { whist:table.online || [], twist:[], online:table.online || [], bridge:table.bridge || [], table };
   try{ return fn(); } finally{ state.games = table; }
 }
 
@@ -7922,7 +7933,10 @@ function olApply(v){
   if(prev && prev.code===v.code && !v.bridge && v.status==="play" && v.trumps!=null && !(prev.roundIdx===v.roundIdx && prev.trumps!=null)) olAnnounce("trumps", v.roundIdx, OL_ANN_MS);
   olPreCheck(v);
   if(prev && v.status==="play" && v.me!=null && v.turn===v.me && (prev.turn!==v.me || prev.phase!==v.phase || prev.roundIdx!==v.roundIdx)) olBuzz(25);
-  if(v.status==="done" && (!prev || prev.status!=="done")) Storage.getGames("online").then(gs=>{ state.games.online = gs.map(linkGame); }).catch(()=>{});
+  if(v.status==="done" && (!prev || prev.status!=="done")){
+    if(v.bridge){ if(!ol.local) brGames().then(gs=>{ state.games.bridge = gs; }); }
+    else Storage.getGames("online").then(gs=>{ state.games.online = gs.map(linkGame); }).catch(()=>{});
+  }
   if(ol.sel && !(v.hand||[]).includes(ol.sel)) ol.sel = null;
   if(state.tab==="online") render();
   olBotKick();
@@ -9371,7 +9385,7 @@ function brKick(){
   const B = ol.local;
   if(!B || !B.bridge) return;
   clearTimeout(B.timer);
-  if(B.status!=="play") return;
+  if(B.status!=="play"){ if(B.course!=null) brCourseMark(B.course); return; }
   const c = B.cur, act = B.phase==="play" && B.turn===c.dummy ? c.declarer : B.turn;
   if(!B.players[act].bot) return;
   const wait = B.lastTrick && B.lastTrick!==B.kicked ? 2000 : B.phase==="auction" ? 700 + Math.random()*600 : 650 + Math.random()*650;
@@ -9481,7 +9495,7 @@ function brEnd(B){
   const c = B.cur, k = c.contract;
   B.deals.push({ dealer:c.dealer, vul:c.vul, c:k, tricks:k ? c.tricks[k.by & 1] : 0, hands:c.dealt, auction:c.auction, plays:c.plays,
     declarer:c.declarer, lead:c.lead, dealtAt:c.dealtAt, endedAt:new Date().toISOString() });
-  if(brSheet(B.deals, B.form).done){ B.status = "done"; B.phase = null; B.turn = null; return; }
+  if(B.course!=null || brSheet(B.deals, B.form).done){ B.status = "done"; B.phase = null; B.turn = null; return; }
   if(k || B.form!=="chicago") B.dealer = (B.dealer + 1) % 4;
   brDeal(B);
 }
@@ -9493,10 +9507,14 @@ function brAdapt(v){
     deals:v.deals || [], auction:v.auction || [], vul:v.vul || [false, false], trick:v.trick || [], tricks:v.tricks || [0, 0] };
 }
 function brAct(B, fn, a){
-  B.note = null;
+  B.note = null; B.coach = null;
   const act = B.phase==="play" && B.turn===B.cur.dummy ? B.cur.declarer : B.turn;
   if(act!=null && B.players[act].bot) throw new Error("Not your turn.");
-  if(fn==="cw_br_call") brCall(B, B.turn, a.p_call);
+  if(fn==="cw_br_call"){
+    const bk = B.course!=null ? brBook(B.cur.auction, B.turn, B.cur.hands[B.turn]) : null;
+    if(bk && bk.call!==a.p_call){ B.coach = bk; return; }
+    brCall(B, B.turn, a.p_call);
+  }
   else if(fn==="cw_ol_play") brPlay(B, B.turn, a.p_card);
   else throw new Error("Not in Bridge practice.");
 }
@@ -9508,10 +9526,101 @@ function brView(B){
     me, eye, pos:2, act, seat:solo ? 2 : null, hand:me==null ? [] : c.hands[me].slice(), eyeHand:c.hands[eye].slice(),
     dealNo:B.deals.length, dealer:c.dealer, vul:c.vul.slice(), auction:c.auction.slice(), contract:c.contract, declarer:c.declarer, dummy:c.dummy,
     dummyHand:play && (B.trick.length || B.trickNo) ? c.hands[c.dummy].slice() : null, tricks:c.tricks.slice(), phase:B.phase, turn:B.turn,
-    trick:B.trick.slice(), trickNo:B.trickNo, lastTrick:B.lastTrick, deals:B.deals.slice(), note:B.note };
+    trick:B.trick.slice(), trickNo:B.trickNo, lastTrick:B.lastTrick, deals:B.deals.slice(), note:B.note,
+    course:B.course==null ? null : { i:B.course, coach:B.coach || null } };
 }
-function brStart(){
-  const B = brNew(ol.brForm, ol.brMode==="bots" ? brSeats() : null);
+function brStart(){ brGo(brNew(ol.brForm, ol.brMode==="bots" ? brSeats() : null)); }
+// Beginners' course (§18 Course): ten parts, one scripted deal each on the practice table. Suits in the text are {S} {H} {D} {C}.
+const BR_COURSE = [
+  { t:"Cards and tricks", dealer:2, k:"3N", by:2,
+    hands:["S:K32 H:KQ2 D:KQJ2 C:432", "S:JT98 H:JT9 D:T98 C:JT9", "S:AQ4 H:A43 D:A43 C:AKQ5", "S:765 H:8765 D:765 C:876"],
+    learn:["Bridge is four players in two pairs: you sit South, your partner North, against East and West. Everyone holds 13 cards.",
+      "One player leads a card and the others follow clockwise, each playing the same suit if they can. The highest card of the suit led wins the trick, and the winner leads next.",
+      "Here the bidding is done: you're playing 3NT, no trumps. After the first lead North's hand goes face up as dummy, and you play it as well as your own."],
+    goal:"Take 9 tricks: follow suit, and win tricks with your high cards.",
+    after:"Nine tricks at no trumps is a game. With this many high cards, cashing your winners is enough. The later parts show how the bidding gets you here." },
+  { t:"Trumps and no trumps", dealer:3, k:"4S", by:2,
+    hands:["S:T962 H:543 D:532 C:AKQ", "S:87 H:AKQJT D:JT9 C:JT9", "S:AKQJ5 H:2 D:AKQ4 C:432", "S:43 H:9876 D:876 C:8765"],
+    learn:["In a trump contract one suit outranks the rest. When you can't follow suit you may play a trump instead, and the highest trump wins the trick.",
+      "You're playing 4{S}, so spades are trumps. East and West hold nearly all the hearts: at no trumps they'd take a string of heart tricks. Here, once you're out of hearts, you can trump."],
+    goal:"Take 10 tricks. Out of the suit led? Play a spade to win it.",
+    after:"Trumps give control: the long hearts were no use to East and West once you could trump. Ten tricks in {S} or {H} is a game." },
+  { t:"Dummy and declarer", dealer:1, k:"4H", by:2,
+    hands:["S:543 H:T432 D:AQ4 C:654", "S:QJT H:98 D:JT9 C:AKQJT", "S:AK2 H:AKQJ5 D:K32 C:32", "S:9876 H:76 D:8765 C:987"],
+    learn:["The first player of the winning pair to name the trump suit is declarer, and plays both their own hand and dummy's. Dummy's owner just watches.",
+      "You're declarer in 4{H}. Draw trumps first: lead hearts until East and West have none left, so they can't trump your winners. Then take your aces and kings in both hands."],
+    goal:"Take 10 tricks. Draw trumps, then cash your winners from both hands.",
+    after:"Trumps first, then winners: that order makes most contracts. Notice that dummy's cards were yours to play." },
+  { t:"Counting points", dealer:2, auc:"1H P 2H P P P",
+    hands:["S:Q54 H:K72 D:J853 C:Q93", "S:J76 H:64 D:AT62 C:AK74", "S:K32 H:AQ953 D:K4 C:J52", "S:AT98 H:JT8 D:Q97 C:T86"],
+    learn:["Before the play comes the auction, where the pairs bid for the contract. Count your hand: ace 4, king 3, queen 2, jack 1, plus 1 for each card over four in a suit.",
+      "With 12 or more points you open the bidding. With 12–16 and a five-card suit, open 1 of that suit."],
+    goal:"You're the dealer, so you call first. Count your points and open.",
+    after:"13 high-card points plus 1 for the fifth heart makes 14: 1{H}. North's 2{H} showed three hearts and 5–11 points, not enough for game, so you stopped low and played 2{H}." },
+  { t:"Opening", dealer:2, auc:"1N P 3N P P P",
+    hands:["S:K52 H:Q84 D:J74 C:KJ52", "S:763 H:T95 D:A83 C:A764", "S:AQ4 H:KJ3 D:KQ62 C:Q93", "S:JT98 H:A762 D:T95 C:T8"],
+    learn:["Your opening bid tells partner your strength and shape. With 17–20 high-card points and no five-card suit, open 1NT.",
+      "The other openings: 1 of a five-card suit with 12–16, 2 of it with 17–22, 2NT with 21–22, 2{C} with 23 or more, 1{C} with 12–16 and no five-card suit, and 3 of a seven-card suit with 7–11."],
+    goal:"You're the dealer with 17 points and no five-card suit. Open.",
+    after:"1NT said 17–20 and balanced. North, with 8 or more, knew you had at least 25 between you, enough for game, and bid 3NT." },
+  { t:"Responding", dealer:0, auc:"1H P 2H P P P",
+    hands:["S:J52 H:AQ953 D:K4 C:K32", "S:T86 H:JT8 D:Q97 C:AT98", "S:Q93 H:K72 D:J853 C:Q54", "S:AK74 H:64 D:AT62 C:J76"],
+    learn:["When partner opens, you answer. With 5–11 points and three or more of partner's suit, raise to the two level. With 12 or more, jump to show it at once.",
+      "North opens 1{H}. You hold three hearts and 8 points."],
+    goal:"Answer North's 1{H}.",
+    after:"2{H} said hearts and 5–11 points. North had nothing extra and passed. North is declarer, so you're dummy this time: watch how the hand is played." },
+  { t:"The phony club", dealer:0, auc:"1C P 1D P 1S P P P",
+    hands:["S:AQ84 H:K73 D:Q52 C:K96", "S:KJ7 H:AJ9 D:T98 C:QJT8", "S:953 H:Q842 D:J73 C:742", "S:T62 H:T65 D:AK64 C:A53"],
+    learn:["In the house system, 1{C} is the phony club: 12–16 points and no five-card suit. It says nothing about clubs, so it's alerted.",
+      "Partner must answer it. With under 5 points, bid 1{D}: also artificial, nothing to do with diamonds. With 5 or more, bid your longest suit."],
+    goal:"North opened 1{C}. You have 3 points. Answer.",
+    after:"1{D} said under 5. North showed four spades with 1{S}, and with so little you passed: 1{S} was the contract." },
+  { t:"Game and scoring", dealer:2, auc:"1S P 3S P 4S P P P",
+    hands:["S:Q964 H:A52 D:AK3 C:842", "S:3 H:764 D:8652 C:AQJT5", "S:AKJ52 H:K83 D:Q74 C:93", "S:T87 H:QJT9 D:JT9 C:K76"],
+    learn:["Game is 3NT, 4{H}, 4{S}, 5{C} or 5{D}. Bid and make one for a big bonus; stop short and you only score a partscore.",
+      "It takes about 25 points between the two hands. Open, then listen: when partner shows 12+ and support, you have game together."],
+    goal:"Open, then bid game when North shows support.",
+    after:"North's jump to 3{S} promised 12+ points and spade support, so 4{S}. At rubber the first pair to two games wins; at Chicago each game is worth 300, or 500 vulnerable." },
+  { t:"Competing", dealer:1, auc:"1H 1S P P P",
+    hands:["S:T52 H:T943 D:T84 C:K72", "S:Q3 H:AKJ85 D:J72 C:Q64", "S:AKJ94 H:72 D:AKQ C:J83", "S:876 H:Q6 D:9653 C:AT95"],
+    learn:["The other side can bid too. When an opponent opens, you can overcall: bid your strongest suit if you have an opening hand.",
+      "East opens 1{H}. You hold five good spades and plenty of points."],
+    goal:"East opened 1{H}. Overcall.",
+    after:"1{S} bought the contract. Doubling them instead is for penalties in the house system, and rare: only when you expect them to go two or more down." },
+  { t:"Slams and key cards", dealer:0, auc:"1S P 3S P 4S P 4N P 5H P 6S P P P",
+    hands:["S:K9752 H:A43 D:KQ5 C:93", "S:JT6 H:QJT9 D:J98 C:QJ7", "S:AQ84 H:K2 D:A43 C:AK62", "S:3 H:8765 D:T762 C:T854"],
+    learn:["12 tricks is a small slam and 13 a grand slam: about 33 points between you for a small slam, 37 for a grand.",
+      "Before bidding a slam, ask with 4NT, Roman Key Card Blackwood. The key cards are the four aces and the trump king. Partner answers 5{C} with one or four, 5{D} three or none, 5{H} two without the trump queen, 5{S} two with it."],
+    goal:"North opens 1{S}. Show your strength and support, then ask with 4NT and bid the slam.",
+    after:"North's 5{H} showed two key cards and no trump queen. With your three, all five were there, but not the queen: 6{S}, not seven." }
+];
+const BR_COURSE_KEY = "cw_br_course";
+const brSay = t=> t.replace(/\{([SHDC])\}/g, (m, s)=> brStrainHTML(s));
+// Four hands, N E S W, as a deck brDeal deals back out from the dealer's left.
+function brDeckOf(hands, dealer){
+  const hs = hands.map(h=> h.split(" ").flatMap(p=> [...p.slice(2)].map(r=> r + p[0]))), deck = [];
+  for(let i = 0; i < 52; i++) deck.push(hs[(dealer + 1 + i) % 4][Math.floor(i / 4)]);
+  return deck;
+}
+function brCourseDeal(B, L){
+  B.dealer = L.dealer;
+  brDeal(B, brDeckOf(L.hands, L.dealer));
+  if(!L.k) return;
+  const c = B.cur, by = L.by;
+  Object.assign(c, { contract:{ level:+L.k[0], strain:L.k[1], dbl:0, by }, declarer:by, dummy:(by + 2) % 4, lead:(by + 1) % 4 });
+  Object.assign(B, { phase:"play", turn:c.lead });
+}
+function brCourseDone(){ try{ return new Set(JSON.parse(LS.get(BR_COURSE_KEY) || "[]")); }catch{ return new Set(); } }
+function brCourseMark(i){ const d = brCourseDone(); if(!d.has(i)){ d.add(i); LS.set(BR_COURSE_KEY, JSON.stringify([...d])); } }
+function brCourse(i){
+  const me = olName() || "You", names = botNames(3, [me]);
+  const B = brNew("chicago", [0, 1, 2, 3].map(s=> s===2 ? { name:me, bot:null } : { name:names[s < 2 ? s : 2], bot:{ level:"medium", persona:"professor" } }));
+  Object.assign(B, { course:i, coach:null });
+  brCourseDeal(B, BR_COURSE[i]);
+  ol.brLearn = true;
+  brGo(B);
+}
+function brGo(B){
   if(ol.local) clearTimeout(ol.local.timer);
   clearTimeout(ol.holdT);
   Object.assign(ol, { local:B, view:null, err:"", sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, sheet:false, brLv:null, brWhy:null, brHint:false });
@@ -9527,6 +9636,7 @@ function brPanelHTML(){
     <div class="seg sp-mode">${[["rubber","Rubber"],["chicago","Chicago"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-brform="${k}" aria-pressed="${ol.brForm===k}">${l}</button>`).join("")}</div>
     ${bots ? `<div class="seg sp-mode">${BOT_LEVELS.map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-brlevel="${k}" aria-pressed="${ol.brLevel===k}">${l}</button>`).join("")}</div>` : ""}
     <button type="button" class="btn" id="brDeal">Deal</button>
+    ${(()=>{ const done = brCourseDone(); return `<details class="fold"><summary><span>Beginners' course</span><span class="sv">${done.size} of ${BR_COURSE.length}</span></summary><div class="fold-body"><div class="br-course">${BR_COURSE.map((L, i)=> `<button type="button" class="btn ghost" data-brcourse="${i}">${done.has(i) ? "&#10003; " : ""}${i + 1}. ${esc(L.t)}</button>`).join("")}</div></div></details>`; })()}
     <details class="fold"${brLab.run || brLab.imps.length ? " open" : ""}><summary><span>Bot lab</span></summary><div class="fold-body">
       <div class="row">${[["brLabA", brLab.a, BOT_LEVELS, "First pair"], ["brLabB", brLab.b, BOT_LEVELS, "Second pair"], ["brLabN", String(brLab.n), [["20","20 deals"],["50","50 deals"],["200","200 deals"]], "Deals"]].map(([id, v, os, al])=> `<select id="${id}" aria-label="${al}">${os.map(([k, l])=> `<option value="${k}"${k===v ? " selected" : ""}>${l}</option>`).join("")}</select>`).join("")}</div>
       <button type="button" class="btn ghost" id="brLabRun" style="margin-top:10px">${brLab.run ? "Stop" : "Run"}</button>
@@ -9638,10 +9748,24 @@ function brTableHTML(v, fb){
   const tc = open ? `<span class="tc${k.strain==="N" ? " nt" : k.strain==="H" || k.strain==="D" ? " r" : ""}" aria-label="Contract">${k.strain==="N" ? "NT" : OL_SUIT[k.strain]}</span><small>${k.level}${["", "X", "XX"][k.dbl]} · ${esc(names[k.by])}</small>` : `<span class="tc tbd" aria-label="Contract">?</span><small>contract</small>`;
   const bar = `<div class="ol-bar"><div class="hd"><b>Deal ${no}${chi ? '<span class="of">/4</span>' : ""}</b><small>${chi ? "Chicago" : "Rubber"}</small></div>${meter}<div class="ol-tr">${tc}</div><button type="button" class="ol-scores" id="olScores" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 10h17M9.5 4.5v15M15 4.5v15"/></svg>Scores</button></div>`;
   const sheet = ol.sheet ? `<button type="button" class="ol-shade" data-olsheet aria-label="Close scores"></button><div class="ol-sheet" role="dialog" aria-modal="true" aria-label="Scores"><div class="sh-hd"><div><h3>Scores</h3><small>${chi ? "Chicago" : "Rubber"} · deal ${no}</small></div><button type="button" class="ol-x" data-olsheet aria-label="Close scores">&times;</button></div>${brSheetHTML(v)}</div>` : "";
-  return `<div class="tbl${tl && tl.left < tl.len*.27 ? " low" : ""}" style="--t:${tl ? Math.min(1, tl.left/tl.len).toFixed(3) : 1}">${bar}${dm}${felt}${tray}${eye!==pos && !between ? `<div class="br-who">${esc(names[eye])}'s hand</div>` : ""}<div class="ol-hand${mine ? " mine" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div></div>
+  const L = v.course ? BR_COURSE[v.course.i] : null, co = v.course && v.course.coach;
+  const lesson = L ? `<div class="br-lesson"><details id="brLearn"${ol.brLearn ? " open" : ""}><summary>Part ${v.course.i + 1} · ${esc(L.t)}</summary>${L.learn.map(p=> `<p>${brSay(p)}</p>`).join("")}</details><p class="br-goal">${brSay(L.goal)}</p>${co ? `<p class="br-coach">Not quite: the book says <b>${brCallHTML(co.call)}</b> here. ${brWhyHTML(co)}</p>` : ""}</div>` : "";
+  return `${lesson}<div class="tbl${tl && tl.left < tl.len*.27 ? " low" : ""}" style="--t:${tl ? Math.min(1, tl.left/tl.len).toFixed(3) : 1}">${bar}${dm}${felt}${tray}${eye!==pos && !between ? `<div class="br-who">${esc(names[eye])}'s hand</div>` : ""}<div class="ol-hand${mine ? " mine" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div></div>
   <button type="button" class="btn ghost" id="olLeave" style="margin-top:14px">Leave the game</button>${sheet}`;
 }
 function brDoneHTML(v){
+  if(v.course){
+    const i = v.course.i, L = BR_COURSE[i], d = v.deals.at(-1), nx = BR_COURSE[i + 1], names = v.players.map(p=> p.name);
+    return `<section class="panel">
+    <h2>Part ${i + 1} · ${esc(L.t)}</h2>
+    <div class="sub">${d && d.c ? `${brContractHTML(d.c)} by ${esc(names[d.c.by])} · ${brResultText(d)}` : "Passed out"}</div>
+    <p class="br-after">${brSay(L.after)}</p>
+    ${d ? brHandsHTML(d, names) : ""}
+    ${nx ? `<button type="button" class="btn" data-brcourse="${i + 1}" style="margin-top:14px">Next: ${esc(nx.t)}</button>` : `<div class="picker-hint" style="margin-top:14px">That's the whole course. Try a deal with bots next.</div>`}
+    <button type="button" class="btn ghost" data-brcourse="${i}" style="margin-top:10px">Play it again</button>
+    <button type="button" class="btn ghost" id="olBack" style="margin-top:10px">Back</button>
+  </section>`;
+  }
   const s = brSheet(v.deals, v.form), w = s.winner, pair = i=> `${esc((v.players[i] || {}).name || BR_NAMES[i])} &amp; ${esc((v.players[i + 2] || {}).name || BR_NAMES[i + 2])}`;
   return `<section class="panel">
     <h2>${w==null ? "A tie" : `${pair(w)} win`}</h2>
@@ -9651,8 +9775,80 @@ function brDoneHTML(v){
     <button type="button" class="btn${ol.local ? " ghost" : ""}" id="olBack" style="margin-top:10px">Back to the lobby</button>
   </section>`;
 }
+// Bridge Hall of Fame (§18 Hall of Fame): finished online Bridge games with no bot, oldest first; the local copy when offline.
+const BR_HOF_MIN = 3, BR_ELO_K = 24, BR_GAMES_KEY = "cw_games_bridge";
+async function brGames(){
+  if(CONFIG.backend!=="supabase") return [];
+  try{
+    const res = await fetch(SupabaseAdapter._url("cw_bridge_games?select=*&status=eq.done&bots=is.null&order=finished_at.asc"), { headers:SupabaseAdapter._h() });
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const gs = await res.json();
+    try{ LS.set(BR_GAMES_KEY, JSON.stringify(gs)); }catch{}
+    return gs;
+  }catch(e){
+    console.warn("Bridge games failed, using the local copy:", e);
+    try{ return JSON.parse(LS.get(BR_GAMES_KEY) || "[]"); }catch{ return []; }
+  }
+}
+function brStats(gs){
+  const P = {}, pairs = {}, elo = {}, rec = { deal:null, win:null, slams:[] };
+  const pl = n=> P[n] || (P[n] = { name:n, games:0, wins:0, decl:0, made:0, def:0, beat:0 });
+  for(const g of gs){
+    const ns = g.players || [], deals = g.deals || [], fo = g.forfeits || [];
+    if(ns.length!==4 || ns.some(n=> !n)) continue;
+    const sh = brSheet(deals, (g.settings || {}).form), tot = g.totals || sh.total, side = [[ns[0], ns[2]], [ns[1], ns[3]]];
+    let w = g.winner==="NS" ? 0 : g.winner==="EW" ? 1 : null;
+    const out = [0, 1].map(i=> !!(fo[i] || fo[i + 2]));
+    if(out[0]!==out[1]) w = out[0] ? 1 : 0;
+    const R = n=> elo[n] ?? 1500, r = side.map(([a, b])=> (R(a) + R(b)) / 2), ex = 1 / (1 + 10 ** ((r[1] - r[0]) / 400)), sc = w==null ? 0.5 : w===0 ? 1 : 0;
+    side[0].forEach(n=>{ elo[n] = R(n) + BR_ELO_K * (sc - ex); });
+    side[1].forEach(n=>{ elo[n] = R(n) + BR_ELO_K * (ex - sc); });
+    side.forEach((pr, i)=>{
+      pr.forEach(n=>{ const p = pl(n); p.games++; if(w===i) p.wins++; });
+      const key = pr.slice().sort((a, b)=> a.localeCompare(b)).join(" & "), q = pairs[key] || (pairs[key] = { name:key, games:0, wins:0, margin:0 });
+      q.games++; if(w===i) q.wins++; q.margin += (tot[i] || 0) - (tot[1 - i] || 0);
+    });
+    if(w!=null){ const m = (tot[w] || 0) - (tot[1 - w] || 0); if(!rec.win || m > rec.win.m) rec.win = { m, who:side[w].join(" & "), at:g.finished_at }; }
+    deals.forEach((d, j)=>{
+      const c = d.c, row = sh.rows[j];
+      if(!c) return;
+      const made = d.tricks >= c.level + 6, dp = pl(ns[c.by]);
+      dp.decl++; if(made) dp.made++;
+      [1, 3].forEach(o=>{ const q = pl(ns[(c.by + o) % 4]); q.def++; if(!made) q.beat++; });
+      if(made && c.level >= 6) rec.slams.push({ who:ns[c.by], c, at:g.finished_at });
+      const pts = row ? row.below[c.by & 1] + row.above[c.by & 1] : 0;
+      if(made && (!rec.deal || pts > rec.deal.pts)) rec.deal = { pts, who:ns[c.by], c, d };
+    });
+  }
+  return { players:Object.values(P), pairs:Object.values(pairs), elo, rec };
+}
+function viewStatsBridge(modeSeg){
+  const gs = state.games.bridge || [], head = `<div class="hof-head"><h2>Hall of Fame</h2><span class="pill">Bridge</span></div>`;
+  if(!gs.length) return `<section class="panel">${head}${modeSeg}<div class="empty">No Bridge games on the books yet.<br>Finish an online Bridge game of four people and it lands here.</div></section>`;
+  const st = brStats(gs), pc = (a, b)=> b ? Math.round(a / b * 100) + "%" : "–", sg = n=> (n >= 0 ? "+" : "") + Math.round(n);
+  const list = rows=> rows.length ? `<ul class="standings" style="max-width:none">${rows.map(([nm, val])=> `<li><span>${esc(nm)}</span><span class="pts">${val}</span></li>`).join("")}</ul>` : `<div class="picker-hint">Nobody yet.</div>`;
+  const ranked = st.players.filter(p=> p.games >= BR_HOF_MIN).sort((a, b)=> st.elo[b.name] - st.elo[a.name]), wait = st.players.filter(p=> p.games < BR_HOF_MIN);
+  const day = t=> t ? new Date(t).toLocaleDateString("en-GB", { day:"numeric", month:"short" }) : "";
+  const r = st.rec, recs = [
+    r.deal ? ["Most on one deal", `${r.deal.pts} · ${esc(r.deal.who)}, ${brContractHTML(r.deal.c)} ${brResultText(r.deal.d)}`] : null,
+    r.win ? ["Biggest win", `+${r.win.m} · ${esc(r.win.who)} · ${day(r.win.at)}`] : null,
+    ...r.slams.map(x=> ["Slam made", `${esc(x.who)}, ${brContractHTML(x.c)} · ${day(x.at)}`])
+  ].filter(Boolean);
+  const recent = gs.slice(-10).reverse().map(g=>{ const n = g.players || [], t = g.totals || [0, 0]; return [`${n[0]} & ${n[2]} v ${n[1]} & ${n[3]}`, `${t[0]}–${t[1]} · ${(g.settings || {}).form==="chicago" ? "Chicago" : "Rubber"} · ${day(g.finished_at)}`]; });
+  return `<section class="panel">${head}${modeSeg}
+    <div class="sub">${gs.length} game${gs.length===1 ? "" : "s"} of four people; games with a bot aren't counted.</div>
+    ${foldHTML("brElo", "Ratings", list(ranked.map(p=> [p.name, `${Math.round(st.elo[p.name])} · won ${p.wins} of ${p.games}`])) + (wait.length ? `<div class="picker-hint">Ranked after ${BR_HOF_MIN} games: ${wait.map(p=> esc(p.name)).join(", ")}.</div>` : ""), ranked.length ? `${ranked.length} ranked` : "")}
+    ${foldHTML("brPairs", "Partnerships", list(st.pairs.slice().sort((a, b)=> b.wins / b.games - a.wins / a.games || b.games - a.games).map(q=> [q.name, `won ${q.wins} of ${q.games} · ${sg(q.margin / q.games)} a game`])), "")}
+    ${foldHTML("brDecl", "Declaring", list(st.players.filter(p=> p.decl).sort((a, b)=> b.made / b.decl - a.made / a.decl || b.decl - a.decl).map(p=> [p.name, `${pc(p.made, p.decl)} made · ${p.decl} contract${p.decl===1 ? "" : "s"}`])), "")}
+    ${foldHTML("brDef", "Defending", list(st.players.filter(p=> p.def).sort((a, b)=> b.beat / b.def - a.beat / a.def || b.def - a.def).map(p=> [p.name, `${pc(p.beat, p.def)} beaten · ${p.def} defended`])), "")}
+    ${foldHTML("brRecs", "Records", list(recs), "")}
+    ${foldHTML("brRecent", "Recent games", list(recent), "")}
+  </section>`;
+}
 function brWire(){
   $$("#app [data-brform]").forEach(b=> b.onclick = ()=>{ ol.brForm = b.dataset.brform; render(); });
+  $$("#app [data-brcourse]").forEach(b=> b.onclick = ()=> olAct(async ()=> brCourse(+b.dataset.brcourse)));
+  const lrn = $("#brLearn"); if(lrn) lrn.ontoggle = ()=>{ ol.brLearn = lrn.open; };
   $$("#app [data-brmode]").forEach(b=> b.onclick = ()=>{ ol.brMode = b.dataset.brmode; render(); });
   $$("#app [data-brlevel]").forEach(b=> b.onclick = ()=>{ ol.brLevel = b.dataset.brlevel; render(); });
   const la = $("#brLabA"); if(la) la.onchange = ()=>{ brLab.a = la.value; };

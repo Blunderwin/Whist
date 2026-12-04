@@ -98,8 +98,8 @@ const BID = ["OL_SUIT", "BR_NAMES", "brIsBid", "brRankOf", "brStrainHTML", "brCa
   "brNewG", "brShown", "brCtx", "brRk", "brMissing", "brDown", "brFits", "brSuitToShow", "BR_RULES", "brWhen", "brCallsOf", "brOwner", "brMemo", "brExplain",
   "brBook", "brShowsHTML", "brWhyHTML", ...NAMES, "OL_RANKS", "olRank", "BS", "prDeck", "prMs", "olTop", "brNew", "brDeal", "brCall", "brPlay", "brEnd",
   "BR_BOT", "brKnow", "brPolicy", "brBotCall", "brBotCard", "BR_DBL", "brSample", "brWeight", "brRoll", "brDD", "brDDAfter", "brSearch",
-  "bShuffle", "bDeal", "bcStr", "bSuit", "bChoose"];
-const R = new Function("crypto", BID.map(x=> grab(html, x)).join("\n") + "\nreturn { brEval, brBook, brExplain, brCalls, brCtx, brFits, brIsBid, brRankOf, brWhyHTML, brNew, brCall, brPlay, brBotCall, brBotCard };")(webcrypto);
+  "bShuffle", "bDeal", "bcStr", "bSuit", "bChoose", "BR_COURSE", "brDeckOf", "brCourseDeal"];
+const R = new Function("crypto", BID.map(x=> grab(html, x)).join("\n") + "\nreturn { brEval, brBook, brExplain, brCalls, brCtx, brFits, brIsBid, brRankOf, brWhyHTML, brNew, brCall, brPlay, brBotCall, brBotCard, BR_COURSE, brDeckOf, brCourseDeal };")(webcrypto);
 const hand = s=> s.split(" ").flatMap(p=> [...p.slice(2)].map(r=> r + p[0]));
 const auc = (dealer, calls)=> calls.split(" ").filter(Boolean).map((call, i)=> ({ s:(dealer + i) % 4, call }));
 [
@@ -148,6 +148,21 @@ eq("random auctions: illegal, mismatched or endless calls", bad, 0);
 eq("random auctions: openings with no rule", gaps.open || 0, 0);
 console.log(`${played} random deals: ${out} passed out, ${games} games, ${slams} slams. No rule fitted, by role: ${JSON.stringify(gaps)}`);
 samples.forEach(x=> console.log("  " + x));
+
+// Beginners' course (§18 Course): each part's deal is a whole deck, the book bids each auc as written, and every part plays out.
+let crs = 0;
+R.BR_COURSE.forEach((L, i)=>{
+  const tag = `course part ${i + 1}`, deck = R.brDeckOf(L.hands, L.dealer);
+  eq(`${tag}: a whole deck`, new Set(deck).size===52 && deck.every(c=> DECK.includes(c)), true);
+  const T = R.brNew("chicago", [0, 1, 2, 3].map(s=> ({ name:"Bot " + s, bot:{ level:"easy", persona:"professor" } })));
+  try{
+    R.brCourseDeal(T, L);
+    for(let m = 0; T.phase==="auction" && m < 60; m++) R.brCall(T, T.turn, R.brBotCall(T, T.turn));
+    if(L.auc) eq(`${tag}: the book's auction`, (T.deals.length ? T.deals[0].auction : T.cur.auction).map(e=> e.call).join(" "), L.auc);
+    for(let m = 0; T.status==="play" && !T.deals.length && m < 60; m++) R.brPlay(T, T.turn, R.brBotCard(T, T.turn));
+  }catch(e){ crs++; console.log(`✗ ${tag}: ${e.message}`); }
+});
+eq("course parts: moves the referee refused", crs, 0);
 
 // Easy bots (§18 Bots): bot-only rubbers and Chicagos through the referee, which throws on any illegal move.
 let errs = 0, dealsN = 0, contracts = 0, made = 0;

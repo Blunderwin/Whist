@@ -223,8 +223,10 @@ double-dummy solver moves to post-deal review.
 6. Bots at online tables, taking over timed-out seats. The runner is
    shared with Whist (§13). Done Dec 2026 (HANDOFF §18 Online bots): a
    timed-out person gets a Medium stand-in for that turn.
-7. Bridge Hall of Fame.
-8. Beginners' course, in parts: scripted deals on the practice table
+7. Bridge Hall of Fame. Done Dec 2026 (HANDOFF §18 Hall of Fame):
+   people only, Elo adjusted for partner, pair records.
+8. Done Dec 2026 (HANDOFF §18 Course), ten parts, one deal each.
+   Beginners' course, in parts: scripted deals on the practice table
    (fixed decks, as the Bot lab's same deals), each part a few hands
    with prompts and the rule table's explanations. Draft order: cards
    and tricks; trumps and no-trumps; dummy and declarer; counting
