@@ -5115,13 +5115,13 @@ function foldHTML(key, title, body, note){
 // a key the mode doesn't have is skipped.
 const STAT_GROUPS = [
   ['Drinks',       ['heaviest','sober','generous','target','driest']],
-  ['Bidding',      ['bold','ghost','greedy','overbids','spite','bigTalker','sandbagger']],
-  ['Trumps',       ['trumpHog','wallflower','closer','suit']],
-  ['Contracts',    ['sharp','accurate','bust','nearMiss','carCrash','nil','hoover']],
-  ['Situations',   ['dealer','hookDodger','opener','oneCard','bigHand']],
   ['Results',      ['topDog','front','comebackKid','bridesmaid','spoon']],
+  ['Form',         ['improved','steady','rollercoaster','halves']],
   ['How games go', ['fastStart','wire','thief','bottle']],
-  ['Form',         ['improved','steady','rollercoaster','halves']]
+  ['Bidding',      ['bold','ghost','greedy','overbids','spite','bigTalker','sandbagger']],
+  ['Contracts',    ['sharp','accurate','bust','nearMiss','carCrash','nil','hoover']],
+  ['Trumps',       ['trumpHog','wallflower','closer','suit']],
+  ['Situations',   ['dealer','hookDodger','opener','oneCard','bigHand']]
 ];
 const PAIR_GROUPS = [['', ['rivalry','winDiff','oneSided','grudge']]];
 // Seating and hand sizes (Whist). SEAT_MIN: games side by side before a
@@ -5726,15 +5726,15 @@ function playerAwardsHTML(defs, name){
          ${tile(pd.games, `Game${s(pd.games)}`, `${pd.rounds} hand${s(pd.rounds)}`)}
          ${tile(pd.wins, `Win${s(pd.wins)}`, `${pct(pd.wins, pd.games)}% of games`, 'topDog')}
          ${tile(Math.round(pd.normAvg), 'Average score', `per ${NORM_STANDARD_CARDS}-hand game`, 'avgScore')}
+         ${twist ? tile(per(pd.drinksDown, pd.games), 'Drinks a game', `${pd.drinksDown} in all`, 'heaviest') : me ? tile(`${Math.round(me.rating)}${eloCardHTML(myCard)}`, 'Rating', eloPos ? `#${eloPos} of ${elo.ranked.length} · ${myCard.name}<br>${eloStepsHTML(me.rating)}` : `face down · ranking game ${me.games} of ${ELO_RANKING_GAMES}`) : ''}
          ${tile(pd.bestGame, 'Best game', pd.bestGameTag ? `<span class="tag-diff">${pd.bestGameTag}</span>` : '', 'rec:high')}
          ${tile(`${pct(pd.frontSum, pd.games)}%`, 'Table beaten', `average place ${per(pd.finishSum, pd.games)}`, 'front')}
-         ${tile(form[0], 'Current form', form[1])}
+       </div>
+       <div class="sp-pair">
+       <div class="chart-card"><div class="ctitle">Score by game · ${series.length} game${s(series.length)}</div>${sparklineSVG(series.map(({f})=> f.t[f.i]), {tips: scoreTips, go: true})}</div>
+       ${me && me.hist.length>1 ? `<div class="chart-card"><div class="ctitle">Rating by game · now ${Math.round(me.rating)}</div>${sparklineSVG(me.hist, {tips: eloTips, keep: eloKeep.every(Boolean) ? null : eloKeep})}</div>` : ''}
        </div>
        ${grid('Results', [
-         me && tile(Math.round(me.rating), 'Rating', eloPos ? `#${eloPos} of ${elo.ranked.length}` : `ranking game ${me.games} of ${ELO_RANKING_GAMES}`),
-         me && tile(eloCardHTML(myCard, 'big'), 'Card', myCard ? `${myCard.name}<br>${eloStepsHTML(me.rating)}` : `face down · ${ELO_RANKING_GAMES-me.games} more game${s(ELO_RANKING_GAMES-me.games)}`),
-         eloPos && tile(Math.round(me.peak), 'Peak', eloCard(me.peak).name, 'eloPeak'),
-         eloPos && tile(Math.round(me.low), 'Floor', eloCard(me.low).name, 'eloLow'),
          tile(pd.runnerUps, 'Seconds', `${pct(pd.runnerUps, pd.games)}% of games`, 'bridesmaid'),
          tile(pd.spoons, 'Last places', pd.spoonGames ? `${pct(pd.spoons, pd.spoonGames)}% at 3+ tables` : 'no 3+ tables yet', 'spoon'),
          tile(pd.bestStreak, 'Best win streak', `game${s(pd.bestStreak)} in a row`, 'streak'),
@@ -5742,11 +5742,6 @@ function playerAwardsHTML(defs, name){
          pd.lastHandSteals!=null && tile(pd.lastHandSteals, 'Last-hand steals', 'won from behind', 'thief'),
          tile(club, '100 Club', `${HUNDRED_CLUB_SCORE}+ in ${HUNDRED_CLUB_ROUNDS} hands`),
          !twist && tile(champ ? champ.wins : 0, `Championships ${CHAMP_ICON}`, champ ? `won of ${champ.games} played` : 'none played')
-       ])}
-       ${grid('At the table', [
-         first && tile(first.toLocaleDateString(undefined,{month:'short', year:'numeric'}), 'Playing since', `${nightsN} night${s(nightsN)} at the table`),
-         tile(opps.length, `${opps.length===1 ? 'Person' : 'People'} played with`, opps.length ? `most with ${esc(opps[0].b)}` : 'nobody yet'),
-         usual && usual[1]>=2 && tile(`${usual[1]}&times;`, 'Usual table', esc(usual[0].split('|').filter(x=> x!==pd.name).join(', ')))
        ])}
        ${grid('Bidding', [
          tile(`${pct(pd.contracts, pd.rounds)}%`, 'Contracts made', `${pd.contracts} of ${pd.rounds}`, 'sharp'),
@@ -5765,35 +5760,31 @@ function playerAwardsHTML(defs, name){
          pd.dealerRounds!=null && tile(per(pd.dealerPts, pd.dealerRounds), 'Dealing', `pts a hand · ${per(pd.nonDealerPts, pd.nonDealerRounds)} otherwise`, 'dealer')
        ])}
        ${twist ? grid('Drinks', [
-         tile(per(pd.drinksDown, pd.games), 'Drinks a game', `${pd.drinksDown} in all`, 'heaviest'),
          tile(per(pd.drinksGiven, pd.games), 'Handed out a game', `${pd.drinksGiven} in all`, 'generous'),
          tile(`${pct(pd.dryRounds, pd.rounds)}%`, 'Dry hands', `${pd.dryRounds} of ${pd.rounds}`, 'driest'),
          tile(pd.bestDryStreak, 'Best dry run', 'hands in a row', 'dryStreak'),
          tile(pd.roughNight, 'Roughest night', 'drinks in one game', 'rough')
        ]) : ''}
        ${grid('Form', [
+         tile(form[0], 'Current form', form[1]),
          tile(lucky ? `${lucky.count}p` : '&ndash;', 'Lucky table', lucky ? `${Math.round(lucky.wins/lucky.games*100)}% won over ${lucky.games} · ${lucky.rate.toFixed(1)}× fair share` : 'needs 2 games at a size', lucky ? `cell:t:${lucky.count}:win` : ''),
          tile(imp!=null ? sgn(imp) : '&ndash;', 'Improvement', imp!=null ? `last 5 ${pd.recentAvg.toFixed(0)} v ${pd.baselineAvg.toFixed(0)} before` : 'needs 6+ games', 'improved'),
          tile(sd!=null ? `&plusmn;${sd.toFixed(1)}` : '&ndash;', 'Swing', sd!=null ? 'pts game to game' : 'needs 3+ games', 'rollercoaster')
        ])}
-       <div class="sp-pair">
-       <div class="chart-card"><div class="ctitle">Score by game · ${series.length} game${s(series.length)}</div>${sparklineSVG(series.map(({f})=> f.t[f.i]), {tips: scoreTips, go: true})}</div>
-       ${me && me.hist.length>1 ? `<div class="chart-card"><div class="ctitle">Rating by game · now ${Math.round(me.rating)}</div>${sparklineSVG(me.hist, {tips: eloTips, keep: eloKeep.every(Boolean) ? null : eloKeep})}</div>` : ''}
-       </div>
-       <h3 class="sec">Head to head</h3>
-       ${opps.length ? `<div class="picker-hint">Finished above&ndash;below, then points margin. Tap one for the full comparison.</div><ul class="hof pairs">${opps.map(r=>`<li class="hof-row" data-cmpa="${esc(r.a)}" data-cmpb="${esc(r.b)}" style="cursor:pointer"><span class="nv"><span class="nm">${esc(r.b)}</span><span class="aw-v">${pairLine(r)}</span></span><span class="chev">&rsaquo;</span></li>`).join('')}</ul>` : `<div class="picker-hint">No shared games yet.</div>`}
-       <h3 class="sec">By table size</h3>
-       <div class="picker-hint">Tap a figure for every player's at that table size.</div>
-       <table class="cmp sizes"><tr><th>Table</th><th>Games</th><th>Won</th><th>Win</th><th>Made</th></tr>${sizes.map(nc=>{ const g = pd.gamesByCount[nc], w = pd.winsByCount[nc]||0, tw = `class="tapc" data-award="cell:t:${nc}:win"`; return `<tr><th>${nc} players</th><td>${g}</td><td ${tw}>${w}</td><td ${tw}>${pct(w, g)}%</td><td class="tapc" data-award="cell:t:${nc}:made">${pct(pd.contractsByCount[nc]||0, pd.roundsByCount[nc]||0)}%</td></tr>`; }).join('')}</table>
-       ${bands ? `<h3 class="sec">By hand size</h3><div class="picker-hint">vs avg: an average player on the same hand at the same table size. vs usual: against their own contract rate. Both from 5 hands.</div><table class="cmp sizes"><tr><th>Cards</th><th>Made</th><th>vs avg</th><th>vs usual</th><th>Hands</th></tr>${bands}</table>` : ''}
-       ${seatHTML}
+       ${grid('At the table', [
+         first && tile(first.toLocaleDateString(undefined,{month:'short', year:'numeric'}), 'Playing since', `${nightsN} night${s(nightsN)} at the table`),
+         tile(opps.length, `${opps.length===1 ? 'Person' : 'People'} played with`, opps.length ? `most with ${esc(opps[0].b)}` : 'nobody yet'),
+         usual && usual[1]>=2 && tile(`${usual[1]}&times;`, 'Usual table', esc(usual[0].split('|').filter(x=> x!==pd.name).join(', ')))
+       ])}
+       ${foldHTML('ph2h', 'Head to head', opps.length ? `<div class="picker-hint">Finished above&ndash;below, then points margin. Tap one for the full comparison.</div><ul class="hof pairs">${opps.map(r=>`<li class="hof-row" data-cmpa="${esc(r.a)}" data-cmpb="${esc(r.b)}" style="cursor:pointer"><span class="nv"><span class="nm">${esc(r.b)}</span><span class="aw-v">${pairLine(r)}</span></span><span class="chev">&rsaquo;</span></li>`).join('')}</ul>` : `<div class="picker-hint">No shared games yet.</div>`, opps.length ? `${opps.length} opponent${s(opps.length)}` : '')}
        ${foldHTML('phist', 'Match history', `<ul class="hof">${hist}</ul>${histMore}`, `${mine.length} game${s(mine.length)}`)}
-       ${elo && elo.ranked.length ? foldHTML('pcards', 'Where the cards fall', eloLadderHTML(elo, pd.name), myCard ? myCard.name : 'face down') : ''}
+       ${foldHTML('psize', 'By table size', `<div class="picker-hint">Tap a figure for every player's at that table size.</div><table class="cmp sizes"><tr><th>Table</th><th>Games</th><th>Won</th><th>Win</th><th>Made</th></tr>${sizes.map(nc=>{ const g = pd.gamesByCount[nc], w = pd.winsByCount[nc]||0, tw = `class="tapc" data-award="cell:t:${nc}:win"`; return `<tr><th>${nc} players</th><td>${g}</td><td ${tw}>${w}</td><td ${tw}>${pct(w, g)}%</td><td class="tapc" data-award="cell:t:${nc}:made">${pct(pd.contractsByCount[nc]||0, pd.roundsByCount[nc]||0)}%</td></tr>`; }).join('')}</table>`, `${sizes.length} size${s(sizes.length)}`)}
+       ${bands ? foldHTML('phand', 'By hand size', `<div class="picker-hint">vs avg: an average player on the same hand at the same table size. vs usual: against their own contract rate. Both from 5 hands.</div><table class="cmp sizes"><tr><th>Cards</th><th>Made</th><th>vs avg</th><th>vs usual</th><th>Hands</th></tr>${bands}</table>`) : ''}
+       ${seatHTML}
        ${foldHTML('prank', 'Where they rank', playerAwardsHTML(awardDefs, pd.name), tops ? `${tops} top spot${s(tops)}` : '')}
        ${foldHTML('precs', 'Their records', playerRecordsHTML(recDefs, pd.name), held ? `${held} held` : '')}
-       ${playerDrinksHTML(pd.name)}
-       ${favDrinkHTML(pd.name)}
-       ${foldHTML('pdrink', 'Drink of choice', hofPickHTML(pd.name), esc(drinkLabel(pd.name)))}
+       ${elo && elo.ranked.length ? foldHTML('pcards', 'Where the cards fall', (eloPos ? `<div class="stat-grid">${tile(Math.round(me.peak), 'Peak', eloCard(me.peak).name, 'eloPeak')}${tile(Math.round(me.low), 'Floor', eloCard(me.low).name, 'eloLow')}</div>` : '') + eloLadderHTML(elo, pd.name), myCard ? myCard.name : 'face down') : ''}
+       ${foldHTML('pdrink', 'Drinks', `${hofPickHTML(pd.name)}<h3 class="sec">Favourite drink</h3>${favDrinkBody(pd.name)}${unlockBody(pd.name)}`, esc(drinkLabel(pd.name)))}
      </section>`;
    }
 
@@ -6078,11 +6069,12 @@ function pmSegHTML(){
    function eloPageHTML(elo, defs){
      const { ranked, ranking } = elo;
      const row = (e, rk, val, card='')=> `<li class="hof-row" data-player="${esc(e.name)}" style="cursor:pointer"><span class="rk">${rk}</span><span class="nv">${card}<span class="nm">${esc(e.name)}</span><span class="aw-v">${val}</span></span><span class="chev">&rsaquo;</span></li>`;
-     const head = `<div class="picker-hint">Elo from every finished Whist game, any table size. Finishing above someone counts as beating them, and beating stronger players earns more. Longer games count for more: a ${NORM_STANDARD_CARDS}-round game in full, shorter ones a little less. With fewer rounds than players, so not everyone deals, a game counts for less again. Ranked after ${ELO_RANKING_GAMES} games. Tap a player for their rating graph.</div>`;
-     const cards = `<details class="explain"><summary>Cards</summary><p>Every player's card stays face down through their ${ELO_RANKING_GAMES} ranking games, then turns up from their rating: the Joker under ${ELO_CARDS[1].min}, then Clubs, Diamonds, Hearts and Spades, Jack to Ace, up to No Trumps from ${ELO_CARDS[ELO_CARDS.length-1].min}. Moving up or down a suit, the Joker included, is announced at the end of the game.</p><div class="card-ladder"><span class="cl">${eloCardHTML(null)}<small>new</small></span>${ELO_CARDS.map((c,k)=>`<span class="cl">${eloCardHTML(c)}<small>${k ? c.min : `&lt;${ELO_CARDS[1].min}`}</small></span>`).join('')}</div></details>`;
-     const board = (ranked.length ? `<h3 class="sec">Leaderboard</h3><ul class="hof board">${ranked.map((e,k)=> row(e, k+1, `${Math.round(e.rating)} · peak ${Math.round(e.peak)}`, eloCardHTML(eloCard(e.rating)))).join('')}</ul>` : `<div class="empty">Nobody ranked yet.</div>`)
+     const how = `<details class="explain" style="margin-top:16px"><summary>How ratings work</summary><p>Elo from every finished Whist game, any table size. Finishing above someone counts as beating them, and beating stronger players earns more. Longer games count for more: a ${NORM_STANDARD_CARDS}-round game in full, shorter ones a little less. With fewer rounds than players, so not everyone deals, a game counts for less again. Ranked after ${ELO_RANKING_GAMES} games.</p><p>Every player's card stays face down through their ${ELO_RANKING_GAMES} ranking games, then turns up from their rating: the Joker under ${ELO_CARDS[1].min}, then Clubs, Diamonds, Hearts and Spades, Jack to Ace, up to No Trumps from ${ELO_CARDS[ELO_CARDS.length-1].min}. Moving up or down a suit, the Joker included, is announced at the end of the game.</p><div class="card-ladder"><span class="cl">${eloCardHTML(null)}<small>new</small></span>${ELO_CARDS.map((c,k)=>`<span class="cl">${eloCardHTML(c)}<small>${k ? c.min : `&lt;${ELO_CARDS[1].min}`}</small></span>`).join('')}</div></details>`;
+     const floor = ranked.length ? Math.floor(Math.min(...ranked.map(e=> Math.round(e.rating)))/50)*50 - 50 : 0;
+     const chart = ranked.length ? `<div class="chart-card"><div class="ctitle">Rating · ranked players</div>${barChartSVG(ranked.map(e=>({label:e.name, value:Math.round(e.rating)})), {valFmt:v=>v, label:'rating', min:floor})}</div>` : '';
+     const board = (ranked.length ? `<h3 class="sec">Leaderboard</h3><div class="picker-hint">Tap a player for their rating graph.</div><ul class="hof board">${ranked.map((e,k)=> row(e, k+1, `${Math.round(e.rating)} · peak ${Math.round(e.peak)}`, eloCardHTML(eloCard(e.rating)))).join('')}</ul>${chart}` : `<div class="empty">Nobody ranked yet.</div>`)
        + (ranking.length ? `<h3 class="sec">Ranking games</h3><ul class="hof board">${ranking.map(e=> row(e, '', `${Math.round(e.rating)} · ${e.games} of ${ELO_RANKING_GAMES}`, eloCardHTML(null))).join('')}</ul>` : '');
-     return head + cards + board + (ranked.length ? `<h3 class="sec">Where the cards fall</h3>${eloLadderHTML(elo, null)}` : '') + awardsGridHTML(defs, ELO_GROUPS, 'No rating stats yet.');
+     return board + (ranked.length ? `<h3 class="sec">Where the cards fall</h3>${eloLadderHTML(elo, null)}` : '') + awardsGridHTML(defs, ELO_GROUPS, 'No rating stats yet.') + how;
    }
 
    /* ---- Drink unlocks (§15) ----
@@ -6321,17 +6313,16 @@ function pmSegHTML(){
      if(!list.length) return '';
      return `<div class="unl"><div class="unl-h">Unlocked</div><ul class="dlist">${list.map((e,j)=>{ const u = UNLOCKS.find(x=> x.key===e.key); return `<li><span class="pl-glass">${drinkSVG(e.key, 80, 'un'+j)}</span><span><b>${esc(e.name)}</b> &middot; ${esc(drinkName(e.key))}<br><i>${esc(u.tag)}</i><br><small>${esc(howText(u))}</small></span></li>`; }).join('')}</ul></div>`;
    }
-   function playerDrinksHTML(name){
+   function unlockBody(name){
      const un = unlockedFor(name), rows = unlockRows(), shut = rows.filter(u=> !un.has(u.key)), secret = shut.filter(u=> u.lock==='X').length;
      const open = rows.filter(u=> un.has(u.key)).map(u=> `<li><span class="pl-glass">${drinkSVG(u.key, 80, 'pu-'+u.key)}</span><span><b>${esc(drinkName(u.key))}</b> <i>${esc(u.tag)}</i><br><small>${esc(howText(u))}</small></span></li>`).join('');
      const locked = shut.filter(u=> u.lock==='S').map(u=> `<li><span><b>${esc(drinkName(u.key))}</b><br><small>${esc(u.how)}</small></span></li>`).join('')
        + shut.filter(u=> u.lock==='H').map(u=> `<li><span><b>${esc(drinkName(u.key))}</b><br><small><i>${esc(u.hint)}</i></small></span></li>`).join('')
        + (secret ? `<li><span><b>??</b><br><small>${secret} secret drink${secret===1?'':'s'}</small></span></li>` : '');
-     const body = `<ul class="dlist">${open}</ul>${locked ? `<h3 class="sec">Still locked</h3><ul class="dlist dl-locked">${locked}</ul>` : ''}`;
-     return foldHTML('pdrinks', 'Drinks', body, `${rows.length-shut.length} of ${rows.length}`);
+     return `<h3 class="sec">Unlocked &middot; ${rows.length-shut.length} of ${rows.length}</h3><ul class="dlist">${open}</ul>${locked ? `<h3 class="sec">Still locked</h3><ul class="dlist dl-locked">${locked}</ul>` : ''}`;
    }
    // Favourite drink: share of finished games (both modes) played with each glass, from g.drinks.
-   function favDrinkHTML(name){
+   function favDrinkBody(name){
      const k = String(name||"").trim().toLowerCase(), n = {}; let of = 0;
      [...state.games.whist, ...state.games.twist].forEach(g=>{
        if(!g.finishedAt || !Array.isArray(g.drinks)) return;
@@ -6339,10 +6330,9 @@ function pmSegHTML(){
        const d = i<0 ? null : g.drinks[i]; if(!d) return;
        n[d] = (n[d]||0)+1; of++;
      });
-     if(!of) return foldHTML('pfav', 'Favourite drink', '<div class="picker-hint">Counts every game finished from Dec 2026 on, Whist and Twist.</div>', 'none yet');
+     if(!of) return '<div class="picker-hint">None yet. Counts every game finished from Dec 2026 on, Whist and Twist.</div>';
      const list = Object.keys(n).map(key=>({ key, n:n[key] })).sort((a,b)=> b.n-a.n), pc = x=> Math.round(x.n/of*100);
-     const body = `<ul class="dlist">${list.map((x,j)=> `<li><span class="pl-glass">${drinkSVG(x.key, 80, 'pf'+j)}</span><span><b>${esc(drinkName(x.key))}</b> &middot; ${pc(x)}%<br><small>${x.n} of ${of} game${of===1?'':'s'}</small></span></li>`).join('')}</ul>`;
-     return foldHTML('pfav', 'Favourite drink', body, `${esc(drinkName(list[0].key))} &middot; ${pc(list[0])}%`);
+     return `<ul class="dlist">${list.map((x,j)=> `<li><span class="pl-glass">${drinkSVG(x.key, 80, 'pf'+j)}</span><span><b>${esc(drinkName(x.key))}</b> &middot; ${pc(x)}%<br><small>${x.n} of ${of} game${of===1?'':'s'}</small></span></li>`).join('')}</ul>`;
    }
    function buildCardBaseline(games){
      const cardStats = {};  // cards dealt that round -> {sum of scores, n of scores}
@@ -6919,7 +6909,6 @@ function viewStatsWhist(modeSeg){
   // Highest average: the top-strip tile and its board, same order as the Average score chart.
   const avgDef = {key:'avgScore', label:'Highest average score', rows:R(p=>p.normN ? p.normAvg : null, v=>String(Math.round(v)), {lead:()=>true})};
   const elo = eloRatings(state.games.whist), eloD = eloDefs(elo), eloTop = elo.ranked[0];
-  const eloGrid = elo.ranked.length && !st.duel ? `<div class="picker-hint" style="margin-top:14px">Ratings cover every Whist game of 3+ players: they ignore the filter.</div>${awardsGridHTML(eloD, ELO_GROUPS.map(([t, k])=> [`Ratings &middot; ${t}`, k]), 'No rating stats yet.')}` : '';
   const eloByGame = new Map(elo.log.map(x=> [x.g.id, x]));
   const strip = hofStripHTML(st, recDefs, avgDef, eloTop && !st.duel ? `<div class="stat tap" role="button" tabindex="0" data-sm="elo"><div class="big">${Math.round(eloTop.rating)}${eloCardHTML(eloCard(eloTop.rating))}</div><div class="lbl">Top rating</div><div class="who">${esc(eloTop.name)}</div></div>` : '');
 
@@ -6932,9 +6921,6 @@ function viewStatsWhist(modeSeg){
     .sort((a,b)=> b.normAvg - a.normAvg)
     .map(p=>({label:p.name, value: Math.round(p.normAvg)}));
   const overviewChart = overviewItems.length ? `<div class="chart-card"><div class="ctitle">Average score per game (normalised to ${NORM_STANDARD_CARDS} rounds)</div>${barChartSVG(overviewItems,{valFmt:v=>v,label:'average score'})}</div>` : '';
-  const eloItems = elo.ranked.map(e=>({label:e.name, value:Math.round(e.rating)}));
-  const eloFloor = eloItems.length ? Math.floor(Math.min(...eloItems.map(it=>it.value))/50)*50 - 50 : 0;
-  const eloChart = eloItems.length && !st.duel ? `<div class="chart-card"><div class="ctitle">Rating · ranked players, every Whist game</div>${barChartSVG(eloItems,{valFmt:v=>v,label:'rating',min:eloFloor})}</div>` : '';
 
   const recentList = st.recent.slice(0, state.recentShown);
   const recent = recentList.map(g=>{
@@ -6965,13 +6951,13 @@ function viewStatsWhist(modeSeg){
     <div class="sub">${state.statMode==='elo' ? 'Ratings · every Whist game of 3+ players.' : `All-time record · ${cfLabel}.`}</div>
     ${modeSeg}
     ${state.statMode==='players' ? playersPageHTML('whist', st, cfLabel) : state.statMode==='elo' ? eloPageHTML(elo, eloD) : `${strip}
-    ${overviewChart || eloChart ? foldHTML('avg', 'Player rankings', overviewChart + eloChart) : ''}
-    ${foldHTML('records', 'Records', `<div class="picker-hint">Every finished game counts. Tap a tile for the top ${RECORD_ROWS}.</div>${recordTilesHTML(recDefs)}`)}
-    ${foldHTML('stats', 'Stats', `<div class="picker-hint">Tap a card for its full leaderboard. Players with ${HOF_MIN_GAMES}+ games.</div>${PAR_EXPLAIN}${awards}${eloGrid}`)}
-    ${foldHTML('pairs', 'Rivalries', pairsGrid + (st.duel ? '' : h2hGridHTML(st, gt)))}
-    ${st.duel ? '' : foldHTML('seats', 'Seating', seatOverviewHTML(st, awardDefs) + hookGridHTML(st)) + foldHTML('hands', 'Hand sizes', handSizesHTML(st, awardDefs) + bidGridHTML(st)) + foldHTML('situations', 'Game situations', standHTML(st) + overHTML(st)) + foldHTML('trumps', 'Trump suits', suitHTML(st))}
+    ${overviewChart ? foldHTML('avg', 'Average score', overviewChart) : ''}
+    ${foldHTML('recent', 'Recent games', `<ul class="hof">${recent}</ul>${recentMore}`, `${st.recent.length} game${st.recent.length===1?'':'s'}`)}
     ${st.duel ? '' : championshipHTML(state.games.whist) + hundredClubHTML(state.games.whist)}
-    ${foldHTML('recent', 'Recent games', `<ul class="hof">${recent}</ul>${recentMore}`, `${st.recent.length} game${st.recent.length===1?'':'s'}`)}`}
+    ${foldHTML('records', 'Records', `<div class="picker-hint">Every finished game counts. Tap a tile for the top ${RECORD_ROWS}.</div>${recordTilesHTML(recDefs)}`)}
+    ${foldHTML('stats', 'Stats', `<div class="picker-hint">Tap a card for its full leaderboard. Players with ${HOF_MIN_GAMES}+ games.</div>${PAR_EXPLAIN}${awards}`)}
+    ${foldHTML('pairs', 'Rivalries', pairsGrid + (st.duel ? '' : h2hGridHTML(st, gt)))}
+    ${st.duel ? '' : '<h3 class="sec">Breakdowns</h3>' + foldHTML('seats', 'Seating', seatOverviewHTML(st, awardDefs) + hookGridHTML(st)) + foldHTML('hands', 'Hand sizes', handSizesHTML(st, awardDefs) + bidGridHTML(st)) + foldHTML('situations', 'Game situations', standHTML(st) + overHTML(st)) + foldHTML('trumps', 'Trump suits', suitHTML(st))}`}
     </section>`;
 }
 
@@ -7263,11 +7249,11 @@ function viewStatsTwist(modeSeg){
     ${modeSeg}
     ${state.statMode==='players' ? playersPageHTML('twist', st, scopeT) : `${strip}
     ${foldHTML('avg', 'Drinks per game', overviewChart)}
+    ${foldHTML('recent', 'Recent games', `<ul class="hof">${recent}</ul>${recentMore}`, `${st.recent.length} game${st.recent.length===1?'':'s'}`)}
+    ${st.duel ? '' : hundredClubHTML(state.games.twist)}
     ${foldHTML('records', 'Records', `<div class="picker-hint">Every finished game counts. Tap a tile for the top ${RECORD_ROWS}.</div>${recordTilesHTML(recDefs)}`)}
     ${foldHTML('stats', 'Stats', `<div class="picker-hint">Tap a card for its full leaderboard. Players with ${HOF_MIN_GAMES}+ games.</div>${PAR_EXPLAIN}${awards}`)}
-    ${foldHTML('pairs', 'Rivalries', pairsGrid)}
-    ${st.duel ? '' : hundredClubHTML(state.games.twist)}
-    ${foldHTML('recent', 'Recent games', `<ul class="hof">${recent}</ul>${recentMore}`, `${st.recent.length} game${st.recent.length===1?'':'s'}`)}`}
+    ${foldHTML('pairs', 'Rivalries', pairsGrid)}`}
     </section>`;
 }
 

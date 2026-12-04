@@ -557,7 +557,7 @@ Nov 2026 shelf expansion: lager moved from a pilsner glass to the tankard,
 IPA and five more drinks were added, and crushed ice was dropped.)
 Drink of choice (the current pick; "favourite drink" until Dec 2026, now
 the most-played stat, §10): picked at Setup (§8), on the Hall of Fame
-Players page (tap a player's glass) or in the player page's Drink of choice
+Players page (tap a player's glass) or in the player page's Drinks
 fold (§10), all
 through drinkPickerHTML, whose data-for names the player. Keyed by lower-cased
 name in state.drinks. PlayerDirectory.setDrink writes
@@ -587,7 +587,7 @@ games, RECENT_PAGE, gameRecords, recordDefs, record boards, RECORD_ROWS,
 records, SPLIT_G, split the G, foldHTML, folds, PAR_EXPLAIN, vs average,
 rivalries, RIVAL_MIN, win difference, one-sided, nil streak, name wrapping,
 RECORD_GROUPS, STAT_GROUPS, PAIR_GROUPS, runLog, RUN_MIN, live, is-live,
-boardView, views, best each, hofStripHTML, top strip, avgScore, Player rankings, rating chart,
+boardView, views, best each, hofStripHTML, top strip, avgScore, Average score fold, Breakdowns, rating chart, How ratings work, ph2h, psize, phand, unlockBody, favDrinkBody,
 playerRecordsHTML, table size dropdown, data-size, sizeSel, data-jump, tally,
 level, halfwayTotals, halfOf, halfGap, halfVal, comeback kid, game of two halves, greedy,
 head-to-head streak, never loses, middle of the road, Players page, playersPageHTML,
@@ -634,16 +634,17 @@ avgScore board: normalised average, 5+ games, same order as the Average
 score chart), then Top rating on Whist or Drinks poured on Twist: four
 tiles. Best game and Highest average duplicate what is further down. Then
 every section is a collapsed fold (foldHTML, open state in state.folds so it
-survives re-renders): Player rankings (Whist: the Average score chart, then
-a Rating chart of ranked players from every Whist game, ignoring the size
-filter, bars floored 50 below the lowest rating via barChartSVG opts.min;
-Twist: Drinks per game), Records, Stats, Rivalries, Seating and Hand sizes
-(Whist, not in the duel view; see Seating below), Championship (Whist),
-100 Club, Recent games (game count in the summary). (Until Dec 2026 the
-filter was a fold of buttons, Records and Stats were Fun facts and Table
-awards, streaks were awards, Players was a fold near the foot of each mode,
-the strip had a Hands dealt tile and Player rankings was Average score.
-Until Nov 2026 every section was open.)
+survives re-renders): Average score (Whist: the Average score chart;
+Twist: Drinks per game), Recent games (game count in the summary),
+Championship (Whist) and 100 Club, Records, Stats, Rivalries, then under
+an h3.sec "Breakdowns" heading Seating, Hand sizes, Game situations and
+Trump suits (Whist, not in the duel view; see Seating below). (Until Dec
+2026 the filter was a fold of buttons, Records and Stats were Fun facts and
+Table awards, streaks were awards, Players was a fold near the foot of each
+mode, the strip had a Hands dealt tile, the first fold was Player rankings
+and also held the Rating chart now on the Ratings page, Recent games closed
+the page, and the honours boards sat below the breakdowns. Until Nov 2026
+every section was open.)
 Players page (playersPageHTML): its own page, not a fold. It reads one
 dataset, picked by a "Stats from" Whist games | Twist games switch
 (pmSegHTML, state.playerMode: label above two equal buttons, so it never
@@ -763,11 +764,14 @@ drinkUnlocks reads d, pre and gn, §15 Drink Unlocks).
 Ratings page (state.statMode 'elo', eloPageHTML): the fourth Hall of Fame
 switch. statDataset() reads it as Whist, so every drill-down routes through
 viewStatsWhist; the table-size dropdown is hidden and the page forces the
-'all' filter. Leaderboard (ranked, then Ranking games; rows open the
-player), Where the cards fall (see Cards below), then stat cards under
-ELO_GROUPS from eloDefs (the same cards also close the Whist Stats fold,
-headed "Ratings · Players" / "· Tables" / "· Games" under a note that they
-ignore the table-size filter), each opening its
+'all' filter. Leaderboard (ranked, under a one-line hint; rows open the
+player), the Rating bar chart of ranked players (bars floored 50 below the
+lowest rating via barChartSVG opts.min), Ranking games, Where the cards
+fall (see Cards below), stat cards under ELO_GROUPS, and last How ratings
+work (details.explain: the formula in brief, then the card ladder). Until
+Dec 2026 the formula led the page, the explainer was only Cards, the chart
+sat in the Whist Player rankings fold and the stat cards also closed the
+Whist Stats fold. The stat cards come from eloDefs, each opening its
 board through awardDetail (scope "every Whist game"): Players (highest
 peak, lowest floor, biggest climb = last 5 games, overachiever / underachiever = actual
 minus expected share of the table, toughest / softest opposition, giant
@@ -777,9 +781,10 @@ share, biggest gain / drop). Tables and biggest upset count only games where
 every player was ranked going in; gain / drop only the player's own ranked
 games. Table and game rows open game detail, top
 RECORD_ROWS. The Whist top strip ends with a Top rating tile (data-sm
-opens the page). The Whist player page leads Results with rating and rank,
-the card, then Peak and Floor tiles (ranked only, each naming its card),
-and has a Rating by game sparkline under Score by game. The Whist
+opens the page). The Whist player page has a Rating headline tile (the
+rating with its card, then rank), Peak and Floor tiles in its Where the
+cards fall fold (ranked only, each naming its card), and a Rating by game
+sparkline beside Score by game. The Whist
 winner panel shows each player's rating going in → coming out (change)
 under their score, rated from every game finished up to that one, so a
 re-edited old game shows its own change; players still ranking also see
@@ -814,9 +819,9 @@ ladder was re-keyed on 1500 with graded steps, Hearts 10, Spades 12 and No
 Trumps 1620, which re-locked Diamond Fizz for three players. Re-keyed again
 with the √(n − 1) change to Hearts 12, Spades 15 and No Trumps 1640, so the
 leader moves in and out of No Trumps; no drink re-locked.) Shown on the
-Ratings leaderboard (ranking rows face down), in a Cards explainer with
-the full ladder on the Ratings page, on the Whist Top rating tile, as a
-Card tile after Rating on the Whist player page (face down with games to
+Ratings leaderboard (ranking rows face down), in the How ratings work
+explainer with the full ladder on the Ratings page, on the Whist Top rating
+tile, in the Rating headline tile on the Whist player page (face down with games to
 go while ranking; once ranked eloStepsHTML adds the points up to the next
 suit and the points to lose before dropping out of the current one, each
 with that suit's mark only, not a card: the pip, "NT" for No Trumps, the
@@ -865,8 +870,9 @@ everyone but numbers only the
 ranked group. Compare, the player page and head-to-head see everyone.
 Stats and Rivalries are declared per view as {key, label, rows}
 (awardDefs); awardRows ranks the eligible players and awardsGridHTML shows
-each as a card under sub-headings from STAT_GROUPS (Drinks, Bidding,
-Trumps, Contracts, Situations, Results, How games go, Form) or PAIR_GROUPS.
+each as a card under sub-headings from STAT_GROUPS (Drinks, Results, Form,
+How games go, Bidding, Contracts, Trumps, Situations: the player page's
+order, Drinks only on Twist; until Dec 2026 Bidding came first) or PAIR_GROUPS.
 A key in neither list never shows, so a new award must be added to one.
 Tapping
 anywhere on the card opens that award's full leaderboard (awardBoardHTML),
@@ -968,40 +974,47 @@ there; on Whist that holds even when the filter has no games at all
 (Championship before one is played). (Until Dec 2026 the filter showed only
 in the heading, which a player page hides, and changing it closed the
 player.) Then the Hall of Fame's own look: six headline tiles (games, wins,
-normalised average, best game, table beaten with average place, current
-form), then .stat tiles under h3.sec sub-headings: Results (Whist rating, seconds, last
-places, best win streak, Whist flawless games and last-hand steals, 100
-Club, Whist Championships), At the table (playing since with nights
-played, people played with and the most-played opponent, usual table = the
-most-played exact line-up, 2+ games; all within the dataset and filter
-showing), Bidding (contracts, busts with average miss,
-average error, bidding tendency, share of the cards bid, zero bids,
-overbids), Tricks & trumps (tricks won, top bidder and made rate; Whist
-adds favourite trump and dealing), Drinks (Twist), Form (lucky table,
-improvement, swing, score sparkline). Head to head lists every opponent
-they've shared a game with (pairRecord, pairLine: record, "+N pts a game"
-margin, games), most games first; a row
-opens compare on that pair (data-cmpa / data-cmpb, which also switches to
-the Players page). By table size is a table (games, won, win %, made %),
-hardest first. Whist adds By hand size (one row per hand size: made %, vs
-avg, vs usual, hands; the vs figures from 5 hands) and a Neighbours fold
-(pseat, see Seating). Five
-folds close the page: Match history (phist; every game
+normalised average, Whist rating with its card, rank and eloStepsHTML or
+Twist drinks a game, best game, table beaten with average place; no rating
+tile for a Whist player with no rated game), then the Score by game and
+Rating by game sparklines (one .sp-pair), then .stat tiles under h3.sec
+sub-headings: Results (seconds, last places, best win streak, Whist
+flawless games and last-hand steals, 100 Club, Whist Championships),
+Bidding (contracts, busts with average miss, average error, bidding
+tendency, share of the cards bid, zero bids, overbids), Tricks & trumps
+(tricks won, top bidder and made rate; Whist adds favourite trump and
+dealing), Drinks (Twist: handed out, dry hands, best dry run, roughest
+night), Form (current form, lucky table, improvement, swing), At the table
+(playing since with nights played, people played with and the most-played
+opponent, usual table = the most-played exact line-up, 2+ games; all
+within the dataset and filter showing). Folds close the page, in order:
+Head to head (ph2h; every opponent they've shared a game with, pairRecord,
+pairLine: record, "+N pts a game" margin, games, most games first; a row
+opens compare on that pair via data-cmpa / data-cmpb, which also switches
+to the Players page; note = opponents), Match history (phist; every game
 of theirs in the dataset and filter showing, newest first, RECENT_PAGE at a
 time via Show more; state.histShown = {name, n}, so another player starts
 at 10 again; each row: place with = on a tie, Won / Shared win / "Nth of
 M" (Whist: then a Rating line, going in → coming out (change)), table tag, Twist drinks taken,
 the others at the table, their score,
-date; a row opens game detail; note = games), Where the cards fall (Whist,
-see Cards), Where they rank
+date; a row opens game detail; note = games), By table size (psize; games,
+won, win %, made %, hardest first), By hand size (phand, Whist; one row per
+hand size: made %, vs avg, vs usual, hands; the vs figures from 5 hands),
+Neighbours (pseat, Whist, see Seating), Where they rank
 (playerAwardsHTML; note = top spots held), Their records
-(playerRecordsHTML; note = records held), Drinks (playerDrinksHTML: every
-drink they've unlocked, then the locked ones; note = how many; §15 Drink
-Unlocks), Favourite drink (favDrinkHTML: share of finished games, Whist and
-Twist together, played with each drink, from g.drinks, which finishIfDone
-stamps with each seat's drinkFor when a game first finishes and a re-edit
-keeps; games before Dec 2026 have none, so it counts from then; note = top
-drink and %) and Drink of choice (the picker).
+(playerRecordsHTML; note = records held), Where the cards fall (pcards,
+Whist; Peak and Floor tiles when ranked, then the ladder, see Cards) and
+Drinks (pdrink, which the header glass opens: the picker, then Favourite
+drink (favDrinkBody: share of finished games, Whist and Twist together,
+played with each drink, from g.drinks, which finishIfDone stamps with each
+seat's drinkFor when a game first finishes and a re-edit keeps; games
+before Dec 2026 have none, so it counts from then), then Unlocked with the
+count (unlockBody: every drink they've unlocked, then Still locked; §15
+Drink Unlocks); note = the drink label). (Until Dec 2026 the sparklines
+sat under Form, Current form was a headline tile, rating, card, peak and
+floor led Results, At the table came second, Head to head, By table size
+and By hand size were open sections, and the drinks were three folds:
+Drinks, Favourite drink and Drink of choice.)
 playerRecordsHTML lists the player's best entry on every player record
 (rank among each player's best, value, live highlight);
 playerAwardsHTML lists every Stats board they rank on. Both render through
@@ -1491,7 +1504,7 @@ It is a UI lock, not security (§13).
 ════════════════════════════════════════════════════════════
 §15  DRINK UNLOCKS
 KEYWORDS: unlocks, unlockable drinks, UNLOCKS, UNLOCK_GROUPS, drinkUnlocks,
-unlockedFor, unlockMemo, unlockCalloutHTML, playerDrinksHTML, drinkPickedAt,
+unlockedFor, unlockMemo, unlockCalloutHTML, unlockBody, drinkPickedAt,
 locked, hint, secret, tagline, milestone, night, Perfect Pint, harp, Stein,
 Twist route, drink name on shelf, .dname, picker groups, unlocked callout,
 readability grade, table unlock, trump picker, runIn, h2h, dows, Ratings
@@ -1533,7 +1546,7 @@ Built:
   drinkPickedAt: a tap within 500ms of a pick is ignored, so a double tap
   can't open the row that slides under the finger.
 - Shelf: each glass's drink name under it on the plank (.dname, §9).
-- Player page: the Drinks fold (playerDrinksHTML, §10).
+- Player page: the Drinks fold (unlockBody, §10).
 - Winner panel: unlockCalloutHTML lists each drink the finished game
   unlocked, by player, with glass, tagline and unlock.
 Judgement calls: place rules (2nd, last, last in a row, last in a night,
