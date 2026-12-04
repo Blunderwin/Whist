@@ -1,4 +1,4 @@
-// Bridge scoring check (§18): index.html's own br* functions against hand-checked deals. Node 18+ on the Mac.
+// Bridge check (§18): index.html's own br* scoring and bidding functions against hand-checked cases. Node 18+ on the Mac.
 // node tools/bridgetest.mjs
 import { readFileSync } from "node:fs";
 
@@ -90,6 +90,61 @@ eq("Chicago deals played", c.played, 4);
 eq("Chicago done", c.done, true);
 eq("Chicago winner", c.winner, 0);
 eq("Chicago rows, pass-out included", c.rows.length, 5);
+
+// Bidding (§18 Bidding): the rule table on set hands, then random deals bid by brBook at all four seats.
+const BID = ["OL_SUIT", "BR_NAMES", "brIsBid", "brRankOf", "brStrainHTML", "brCallHTML", "brLastBid", "brCalls", "BR_HCP", "brEval", "brSup", "brKeys",
+  "brLen", "brUp", "brLegal", "brCheap", "brQStep", "brOpenIs", "brNat1", "brS2", "brPre", "brB1", "brBGen", "brRkEnd", "brNewSuits", "brLongest", "brFitLow",
+  "brNewG", "brShown", "brCtx", "brRk", "brMissing", "brDown", "brFits", "brSuitToShow", "BR_RULES", "brWhen", "brCallsOf", "brOwner", "brMemo", "brExplain",
+  "brBook", "brShowsHTML", "brWhyHTML"];
+const R = new Function(BID.map(x=> grab(html, x)).join("\n") + "\nreturn { brEval, brBook, brExplain, brCalls, brCtx, brFits, brIsBid, brRankOf, brWhyHTML };")();
+const hand = s=> s.split(" ").flatMap(p=> [...p.slice(2)].map(r=> r + p[0]));
+const auc = (dealer, calls)=> calls.split(" ").filter(Boolean).map((call, i)=> ({ s:(dealer + i) % 4, call }));
+[
+  ["1S", "", "S:AKQ52 H:K32 D:432 C:32"], ["1C", "", "S:KQ32 H:A32 D:K32 C:Q32"], ["1N", "", "S:AK32 H:AQ2 D:K32 C:Q32"],
+  ["2H", "", "S:A2 H:AKQ32 D:KQ2 C:432"], ["2N", "", "S:AKQ2 H:AK2 D:KQ2 C:Q32"], ["2C", "", "S:AKQ2 H:AKQ2 D:AK2 C:32"],
+  ["3H", "", "S:2 H:KQJT765 D:432 C:A2"], ["P", "", "S:5432 H:432 D:432 C:432"], ["1D", "1C P", "S:5432 H:432 D:432 C:432"],
+  ["1S", "1C P", "S:KQ432 H:32 D:432 C:432"], ["2N", "1C P", "S:AK32 H:KQ2 D:K32 C:432"], ["2H", "1H P", "S:432 H:K32 D:Q432 C:432"],
+  ["2S", "1H P", "S:AK432 H:32 D:KQ2 C:432"], ["2S", "1N P", "S:KJ432 H:32 D:432 C:432"], ["5D", "1S P 3S P 4N P", "S:KQ32 H:A32 D:A32 C:432"]
+].forEach(([want, calls, h])=>{ const a = auc(0, calls); eq(`book after "${calls || "nothing"}", ${h}`, R.brBook(a, a.length % 4, hand(h)).call, want); });
+const why = (calls, i)=> R.brExplain(auc(0, calls), i);
+eq("1♣ alerted", !!why("1C", 0).alert, true);
+eq("1♦ reply to 1♣ alerted", !!why("1C P 1D", 2).alert, true);
+eq("2♣ alerted", !!why("2C", 0).alert, true);
+eq("1♥ not alerted", !!why("1H", 0).alert, false);
+eq("4NT after a fit is key-card Blackwood", (why("1S P 3S P 4N", 4).rule || {}).id, "rk-ask");
+
+let seed = 20261204, bad = 0, played = 0, out = 0, games = 0, slams = 0;
+const rnd = ()=>{ seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const DECK = [..."SHDC"].flatMap(st=> [..."23456789TJQKA"].map(r=> r + st)), gaps = {}, samples = [];
+const miss = msg=>{ bad++; if(bad <= 10) console.log(`✗ ${msg}`); };
+for(let d = 0; d < 1000; d++){
+  const deck = DECK.slice();
+  for(let i = 51; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  const hands = [0, 1, 2, 3].map(s=> deck.slice(s * 13, s * 13 + 13)), a = [];
+  for(let s = d % 4; ; s = (s + 1) % 4){
+    const pick = R.brBook(a, s, hands[s]), ok = R.brCalls(a, s), c = pick.call, tag = `deal ${d}, after ${a.map(e=> e.call).join(" ") || "nothing"}`;
+    if(!(c==="P" || (c==="X" && ok.X) || (c==="XX" && ok.XX) || (R.brIsBid(c) && R.brRankOf(c) >= ok.min))){ miss(`${tag}: illegal ${c}`); break; }
+    if(!pick.rule){ const role = R.brCtx(a, s).role; gaps[role] = (gaps[role] || 0) + 1; }
+    a.push({ s, call:c });
+    const ex = R.brExplain(a, a.length - 1);
+    if(pick.rule && ex.rule!==pick.rule) miss(`${tag}: ${c} chosen by ${pick.rule.id}, explained by ${ex.rule ? ex.rule.id : "nothing"}`);
+    else if(pick.rule && !R.brFits(R.brEval(hands[s]), ex.shows)) miss(`${tag}: ${c} doesn't fit its own explanation`);
+    const lastBid = a.findLast(e=> R.brIsBid(e.call)), passes = a.length - 1 - a.findLastIndex(e=> e.call!=="P");
+    if((!lastBid && a.length===4) || (lastBid && passes===3)){
+      played++;
+      if(!lastBid) out++;
+      else if(+lastBid.call[0] >= 6) slams++;
+      else if(+lastBid.call[0] >= { C:5, D:5, H:4, S:4, N:3 }[lastBid.call[1]]) games++;
+      if(samples.length < 6) samples.push(`${"NESW"[d % 4]} deals: ${a.map(e=> e.call).join(" ")}`);
+      break;
+    }
+    if(a.length > 60){ miss(`deal ${d}: the auction runs on (${a.map(e=> e.call).join(" ")})`); break; }
+  }
+}
+eq("random auctions: illegal, mismatched or endless calls", bad, 0);
+eq("random auctions: openings with no rule", gaps.open || 0, 0);
+console.log(`${played} random deals: ${out} passed out, ${games} games, ${slams} slams. No rule fitted, by role: ${JSON.stringify(gaps)}`);
+samples.forEach(x=> console.log("  " + x));
 
 console.log(fails ? `${fails} of ${n} checks failed` : `All ${n} checks pass`);
 process.exit(fails ? 1 : 0);

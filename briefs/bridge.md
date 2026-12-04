@@ -214,7 +214,8 @@ while the bidding bots, the riskiest part, are built.
    record. Testable from the SQL editor. Then the online page for four
 people. Until bots exist a timed-out seat gets Whist's dumb auto-move.
    Done Dec 2026: server and online page (HANDOFF §18).
-4. The rule table and bid explainer, from the house rules above.
+4. The rule table and bid explainer, from the house rules above. Done
+   Dec 2026 (HANDOFF §18 Bidding).
 5. Bridge bots, Easy to Hard, then the Bot lab. The practice table gains
    you plus three bots.
 6. Bots at online tables, taking over timed-out seats. The runner is

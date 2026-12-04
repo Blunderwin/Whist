@@ -699,6 +699,14 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .br-hands b{display:block;font-family:"Cinzel";font-size:13px}
 .br-hands > div > span{display:block;white-space:nowrap}
 .br-hands .r{color:var(--red)}
+.br-ac{display:inline-block;margin:0 2px 2px 0;padding:1px 6px;border:none;border-radius:7px;background:transparent;color:inherit;font:inherit;line-height:1.35;cursor:pointer;touch-action:manipulation}
+.br-ac.al{box-shadow:inset 0 -2px 0 var(--gold)}
+.br-ac.on{background:var(--line)}
+.ol-box .br-ac{padding:0 4px;color:var(--blue);text-decoration:underline}
+.br-why{margin-top:5px;font-size:13.5px;font-weight:400;line-height:1.4;color:var(--ash)}
+.br-why b{color:var(--ink);font-weight:600}
+.br-why .al{color:var(--gold-dk)}
+.ol-box .br-hint{margin-top:6px;color:var(--ink)}
 @media (prefers-reduced-motion:no-preference){
   .ol-trick .olc.in{animation:olIn .34s cubic-bezier(.2,.7,.3,1)}
   .ol-hand .olc.deal{animation:olDeal .42s cubic-bezier(.2,.7,.3,1) backwards}
@@ -7732,7 +7740,7 @@ const OL_RANKS = "23456789TJQKA";
 const ol = { code:null, token:null, view:null, err:"", busy:false, polling:false, form:"", joinCode:"", seats:4, cards:10, pub:false,
   lobbies:null, lobbyTick:0, skew:0, sel:null, hold:null, holdT:null, seenTrick:null, shown:new Set(), dealt:null, peek:false, turnKey:null, warned:null,
   local:null, prSeats:4, prCards:10, prLevel:"medium", botLevel:"medium", botT:null, botAt:null, sheet:false, sheetY:0, brForm:"rubber", brLv:null,
-  hostGame:"whist", brPartner:"" };
+  hostGame:"whist", brPartner:"", brWhy:null, brHint:false };
 
 const Online = {
   async rpc(fn, args){
@@ -8265,10 +8273,10 @@ function wireOnline(){
    --------------------------------------------------------------- */
    const BOT_LEVELS = [["easy","Easy"],["medium","Medium"],["hard","Hard"]];
    const BOT_ELO = { easy:1400, medium:1500, hard:1600 };
-   const BOT_VERSION = 2;
+   const BOT_VERSION = 3;
 const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,   bidSamples:0,   voids:false, weigh:false, temp:0 },
-  medium: { eps:0,   bidNoise:0, samples:12,  bidSamples:12,  voids:true,  weigh:false, temp:1 },
+  medium: { eps:0,   bidNoise:0, samples:12,  bidSamples:12,  voids:true,  weigh:false, temp:1, v3:{ samples:30, bidSamples:30, weigh:true, temp:0.5 } },
   hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true }
 };
 const BOT_PERSONAS = [
@@ -8416,8 +8424,10 @@ function bWeight(k, hs){
   return Math.exp(Math.max(lw, -8));
 }
 
+// A seat's settings: its level's, with that level's v3 overrides for a V3 seat.
+function bCfg(k){ const C = BOT_CFG[k.level]; return k.v >= 3 && C.v3 ? { ...C, ...C.v3 } : C; }
 function botBid(k){
-  const P = k.persona, C = BOT_CFG[k.level], n = k.n, opts = [];
+  const P = k.persona, C = bCfg(k), n = k.n, opts = [];
   for(let b=0;b<=k.cards;b++) if(b!==k.ban) opts.push(b);
   if(!C.bidSamples){
     const e = bEst(k.hand, null, n) + P.bias*0.4 + (Math.random()*2-1)*C.bidNoise;
@@ -8454,7 +8464,7 @@ function botBid(k){
   return opts[bChoose(opts.map((b,j)=> (U[j] + Math.max(...UT[j]))/W + P.bias*b), C.temp)];
 }
 function botTrumps(k){
-  const C = BOT_CFG[k.level], codes = ["N","S","H","D","C"], ts = [-1,0,1,2,3];
+  const C = bCfg(k), codes = ["N","S","H","D","C"], ts = [-1,0,1,2,3];
   if(!C.samples) return codes[ts.indexOf(bBestTrump(k.hand, k.n))];
   const U = [0,0,0,0,0], zero = Array(k.n).fill(0);
   let W = 0;
@@ -8466,7 +8476,7 @@ function botTrumps(k){
   return codes[bChoose(U.map(u=> u/W), C.temp)];
 }
 function botPlay(k){
-  const C = BOT_CFG[k.level], led = k.trick.length ? bSuit(k.trick[0].c) : -1, legal = bLegal(k.hand, led);
+  const C = bCfg(k), led = k.trick.length ? bSuit(k.trick[0].c) : -1, legal = bLegal(k.hand, led);
   if(legal.length===1) return legal[0];
   const t = k.trumps, need = k.bids[k.me] - k.won[k.me];
   if(!C.samples){
@@ -8741,7 +8751,7 @@ function labStop(){
 // The workers' script: this page's own engine and referee, so it can't drift from what Practice plays.
 function labWorkerURL(){
   if(lab.url) return lab.url;
-  const fns = [bidOrder, highestBidder, roundScore, totals, bShuffle, bBeats, bLegal, bPolicy, bRollout, bEst, bBestTrump, bChoose, bUtil, bDeal, bSample, bWeight, botBid, botTrumps, botPlay,
+  const fns = [bidOrder, highestBidder, roundScore, totals, bShuffle, bBeats, bLegal, bPolicy, bRollout, bEst, bBestTrump, bChoose, bUtil, bDeal, bSample, bWeight, bCfg, botBid, botTrumps, botPlay,
     prDeck, prDeal, prMs, prBan, prBid, prTrumps, prPlay, prGame, prKnow, prBotMove, labDeal, labMove];
   const src = [
     `const OL_RANKS = ${JSON.stringify(OL_RANKS)};`, `const BS = ${JSON.stringify(BS)};`, `const BOT_VERSION = ${BOT_VERSION};`, `const BOT_CFG = ${JSON.stringify(BOT_CFG)};`,
@@ -8905,6 +8915,209 @@ function brCalls(a, s){
   const last = brLastBid(a), act = a.findLast(e=> e.call!=="P"), opp = !!act && (act.s & 1)!==(s & 1);
   return { min:last ? brRankOf(last.call) + 1 : 0, X:opp && brIsBid(act.call), XX:opp && act.call==="X" };
 }
+/* House bidding (§18 Bidding): the family system as one ordered rule table. brExplain gives a call
+   the first rule whose calls include it; brBook picks the first legal call a rule owns that the hand
+   fits. One table and one owner per call, so the hint, the explainer and the bots agree. */
+const BR_HCP = { A:4, K:3, Q:2, J:1 }, BR_SUITS = "SHDC", BR_GAME = { C:5, D:5, H:4, S:4, N:3 }, BR_KC = { "5C":[1, 4, 5], "5D":[0, 3], "5H":[2], "5S":[2] };
+function brEval(hand){
+  const len = { S:0, H:0, D:0, C:0 };
+  let hcp = 0;
+  for(const c of hand){ len[c[1]]++; hcp += BR_HCP[c[0]] || 0; }
+  const ls = Object.values(len), best = [...BR_SUITS].reduce((b, s)=> len[s] > len[b] ? s : b, "S");
+  return { hand, hcp, len, best, clear:len[best] >= 5, flat:ls.slice().sort().join("")==="3334", tp:hcp + ls.reduce((t, n)=> t + Math.max(0, n - 4), 0) };
+}
+const brSup = (e, t)=> e.hcp + [...BR_SUITS].reduce((n, s)=> n + (s===t ? 0 : [3, 2, 1][e.len[s]] || 0), 0);
+const brKeys = (e, t)=> e.hand.filter(c=> c[0]==="A" || c==="K" + t).length;
+const brLen = (st, lo)=> ({ [st]:[lo, 13] });
+const brUp = c=> c && +c[0] < 7 ? (+c[0] + 1) + c[1] : null;
+const brLegal = (call, x)=> !!call && (call==="P" || (call==="X" ? x.ok.X : call==="XX" ? x.ok.XX : brIsBid(call) && brRankOf(call) >= x.min));
+function brCheap(x, st){ for(let L = 1; L <= 7; L++) if(brRankOf(L + st) >= x.min) return L + st; return null; }
+function brQStep(rep, t){ let r = brRankOf(rep) + 1; while(BR_STRAINS[r % 5]===t) r++; return (Math.floor(r / 5) + 1) + BR_STRAINS[r % 5]; }
+const brOpenIs = (x, ...cs)=> !!x.open && cs.includes(x.open.call);
+const brNat1 = x=> !!x.open && x.open.call[0]==="1" && x.open.call[1]!=="N" && (x.open.call!=="1C" || x.comp);
+const brS2 = x=> brOpenIs(x, "2D", "2H", "2S") && !x.comp;
+const brPre = x=> !!x.open && x.open.call[0]==="3" && x.open.call[1]!=="N" && !x.comp;
+const brB1 = x=> brOpenIs(x, "1C") && x.pard[0].call==="1D";
+const brBGen = x=> x.open.call[0]==="1" && x.open.call[1]!=="N" && !brB1(x) && !x.gf && (x.open.call==="1C" || x.pard[0].call[1]!==x.open.call[1]);
+const brRkEnd = x=> !!x.rk && (x.rk.st==="asked" || x.rk.st==="qdone");
+const brNewSuits = x=> [...BR_SUITS].filter(st=> st!==x.oc && !x.theirs.includes(st)).map(st=> brCheap(x, st)).filter(Boolean);
+const brLongest = (e, c, x)=> brNewSuits(x).every(d=> e.len[d[1]] <= e.len[c[1]]);
+const brFitLow = (e, x)=> !!x.oc && e.len[x.oc] >= 3 && brSup(e, x.oc) <= 9;
+const brNewG = x=> [...BR_SUITS].filter(st=> x.me.len[st] < 4 && x.ps.len[st] < 4 && !x.theirs.includes(st)).map(st=> brCheap(x, st)).filter(c=> c && c[0] <= "3");
+function brShown(a, s){
+  const o = { lo:0, len:{ S:0, H:0, D:0, C:0 } };
+  a.forEach((e, i)=>{
+    if(e.s!==s) return;
+    const sh = brExplain(a, i).shows;
+    o.lo = Math.max(o.lo, (sh.tp || sh.hcp || sh.sp || [0])[0]);
+    for(const st in sh.len || {}) o.len[st] = Math.max(o.len[st], sh.len[st][0]);
+  });
+  return o;
+}
+function brCtx(a, s){
+  const side = s & 1, p = (s + 2) % 4, ok = brCalls(a, s), bids = a.filter(e=> brIsBid(e.call)), open = bids[0] || null, last = bids.at(-1) || null;
+  const ob = bids.filter(e=> (e.s & 1)===side);
+  const x = { a, s, p, side, ok, min:ok.min, open, last, role:"later", mine:ob.filter(e=> e.s===s), pard:ob.filter(e=> e.s===p),
+    me:brShown(a, s), ps:brShown(a, p), theirs:bids.filter(e=> (e.s & 1)!==side).map(e=> e.call[1]), ours:!!last && (last.s & 1)===side };
+  x.comp = !!open && a.slice(a.indexOf(open) + 1).some(e=> (e.s & 1)!==(open.s & 1) && e.call!=="P");
+  if(!open) x.role = "open";
+  else if(open.s===p && !x.mine.length && x.pard.length===1) x.role = "resp";
+  else if(open.s===s && x.mine.length===1 && x.pard.length===1 && !x.comp) x.role = "rebid";
+  else if((open.s & 1)!==side && !ob.length) x.role = "over";
+  x.oc = open && !["1C", "2C"].includes(open.call) && open.call[1]!=="N" ? open.call[1] : null;
+  x.game = x.ours && +last.call[0] >= BR_GAME[last.call[1]];
+  x.gf = a.some((e, i)=> (e.s & 1)===side && brIsBid(e.call) && !!(brExplain(a, i).rule || {}).gf);
+  const pl = a.findLastIndex(e=> e.s===p && brIsBid(e.call));
+  x.force = pl >= 0 && a[pl]===last && !!(brExplain(a, pl).rule || {}).force;
+  x.must = x.force || (x.gf && x.ours && !x.game);
+  x.trump = ob.map(e=> e.call[1]).reverse().find(st=> st!=="N" && x.me.len[st] + x.ps.len[st] >= 8) || null;
+  x.rk = brRk(x);
+  return x;
+}
+function brRk(x){
+  const a = x.a, i = a.findLastIndex(e=> e.call==="4N" && (e.s & 1)===x.side);
+  if(i < 0 || (brExplain(a, i).rule || {}).id!=="rk-ask") return null;
+  const t = brExplain(a, i).shows.t, seq = a.slice(i).filter(e=> e.call!=="P"), asker = a[i].s;
+  const rep = seq[1] && seq[1].call, qs = BR_KC[rep] ? brQStep(rep, t) : null, q3 = seq[3] && seq[3].call, minor = rep==="5C" || rep==="5D";
+  let st = "done";
+  if(seq.some(e=> (e.s & 1)!==x.side)) st = "off";
+  else if(seq.length===1 && asker===x.p) st = "reply";
+  else if(seq.length===2 && asker===x.s && qs) st = "asked";
+  else if(seq.length===3 && asker===x.p && minor && seq[2].call===qs) st = "qreply";
+  else if(seq.length===4 && asker===x.s && minor && seq[2].call===qs) st = "qdone";
+  return { st, t, rep, qs, queen:rep==="5S" || q3==="5N" ? true : rep==="5H" || q3 ? false : null };
+}
+function brMissing(e, x){
+  const k = brKeys(e, x.rk.t), v = (BR_KC[x.rk.rep] || [0]).filter(n=> n + k <= 5);
+  return 5 - k - (v.length ? Math.min(...v) : 0);
+}
+function brDown(e, x){
+  const st = x.last.call[1], need = +x.last.call[0] + 6;
+  return need - 13 + (e.hcp + x.ps.lo) / 3.3 + (st==="N" ? 0 : Math.max(0, e.len[st] - 3));
+}
+function brFits(e, sh){
+  const In = (v, r)=> !r || (v >= r[0] && v <= r[1]);
+  if(!In(e.hcp, sh.hcp) || !In(e.tp, sh.tp) || (sh.sp && !In(brSup(e, sh.t), sh.sp))) return false;
+  for(const st in sh.len || {}) if(!In(e.len[st], sh.len[st])) return false;
+  if(sh.best && e.best!==sh.best) return false;
+  if(sh.clear===false && e.clear) return false;
+  if(sh.short && !Object.values(e.len).some(n=> n <= 1)) return false;
+  if(sh.kc && !sh.kc.includes(brKeys(e, sh.t))) return false;
+  return sh.q===undefined || e.hand.includes("Q" + sh.t)===sh.q;
+}
+function brSuitToShow(e, x){
+  return BR_RULES.filter(r=> r.id==="g-six" || r.id==="g-new").some(r=> brCallsOf(r, x).some(c=> brLegal(c, x) && brFits(e, r.shows(c, x)) && (!r.test || r.test(e, c, x))));
+}
+const BR_RULES = [
+  { id:"rk-reply", when:x=> x.rk && x.rk.st==="reply", calls:["5C", "5D", "5H", "5S"], shows:(c, x)=> ({ t:x.rk.t, kc:BR_KC[c], q:c==="5H" ? false : c==="5S" ? true : undefined }), say:"Key cards", alert:"Reply to key-card 4NT" },
+  { id:"rk-qr", when:x=> x.rk && x.rk.st==="qreply", calls:x=> [brCheap(x, x.rk.t), "5N"], shows:(c, x)=> ({ t:x.rk.t, q:c==="5N" }), say:"Trump queen", alert:"Reply to the queen ask" },
+  { id:"rk-q", when:x=> x.rk && x.rk.st==="asked" && x.rk.queen===null, calls:x=> [x.rk.qs], shows:(c, x)=> ({ t:x.rk.t }), test:(e, c, x)=> brMissing(e, x)===0, say:"Queen ask", note:"No key card is missing", alert:"Asks for the trump queen" },
+  { id:"rk-7", when:brRkEnd, calls:x=> ["7" + x.rk.t], shows:(c, x)=> ({ t:x.rk.t, sp:[Math.max(0, 37 - x.ps.lo), 99] }), test:(e, c, x)=> brMissing(e, x)===0 && x.rk.queen===true, say:"Grand slam", note:"All five key cards and the trump queen" },
+  { id:"rk-6", when:brRkEnd, calls:x=> ["6" + x.rk.t], shows:(c, x)=> ({ t:x.rk.t }), test:(e, c, x)=> brMissing(e, x) <= 1 || (x.rk.rep[1]!==x.rk.t && (brCheap(x, x.rk.t) || "7")[0]==="6"), say:"Small slam", note:"At most one key card missing" },
+  { id:"rk-5", when:brRkEnd, calls:x=> [x.rk.rep[1]===x.rk.t ? "P" : brCheap(x, x.rk.t)], shows:(c, x)=> ({ t:x.rk.t }), say:"Stop", note:"Two key cards are missing" },
+  { id:"x-pen", when:x=> !!x.last && x.ok.X && +x.last.call[0] >= 2 && !brExplain(x.a, x.a.indexOf(x.last)).alert, calls:["X"], shows:()=> ({ hcp:[10, 99] }), test:(e, c, x)=> brDown(e, x) >= 3, say:"Penalty double", note:"Expects them to go two or more down" },
+  { id:"o-2n", role:"open", calls:["2N"], shows:()=> ({ hcp:[21, 23] }), test:e=> e.hcp <= 22 || e.flat, say:"Big no trump opening", note:"23 only with 4-3-3-3" },
+  { id:"o-2c", role:"open", calls:["2C"], shows:()=> ({ tp:[23, 99] }), say:"Strongest opening", note:"Forcing to game", alert:"Artificial: 23+ points, nothing about clubs", gf:true },
+  { id:"o-1n", role:"open", calls:["1N"], shows:()=> ({ hcp:[17, 20], clear:false }), say:"Strong no trump" },
+  { id:"o-2s", role:"open", calls:["2D", "2H", "2S"], shows:c=> ({ tp:[17, 22], len:brLen(c[1], 5), best:c[1] }), say:"Strong two", note:"Forcing for one round" },
+  { id:"o-pre", role:"open", calls:["3C", "3D", "3H", "3S"], shows:c=> ({ hcp:[7, 11], len:brLen(c[1], 7) }), say:"Pre-empt" },
+  { id:"o-1s", role:"open", calls:["1D", "1H", "1S"], shows:c=> ({ tp:[12, 16], len:brLen(c[1], 5), best:c[1] }), say:"Opening" },
+  { id:"o-1c", role:"open", calls:["1C"], shows:()=> ({ tp:[12, 22] }), test:e=> e.tp <= 16 ? !e.clear || e.best==="C" : e.clear && e.best==="C", say:"Phony club", note:"No five-card suit, or long clubs; 17+ only with long clubs", alert:"Artificial: may be short in clubs" },
+  { id:"o-p", role:"open", calls:["P"], shows:()=> ({ tp:[0, 11] }), say:"No opening" },
+  { id:"r1c-2n", role:"resp", when:x=> brOpenIs(x, "1C") && !x.comp, calls:["2N"], shows:()=> ({ tp:[12, 99], clear:false }), say:"Strong jump reply", note:"Forcing to game", gf:true },
+  { id:"r1c-jump", role:"resp", when:x=> brOpenIs(x, "1C") && !x.comp, calls:["2H", "2S", "3C", "3D"], shows:c=> ({ tp:[12, 99], len:brLen(c[1], 5), best:c[1] }), say:"Strong jump reply", note:"Forcing to game", gf:true },
+  { id:"r1c-1n", role:"resp", when:x=> brOpenIs(x, "1C") && !x.comp, calls:["1N"], shows:()=> ({ tp:[9, 11], clear:false }), say:"Reply to the phony club" },
+  { id:"r1c-suit", role:"resp", when:x=> brOpenIs(x, "1C") && !x.comp, calls:["1H", "1S", "2C", "2D"], shows:c=> ({ tp:[5, 11], len:brLen(c[1], 4), best:c[1] }), say:"Reply to the phony club", note:"The longest suit, which may have only four cards" },
+  { id:"r1c-1d", role:"resp", when:x=> brOpenIs(x, "1C") && !x.comp, calls:["1D"], shows:()=> ({ tp:[0, 4] }), say:"Weak reply", alert:"Artificial: under 5 points, nothing about diamonds" },
+  { id:"r-jraise", role:"resp", when:x=> brNat1(x) && x.oc, calls:x=> [brUp(brCheap(x, x.oc))], shows:(c, x)=> ({ sp:[12, 99], t:x.oc, len:brLen(x.oc, 3) }), say:"Strong raise", note:"Forcing to game", gf:true },
+  { id:"r-jump", role:"resp", when:brNat1, calls:x=> [...BR_SUITS].filter(st=> st!==x.oc).map(st=> brUp(brCheap(x, st))), shows:c=> ({ tp:[12, 99], len:brLen(c[1], 5), best:c[1] }), say:"Strong jump in a new suit", note:"Forcing to game", gf:true },
+  { id:"r-2n", role:"resp", when:brNat1, calls:x=> [brUp(brCheap(x, "N"))], shows:()=> ({ tp:[12, 99], clear:false }), say:"Strong jump in no trumps", note:"Forcing to game", gf:true },
+  { id:"r-game", role:"resp", when:x=> brNat1(x) && !x.comp && (x.oc==="H" || x.oc==="S"), calls:x=> ["4" + x.oc], shows:(c, x)=> ({ sp:[5, 11], t:x.oc, len:brLen(x.oc, 5), short:true }), say:"Raise to game", note:"To play, on shape" },
+  { id:"r-new1", role:"resp", when:brNat1, calls:x=> brNewSuits(x).filter(c=> c[0]==="1"), shows:c=> ({ tp:[5, 11], len:brLen(c[1], 4) }), test:(e, c, x)=> (e.tp >= 7 || e.len[c[1]] >= 5) && brLongest(e, c, x) && !brFitLow(e, x), say:"New suit", note:"5–6 points only with five cards; forcing for one round", force:true },
+  { id:"r-new2", role:"resp", when:brNat1, calls:x=> brNewSuits(x).filter(c=> c[0]==="2"), shows:c=> ({ tp:[10, 11], len:brLen(c[1], 4) }), test:(e, c, x)=> brLongest(e, c, x) && !brFitLow(e, x), say:"New suit at the two level", note:"Forcing for one round", force:true },
+  { id:"r-raise", role:"resp", when:x=> brNat1(x) && x.oc, calls:x=> [brCheap(x, x.oc)], shows:(c, x)=> ({ sp:[5, 11], t:x.oc, len:brLen(x.oc, 3) }), say:"Raise", note:"With 10–11, responder bids a new suit first when it can" },
+  { id:"r-1n", role:"resp", when:x=> brNat1(x) && brCheap(x, "N")==="1N", calls:["1N"], shows:(c, x)=> ({ tp:[7, 11], len:x.oc ? { [x.oc]:[0, 2] } : {} }), say:"No trump reply", note:"No fit; usually 7–9" },
+  { id:"r-p", role:"resp", when:brNat1, calls:["P"], shows:(c, x)=> ({ tp:[0, x.comp ? 11 : 6] }), say:"No bid" },
+  { id:"r1n-maj", role:"resp", when:x=> brOpenIs(x, "1N") && !x.comp, calls:["2H", "2S", "3H", "3S"], shows:c=> ({ tp:c[0]==="2" ? [5, 7] : [8, 99], len:brLen(c[1], 5) }), say:"Five-card major", note:"The two level under 8 points, the three level with 8+" },
+  { id:"r1n-2n", role:"resp", when:x=> brOpenIs(x, "1N") && !x.comp, calls:["2N"], shows:()=> ({ tp:[5, 7] }), say:"Invitation" },
+  { id:"r1n-3n", role:"resp", when:x=> brOpenIs(x, "1N") && !x.comp, calls:["3N"], shows:()=> ({ tp:[8, 99] }), say:"Game" },
+  { id:"r1n-p", role:"resp", when:x=> brOpenIs(x, "1N") && !x.comp, calls:["P"], shows:()=> ({ tp:[0, 4] }), say:"No bid" },
+  { id:"r2-2n", role:"resp", when:brS2, calls:["2N"], shows:()=> ({ tp:[0, 5] }), say:"Weak reply", note:"The strong two forces one reply" },
+  { id:"r2-raise", role:"resp", when:brS2, calls:x=> [brCheap(x, x.oc)], shows:(c, x)=> ({ sp:[6, 99], t:x.oc, len:brLen(x.oc, 3) }), say:"Raise" },
+  { id:"r2-new", role:"resp", when:brS2, calls:x=> [...BR_SUITS].filter(st=> st!==x.oc).map(st=> brCheap(x, st)), shows:c=> ({ tp:[6, 99], len:brLen(c[1], 5) }), say:"New suit" },
+  { id:"r2-3n", role:"resp", when:brS2, calls:["3N"], shows:()=> ({ tp:[6, 99] }), say:"No fit" },
+  { id:"r2c-2d", role:"resp", when:x=> brOpenIs(x, "2C") && !x.comp, calls:["2D"], shows:()=> ({ tp:[0, 7] }), say:"Weak reply", alert:"Artificial: under 8 points, nothing about diamonds" },
+  { id:"r2c-suit", role:"resp", when:x=> brOpenIs(x, "2C") && !x.comp, calls:["2H", "2S", "3C", "3D"], shows:c=> ({ tp:[8, 99], len:brLen(c[1], 5), best:c[1] }), say:"Positive reply" },
+  { id:"r2c-2n", role:"resp", when:x=> brOpenIs(x, "2C") && !x.comp, calls:["2N"], shows:()=> ({ tp:[8, 99], clear:false }), say:"Positive reply" },
+  { id:"r2n-3n", role:"resp", when:x=> brOpenIs(x, "2N") && !x.comp, calls:["3N"], shows:()=> ({ tp:[4, 99] }), say:"Game" },
+  { id:"r2n-p", role:"resp", when:x=> brOpenIs(x, "2N") && !x.comp, calls:["P"], shows:()=> ({ tp:[0, 3] }), say:"No bid" },
+  { id:"rp-game", role:"resp", when:brPre, calls:x=> [BR_GAME[x.oc] + x.oc], shows:(c, x)=> ({ tp:[15, 99], len:brLen(x.oc, 3) }), say:"Raise to game" },
+  { id:"rp-p", role:"resp", when:brPre, calls:["P"], shows:()=> ({}), say:"No bid" },
+  { id:"b-3c", role:"rebid", when:brB1, calls:["3C"], shows:()=> ({ tp:[17, 22], len:brLen("C", 5) }), say:"Strong clubs" },
+  { id:"b-maj", role:"rebid", when:brB1, calls:["1H", "1S"], shows:c=> ({ len:brLen(c[1], 4) }), say:"Four-card major" },
+  { id:"b-2c", role:"rebid", when:brB1, calls:["2C"], shows:()=> ({ len:brLen("C", 5) }), say:"Clubs" },
+  { id:"b-1n", role:"rebid", when:brB1, calls:["1N"], shows:()=> ({}), say:"Rebid", note:"No four-card major and no long clubs" },
+  { id:"b-raise", role:"rebid", when:brBGen, calls:x=>{ const st = x.pard[0].call[1]; return st!=="N" && st!==x.open.call[1] && x.ps.len[st] >= 4 ? [brCheap(x, st)] : []; }, shows:c=> ({ len:brLen(c[1], 4) }), say:"Raise" },
+  { id:"b-six", role:"rebid", when:brBGen, calls:x=> [brCheap(x, x.open.call[1])], shows:(c, x)=> ({ len:brLen(c[1], x.open.call==="1C" ? 5 : 6) }), say:"Rebid the suit" },
+  { id:"b-nt", role:"rebid", when:x=> brBGen(x) && x.pard[0].call[1]!=="N", calls:x=> [brCheap(x, "N")].filter(c=> c && c[0] <= "2"), shows:()=> ({}), say:"No trumps", note:"No fit and no long suit to rebid" },
+  { id:"ov-suit", role:"over", calls:x=> [...BR_SUITS].filter(st=> !x.theirs.includes(st)).map(st=> brCheap(x, st)), shows:c=> ({ tp:[c[0] >= "3" ? 15 : 12, 99], len:brLen(c[1], c[0]==="1" ? 4 : c[0]==="2" ? 5 : 6), best:c[1] }), say:"Overcall", note:"Natural: the strongest suit" },
+  { id:"ov-p", role:"over", calls:["P"], shows:()=> ({}), say:"No bid" },
+  { id:"rk-ask", when:x=> x.trump && !x.rk, calls:["4N"], shows:(c, x)=> ({ sp:[Math.max(0, 33 - x.ps.lo), 99], t:x.trump }), say:"Roman Key Card Blackwood", note:"Key cards are the four aces and the trump king", alert:"Asks for key cards" },
+  { id:"g-game", when:x=> !x.game, calls:["4S", "4H", "3N", "5D", "5C"], shows:(c, x)=>{ const lo = x.gf ? 0 : Math.max(0, 25 - x.ps.lo); return c[1]==="N" ? { tp:[lo, 99] } : { sp:[lo, 99], t:c[1], len:brLen(c[1], Math.max(0, 8 - x.ps.len[c[1]])) }; }, test:(e, c, x)=> !x.gf || !brSuitToShow(e, x), say:"Game", note:"25+ points together, or forced to game" },
+  { id:"g-raise", calls:x=> [...BR_SUITS].filter(st=> x.ps.len[st] >= 4 && x.me.len[st] + x.ps.len[st] < 8).map(st=> brCheap(x, st)).filter(c=> c && c[0] <= "3"), shows:(c, x)=> ({ sp:[Math.max(0, [0, 14, 17, 21][c[0]] - x.ps.lo), 99], t:c[1], len:brLen(c[1], Math.max(3, 8 - x.ps.len[c[1]])) }), say:"Raise" },
+  { id:"g-six", calls:x=> [...BR_SUITS].filter(st=> x.me.len[st] >= 4 && x.ps.len[st] < 3).map(st=> brCheap(x, st)).filter(c=> c && c[0] <= "3"), shows:(c, x)=> ({ tp:[x.gf ? 0 : Math.max(0, [0, 0, 0, 21][c[0]] - x.ps.lo), 99], len:brLen(c[1], 6) }), say:"Rebid the suit" },
+  { id:"g-new", calls:brNewG, shows:(c, x)=> ({ tp:[x.gf ? 0 : Math.max(0, [0, 18, 22, 25][c[0]] - x.ps.lo), 99], len:brLen(c[1], 5) }), test:(e, c, x)=> brNewG(x).every(d=> e.len[d[1]] <= e.len[c[1]]), say:"New suit" },
+  { id:"g-nt", calls:x=> [brCheap(x, "N")].filter(c=> c && c[0] <= "2"), shows:(c, x)=> x.must ? {} : { tp:[Math.max(0, (c[0]==="1" ? 19 : 23) - x.ps.lo), 99] }, say:"No trumps" },
+  { id:"g-p", when:x=> !x.must, calls:["P"], shows:()=> ({}), say:"No bid" }
+];
+const brWhen = (r, x)=> (!r.role || r.role===x.role) && (!r.when || !!r.when(x));
+const brCallsOf = (r, x)=> (typeof r.calls==="function" ? r.calls(x) : r.calls).filter(Boolean);
+function brOwner(call, x){ return BR_RULES.find(r=> brWhen(r, x) && brCallsOf(r, x).includes(call)) || null; }
+const brMemo = new Map();
+function brExplain(a, i){
+  const key = a[0].s + ":" + a.slice(0, i + 1).map(e=> e.call).join(" ");
+  if(brMemo.has(key)) return brMemo.get(key);
+  const call = a[i].call, x = brCtx(a.slice(0, i), a[i].s), rule = brOwner(call, x);
+  const out = { call, rule, shows:rule ? rule.shows(call, x) : brIsBid(call) && call[1]!=="N" ? { len:brLen(call[1], 4) } : {}, alert:rule && rule.alert || "" };
+  if(brMemo.size > 4000) brMemo.clear();
+  brMemo.set(key, out);
+  return out;
+}
+function brBook(a, s, hand){
+  const x = brCtx(a, s), e = brEval(hand);
+  for(const r of BR_RULES){
+    if(!brWhen(r, x)) continue;
+    for(const call of brCallsOf(r, x)){
+      if(!brLegal(call, x) || brOwner(call, x)!==r) continue;
+      const shows = r.shows(call, x);
+      if(brFits(e, shows) && (!r.test || r.test(e, call, x))) return { call, rule:r, shows };
+    }
+  }
+  return { call:"P", rule:null, shows:{} };
+}
+function brShowsHTML(sh){
+  const pts = (r, w)=> !r || (r[0] <= 0 && r[1] >= 99) ? "" : r[1] >= 99 ? `${r[0]}+ ${w}` : r[0] <= 0 ? `under ${r[1] + 1} ${w}` : r[0]===r[1] ? `${r[0]} ${w}` : `${r[0]}–${r[1]} ${w}`;
+  const out = [pts(sh.hcp, "high-card points"), pts(sh.tp, "points"), pts(sh.sp, "points counting shortness")];
+  for(const st in sh.len || {}){ const [lo, hi] = sh.len[st]; if(lo > 0 || hi < 13) out.push(`${hi >= 13 ? `${lo}+` : lo <= 0 ? `at most ${hi}` : `${lo}–${hi}`} ${brStrainHTML(st)}`); }
+  if(sh.best) out.push(`${brStrainHTML(sh.best)} the longest suit`);
+  if(sh.clear===false) out.push("no five-card suit");
+  if(sh.short) out.push("a singleton or void");
+  if(sh.kc) out.push(`${sh.kc.filter(n=> n < 5).join(" or ")} key card${sh.kc.length===1 && sh.kc[0]===1 ? "" : "s"}`);
+  if(sh.q!==undefined) out.push(sh.q ? "the trump queen" : "no trump queen");
+  return out.filter(Boolean).join(", ");
+}
+function brWhyHTML(ex){
+  const r = ex.rule, sh = brShowsHTML(ex.shows);
+  if(!r) return ex.call==="P" ? "No bid." : ex.call==="X" ? "Double, for penalties." : ex.call==="XX" ? "Redouble: expects to make it doubled." : `Not in the house system here; read as natural${sh ? `: ${sh}` : ""}.`;
+  return `${r.say}${sh ? `: ${sh}` : ""}.${r.note ? ` ${r.note}.` : ""}`;
+}
+function brAuctionHTML(v, names){
+  const a = v.auction, w = ol.brWhy!=null && a[ol.brWhy] ? ol.brWhy : null;
+  const list = a.map((e, i)=> `<button type="button" class="br-ac${brExplain(a, i).alert ? " al" : ""}${i===w ? " on" : ""}" data-brwhy="${i}">${brCallHTML(e.call)}</button>`).join("");
+  if(w==null) return list;
+  const ex = brExplain(a, w);
+  return `${list}<div class="br-why"><b>${esc(names[a[w].s])} · ${brCallHTML(a[w].call)}</b> ${brWhyHTML(ex)}${ex.alert ? ` <span class="al">Alert: ${ex.alert}.</span>` : ""}</div>`;
+}
 function brNew(form){
   const B = { bridge:true, form, players:BR_NAMES.map(name=> ({ name })), deals:[], dealer:Math.floor(Math.random()*4), status:"play", version:1,
     phase:"auction", turn:0, trick:[], trickNo:0, lastTrick:null, cur:null, note:null, timer:null };
@@ -8987,7 +9200,7 @@ function brStart(){
   const B = brNew(ol.brForm);
   if(ol.local) clearTimeout(ol.local.timer);
   clearTimeout(ol.holdT);
-  Object.assign(ol, { local:B, view:null, err:"", sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, sheet:false, brLv:null });
+  Object.assign(ol, { local:B, view:null, err:"", sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, sheet:false, brLv:null, brWhy:null, brHint:false });
   olApply(brView(B));
 }
 function brPanelHTML(){
@@ -9074,7 +9287,8 @@ function brTableHTML(v, fb){
   let ctl = "";
   if(auc && v.me!=null){
     const ok = brCalls(v.auction, v.turn), minLv = Math.floor(ok.min / 5) + 1, lv = Math.max(ol.brLv || minLv, minLv);
-    ctl = `<div class="ol-box br-box"><h3>${seat!=null ? "Your call" : `${esc(names[v.turn])} to call`}</h3><p>${v.vul[v.turn & 1] ? "Vulnerable" : "Not vulnerable"}</p>
+    const hint = ol.local && ol.brHint ? brBook(v.auction, v.turn, v.eyeHand) : null;
+    ctl = `<div class="ol-box br-box"><h3>${seat!=null ? "Your call" : `${esc(names[v.turn])} to call`}</h3><p>${v.vul[v.turn & 1] ? "Vulnerable" : "Not vulnerable"}${ol.local ? ` · <button type="button" class="br-ac" id="brHint">${hint ? "Hide hint" : "Hint"}</button>` : ""}</p>${hint ? `<p class="br-hint">The book says <b>${brCallHTML(hint.call)}</b>. ${hint.rule ? brWhyHTML(hint) : "No house rule fits this hand."}</p>` : ""}
       <div class="ol-bids" style="--cols:7">${[1, 2, 3, 4, 5, 6, 7].map(L=>`<button type="button" class="ol-bid${L===lv ? " on" : ""}" data-brlv="${L}"${L < minLv ? " disabled" : ""}>${L}</button>`).join("")}</div>
       <div class="ol-suits">${[...BR_STRAINS].map(st=>`<button type="button" class="ol-suit${st==="H" || st==="D" ? " r" : ""}${st==="N" ? " nt" : ""}" data-brcall="${lv}${st}"${lv > 7 || brRankOf(lv + st) < ok.min ? " disabled" : ""}><b>${st==="N" ? "NT" : OL_SUIT[st]}</b></button>`).join("")}</div>
       <div class="br-calls"><button type="button" class="btn sm ghost" data-brcall="P">No bid</button><button type="button" class="btn sm ghost" data-brcall="X"${ok.X ? "" : " disabled"}>Double</button><button type="button" class="btn sm ghost" data-brcall="XX"${ok.XX ? "" : " disabled"}>Redouble</button></div></div>`;
@@ -9089,7 +9303,7 @@ function brTableHTML(v, fb){
   let say = "";
   if(between) say = "Deal over. Dealing the next…";
   else if(cl) say = `${esc(names[cl.by])} claims the rest`;
-  else if(auc) say = v.auction.length ? v.auction.map(e=> brCallHTML(e.call)).join(" · ") : v.note ? esc(v.note) : `${esc(names[v.dealer])} deals and calls first`;
+  else if(auc) say = v.auction.length ? brAuctionHTML(v, names) : v.note ? esc(v.note) : `${esc(names[v.dealer])} deals and calls first`;
   else if(v.me!=null) say = `<b>${esc(names[v.me])}</b>${fromDummy ? " (dummy)" : ""} · <span id="olHint">${olPlayHint(v)}</span>`;
   else if(v.status==="play" && act!=null) say = `${esc(names[act])} to play${act!==v.turn ? " from dummy" : ""}…`;
   const myTurn = !between && v.me!=null;
@@ -9122,7 +9336,9 @@ function brWire(){
   const pt = $("#brPartner"); if(pt) pt.onchange = ()=>{ ol.brPartner = pt.value; };
   const st = $("#brStart"); if(st) st.onclick = ()=> olAct(()=> olSend("cw_br_start", { p_partner:ol.brPartner || null }));
   $$("#app [data-brlv]").forEach(b=> b.onclick = ()=>{ ol.brLv = +b.dataset.brlv; render(); });
-  $$("#app [data-brcall]").forEach(b=> b.onclick = ()=>{ ol.brLv = null; olAct(()=> olSend("cw_br_call", { p_call:b.dataset.brcall })); });
+  $$("#app [data-brcall]").forEach(b=> b.onclick = ()=>{ Object.assign(ol, { brLv:null, brHint:false, brWhy:null }); olAct(()=> olSend("cw_br_call", { p_call:b.dataset.brcall })); });
+  $$("#app [data-brwhy]").forEach(b=> b.onclick = ()=>{ const i = +b.dataset.brwhy; ol.brWhy = ol.brWhy===i ? null : i; render(); });
+  const hn = $("#brHint"); if(hn) hn.onclick = ()=>{ ol.brHint = !ol.brHint; render(); };
   $$("#app [data-brclaim]").forEach(b=> b.onclick = ()=>{
     if(b.dataset.brclaim==="claim" && !confirm("Claim all the remaining tricks?")) return;
     olAct(()=> olSend("cw_br_claim", { p_act:b.dataset.brclaim }));

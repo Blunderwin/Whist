@@ -1557,6 +1557,10 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   CPU-limit failures, which fall to the bot clock. Bots move only while
   someone at the table polls; a table you walk away from waits for the
   6-hour sweep. BOT_ELO is a guess until the Bot lab sets it.
+- Bots V3 (§17, Bots V3 on trial): Medium recalibrated on the page; tune
+  BOT_CFG.medium.v3 by 1000-game all-levels lab runs until Medium sits
+  near the midpoint of Easy and Hard in lab Elo, then set BOT_ELO from
+  the final run, re-copy cw-bot (bCfg included) and redeploy.
 - Bots V2 (§17, Bots V2): the own trump call, on the page and in cw-bot
   at BOT_VERSION 2. Watch cw-bot's logs for CPU-limit failures (the local
   lab reads ×1.6 V1's ms a move, most of it in bids); a failure falls to
@@ -1576,8 +1580,9 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
 - PlayerDirectory carries a stray shufDraft property, and a state-field
   comment fused onto the "Shuffle set" comment line above setShuffle.
   Harmless; tidy when next in there.
-- Bridge: the scoring core, a hot-seat practice table, the server and the
-  online page are in (§18). No Bridge Hall of Fame yet (cw_bridge_games
+- Bridge: the scoring core, a hot-seat practice table, the server, the
+  online page and the bidding rule table are in (§18). No bots and no
+  Bridge Hall of Fame yet (cw_bridge_games
   isn't read by the page).
   A rubber stopped early isn't scored; no pass-the-phone curtain, no
   all-hands review after a deal, no claims or bid explanations yet.
@@ -2293,9 +2298,10 @@ card, 1 after a 1, snipe, trumps off best suit, audit, ×12, lab workers,
 labWorkerURL, labPool, labSend, labDone, labStop, labFail, labMove, at once,
 V1, Bots V1, Bots V2, own trump call, own, play fit, weighted
 resampling, exact endings, local lab, botlab.mjs, tools/botlab.mjs,
-VARIANTS, ms a move, engine errors
+VARIANTS, ms a move, engine errors, V3, Bots V3, bCfg, v3, calibration,
+level ladder
 ════════════════════════════════════════════════════════════
-Status: built Dec 2026, bots at V2 (BOT_VERSION 2, cw-bot too), admin only (§14). Practice games are
+Status: built Dec 2026, page bots at V3 on trial (BOT_VERSION 3, Medium only), cw-bot at V2, admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Online games with bots
 (Server bots, below) are saved but rated nowhere. Neither reaches Elo
 over the table or online, stats or unlocks.
@@ -2344,7 +2350,9 @@ Levels (BOT_CFG): one engine, with less search lower down.
   random legal card; trumps bBestTrump.
 - Medium: Monte Carlo, 12 samples. bSample / bDeal deal the unseen cards at
   random to fit card counts and voids; each option is rolled out; softmax
-  on average utility at temperature 1 (BOT_CFG.temp).
+  on average utility at temperature 1 (BOT_CFG.temp). V3 (on trial):
+  BOT_CFG.medium.v3, merged in by bCfg for a seat at k.v >= 3: 30
+  samples, weighed (bWeight), temperature 0.5.
 - Hard: 240 samples (216 for bids), each weighted by how well the deal fits
   every bid made so far (bWeight; the picker's judged with its call), in
   bidding, trumps and play; temperature 0, so always its best-scoring
@@ -2509,6 +2517,15 @@ BOT_VERSION stayed 2:
   hand of the sample in view): +1.6 ±0.5, below the own call alone
   (−1.1 ±0.8 points, −3.3 ±2.8 win share) at ×6.0 the cost. Solving a
   sample with every hand seen trusts endings the bot can't see.
+Bots V3 on trial (Dec 2026): Medium recalibrated, page only; Easy and
+Hard play exactly as V2. Aim: an even ladder, Medium near the midpoint
+of Easy and Hard in lab Elo. Before it (page lab, all levels, 4 players,
+first hand 10, 250 games): Easy 1387, Medium 1456, Hard 1656; win share
+11%, 21%, 43%. BOT_CFG.medium.v3 holds the V3 settings, merged over
+BOT_CFG.medium by bCfg (every bot function reads its settings through
+it) for a seat at k.v >= 3. Temperature is the dial (up for weaker),
+samples the cost. Tweaks while on trial need no bump: the page alone
+plays V3 and nothing is saved.
 Local lab (tools/botlab.mjs, Dec 2026): a same-deals tournament on the
 Mac under Node, for comparisons too big for the page lab. It reads the
 engine out of index.html (labWorkerURL's list plus prNew and the
@@ -2602,11 +2619,15 @@ brTableHTML, brSheetHTML, brDoneHTML, brPanelHTML, brWire, BR_NAMES,
 BR_STRAINS, brRankOf, ol.brForm, ol.brLv, bidding box, br-box, dummy
 strip, br-dummy, cw_br_call, brAdapt, act, seat, claim, Claim button,
 br-claim, brHandsHTML, all four hands, ol.hostGame, ol.brPartner,
-brPartner, brStart
+brPartner, brStart, bidding, house system, BR_RULES, brCtx, brExplain,
+brBook, brEval, brFits, brShown, brRk, RKCB, key cards, queen ask,
+phony club, alert, explainer, br-ac, br-why, ol.brWhy, Hint, ol.brHint
 ════════════════════════════════════════════════════════════
-Status: phases 1 and 2 of briefs/bridge.md, Dec 2026: the scoring core
-(pure functions at the end of index.html's game logic) and a hot-seat
-practice table (Practice, below). Admin only, like the Online tab (§14).
+Status: phases 1–4 of briefs/bridge.md, Dec 2026: the scoring core
+(pure functions at the end of index.html's game logic), a hot-seat
+practice table (Practice), the server and online page, and the house
+bidding rule table (Bidding). No bots yet. Admin only, like the Online
+tab (§14).
 The plan, the family bidding system and the open decisions stay in the
 brief until Bridge ships; this section takes each over as it lands.
 Model: seats N E S W are 0–3 and a side is seat & 1 (0 North-South, 1
@@ -2770,3 +2791,43 @@ Online page (phase 3, Dec 2026):
   deal (brHandsHTML). Done (brDoneHTML): the winning pair by name, both
   totals, "Table CODE · saved" online, Back to the lobby; Deal again in
   Practice only.
+Bidding (phase 4, Dec 2026): the family system (briefs/bridge.md, its
+settled and intuited rules) as BR_RULES, one ordered table in index.html.
+- A rule has an id, a role (open, resp, rebid, over; none for the
+  general rules), when (the auction), calls, shows (what the call says:
+  hcp, tp total points, sp support points with t the trump suit, len
+  suit lengths, best the longest suit, clear false for no five-card
+  suit, short, kc and q for key cards and the trump queen), an optional
+  test, say and note (the words), alert (artificial calls), and flags gf
+  (forcing to game) and force (forcing for one round).
+- brCtx(auction, seat) reads the auction from that seat: role, the
+  opening, competition, each partner's shown points and lengths
+  (brShown, from brExplain of earlier calls), the agreed trump (8+ shown
+  between them), game reached, forcing, and the RKCB state (brRk).
+- brExplain(auction, i): the first rule whose calls include call i owns
+  it, and its shows is what the call means; memoised (brMemo). A call no
+  rule owns reads as natural. brBook(auction, seat, hand): the first
+  legal call a rule owns that the hand fits (brEval, brFits). One owner
+  per call in a context, so the hint, the explainer and the bots agree.
+- Order: RKCB replies and follow-ups; penalty double; openings;
+  responses by opening; opener's rebid after a one-level opening;
+  overcalls; then general rules for later rounds: RKCB ask (33+ together
+  with a fit), game (25+, or forced, where a suit to show goes first),
+  raise, rebid a six-card suit, new five-card suit, no trumps, No bid
+  (not when forced).
+- Decisions taken here, for the family to overrule: 17–22 with long
+  clubs opens 1♣ (2♣ is taken); longest-suit ties go to the higher suit;
+  the queen ask is the next step that isn't trumps, answered with the
+  cheapest trump bid (no queen) or 5NT (queen); five key cards answer
+  5♣; the asker reads 1-or-4 and 0-or-3 as the lower that fits; a penalty
+  double needs brDown's estimate of 3+ down, never below the two level or
+  on an alerted bid; nobody redoubles.
+- Page: the tray's auction is a row of buttons (.br-ac); tap one for
+  what it shows (ol.brWhy, .br-why); alerted calls are underlined in
+  gold. Practice adds Hint in the bidding box (ol.brHint): the book's
+  call for the seat to call, with its meaning. Not online.
+- Check: tools/bridgetest.mjs also runs set hands through brBook and
+  brExplain, then bids 1000 seeded random deals with brBook at all four
+  seats: every call legal, every auction ends, every call's explanation
+  is the rule that chose it and fits the hand. It prints hands no rule
+  fits, by role, and a few sample auctions; one at the opening fails.
