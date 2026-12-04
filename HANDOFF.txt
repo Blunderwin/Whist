@@ -29,7 +29,7 @@ SECTION INDEX
 §14  Admin Mode
 §15  Drink Unlocks
 §16  Online Play
-§17  Bots & Practice
+§17  Bots, Practice & Solo
 
 ════════════════════════════════════════════════════════════
 §0  GLOBAL INVARIANTS
@@ -123,7 +123,8 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   opens; cw_label_device(p_id, p_label) sets the label, blank clears it.
   Added Dec 2026 for admin device tracking (§14).
 - cw_online_games — finished online games: cw_games' shape plus started_at,
-  timeouts (jsonb per seat) and code. Rounds carry the full card record
+  timeouts (jsonb per seat), forfeits (jsonb per seat, §16; null on games
+  before Dec 2026) and code. Rounds carry the full card record
   (§16). Anon RLS: select only; written by cw_ol__finish, never the page.
   tableName("online") / gamesKey("online") route Storage.getGames to it.
 - cw_ol_tables, cw_ol_seats, cw_ol_events — live online tables, seats
@@ -745,6 +746,11 @@ Championships won.
 Ratings (eloRatings; Whist only): Elo over every finished Whist game of 3+
 players in finish order; duels (§5), team games and settings.missMult games
 are left out. Everyone starts at ELO_START = 1500.
+Online forfeits (§16 Online Play): a seat flagged in the game's forfeits
+finishes below everyone who stayed and level with any other forfeiter,
+whatever its score (eloRatings scores it −Infinity); the rest are rated on
+their scores among themselves. Still zero-sum. Upsets and falls read the
+same order.
 How one game is rated. Each pair at the table is a head-to-head: finishing
 above someone scores 1 against them, a tie ½, below 0. Actual is the sum
 over the n − 1 opponents; expected is the sum of
@@ -1517,12 +1523,11 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   Making them public needs the bots on the server (an Edge Function copy of
   the engine). SOLO_BOT_ELO is a guess until the Bot lab sets it. The
   6-hour sweep only runs when someone starts or saves a Solo hand.
-- Online forfeits aren't built: eloRatings ignores timeouts and away seats,
-  so a dropped player is auto-played to the end and rated on it. Proposed:
-  a leaver not back by the end is rated last against everyone and the rest
-  among themselves only; strikes (3 forfeits in 20 games) bar public tables
-  for 24 hours rather than costing extra Elo. Strikes need names tied to a
-  device or token first.
+- Online strikes aren't built. A forfeit (§16) costs rating only. Proposed:
+  3 forfeits in a rolling 20 games bar public tables for 24 hours, shown on
+  the player page, rather than costing extra Elo. Needs names tied to a
+  device or token first, or anyone can rack up strikes under someone else's
+  name. Nothing on screen marks a forfeit beyond the rating drop.
 - PlayerDirectory carries a stray shufDraft property, and a state-field
   comment fused onto the "Shuffle set" comment line above setShuffle.
   Harmless; tidy when next in there.
@@ -2008,7 +2013,8 @@ join, public, private, table code, ?t= link, seat token, cw_online,
 cw_ol_tables, cw_ol_seats, cw_ol_events, cw_online_games, cw_ol_state,
 cw_ol_create, cw_ol_join, cw_ol_start, cw_ol_bid, cw_ol_trumps, cw_ol_play,
 cw_ol_leave, cw_ol_lobbies, cw_ol__tick, turn timer, away, auto-play,
-hofScope, withOnlineGames, Over the table, card record
+hofScope, withOnlineGames, Over the table, card record, forfeit, forfeits,
+left_at
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, first version. Whist only; no Twist online. Admin
 only for now (§14). Practice and Solo against bots (§17) draw on this table view.
@@ -2027,7 +2033,8 @@ Server (tables in §3):
   change), game_id.
 - cw_ol_seats: name (unique per table, case-blind), drink (drinkFor at
   join), is_host, token_hash (sha256 of the seat token), hand, timeouts,
-  away, last_seen. seat is null in the lobby and drawn at random at the deal.
+  away, last_seen, left_at (set by cw_ol_leave mid-game). seat is null in
+  the lobby and drawn at random at the deal.
 - cw_ol_events: every action with a timestamp (create, join, leave, start,
   deal, bid, trumps, play, trick, round, timeout, finish).
 - Public functions (granted to anon), all SECURITY DEFINER: cw_ol_create,
@@ -2046,7 +2053,14 @@ cron: cw_ol_state runs cw_ol__tick, which moves for a seat past its
 deadline: bid 0 (1 if 0 breaks the hook), trumps its longest suit, its
 lowest legal card (lowest non-trump when it can't follow). The seat turns
 away and gets 8s turns until it acts. Someone must be polling for the clock
-to run. Leaving mid-game marks the seat away; it auto-plays to the end.
+to run. Leaving mid-game marks the seat away and sets left_at; it
+auto-plays to the end.
+Forfeit: cw_ol__finish flags a seat in cw_online_games.forfeits if it left
+(left_at) or is away and unseen for 20s at the finish (the same test as
+live). A player who comes back and polls, or acts, before the end is not
+flagged. eloRatings rates a forfeiter last (§10 Hall of Fame — Stats). A
+phone locked through the end of a game it timed out of counts as a
+forfeit. The Leave confirm says so.
 Card record (each round in cw_online_games.rounds): cards, dealerIndex,
 deck (the full shuffled order), hands (each seat's dealt hand), bids,
 bidMs, bidAuto, trumps, trumpsBy, trumpsMs, trumpsAuto, lead, plays
@@ -2085,13 +2099,15 @@ the public list; any table idle 6h is marked abandoned the next time
 someone opens one.
 
 ════════════════════════════════════════════════════════════
-§17  Bots, Practice & Solo
-KEYWORDS: bot, bots, practice, Practice against bots, persona, BOT_PERSONAS,
-BOT_LEVELS, BOT_CFG, easy, medium, hard, botBid, botTrumps, botPlay,
-bPolicy, bRollout, bSample, bDeal, bWeight, bEst, bBestTrump, bUtil,
-bChoose, spite, grab, hook, prNew, prDeal, prBid, prTrumps, prPlay,
-prBan, prView, prKnow, prBotMove, prKick, prStart, ol.local, Bot lab, lab,
-labElo, lab Elo, Hard − Easy gap
+§17  BOTS, PRACTICE & SOLO
+KEYWORDS: bot, bots, practice, Play the bots, Solo, solo rating, forfeit,
+soloStart, soloNext, soloSave, soloRefresh, soloElo, soloLineHTML,
+soloMoveHTML, SOLO_KEY, SOLO_BOT_ELO, BOT_VERSION, bot version, cw_solo,
+prSeat, prBegin, prMs, persona, BOT_PERSONAS, BOT_LEVELS, BOT_CFG, easy,
+medium, hard, botBid, botTrumps, botPlay, bPolicy, bRollout, bSample,
+bDeal, bWeight, bEst, bBestTrump, bUtil, bChoose, spite, grab, hook, prNew,
+prDeal, prBid, prTrumps, prPlay, prBan, prView, prKnow, prBotMove, prKick,
+prStart, ol.local, Bot lab, lab, labElo, lab Elo, Hard − Easy gap
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, first version, admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Solo games (below) are
@@ -2166,7 +2182,8 @@ maps the name back, so a run's games are rated by eloRatings as they stand
 (labElo; the Twist-only missMult is stripped from the copied DEFAULTS;
 duels unrated). Shows per level and per persona: seats, win share against
 fair share, average points, contracts made and Elo (games-weighted average
-of its seats' ratings), with the Hard − Easy gap in the header. Not saved.
+of its seats' ratings), with BOT_VERSION and the Hard − Easy gap in the
+header. Not saved.
 For checking Hard > Medium > Easy, tuning BOT_CFG and BOT_PERSONAS, and
 testing the Elo factors (§10 Hall of Fame — Stats): if the size, length
 and deal-share factors are right, the Hard − Easy gap holds across table
@@ -2197,9 +2214,17 @@ counts as last place against every bot.
 Rating (soloElo): replays each name's Solo games (the human is players[0])
 by start time from ELO_START. Every bot is a fixed opponent at
 SOLO_BOT_ELO for the table's level (easy 1400, medium 1500, hard 1600:
-guesses until the Bot lab sets them; changing them re-rates history). Only
-the human moves, by eloK (shared with eloRatings) at the planned length.
-Duels aren't rated. Face down until ELO_RANKING_GAMES, then the rating's
-card. Shown under the panel's buttons (soloLineHTML) and on the done screen
-(soloMoveHTML, going in → coming out). Solo games load into
-state.games.solo and feed nothing else.
+guesses until the Bot lab sets them). Only the human moves, by eloK
+(shared with eloRatings) at the planned length. Duels aren't rated. Face
+down until ELO_RANKING_GAMES, then the rating's card. Shown under the
+panel's buttons (soloLineHTML) and on the done screen (soloMoveHTML, going
+in → coming out). Solo games load into state.games.solo and feed nothing
+else.
+Bot version: bump BOT_VERSION whenever BOT_CFG, BOT_PERSONAS or the engine
+changes how a bot plays. Solo stamps it on every bot seat (bots[i].v) and
+the Bot lab shows it in its header. Nothing needs wiping on a bump: the lab
+keeps nothing between runs, and Solo games stay as human data. Ratings
+replay from the games, so a change to SOLO_BOT_ELO re-rates every Solo
+game; once a bump changes bot strength, key SOLO_BOT_ELO by version so
+older games keep the ratings their bots were played at. Version 1 is the
+persona set after the Dec 2026 retune (Hustler for Spoiler, hunt removed).

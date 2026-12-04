@@ -1417,7 +1417,7 @@ function gameToRow(g){ return { id:g.id, created_at:g.createdAt, finished_at:g.f
   players:g.players, settings:g.settings, start_dealer:g.startDealer, rounds:g.rounds, winner:g.winner||null, drinks:g.drinks||null }; }
 function rowToGame(r,mode){ return { id:r.id, mode, createdAt:r.created_at, finishedAt:r.finished_at,
   players:r.players, settings:r.settings, startDealer:r.start_dealer, rounds:r.rounds, winner:r.winner, drinks:r.drinks||null,
-  ...(mode==="solo" ? { startedAt:r.started_at, status:r.status, level:r.level, bots:r.bots } : {}) }; }
+  ...(mode==="solo" ? { startedAt:r.started_at, status:r.status, level:r.level, bots:r.bots } : mode==="online" ? { forfeits:r.forfeits||null } : {}) }; }
 
 const Storage = CONFIG.backend === "supabase" ? SupabaseAdapter : LocalAdapter;
 
@@ -6029,7 +6029,7 @@ function pmSegHTML(){
        .sort((a,b)=> new Date(a.finishedAt) - new Date(b.finishedAt))
        .forEach(g=>{
          const n = g.players.length; if(n<2) return;
-         const t = totals(g), es = g.players.map(get), pre = es.map(e=>e.rating), k = eloK(n, g.rounds.length);
+         const t = totals(g).map((v,i)=> g.forfeits && g.forfeits[i] ? -Infinity : v), es = g.players.map(get), pre = es.map(e=>e.rating), k = eloK(n, g.rounds.length);
          const top = Math.max(...t), lo = Math.min(...t), sum = pre.reduce((a,b)=>a+b, 0), sh = [], d = [], gn = es.map(e=> e.games), rk = gn.map(v=> v>=ELO_RANKING_GAMES);
          es.forEach((e,i)=>{
            let ex = 0, ac = 0;
@@ -7786,7 +7786,7 @@ function wireOnline(){
       return;
     }
     if(ol.local){ if(v && v.status==="play" && !confirm("Leave this practice game?")) return; olForget(); render(); return; }
-    if(v && v.status==="play" && !confirm("Leave the game? Your hands will be played for you.")) return;
+    if(v && v.status==="play" && !confirm("Leave the game? Your hands will be played for you, and it counts as a forfeit: rated last.")) return;
     if(v && v.status==="lobby" && v.isHost && !confirm("Close the table for everyone?")) return;
     olAct(async ()=>{ try{ await Online.rpc("cw_ol_leave", { p_code:ol.code, p_token:ol.token }); }catch(e){} olForget(); render(); });
   };
@@ -7815,6 +7815,7 @@ function wireOnline(){
    --------------------------------------------------------------- */
    const BOT_LEVELS = [["easy","Easy"],["medium","Medium"],["hard","Hard"]];
    const SOLO_BOT_ELO = { easy:1400, medium:1500, hard:1600 };
+   const BOT_VERSION = 1;
 const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,  bidSamples:0,  voids:false, weigh:false, spite:0,   tempMul:0 },
   medium: { eps:0,   bidNoise:0, samples:12, bidSamples:12, voids:true,  weigh:false, spite:0.5, tempMul:2.5 },
@@ -8163,7 +8164,7 @@ async function soloStart(){
   const name = olName();
   if(!name) throw new Error("Enter your name first.");
   const players = prSeat(name);
-  const r = await Online.rpc("cw_solo_start", { p_name:name, p_level:ol.prLevel, p_bots:players.slice(1).map(p=> ({ name:p.name, persona:p.bot.persona.key })), p_cards:ol.prCards });
+  const r = await Online.rpc("cw_solo_start", { p_name:name, p_level:ol.prLevel, p_bots:players.slice(1).map(p=> ({ name:p.name, persona:p.bot.persona.key, v:String(BOT_VERSION) })), p_cards:ol.prCards });
   PlayerDirectory.upsert([name]);
   players[0].name = r.name;
   prBegin(prNew(players, ol.prCards, r));
@@ -8272,7 +8273,7 @@ function labHTML(){
   const pct = x=> Math.round(x*100) + "%", el = labElo(), rt = key=> el[key] && el[key].g ? Math.round(el[key].r/el[key].g) : null;
   const row = (label, key)=>{ const r = lab.by[key], e = rt(key); return r ? `<li><span><b>${esc(label)}</b><br><small>${r.g} seats · won ${pct(r.w/r.g)} (fair ${pct(r.f/r.g)}) · ${(r.pts/r.g).toFixed(1)} pts · made ${pct(r.m/r.h)}${e==null ? "" : ` · Elo ${e}`}</small></span></li>` : ""; };
   const gap = rt("Lhard")!=null && rt("Leasy")!=null ? ` · Elo gap Hard − Easy ${rt("Lhard") - rt("Leasy")}` : lab.done && !Object.keys(el).length ? " · duels aren't rated" : "";
-  return `<div class="picker-hint">${lab.done} of ${lab.total} games${lab.run ? " · running…" : ""}${gap}</div>
+  return `<div class="picker-hint">${lab.done} of ${lab.total} games · bots v${BOT_VERSION}${lab.run ? " · running…" : ""}${gap}</div>
     <ul class="ol-list">${BOT_LEVELS.map(([k,l])=> row(l, "L"+k)).join("")}${BOT_PERSONAS.map(p=> row(p.name, "P"+p.key)).join("")}</ul>`;
 }
 function labPaint(){
