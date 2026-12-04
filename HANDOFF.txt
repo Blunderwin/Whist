@@ -1543,9 +1543,9 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   someone at the table polls; a table you walk away from waits for the
   6-hour sweep. BOT_ELO is a guess until the Bot lab sets it.
 - Bots V2 (§17, Bots V2 on trial): own trump call and play fit are built on
-  the page. Run the A/B (same deals, Hard only, 1000 games against V1),
-  then again with BOT_CFG.hard.fit 0 to split them; keep each only on a
-  clear win, else remove it and its flag. If V2 is kept, re-copy cw-bot
+  the page and together beat V1 clearly (§17). Next, the split run with
+  BOT_CFG.hard.fit 0 against V1; keep each only on a clear win, else
+  remove it and its flag. If V2 is kept, re-copy cw-bot
   (its know builder must add hist, or play fit stays off there) and watch
   its CPU. Next candidates: exact play of the last two or three tricks in
   each sample instead of rollouts; tree search over what each seat can
@@ -2066,7 +2066,7 @@ KEYWORDS: online, Online tab, viewOnline, wireOnline, ol, Online.rpc, olPoll,
 olApply, olHold, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
 olTurnLeft, olPlayHint, olBuzz, olDrag, olPlayCard, olCardsHTML, drag, drop,
 rating cards, shelf, scorepad, scores sheet, ol.sheet, olPips, pips, olOrd, place,
-table view, ol-on, ledger, Last, peek, bid box, compass, suit gap, bridge ready, lobby, host,
+table view, ol-on, ledger, Last, peek, bid box, compass, OL_SEATS, suit gap, bridge ready, lobby, host,
 join, public, private, table code, ?t= link, seat token, cw_online,
 cw_ol_tables, cw_ol_seats, cw_ol_events, cw_online_games, cw_ol_state,
 cw_ol_create, cw_ol_join, cw_ol_start, cw_ol_bid, cw_ol_trumps, cw_ol_play,
@@ -2158,13 +2158,15 @@ Page:
   it shows, render sets body.ol-on, which hides the page header, footer
   and admin devices (the tabs stay so you can step away) and scrolls to
   the top.
-- Seats: you are never on the felt. At four seats the others sit at fixed
-  compass points (left, top, right), the layout bridge will use; otherwise
-  on an arc from your left over the top to your right, in play order, kept
-  inside the felt. Each chip shows its rating card and name, dealer D, the
-  contract as pips (olPips: a dot per trick bid, filled blue as won, red
-  past the bid; a zero bid is a ring; text only above 7) with won/bid
-  beside it (blue made, red once it can't be made), and its running total
+- Seats: you are never on the felt. The others sit in fixed slots by the
+  number of opponents (OL_SEATS), in play order from your left over the
+  top to your right; at four players that is the compass layout (left,
+  top, right) bridge will use. Trick cards land on the line from the
+  centre to their seat (fixed spots at four players). Each chip shows its
+  rating card, name and dealer D, then the contract as pips (olPips: a dot
+  per trick bid, five to a row, filled blue as won, red past the bid; a
+  zero bid is a ring), then won/bid (blue made, red once it can't be made)
+  beside its running total
   with its place (olOrd, ties share; none before the first hand ends), the
   leader's total gold. Five seats narrow the chips; 6+ shrink them and drop
   the place. Your name, contract, total, place and seconds sit in the tray.
@@ -2210,7 +2212,7 @@ Page:
   buttons, the hook's banned bid struck through and disabled (olForbidden);
   trumps are five card tiles showing how many of each you hold. The server
   re-checks everything.
-- Bridge ready: seat placement (pt, seatAt, cardAt), the chip's lower row,
+- Bridge ready: seat placement (OL_SEATS, seatAt, cardAt), the chip's lower rows,
   the bar's trumps slot and the felt box are the parts bridge will swap
   content into (dummy face up, tricks by side, a contract, a bidding box);
   the Whist rules stay in the server and the pr* referee.
@@ -2456,7 +2458,10 @@ at 4 players, first hand 10, Hard only, 1000 games unless noted:
   a suit it showed out of (small; §13, Bots V2).
 Bots V2 on trial (Dec 2026): two changes on the page, Hard only, each
 gated by k.v >= 2 and a BOT_CFG.hard flag; cw-bot stays V1 until the lab
-clears them (§13 Open Items).
+clears them (§13 Open Items). First run (same deals, 4 players, first
+hand 10, Hard only, 1000 games): +2.8 ±0.8 points a game, +7.1 ±2.9 win
+share against V1, the biggest clear win yet; lab Elo 1531 v 1469. Bids
+3+ stay high (25% of bids, made 38%; people 16%, 44%).
 - Own trump call (own): in the bid search, a sample where the bot would be
   the picker rolls out all five calls, and each bid scores with the one
   call best summed over those samples (not the best per deal, which would

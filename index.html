@@ -562,18 +562,18 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .ol-top .elo-card.sm{margin:0;vertical-align:0}
 .ol-seat .nm{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ol-felt.many .ol-seat .nm{font-size:12.5px}
-.ol-seat .bw,.ol-me .bw{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:18px;margin-top:5px}
-.ol-k{display:flex;align-items:center;gap:4px;min-width:0}
+.ol-seat .bw,.ol-me .bw{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:16px;margin-top:4px}
+.ol-pr{display:flex;align-items:center;min-height:9px;margin-top:5px}
 .ol-ct{font-family:"Space Mono";font-size:11.5px;color:var(--ash);white-space:nowrap}
 .ol-felt.many .ol-ct{font-size:10.5px}
 .ol-ct.made{color:var(--blue);font-weight:700}
 .ol-ct.bust{color:var(--red)}
-.ol-pips{display:flex;align-items:center;gap:3px}
-.ol-pips i{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--ash)}
+.ol-pips{--pd:9px;display:grid;grid-template-columns:repeat(var(--pc,5),var(--pd));gap:3px}
+.ol-pips i{width:var(--pd);height:var(--pd);border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--ash)}
 .ol-pips i.won{background:var(--blue);box-shadow:none}
 .ol-pips i.over{background:var(--red);box-shadow:none}
-.ol-felt.many .ol-pips{gap:2px}
-.ol-felt.many .ol-pips i{width:7px;height:7px}
+.ol-felt.many .ol-pips{--pd:7px;gap:2px}
+.ol-felt.many .ol-pr{min-height:7px}
 .ol-zero{display:inline-grid;place-items:center;height:16px;padding:0 6px;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--ash);font-family:"Space Mono";font-size:10px;font-weight:700;color:var(--ash)}
 .ol-zero.made{color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue)}
 .ol-zero.bust{color:var(--red);box-shadow:inset 0 0 0 1.5px var(--red)}
@@ -7912,14 +7912,15 @@ function olCardsHTML(v){
   const elo = eloRatings(state.games.online || []);
   return v.players.map(p=> p.bot ? eloCardHTML(eloCard(BOT_ELO[p.bot] ?? ELO_START), 'sm') : eloChipHTML(elo, p.name));
 }
-// A contract as pips (§16): one per trick bid, blue as won, red past the bid; a zero bid is a ring.
+// Opponents' seats on the felt (§16), x/y % in play order from your left over the top to your right, indexed by the number of opponents; four players is the compass layout bridge uses.
+const OL_SEATS = [null, [[50,11]], [[20,24],[80,24]], [[17,34],[50,11],[83,34]], [[16,50],[30,13],[70,13],[84,50]], [[14,54],[16,25],[50,10],[84,25],[86,54]], [[13,54],[14,27],[34,10],[66,10],[86,27],[87,54]]];
+// A contract as pips (§16): one per trick bid, five to a row, blue as won, red past the bid; a zero bid is a ring.
 function olPips(b, w, cls){
   if(b===0) return `<span class="ol-zero ${cls}">0</span>`;
   const m = Math.max(b, w);
-  if(m > 7) return "";
   let p = "";
   for(let i=0;i<m;i++) p += `<i class="${i<w ? (i<b ? "won" : "over") : ""}"></i>`;
-  return `<span class="ol-pips">${p}</span>`;
+  return `<span class="ol-pips" style="--pc:${Math.min(m, 5)}">${p}</span>`;
 }
 const olOrd = k=> k + ((k%100 > 10 && k%100 < 14) ? "th" : ["th","st","nd","rd"][k%10] || "th");
 function olTableHTML(v, fb){
@@ -7927,11 +7928,16 @@ function olTableHTML(v, fb){
   const hold = ol.hold, peek = !hold && ol.peek && v.lastTrick ? v.lastTrick : null, held = hold || peek;
   const centre = held ? held.cards : (v.trick || []), cr = held ? held.r : v.roundIdx;
   const trOf = held && held.r!==v.roundIdx ? ((v.rounds || []).at(-1) || {}).trumps : v.trumps;
-  const rel = s=> (s - me + n) % n, four = n===4, lim = n>=6 ? 12 : 16;
-  const pt = (s, rx, ry, cy)=>{ const a = four ? [.5, 1, 1.5, 0][rel(s)]*Math.PI : rel(s) ? Math.PI*.85 + rel(s)*Math.PI*1.3/n : Math.PI/2; return [50 + rx*Math.cos(a), cy + ry*Math.sin(a)]; };
-  const pc = ([x, y])=> [x.toFixed(1) + "%", y.toFixed(1) + "%"];
-  const seatAt = s=>{ if(!rel(s)) return ["50%","115%"]; const [x, y] = four ? pt(s, 33, 23, 34) : pt(s, 40, 38, 47); return pc([Math.min(100 - lim, Math.max(lim, x)), y]); };
-  const cardAt = s=> pc(four ? pt(s, 13, 12.5, 55.5) : pt(s, 17, 17, 48));
+  const rel = s=> (s - me + n) % n, slots = OL_SEATS[n - 1] || OL_SEATS[6];
+  const pc = ([x, y])=> [x + "%", y + "%"];
+  const seatXY = s=> rel(s) ? slots[rel(s) - 1] : [50, 115];
+  const seatAt = s=> pc(seatXY(s));
+  const cardAt = s=>{
+    if(!rel(s)) return pc([50, 68]);
+    if(n===4) return pc([[37,55.5],[50,43],[63,55.5]][rel(s) - 1]);
+    const [x, y] = seatXY(s);
+    return pc([(50 + (x - 50)*.42).toFixed(1), (54 + (y - 54)*.42).toFixed(1)]);
+  };
   const nameOf = s=> s===v.me ? "You" : esc(names[s] || "");
   const bids = v.bids || [], won = v.tricks || [], rem = v.cards - (v.trickNo || 0);
   const ct = s=>{
@@ -7941,7 +7947,7 @@ function olTableHTML(v, fb){
     const c = w===b ? "made" : (w > b || b - w > rem) ? "bust" : "";
     return { t:`${w}/${b}`, c, h:olPips(b, w, c) };
   };
-  const kHTML = (k, idle)=> `<span class="ol-k">${k.h}<span class="ol-ct ${k.c}">${k.t || idle || ""}</span></span>`;
+  const kHTML = (k, s, idle)=> `<span class="ol-pr">${k.h}</span><span class="bw"><span class="ol-ct ${k.c}">${k.t || idle || ""}</span>${totHTML(s)}</span>`;
   const g = olGame(v), tot = totals(g), ld = leaders(g), seq = Array.from({length:n}, (_,k)=> (me + k) % n), hands = (v.rounds || []).length;
   const pos = s=> 1 + tot.filter(x=> x > tot[s]).length, ahead = s=> ld.max>0 && ld.winners.includes(s);
   const totHTML = s=> `<span class="ol-tot">${tot[s]}<small>${hands ? olOrd(pos(s)) : ""}</small></span>`;
@@ -7950,7 +7956,7 @@ function olTableHTML(v, fb){
   const seats = v.players.map((p,s)=>{
     if(s===me) return "";
     const [x,y] = seatAt(s), turn = v.turn===s;
-    return `<div class="ol-seat${turn ? " turn" : ""}${p.away ? " away" : ""}${ahead(s) ? " lead" : ""}" style="left:${x};top:${y}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top">${rk[s]}<span class="nm">${esc(p.name)}</span></span><span class="bw">${kHTML(ct(s), turn ? "…" : p.away ? "away" : "")}${totHTML(s)}</span>${turn && timed ? '<i class="ol-tm"></i>' : ""}</div>`;
+    return `<div class="ol-seat${turn ? " turn" : ""}${p.away ? " away" : ""}${ahead(s) ? " lead" : ""}" style="left:${x};top:${y}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top">${rk[s]}<span class="nm">${esc(p.name)}</span></span>${kHTML(ct(s), s, turn ? "…" : p.away ? "away" : "")}${turn && timed ? '<i class="ol-tm"></i>' : ""}</div>`;
   }).join("");
   const lead = held || centre.length < 2 ? null : olTop(centre, v.trumps);
   const [wx,wy] = hold ? seatAt(hold.win) : ["50%","50%"], shown = new Set();
@@ -8000,7 +8006,7 @@ function olTableHTML(v, fb){
   const peekBtn = hold || ctl ? "" : `<button type="button" class="ol-peek" id="olPeek" aria-pressed="${!!peek}"${v.lastTrick ? "" : " disabled"}>Last</button>`;
   const felt = `<div class="ol-felt${n>=6 ? " many" : n===5 ? " n5" : ""}">${centre.length ? "" : `<div class="ol-empty" aria-hidden="true">${["S","H","C","D"].map(k=>`<span${k==="H" || k==="D" ? ' class="r"' : ""}>${OL_SUIT[k]}</span>`).join("")}</div>`}${seats}<div class="ol-trick">${slot}${trick}</div>${call ? `<div class="ol-call">${call}</div>` : ""}${ctl ? `<div class="ol-box">${ctl}</div>` : ""}${peekBtn}</div>`;
   const mk = ct(me);
-  const meCol = `<div class="ol-me${ahead(me) ? " lead" : ""}"><span class="ol-top">${rk[me]}<span class="nm">${esc(names[me] || "")}</span>${v.dealer===me ? '<span class="dl" title="Dealer">D</span>' : ""}</span><span class="bw">${kHTML(mk)}${totHTML(me)}</span></div>`;
+  const meCol = `<div class="ol-me${ahead(me) ? " lead" : ""}"><span class="ol-top">${rk[me]}<span class="nm">${esc(names[me] || "")}</span>${v.dealer===me ? '<span class="dl" title="Dealer">D</span>' : ""}</span>${kHTML(mk, me)}</div>`;
   const tray = `<div class="ol-act${mine ? " mine" : ""}${pulse ? " pulse" : ""}">${mine && timed ? '<i class="ol-tm"></i>' : ""}${meCol}<div class="say">${say}${fb}</div>${mine && timed ? '<span class="ol-secs" id="olSecs"></span>' : ""}</div>`;
   const meter = `<div class="ol-meter${allIn && diff ? (diff>0 ? " over" : " under") : ""}"><b>${allIn ? (diff ? `${Math.abs(diff)} ${diff>0 ? "over" : "under"}` : "even") : `${bidSum} bid`}</b>${allIn ? `${bidSum} of ${v.cards} bid` : `of ${v.cards}`}</div>`;
   const tr = v.trumps, trCls = tr==null ? " tbd" : tr==="N" ? " nt" : tr==="H" || tr==="D" ? " r" : "";
