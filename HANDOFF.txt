@@ -1551,6 +1551,8 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   phone pings, so k people at a table can cost k searches per bot move
   (only the first lands). Hard at v8 searches six times v1's deals: watch
   the function's logs for CPU-limit failures, which fall to the bot clock.
+  cw-bot stays at v8 while the lab tests v9 (×12 doubles its CPU cost);
+  copy v9 over only if it wins on same deals and v8's logs are clean.
 - Solo (§17) trusts the phone: it holds the bots' hands, and the server
   checks each hand's deal but not its play, so Solo ratings stay personal
   until briefs/server-bots.md lands. SOLO_BOT_ELO is a guess until the Bot
@@ -2239,9 +2241,9 @@ A/B, lab.ab, lab.vs, banking, sure tricks, drawing trumps, temp, labGame,
 labTally, labCount, labHuman, lab.people, P.labEst, Bots v people, win
 chance, k.left, boost, games a minute, duplicate, same deals, labDup,
 lab.twin, lab.level, level lock, bBudget, P.labPick, labCopy, Copy, one
-card, 1 after a 1, snipe, trumps off best suit
+card, 1 after a 1, snipe, trumps off best suit, audit, ×12
 ════════════════════════════════════════════════════════════
-Status: built Dec 2026, bots at BOT_VERSION 8, admin only (§14). Practice games are
+Status: built Dec 2026, bots at BOT_VERSION 9, admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Solo games (below) are
 saved and rated on their own. Neither reaches Elo over the table or online,
 stats or unlocks.
@@ -2306,7 +2308,7 @@ Levels (BOT_CFG):
 - Medium: Monte Carlo, 12 samples. bSample / bDeal deal the unseen cards at
   random to fit card counts and voids; each option is rolled out; softmax
   on average utility at temperature 1 (BOT_CFG.temp); half spite.
-- Hard: 40 samples (36 for bids; ×2 at v7, ×6 from v8: BOT_CFG.boost keyed by version, read by bBudget, so the lab plays each version at its own budget), each weighted by how well the deal fits
+- Hard: 40 samples (36 for bids; ×2 at v7, ×6 at v8, ×12 from v9: BOT_CFG.boost keyed by version, read by bBudget, so the lab plays each version at its own budget), each weighted by how well the deal fits
   every bid made so far (bWeight; the picker's judged with trumps), in
   bidding as well as trumps and play (v1 bid unweighted); full
   spite; temperature 0, so always its best-scoring option.
@@ -2507,11 +2509,47 @@ v7's). More samples cut noise by the square root, but the rollouts still
 play bPolicy, so gains should flatten. Test: duplicate, Hard only, v8
 against v7, 1000 games. If clear, try ×12; if not, the ceiling is the
 rollout policy. Watch games a minute and how quick Hard feels on a phone.
+Result, 100 games (50 pairs), Hard only: v8 against v7 +2.7 ±2.3 points a
+game (clear, low end +0.4), +6 ±9.2 win share (not clear). Samples still
+paid at ×6. Tactic rows, Hard, 1000 hands: no 1 after an earlier 1 on one
+card; all-0 picker made 4 of 5 (too few). Trumps off the best suit made
+less than on it at every table (39% v 55% under, 44% v 54% over), but that
+compares different hands, so it can't say whether off-best calls pay.
+Level tables are almost all the last hand (the hook bars level elsewhere),
+where the win-chance score gambles for first place, so made rate misleads
+there; exact ties between calls go to the first in N S H D C order
+(bChoose at temperature 0), which also counts as off best.
+Audit, Dec 2026 (at v8): engine and lab read line by line; no bug that
+changes play. Checked: bSample / bDeal card counts and voids (the undealt
+rest is its own unconstrained slot); prKnow leaks nothing; bWeight judges
+the picker with its call and everyone else blind; trick winners in suit,
+trumps and no trumps; the winner leads; gone; every version gate; bUtil
+against roundScore (near level a point is a point, each rival weighs
+1 ÷ (n − 1)); the bid search's hook, relaxLast and picker tie-break;
+bBudget; softmax; the lab's twin pairing, version swap, seat and labCount
+keys. Held for a later bump: bDeal drops every void after 12 failed tries,
+so late in a hand at 5–7 players a sample can give a seat a suit it showed
+out of (small; fix by dealing the most-restricted suits first). Reading
+results: the lab's v2 is not the shipped v2. Only the lead (v < 3),
+banking (v4), drawing (v5), discard order (v6), utility (v7) and budget are
+gated; void sampling, bid weighting and the chase rule are today's for
+every version. In an A/B run the twin replays the same deals, so the
+per-level, per-persona and per-seat margins are too narrow; only labDup's
+ranges are paired.
+Version 9 (Dec 2026): Hard searches twelve times v1's deals (boost 9:12),
+nothing else changed. Test: duplicate, Hard only, v9 against v8, 1000
+games. If clear, keep it and check phone speed; if not, ×6 is the ceiling.
+Experiments after that, none built: v7's utility on v2's play rules; a
+picker that always calls bBestTrump (do off-best calls pay?); a bid search
+that rolls out the picker's five calls (snipes, ×5 per bid sample); later
+bidders bidding by a quick search, not round(bEst); the void-safe bDeal.
+cw-bot stays at v8 until v9 is confirmed (§13).
 Server bots (Dec 2026): bots sit at online tables and think on Supabase,
 in the cw-bot Edge Function (supabase/functions/cw-bot/index.ts, deployed
 from the dashboard's Edge Functions editor, Verify JWT on). Decisions:
 the engine is copied into the function by hand (BOT_VERSION through
-botPlay with bBudget, plus roundScore and OL_RANKS; at BOT_VERSION 8), so
+botPlay with bBudget, plus roundScore and OL_RANKS; at BOT_VERSION 8, held
+there while the lab tests v9, §13), so
 every bump re-copies it and redeploys; the page triggers moves; online
 games with a bot are left out of online Elo and the Hall of Fame; Solo is
 to be removed and folded into online play, its games ordinary online
@@ -2546,6 +2584,4 @@ cw-bot once per table version (ol.botAt) and polls; a failed ping is left
 to the bot clock. Storage.getGames("online") asks for bots=is.null, so
 bot games reach no online Elo, stat, award or Bot lab people row; the
 done screen says "saved, not rated: bots played" and drops the
-Championship tag.Decisions settled and phases 1-4 built Dec 2026 (HANDOFF §17, Server
-bots). Open a new session with: "Read briefs/server-bots.md and HANDOFF
-§17. Build phase 5." Settled: 1a (hand copy), 2a, 3a, 5 and 6 as
+Championship tag.

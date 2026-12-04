@@ -1,8 +1,8 @@
 # Server bots brief: bots at online tables, and Solo on the server
 
-Decisions settled and phases 1-3 built Dec 2026 (HANDOFF §17, Server
+Decisions settled and phases 1-4 built Dec 2026 (HANDOFF §17, Server
 bots). Open a new session with: "Read briefs/server-bots.md and HANDOFF
-§17. Build phase 4, then 5." Settled: 1a (hand copy), 2a, 3a, 5 and 6 as
+§17. Build phase 5." Settled: 1a (hand copy), 2a, 3a, 5 and 6 as
 recommended, 7 and 8 as recommended. Decision 4 changed: Solo goes
 entirely; its games become ordinary online games with bots, left out of
 ratings like any other (3a), so cw_solo_games and soloElo retire too.
