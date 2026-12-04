@@ -608,7 +608,8 @@ Neighbours, seatOverviewHTML, SEAT_GROUPS, SEAT_SLOTS, SEAT_MIN, NB_MIN,
 st.slots, bid position, p.nb, p.nbD, seatSd, thorn in the side, good
 neighbour, hook setter, hooked, hookSet, nil denied, nilDenied, pMid,
 pBefore, spitedBy, Raised, hand sizes, handSizesHTML, st.handSizes, By hand
-size, butterfingers, small-hand master, hsMid, hsBig, dim
+size, hs1–hs10, best and worst, bestWorstHTML, usualDef, vs their usual,
+vs usual, posFirst, posBefore, posDeal, a.desc, dim
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
 (statFilter / statFilterTwist → countFilter). "All tables (3+)" leaves duels
@@ -901,9 +902,8 @@ raises, big talker, sandbagger), Trumps (trump hog, wallflower, trump
 closer, suit specialist), Contracts (sharpest, accurate, bust-prone, near
 miss = missed by one, car crash = average miss, nil merchant, trick
 hoover), Situations (dealer's curse, hook dodger = made while dealing,
-opening gambit = made bidding first, one-card wonder, butterfingers = worst
-on 1-card hands, 10+ such hands, small-hand master = 2–3 card hands, 10+,
-big-hand master = 8+ cards), Results (top dog, best average finish = share of the table
+opening gambit = made bidding first, one-card wonder, big-hand master = 8+
+cards), Results (top dog, best average finish = share of the table
 finished above, comeback kid = share of wins from behind at halfway,
 bridesmaid, spoon), How games go (fast starter = sole leader after hand 1,
 wire to wire = led or shared the lead after every hand and won, last-hand
@@ -963,8 +963,9 @@ they've shared a game with (pairRecord, pairLine: record, "+N pts a game"
 margin, games), most games first; a row
 opens compare on that pair (data-cmpa / data-cmpb, which also switches to
 the Players page). By table size is a table (games, won, win %, made %),
-hardest first. Whist adds By hand size (1, 2–3, 4–6, 7+ cards: made %,
-levelled vs avg, hands) and a Neighbours fold (pseat, see Seating). Five
+hardest first. Whist adds By hand size (one row per hand size: made %, vs
+avg, vs usual, hands; the vs figures from 5 hands) and a Neighbours fold
+(pseat, see Seating). Five
 folds close the page: Match history (phist; every game
 of theirs in the dataset and filter showing, newest first, RECENT_PAGE at a
 time via Show more; state.histShown = {name, n}, so another player starts
@@ -1106,6 +1107,8 @@ plays after them. Only 3+ tables count.
 - Seating fold: bid position (st.slots, per table size, 6+ pooled) = made %
   bidding first, middle, last before the dealer, dealing; then cards under
   SEAT_GROUPS: Neighbours (thorn, goodNb) and The hook (hookSet, hooked).
+  Between them, Best and worst (bestWorstHTML): the top and bottom of the
+  posFirst, posBefore and posDeal boards (see Best and worst boards below).
   Dec 2026: first was best and dealer worst at every size; at 3 players the
   bidder before the dealer was lowest (46%).
 - Hooked: hook in force (settings.hook, not relaxed on the last hand), the
@@ -1133,15 +1136,25 @@ plays after them. Only 3+ tables count.
   (p.nb, 3+ tables, a figure from SEAT_MIN = 3 games, faded unless
   |mean − 1| ≥ 2 × seatSd ÷ √games, seatSd = spread of all their v); and
   Raised (p.spitedBy[raiser]: spite raises, by the spite award's rule,
-  made on them). Then their made % by bid position, levelled (tal 'open',
-  'pMid', 'pBefore', 'hook').
+  made on them). Then their made % by bid position (tal 'open', 'pMid',
+  'pBefore', 'hook'), vs avg and vs usual.
 - Hand sizes fold: made % per cards dealt, per table size (st.handSizes,
-  6+ pooled; a cell's title gives made of hands). Dec 2026: 1-card hands
-  89%, 9–10 cards 47–52%, 3-tables at 8–10 cards 33–36%. Player bands are
-  tal 'one', 'small', 'hsMid', 'hsBig'. The last three pass "players|cards"
-  as tal's cell, so each hand is levelled against the same hand size at the
-  same table size and the band only groups the result. (Levelling by table
-  size alone was the first draft; it marked down long-game regulars at 7+.)
+  6+ pooled; a cell's title gives made of hands), then Best and worst for
+  every hand size (the hs1–hs10 boards). Dec 2026: 1-card hands 89%, 9–10
+  cards 47–52%, 3-tables at 8–10 cards 33–36%. Each hand size is its own
+  tal key ('hs' + cards), so sizePar levels it against the same hand at the
+  same table size. (First drafts grouped hands into 1 / 2–3 / 4–6 / 7+ and
+  levelled by table size alone, which marked down long-game regulars at 7+.)
+- Best and worst boards (usualDef; posFirst, posBefore, posDeal, hs1–hs10):
+  one value per player, so Stats, not Records, but not in any group, so they
+  show only as Best and worst tables and in Where they rank. Default view
+  "vs their usual" = the index for that spot ÷ the player's contracts index
+  (p.idx.made), which takes out how good they are overall; the "vs average
+  player" view is the plain index. 10+ hands. Pooling table sizes is fair
+  only because both views are levelled. Their description is a.desc, read by
+  awardBoardHTML after AWARD_DESC. Hook dodger and opening gambit equal the
+  average-player view of posDeal and posFirst. Butterfingers and small-hand
+  master were drafted and dropped for the 1-, 2- and 3-card boards.
 Limits: a seat that never swaps can't be told from the line-up, and in Dec
 2026 no pair had more than 10 games side by side, so most cells are faded.
 Names must be entered in seating order for any of this to mean anything.
