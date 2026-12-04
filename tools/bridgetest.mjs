@@ -157,6 +157,7 @@ R.BR_COURSE.forEach((L, i)=>{
   eq(`${tag}: a whole deck`, new Set(deck).size===52 && deck.every(c=> DECK.includes(c)), true);
   const T = R.brNew("chicago", [0, 1, 2, 3].map(s=> ({ name:"Bot " + s, bot:{ level:"easy", persona:"professor" } })));
   try{
+    T.course = i;
     R.brCourseDeal(T, L);
     for(let m = 0; T.phase==="auction" && m < 60; m++) R.brCall(T, T.turn, R.brBotCall(T, T.turn));
     if(L.auc) eq(`${tag}: the book's auction`, (T.deals.length ? T.deals[0].auction : T.cur.auction).map(e=> e.call).join(" "), L.auc);
