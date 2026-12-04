@@ -150,7 +150,7 @@ eq("random auctions: openings with no rule", gaps.open || 0, 0);
 console.log(`${played} random deals: ${out} passed out, ${games} games, ${slams} slams. No rule fitted, by role: ${JSON.stringify(gaps)}`);
 samples.forEach(x=> console.log("  " + x));
 
-// Beginners' course (§18 Course): each part's deal is a whole deck, the book bids each auc as written, and every part plays out.
+// Beginners' course (§18 Course): each part's deal is a whole deck, the book bids each auc as written, and every part stops where it should.
 let crs = 0;
 R.BR_COURSE.forEach((L, i)=>{
   const tag = `course part ${i + 1}`, deck = R.brDeckOf(L.hands, L.dealer);
@@ -161,6 +161,7 @@ R.BR_COURSE.forEach((L, i)=>{
     for(let m = 0; T.phase==="auction" && m < 60; m++) R.brCall(T, T.turn, R.brBotCall(T, T.turn));
     if(L.auc) eq(`${tag}: the book's auction`, (T.deals.length ? T.deals[0].auction : T.cur.auction).map(e=> e.call).join(" "), L.auc);
     for(let m = 0; T.status==="play" && !T.deals.length && m < 60; m++) R.brPlay(T, T.turn, R.brBotCard(T, T.turn));
+    eq(`${tag}: stops ${L.auc ? "when the auction ends" : `after ${L.stop} tricks`}`, T.deals.length ? T.deals[0].plays.length : -1, L.auc ? 0 : L.stop);
   }catch(e){ crs++; console.log(`✗ ${tag}: ${e.message}`); }
 });
 eq("course parts: moves the referee refused", crs, 0);

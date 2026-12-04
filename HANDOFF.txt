@@ -2337,6 +2337,8 @@ V1, Bots V1, Bots V2, own trump call, own, play fit, weighted
 resampling, exact endings, local lab, botlab.mjs, tools/botlab.mjs,
 VARIANTS, ms a move, engine errors, V3, Bots V3, bCfg, v3, calibration,
 level ladder, tutorial, Whist tutorial, WH_TUT, WH_TUT_KEY, cw_wh_tut,
+basics, The basics, BASICS, BA_KEY, cw_basics, baStart, baHTML, ol.ba,
+ol.tuBridge, data-tufrom, data-ba,
 tuStart, tuNext, tuStep, tuDeck, tuCardHTML, P.tut, P.coach, coach,
 tuttest.mjs, tools/tuttest.mjs
 ════════════════════════════════════════════════════════════
@@ -2358,14 +2360,18 @@ olTableHTML or olDoneHTML from prView, which builds the same view
 cw_ol_state returns (§16), so the felt, hand, bids, trumps, holds and
 animations are the online ones. olSend routes moves to prBid / prTrumps /
 prPlay, olPoll skips, olForget clears it. No turn timer.
-Tutorial: open to all. The Practice panel's tutorial button (tuStart)
-seats you with two Medium bots and deals WH_TUT, three scripted hands of
-3, 2 and 1 cards from fixed decks (tuDeck through prNew's fix), you
-dealing the first; about a minute. Hand 1: you're hooked off 1 and bid 0,
-follow suit three times, a bot trumps in and another takes more than it
-bid (a miss). Hand 2: you bid 2, pick hearts and trump in; the dealer is
-hooked off 0 and misses. Hand 3: one card; you bid 1 and pick spades; the
-dealer evens the bids, the hook being off on the last hand. Final scores
+Tutorial: open to all. The Practice panel's tutorial button (data-ba
+"whist") opens The basics (below) first; its end or Skip deals the
+tutorial (data-tufrom), and Play it again (tuStart) deals it directly.
+tuStart seats you with two Medium bots and deals WH_TUT, three scripted
+hands of 3, 2 and 1 cards from fixed decks (tuDeck through prNew's fix),
+you dealing the first; about a minute. Hand 1 (Bidding): you bid 0 with
+no ace or king, follow suit three times, a bot trumps in and another
+takes more than it bid (a miss); the wrap-up names the hook, which
+barred your 1. Hand 2: you hold A♥ K♥, bid 2, pick hearts and trump a
+diamond with the king; the dealer is hooked off 0 and misses. Hand 3:
+one card; you bid 1 and pick spades; the dealer evens the bids, the hook
+being off on the last hand. Final scores
 33, 12, 31. Bots play the script (tuNext, in prBotMove). A legal move of
 yours off the script is refused with a coach line (prAct sets P.coach)
 and changes nothing; an illegal one the table stops as always.
@@ -2376,6 +2382,18 @@ sets cw_wh_tut in localStorage when it ends, which ticks the button.
 Never saved. tools/tuttest.mjs plays the script on the page's own
 referee: the deal, the bids, the hook, the tricks, the scores, and that
 each wrong move is coached.
+The basics (BASICS, baStart, baHTML; ol.ba = { then, i, pick }): four
+steps of the rules of play shared by Whist and Bridge, drawn in place of
+the Online page while ol.ba is set: a trick and card rank, the suit led,
+follow suit (the one rule that's always true) and trumps. Each shows a
+trick, plus your hand for follow suit, and you tap a card: the right one
+shows its yes line and Next, a wrong one its no line or miss. The end
+sends Whist to the tutorial, and Bridge to course part 1 or the Whist
+tutorial as an optional warm-up (ol.tuBridge, whose done screen then
+offers part 1). Finishing sets cw_basics (BA_KEY) for the tick. prBegin,
+brGo and olForget clear ol.ba. No tool checks it. History: until Dec
+2026 there were no basics, hand 1 opened on the hook and hand 2 bid 2
+on A♣ 4♥.
 Referee (pr*): the §16 rules exactly. prDeck shuffles with crypto, dealt
 one at a time from the dealer's left; bids from the dealer's left with the
 dealer hooked (prBan, relaxed on the final hand); highestBidder picks
@@ -2700,7 +2718,8 @@ pos, br-who, fixed compass, Hall of Fame, brGames, brStats,
 viewStatsBridge, BR_HOF_MIN, BR_ELO_K, partner-adjusted Elo,
 partnerships, cw_bridge_games.bots, course, beginners' course,
 BR_COURSE, brCourse, brCourseDeal, brDeckOf, brGo, brSay, coach,
-B.coach, br-lesson, ol.brLearn, cw_br_course
+B.coach, br-lesson, ol.brLearn, cw_br_course, br-auc, br-cs, ol.brBest,
+most points, bidding table, stop, snippet
 ════════════════════════════════════════════════════════════
 Status: phases 1–6 of briefs/bridge.md, Dec 2026: the scoring core
 (pure functions at the end of index.html's game logic), a practice
@@ -2784,13 +2803,16 @@ and South's chip at the bottom; the hand below is eye's, labelled
 "East's hand" (.br-who) when it isn't South's. Until Dec 2026 the table
 turned to the seat to act. The bar shows the deal (n/4 at Chicago), declarer's side's
 tricks against tricks needed (blue once made), or Bidding and who is
-vulnerable, and the contract. Seat chips show each seat's last call
-during the auction, then declarer or dummy, and vul. Dummy goes face up
+vulnerable, and the contract. Seat chips and the tray's own column show
+every call that seat has made during the auction (.br-cs: in order, the
+latest bold, No bid as "–" to fit), then declarer or dummy, and vul.
+History: until Dec 2026 they showed only the last call. Dummy goes face up
 after the opening lead as a strip above the felt (.br-dummy); on
 dummy's turn its cards are the playable ones and the hand below is
 declarer's own. Bidding box (.br-box in .ol-box): levels 1–7 (ol.brLv,
 starting at the lowest legal), the five strains, and No bid / Double /
-Redouble, each disabled when illegal. The tray lists the auction so far.
+Redouble, each disabled when illegal. The tray shows the auction so far
+as a bidding table (§18 Bidding).
 Pre-move (ol.brPre, brPreTap, brPreCheck; Dec 2026): Whist's (§16) with
 one queued card per hand you play, keyed by seat: your own, and dummy's
 too when you declare (once dummy is face up), so both can wait at once.
@@ -2921,9 +2943,13 @@ settled and intuited rules) as BR_RULES, one ordered table in index.html.
   5♣; the asker reads 1-or-4 and 0-or-3 as the lower that fits; a penalty
   double needs brDown's estimate of 3+ down, never below the two level or
   on an alerted bid; nobody redoubles.
-- Page: the tray's auction is a row of buttons (.br-ac); tap one for
-  what it shows (ol.brWhy, .br-why); alerted calls are underlined in
-  gold. Practice adds Hint in the bidding box (ol.brHint): the book's
+- Page: the tray's auction is a bidding table (.br-auc, brAuctionHTML):
+  four columns from the dealer, who always calls first, so it reads row
+  by row; first names head them ("You" for your seat), the seat to call
+  in blue with a "?" in its next cell. Each call is a button (.br-ac);
+  tap one for what it shows (ol.brWhy, .br-why); alerted calls are
+  underlined in gold. History: until Dec 2026 it was a single row of
+  calls, which didn't read as an order. Practice adds Hint in the bidding box (ol.brHint): the book's
   call for the seat to call, with its meaning. Not online.
 - Check: tools/bridgetest.mjs also runs set hands through brBook and
   brExplain, then bids 1000 seeded random deals with brBook at all four
@@ -2937,6 +2963,11 @@ tables in Online bots, below.
   (brSeats: your name or "You", bot names from botNames, a random
   persona each); Hot seat is the phase 2 table. players[i].bot is
   {level, persona} or null.
+- Most points (ol.brBest, With bots only, not kept after a reload): Dealt at
+  random / Most points to you. brStart passes it to brNew as B.best,
+  and on each deal brDeal swaps South's hand with the one holding the
+  most high-card points (brEval; ties go to the first seat). A fixed deck
+  (the course, the bot lab) is never swapped.
 - brView with bots keeps the table on South (eye 2, seat 2); me is the
   seat you play now (yours, or dummy's when you declare), else null, so
   the bidding box and hand wake only on your turn. When your partner
@@ -3045,9 +3076,15 @@ part is one scripted deal on the practice table: you South, Medium
 Professor bots elsewhere, nobody vulnerable.
 - A part: t, learn (paragraphs), goal, after (the wrap-up), dealer,
   hands [N, E, S, W] ("S:AKQ H:…"; brDeckOf lays them out for brDeal),
-  then either k and by (a fixed contract that starts at the opening
-  lead: parts 1–3) or auc (the auction the book bids: parts 4–10).
+  then either k, by and stop (a fixed contract that starts at the
+  opening lead and ends after stop tricks: parts 1–3) or auc (the
+  auction the book bids, the part ending when it ends: parts 4–10).
   Suits in the text are {S} {H} {D} {C} (brSay).
+- Snippets, not whole deals: brCall ends a course table with an auc
+  when its auction ends, before any card; brPlay ends one with a stop
+  after that many tricks. Hands stay 13 cards: the point counts and the
+  book need them. History: until Dec 2026 every part played all 13
+  tricks.
 - brCourse(i) seats the table, brCourseDeal deals it and sets any fixed
   contract (shared with the check), and brGo starts it, as for brStart.
   brEnd ends a course table after its one deal.
@@ -3055,16 +3092,20 @@ Professor bots elsewhere, nobody vulnerable.
   book's and shows the book's call and its meaning (B.coach) in the
   lesson card. Hint works as in practice; card play is free.
 - Table: the lesson card (.br-lesson) above the table, with its learn
-  text in a fold open at the start (ol.brLearn), the goal and any
-  coaching. Done: the result, the wrap-up, all four hands, then Next,
-  Play it again or Back.
-- Parts: cards and tricks (3NT); trumps (4♠, ruffing hearts); dummy and
-  declarer (4♥, draw trumps); counting points (open 1♥); opening (1NT,
-  partner 3NT); responding (raise 1♥ to 2♥); the phony club (1♦ under
-  5); game (1♠, 3♠, 4♠); competing (overcall 1♠ over 1♥); slams (3♠,
-  then 4NT, 5♥, 6♠).
+  text in a fold open on a part not yet ticked (ol.brLearn), the goal
+  and any coaching. Done: the contract (with the tricks taken so far in
+  parts 1–3), the wrap-up, all four hands, then Next, Play it again or
+  Back. Above part 1 the course fold lists The basics (§17 Tutorial)
+  and the Whist tutorial as an optional warm-up.
+- Parts: partners and dummy (3NT, 4 tricks); trumps (4♠, 4 tricks, West
+  leads top hearts and you ruff); dummy and declarer (4♥, 6 tricks,
+  draw trumps); counting points (open 1♥); opening (1NT, partner 3NT);
+  responding (raise 1♥ to 2♥); the phony club (1♦ under 5); game (1♠,
+  3♠, 4♠); competing (overcall 1♠ over 1♥); slams (3♠, then 4NT, 5♥,
+  6♠).
 - Check: tools/bridgetest.mjs checks each part's deck, that the book
-  bids each auc exactly, and plays every part out with Easy bots.
+  bids each auc exactly, and plays every part with Easy bots, checking
+  it stops at the auction's end or after its stop tricks.
 
 ════════════════════════════════════════════════════════════
 §19  OTT — BRIDGE OVER THE TABLE

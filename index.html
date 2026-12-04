@@ -742,6 +742,14 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .br-why{margin-top:5px;font-size:13.5px;font-weight:400;line-height:1.4;color:var(--ash)}
 .br-why b{color:var(--ink);font-weight:600}
 .br-why .al{color:var(--gold-dk)}
+.br-auc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 4px;font-size:13.5px;font-weight:400;text-align:center}
+.br-auc .hd{padding-bottom:3px;border-bottom:1px solid var(--line);font-size:11.5px;font-weight:600;color:var(--ash);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.br-auc .hd.on{color:var(--blue)}
+.br-auc .br-ac{margin:0;padding:1px 2px;white-space:nowrap}
+.br-auc .nx{line-height:1.35;color:var(--ash)}
+.ol-ct.br-cs{white-space:normal;min-width:0}
+.br-cs .ls{color:var(--ink);font-weight:700}
+.br-cs .r{color:var(--red)}
 .ol-box .br-hint{margin-top:6px;color:var(--ink)}
 .br-lesson{margin:0 0 12px;padding:12px 14px;border-radius:14px;background:var(--card);box-shadow:0 0 0 1px var(--line),var(--shadow);font-size:14px;line-height:1.45}
 .br-lesson summary{cursor:pointer;font-weight:700}
@@ -752,6 +760,11 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .br-after{margin:12px 0 0;line-height:1.45}
 .br-course{display:grid;gap:8px}
 .br-course .btn{text-align:left}
+.ba-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;margin:14px 0 0}
+.ba-row > small{flex:0 0 100%;font-size:12px;color:var(--ash)}
+.ba-c{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--ash)}
+.olc.ok{box-shadow:0 0 0 3px var(--gold),0 4px 8px -3px rgba(0,0,0,.55)}
+.olc.miss{filter:brightness(.6) saturate(.4)}
 @media (prefers-reduced-motion:no-preference){
   .ol-trick .olc.in{animation:olIn .34s cubic-bezier(.2,.7,.3,1)}
   .ol-hand .olc.deal{animation:olDeal .42s cubic-bezier(.2,.7,.3,1) backwards}
@@ -7799,7 +7812,7 @@ const OL_RANKS = "23456789TJQKA";
 const ol = { code:null, token:null, view:null, err:"", busy:false, polling:false, form:"", joinCode:"", seats:4, cards:10, pub:false,
   lobbies:null, lobbyTick:0, skew:0, sel:null, hold:null, holdT:null, seenTrick:null, shown:new Set(), dealt:null, peek:false, turnKey:null, warned:null,
   local:null, prSeats:4, prCards:10, prLevel:"hard", botLevel:"hard", botT:null, botAt:null, sheet:false, sheetY:0, brForm:"rubber", brLv:null,
-  hostGame:"whist", brPartner:"", brWhy:null, brHint:false, brMode:"bots", brLevel:"medium", ann:null, annT:null, pre:null, brPre:null };
+  hostGame:"whist", brPartner:"", brWhy:null, brHint:false, brMode:"bots", brLevel:"medium", brBest:false, ann:null, annT:null, pre:null, brPre:null };
 
 const Online = {
   async rpc(fn, args){
@@ -7898,7 +7911,7 @@ function olForget(){
   clearTimeout(ol.holdT); clearTimeout(ol.botT); clearTimeout(ol.annT);
   if(ol.local) clearTimeout(ol.local.timer);
   LS.del(OL_KEY);
-  Object.assign(ol, { code:null, token:null, view:null, sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, lobbies:null, local:null, sheet:false, ann:null, pre:null, brPre:null });
+  Object.assign(ol, { code:null, token:null, view:null, sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, lobbies:null, local:null, sheet:false, ann:null, pre:null, brPre:null, ba:null });
 }
 async function olHost(){
   const name = olName();
@@ -8039,6 +8052,7 @@ async function olLoadLobbies(){
 function viewOnline(){
   if(CONFIG.backend!=="supabase") return `<section class="panel"><h2>Play online</h2><div class="sub">Online play needs the Supabase backend.</div></section>`;
   const v = ol.view, fb = `<div class="feedback" id="olErr">${ol.err ? `<span class="tag warn">${esc(ol.err)}</span>` : ""}</div>`;
+  if(ol.ba) return baHTML();
   if(v && v.bridge && (ol.local || v.status==="play" || v.status==="done")) return v.status==="done" ? brDoneHTML(v) : brTableHTML(v, fb);
   if(ol.local && v) return v.status==="done" ? olDoneHTML(v) : olTableHTML(v, fb);
   if(!ol.code) return olHomeHTML(fb);
@@ -8256,7 +8270,8 @@ function olDoneHTML(v){
     </div>
     <ul class="standings">${order.map(i=>`<li class="${ld.winners.includes(i) ? "win" : ""}${v.me===i ? " is-live" : ""}"><span><span class="pos">${pos(i)}</span>${esc(g.players[i])}</span><span class="pts">${ld.totals[i]}</span><span class="ol-made">made ${made(i)} of ${R.length}</span></li>`).join("")}</ul>
     ${hbh}
-    ${ol.local ? `<button type="button" class="btn" id="${v.tut ? "tuStart" : "prAgain"}" style="margin-top:14px">${v.tut ? "Play it again" : "Deal again"}</button>` : ""}
+    ${v.tut && ol.tuBridge ? `<button type="button" class="btn" data-brcourse="0" style="margin-top:14px">On to Bridge: part 1</button>` : ""}
+    ${ol.local ? `<button type="button" class="btn${v.tut && ol.tuBridge ? " ghost" : ""}" id="${v.tut ? "tuStart" : "prAgain"}" style="margin-top:${v.tut && ol.tuBridge ? 10 : 14}px">${v.tut ? "Play it again" : "Deal again"}</button>` : ""}
     <button type="button" class="btn${ol.local ? " ghost" : ""}" id="olBack" style="margin-top:10px">Back to the lobby</button>
   </section>`;
 }
@@ -8777,7 +8792,7 @@ function prSeat(name){
 function prBegin(P){
   if(ol.local) clearTimeout(ol.local.timer);
   clearTimeout(ol.holdT);
-  Object.assign(ol, { local:P, view:null, err:"", sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, sheet:false, ann:null, pre:null });
+  Object.assign(ol, { local:P, view:null, err:"", sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, sheet:false, ann:null, pre:null, ba:null });
   olApply(prView(P, 0));
   prKick();
 }
@@ -8790,28 +8805,28 @@ function prStart(){
 // Whist tutorial (§17 Tutorial): scripted hands of 3, 2 and 1 cards, you dealing the first. hands and bids are [you, left, right]; plays in table order.
 // you: your moves in order (bid, trumps when you pick, each card), each a tip (say) and a coach line (no) for a legal move off the script. Suits in the text are {S} {H} {D} {C}.
 const WH_TUT = [
-  { t:"Bidding and the hook", hands:["5D 3C 4H", "AD 9C KS", "7D QC KH"], bids:[0, 1, 1], trumps:"S",
+  { t:"Bidding", hands:["5D 3C 4H", "AD 9C KS", "7D QC KH"], bids:[0, 1, 1], trumps:"S",
     plays:["AD","7D","5D", "9C","QC","3C", "KH","4H","KS"],
     you:[
-      { say:"Bid the exact number of tricks you'll take. You deal, so you bid last, and the hook bars the one bid that makes the bids add up to the 3 cards: someone has to miss. No ace, no king here: bid 0.",
+      { say:"Whist adds one thing to the basics: before each hand, everyone bids the exact number of tricks they'll win, and scores only by hitting it. Three low cards, no ace or king: you won't win a trick, so bid 0.",
         no:"Nothing in this hand wins a trick: no ace, no king. Bid 0." },
-      { say:"The highest bidder picked trumps: {S}. Diamonds are led, and you must follow suit when you can: play your diamond." },
+      { say:"The highest bidder picks trumps, and picked {S}. Diamonds are led and you have one, so you must follow suit: play your diamond." },
       { say:"Clubs led: follow suit again with your club." },
       { say:"Hearts led: follow with your 4{H}. Watch the next player: no hearts, so they can trump in, and any trump beats every other suit." }
     ],
-    after:"You bid 0 and took 0: made, 10 points. A made bid scores 10 plus a point a trick. The bids came to 2 of 3, so someone had to take more: one player bid 1 and took 2, a miss, which scores just the 2 tricks." },
-  { t:"Picking trumps", hands:["AC 4H", "9D KC", "QD 3C"], bids:[2, 1, 0], trumps:"H",
-    plays:["QD","4H","9D", "AC","KC","3C"],
+    after:"You bid 0 and took 0: made, 10 points. Hitting your bid scores 10 plus a point a trick; a miss scores just the tricks. One more rule, the hook: the dealer bids last and can't make the bids add up to the cards, so someone always misses. You dealt, so you couldn't have bid 1. One player bid 1 and took 2: a miss, 2 points." },
+  { t:"Picking trumps", hands:["AH KH", "9D KC", "QD 3C"], bids:[2, 1, 0], trumps:"H",
+    plays:["QD","KH","9D", "AH","KC","3C"],
     you:[
-      { say:"Your A{C} should win a trick. The highest bid picks trumps: bid 2, pick {H}, and your 4{H} wins one too.",
-        no:"Bid 2: the A{C} is one trick, and with {H} as trumps the 4{H} is another." },
+      { say:"The ace and king of hearts. The highest bid picks trumps: bid 2, make {H} trumps, and nothing can beat your two top trumps.",
+        no:"Bid 2: as the highest bidder you'll pick {H}, and then the A{H} and K{H} can't be beaten." },
       { say:"The highest bid picks trumps, and that's you. Pick {H}.",
-        no:"Pick {H}: it turns your 4{H} into a trump." },
-      { say:"Diamonds led and you have none, so any card goes. Trump in with the 4{H}: a trump beats every card of another suit.",
-        no:"The A{C} can't win this trick: it isn't a diamond and isn't a trump. Trump in with the 4{H}." },
-      { say:"You won the trick, so you lead. Lead the A{C}." }
+        no:"Pick {H}: it makes your two hearts the top trumps." },
+      { say:"Diamonds led and you have none, so you may play anything. Trump in: any heart beats every diamond. Play the K{H} and keep the ace.",
+        no:"Play the K{H}: it's a trump, so it wins, and the A{H} waits to win the next trick." },
+      { say:"You won the trick, so you lead. Lead the A{H}." }
     ],
-    after:"Bid 2, took 2: made, 12. The dealer was hooked off 0, bid 1 and took nothing: a miss scores 0." },
+    after:"Bid 2, took 2: made, 12. The dealer was hooked: after bids of 0 and 2, a 0 would have made the bids add up to the 2 cards. They bid 1, took nothing, and a miss scores 0." },
   { t:"The last hand", hands:["AS", "6D", "8C"], bids:[1, 0, 0], trumps:"S",
     plays:["AS","6D","8C"],
     you:[
@@ -8850,6 +8865,61 @@ function tuCardHTML(v, done){
   if(!S) return "";
   const p = done!=null ? S.after : tuStep(r, v.bids[0], v.trumpsBy, v.cards - v.hand.length).say;
   return `<div class="br-lesson"><b>Hand ${r + 1} of ${WH_TUT.length} · ${esc(S.t)}</b><p class="br-goal">${brSay(p)}</p>${done==null && v.tut.coach ? `<p class="br-coach">${brSay(v.tut.coach)}</p>` : ""}</div>`;
+}
+
+// The basics (§17 The basics): the rules of play shared by Whist and Bridge. Tap a card: ok moves on, no[card] or miss coaches a wrong one.
+const BASICS = [
+  { t:"A trick", trick:["7H","QH","3H","TH"],
+    say:["Whist and Bridge are played in tricks. One player leads a card, then each of the others plays one, in turn. That's a trick.",
+      "Cards rank from the 2 at the bottom up to 10, jack, queen, king, and the ace at the top. The highest card wins the trick, and its player leads the next one."],
+    ask:"Tap the card that wins this trick.", ok:"QH",
+    yes:"Right: the queen is the highest. Its player takes the trick and leads next.",
+    miss:"Not that one. Look for the highest: ace, king, queen, jack, then 10 down to 2." },
+  { t:"The suit led", trick:["9S","KS","AD","4S"],
+    say:["The first card of a trick sets its suit: the suit led. Only a card of that suit can win, however high a card of another suit is."],
+    ask:"Spades were led. Tap the winner.", ok:"KS",
+    yes:"Right: the K{S} is the highest spade. The A{D} is a higher card, but diamonds weren't led.",
+    no:{ AD:"The A{D} is high, but diamonds weren't led, so it can't win. The highest spade wins." },
+    miss:"Look for the highest spade." },
+  { t:"Follow suit", trick:["8C","JC"], hand:["AH","4C","KS"],
+    say:["One rule is always true, in Whist and in Bridge: follow suit if you can. When a club is led and you hold a club, you must play a club, even a low one that can't win.",
+      "Only when you have none of the suit led may you play something else."],
+    ask:"Clubs were led. Tap the card you must play.", ok:"4C",
+    yes:"Right: you hold a club, so a club it is. Follow suit if you can: always.",
+    miss:"You hold a club, so you must play it. Follow suit if you can: always." },
+  { t:"Trumps", trumps:"S", trick:["KH","AH","5H","3S"],
+    say:["A hand can have a trump suit, and a trump beats every card of the other suits. You still follow suit if you can; when you can't, you may play a trump, and even the lowest one wins unless a higher trump comes.",
+      "Here spades are trumps. Hearts were led, and the last player had no hearts left, so they played the 3{S}."],
+    ask:"Tap the winner.", ok:"3S",
+    yes:"Right: the 3{S} is a trump, so it beats every heart. That's trumping in.",
+    no:{ AH:"The A{H} is the highest heart, but a trump beats every card of another suit: the 3{S} wins." },
+    miss:"Spades are trumps: look for the spade." }
+];
+const BA_KEY = "cw_basics";
+function baStart(then){ ol.ba = { then, i:0, pick:null }; render(); }
+function baCard(c, tap, S, pick){
+  const tag = tap ? "button" : "span", nm = `${c[0]==="T" ? "10" : c[0]} of ${{ S:"spades", H:"hearts", D:"diamonds", C:"clubs" }[c[1]]}`;
+  return `<${tag}${tap ? ` type="button" data-bacard="${c}"` : ""} class="olc${olRed(c) ? " r" : ""}${c[1]===S.trumps ? " tr" : ""}${pick===c ? (c===S.ok ? " ok" : " miss") : ""}" aria-label="${nm}">${olFace(c)}</${tag}>`;
+}
+function baHTML(){
+  const B = ol.ba, S = BASICS[B.i], br = B.then==="bridge";
+  if(!S) return `<section class="panel">
+    <h2>That's the basics</h2>
+    <div class="sub">Tricks, the suit led, following suit and trumps: the rules of play are the same in Whist and Bridge. ${br ? "Bridge adds partners, dummy and an auction for the contract." : "Whist adds a bid: exactly how many tricks you'll win."}</div>
+    ${br ? `<button type="button" class="btn" data-brcourse="0" style="margin-top:14px">Next: part 1 · ${esc(BR_COURSE[0].t)}</button>
+    <button type="button" class="btn ghost" data-tufrom="bridge" style="margin-top:10px">Warm up with the Whist tutorial first</button>` : `<button type="button" class="btn" data-tufrom="whist" style="margin-top:14px">Deal the first hand</button>`}
+    <button type="button" class="btn ghost" id="baBack" style="margin-top:10px">Back</button>
+  </section>`;
+  const right = B.pick===S.ok, fb = !B.pick ? "" : right ? `<p>&#10003; ${brSay(S.yes)}</p>` : `<p class="br-coach">${brSay((S.no || {})[B.pick] || S.miss)}</p>`;
+  return `<section class="panel">
+    <h2>The basics · ${B.i + 1} of ${BASICS.length}</h2>
+    <div class="br-lesson"><b>${esc(S.t)}</b>${S.say.map(p=> `<p>${brSay(p)}</p>`).join("")}<p class="br-goal">${brSay(S.ask)}</p>${fb}</div>
+    ${S.trumps ? `<div class="picker-hint">Trumps: ${brStrainHTML(S.trumps)}</div>` : ""}
+    <div class="ba-row"><small>${S.hand ? "Played so far" : "The trick"}</small>${S.trick.map((c, i)=> `<span class="ba-c">${baCard(c, !S.hand && !right, S, B.pick)}<small>${i ? "&nbsp;" : "led"}</small></span>`).join("")}</div>
+    ${S.hand ? `<div class="ba-row"><small>Your hand</small>${S.hand.map(c=> baCard(c, !right, S, B.pick)).join("")}</div>` : ""}
+    ${right ? `<button type="button" class="btn" id="baNext" style="margin-top:14px">Next</button>` : ""}
+    <button type="button" class="btn ghost" ${br ? 'id="baBack"' : 'data-tufrom="whist"'} style="margin-top:10px">${br ? "Back" : "Skip to the hands"}</button>
+  </section>`;
 }
 
 // Bot lab: bot-only games played in parallel workers (labSend), else in 40ms slices on the page (labStep), tallied per level and per persona.
@@ -9076,7 +9146,7 @@ function prPanelHTML(){
     </div>
     <div class="seg modes ol3">${BOT_LEVELS.map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-prlevel="${k}" aria-pressed="${ol.prLevel===k}">${l}</button>`).join("")}</div>
     <button type="button" class="btn" id="prDeal">Deal</button>
-    <button type="button" class="btn ghost" id="tuStart" style="margin-top:10px">${LS.get(WH_TUT_KEY) ? "&#10003; The tutorial again" : "New to Whist? A one-minute tutorial"}</button>
+    <button type="button" class="btn ghost" data-ba="whist" style="margin-top:10px">${LS.get(WH_TUT_KEY) ? "&#10003; The tutorial again" : "New to Whist? The basics and a one-minute tutorial"}</button>
     ${state.admin ? `<details class="devices" id="labBox" style="margin:16px 0 0"${lab.open ? " open" : ""}><summary>Bot lab</summary>
     <div class="picker-hint">Bots play each other at the size and first hand above, each seat a random style, and a random level unless you pick one. Against an older version, every deal is played twice with the versions swapped seat for seat.</div>
     <div class="row">
@@ -9097,6 +9167,11 @@ function prWire(){
   const d = $("#prDeal"); if(d) d.onclick = ()=> olAct(async ()=> prStart());
   const a = $("#prAgain"); if(a) a.onclick = ()=> olAct(async ()=> prStart());
   const tu = $("#tuStart"); if(tu) tu.onclick = ()=> olAct(async ()=> tuStart());
+  $$("#app [data-ba]").forEach(b=> b.onclick = ()=> baStart(b.dataset.ba));
+  $$("#app [data-bacard]").forEach(b=> b.onclick = ()=>{ ol.ba.pick = b.dataset.bacard; render(); });
+  const bn = $("#baNext"); if(bn) bn.onclick = ()=>{ Object.assign(ol.ba, { i:ol.ba.i + 1, pick:null }); if(ol.ba.i >= BASICS.length) LS.set(BA_KEY, "1"); render(); };
+  const bb = $("#baBack"); if(bb) bb.onclick = ()=>{ ol.ba = null; render(); };
+  $$("#app [data-tufrom]").forEach(b=> b.onclick = ()=> olAct(async ()=>{ ol.tuBridge = b.dataset.tufrom==="bridge"; tuStart(); }));
   const lb = $("#labBox"); if(lb) lb.ontoggle = ()=>{ lab.open = lb.open; };
   const g = $("#labGames"); if(g) g.onchange = ()=>{ lab.games = +g.value; };
   const vs = $("#labVs"); if(vs) vs.onchange = ()=>{ lab.ab = +vs.value; };
@@ -9325,10 +9400,12 @@ function brWhyHTML(ex){
 }
 function brAuctionHTML(v, names){
   const a = v.auction, w = ol.brWhy!=null && a[ol.brWhy] ? ol.brWhy : null;
+  const head = [0, 1, 2, 3].map(i=>{ const s = (v.dealer + i) % 4; return `<span class="hd${s===v.turn ? " on" : ""}">${s===v.seat ? "You" : esc((names[s] || BR_NAMES[s]).split(" ")[0])}</span>`; }).join("");
   const list = a.map((e, i)=> `<button type="button" class="br-ac${brExplain(a, i).alert ? " al" : ""}${i===w ? " on" : ""}" data-brwhy="${i}">${brCallHTML(e.call)}</button>`).join("");
-  if(w==null) return list;
+  const grid = `<div class="br-auc">${head}${list}${v.turn!=null ? '<span class="nx">?</span>' : ""}</div>`;
+  if(w==null) return grid;
   const ex = brExplain(a, w);
-  return `${list}<div class="br-why"><b>${esc(names[a[w].s])} · ${brCallHTML(a[w].call)}</b> ${brWhyHTML(ex)}${ex.alert ? ` <span class="al">Alert: ${ex.alert}.</span>` : ""}</div>`;
+  return `${grid}<div class="br-why"><b>${esc(names[a[w].s])} · ${brCallHTML(a[w].call)}</b> ${brWhyHTML(ex)}${ex.alert ? ` <span class="al">Alert: ${ex.alert}.</span>` : ""}</div>`;
 }
 // Bridge bots (§18 Bots): book bids (brBook) at every level; cards from what the seat may see (brKnow). Easy: brPolicy with slips.
 // Medium: sampled deals played out by brPolicy (brSearch). Hard: more samples weighted by the auction, the last tricks solved exactly.
@@ -9537,8 +9614,8 @@ function brLabHTML(){
   if(!n && !L.run) return "Plays each deal twice, the cards the same and the pairs swapped, and scores the difference in IMPs.";
   return `${L.done} of ${L.n} deals${L.run ? "…" : ""}<br><b>${lv(L.a)}</b> against ${lv(L.b)}: ${avg >= 0 ? "+" : ""}${avg.toFixed(2)} IMPs a deal (±${(n > 1 ? 2*sd/Math.sqrt(n) : 0).toFixed(2)})<br>Contracts made ${L.made[1] ? Math.round(100*L.made[0]/L.made[1]) : 0}% · ${Object.entries(L.ms).map(([k, m])=> `${lv(k)} ${Math.round(m[0]/m[1])} ms a move`).join(" · ")}`;
 }
-function brNew(form, players){
-  const B = { bridge:true, form, players:players || BR_NAMES.map(name=> ({ name, bot:null })), deals:[], dealer:Math.floor(Math.random()*4), status:"play", version:1,
+function brNew(form, players, best){
+  const B = { bridge:true, form, best:!!best, players:players || BR_NAMES.map(name=> ({ name, bot:null })), deals:[], dealer:Math.floor(Math.random()*4), status:"play", version:1,
     phase:"auction", turn:0, trick:[], trickNo:0, lastTrick:null, cur:null, note:null, timer:null };
   brDeal(B);
   return B;
@@ -9546,6 +9623,7 @@ function brNew(form, players){
 function brDeal(B, fix){
   const dealer = B.dealer, deck = fix || prDeck(), hands = [[], [], [], []];
   for(let i=0;i<52;i++) hands[(dealer + 1 + i) % 4].push(deck[i]);
+  if(B.best && !fix){ const hp = hands.map(h=> brEval(h).hcp), top = hp.indexOf(Math.max(...hp)); [hands[2], hands[top]] = [hands[top], hands[2]]; }
   B.cur = { dealer, vul:brVul(brSheet(B.deals, B.form), dealer), deck, hands, dealt:hands.map(h=> h.slice()), auction:[], contract:null,
     declarer:null, dummy:null, lead:null, plays:[], tricks:[0, 0], dealtAt:new Date().toISOString() };
   Object.assign(B, { phase:"auction", turn:dealer, trick:[], trickNo:0, turnAt:Date.now() });
@@ -9564,6 +9642,7 @@ function brCall(B, s, call){
     const by = a.find(e=> (e.s & 1)===side && brIsBid(e.call) && e.call[1]===strain).s;
     Object.assign(c, { contract:{ level:+last.call[0], strain, dbl, by }, declarer:by, dummy:(by + 2) % 4, lead:(by + 1) % 4 });
     B.phase = "play"; B.turn = c.lead;
+    if(B.course!=null && BR_COURSE[B.course].auc) brEnd(B);
   } else B.turn = (s + 1) % 4;
   B.version++;
 }
@@ -9580,7 +9659,7 @@ function brPlay(B, s, card){
     c.plays.push({ lead:B.trick[0].s, win:w.s, cards:B.trick });
     B.lastTrick = { r:B.deals.length, no:B.trickNo, win:w.s, cards:B.trick };
     B.trick = []; B.trickNo++; B.turn = w.s;
-    if(B.trickNo===13) brEnd(B);
+    if(B.trickNo===13 || (B.course!=null && B.trickNo===BR_COURSE[B.course].stop)) brEnd(B);
   } else B.turn = (s + 1) % 4;
   B.version++;
 }
@@ -9658,34 +9737,34 @@ function brView(B){
     trick:B.trick.slice(), trickNo:B.trickNo, lastTrick:B.lastTrick, deals:B.deals.slice(), note:B.note,
     course:B.course==null ? null : { i:B.course, coach:B.coach || null } };
 }
-function brStart(){ brGo(brNew(ol.brForm, ol.brMode==="bots" ? brSeats() : null)); }
+function brStart(){ const bots = ol.brMode==="bots"; brGo(brNew(ol.brForm, bots ? brSeats() : null, bots && ol.brBest)); }
 // Beginners' course (§18 Course): ten parts, one scripted deal each on the practice table. Suits in the text are {S} {H} {D} {C}.
 const BR_COURSE = [
-  { t:"Cards and tricks", dealer:2, k:"3N", by:2,
+  { t:"Partners and dummy", dealer:2, k:"3N", by:2, stop:4,
     hands:["S:K32 H:KQ2 D:KQJ2 C:432", "S:JT98 H:JT9 D:T98 C:JT9", "S:AQ4 H:A43 D:A43 C:AKQ5", "S:765 H:8765 D:765 C:876"],
-    learn:["Bridge is four players in two pairs: you sit South, your partner North, against East and West. Everyone holds 13 cards.",
-      "One player leads a card and the others follow clockwise, each playing the same suit if they can. The highest card of the suit led wins the trick, and the winner leads next.",
+    learn:["The rules of play are the basics: follow suit if you can, the highest card of the suit led wins, the winner leads next. Bridge is four players in two pairs: you sit South, your partner North, against East and West. Everyone holds 13 cards, and a trick is four cards.",
+      "Tricks belong to the pair, not the player: when North wins a trick, it's yours too.",
       "Here the bidding is done: you're playing 3NT, no trumps. After the first lead North's hand goes face up as dummy, and you play it as well as your own."],
-    goal:"Take 9 tricks: follow suit, and win tricks with your high cards.",
-    after:"Nine tricks at no trumps is a game. With this many high cards, cashing your winners is enough. The later parts show how the bidding gets you here." },
-  { t:"Trumps and no trumps", dealer:3, k:"4S", by:2,
-    hands:["S:T962 H:543 D:532 C:AKQ", "S:87 H:AKQJT D:JT9 C:JT9", "S:AKQJ5 H:2 D:AKQ4 C:432", "S:43 H:9876 D:876 C:8765"],
+    goal:"Play the first four tricks: follow suit, and win them with your high cards.",
+    after:"That's every trick in bridge. Played out, your high cards take at least nine tricks, and nine at no trumps is a game. The later parts show how the bidding gets you here." },
+  { t:"Trumps and no trumps", dealer:3, k:"4S", by:2, stop:4,
+    hands:["S:T962 H:543 D:532 C:AKQ", "S:43 H:9876 D:876 C:8765", "S:AKQJ5 H:2 D:AKQ4 C:432", "S:87 H:AKQJT D:JT9 C:JT9"],
     learn:["In a trump contract one suit outranks the rest. When you can't follow suit you may play a trump instead, and the highest trump wins the trick.",
-      "You're playing 4{S}, so spades are trumps. East and West hold nearly all the hearts: at no trumps they'd take a string of heart tricks. Here, once you're out of hearts, you can trump."],
-    goal:"Take 10 tricks. Out of the suit led? Play a spade to win it.",
-    after:"Trumps give control: the long hearts were no use to East and West once you could trump. Ten tricks in {S} or {H} is a game." },
-  { t:"Dummy and declarer", dealer:1, k:"4H", by:2,
+      "You're playing 4{S}, so spades are trumps. West holds a run of top hearts: at no trumps East and West would take a string of heart tricks. Here, once you're out of hearts, you can trump."],
+    goal:"Play the first four tricks. Out of the suit led? Play a spade to win it.",
+    after:"Trumps give control: West's top hearts were no use once you could trump. Played out, you'd take at least ten tricks, and ten in {S} or {H} is a game." },
+  { t:"Dummy and declarer", dealer:1, k:"4H", by:2, stop:6,
     hands:["S:543 H:T432 D:AQ4 C:654", "S:QJT H:98 D:JT9 C:AKQJT", "S:AK2 H:AKQJ5 D:K32 C:32", "S:9876 H:76 D:8765 C:987"],
     learn:["The first player of the winning pair to name the trump suit is declarer, and plays both their own hand and dummy's. Dummy's owner just watches.",
       "You're declarer in 4{H}. Draw trumps first: lead hearts until East and West have none left, so they can't trump your winners. Then take your aces and kings in both hands."],
-    goal:"Take 10 tricks. Draw trumps, then cash your winners from both hands.",
-    after:"Trumps first, then winners: that order makes most contracts. Notice that dummy's cards were yours to play." },
+    goal:"Play the first six tricks. Once you're in, draw trumps: lead hearts until East and West have none.",
+    after:"Trumps first, then winners: with trumps drawn, your aces and kings in both hands are safe to cash, and that makes ten tricks. Notice that dummy's cards were yours to play." },
   { t:"Counting points", dealer:2, auc:"1H P 2H P P P",
     hands:["S:Q54 H:K72 D:J853 C:Q93", "S:J76 H:64 D:AT62 C:AK74", "S:K32 H:AQ953 D:K4 C:J52", "S:AT98 H:JT8 D:Q97 C:T86"],
     learn:["Before the play comes the auction, where the pairs bid for the contract. Count your hand: ace 4, king 3, queen 2, jack 1, plus 1 for each card over four in a suit.",
       "With 12 or more points you open the bidding. With 12–16 and a five-card suit, open 1 of that suit."],
     goal:"You're the dealer, so you call first. Count your points and open.",
-    after:"13 high-card points plus 1 for the fifth heart makes 14: 1{H}. North's 2{H} showed three hearts and 5–11 points, not enough for game, so you stopped low and played 2{H}." },
+    after:"13 high-card points plus 1 for the fifth heart makes 14: 1{H}. North's 2{H} showed three hearts and 5–11 points, not enough for game, so you stopped low in 2{H}." },
   { t:"Opening", dealer:2, auc:"1N P 3N P P P",
     hands:["S:K52 H:Q84 D:J74 C:KJ52", "S:763 H:T95 D:A83 C:A764", "S:AQ4 H:KJ3 D:KQ62 C:Q93", "S:JT98 H:A762 D:T95 C:T8"],
     learn:["Your opening bid tells partner your strength and shape. With 17–20 high-card points and no five-card suit, open 1NT.",
@@ -9697,7 +9776,7 @@ const BR_COURSE = [
     learn:["When partner opens, you answer. With 5–11 points and three or more of partner's suit, raise to the two level. With 12 or more, jump to show it at once.",
       "North opens 1{H}. You hold three hearts and 8 points."],
     goal:"Answer North's 1{H}.",
-    after:"2{H} said hearts and 5–11 points. North had nothing extra and passed. North is declarer, so you're dummy this time: watch how the hand is played." },
+    after:"2{H} said hearts and 5–11 points. North had nothing extra and passed, so North plays 2{H} and you're dummy: your cards go face up and North plays them." },
   { t:"The phony club", dealer:0, auc:"1C P 1D P 1S P P P",
     hands:["S:AQ84 H:K73 D:Q52 C:K96", "S:KJ7 H:AJ9 D:T98 C:QJT8", "S:953 H:Q842 D:J73 C:742", "S:T62 H:T65 D:AK64 C:A53"],
     learn:["In the house system, 1{C} is the phony club: 12–16 points and no five-card suit. It says nothing about clubs, so it's alerted.",
@@ -9746,13 +9825,13 @@ function brCourse(i){
   const B = brNew("chicago", [0, 1, 2, 3].map(s=> s===2 ? { name:me, bot:null } : { name:names[s < 2 ? s : 2], bot:{ level:"medium", persona:"professor" } }));
   Object.assign(B, { course:i, coach:null });
   brCourseDeal(B, BR_COURSE[i]);
-  ol.brLearn = true;
+  ol.brLearn = !brCourseDone().has(i);
   brGo(B);
 }
 function brGo(B){
   if(ol.local) clearTimeout(ol.local.timer);
   clearTimeout(ol.holdT);
-  Object.assign(ol, { local:B, view:null, err:"", sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, sheet:false, brLv:null, brWhy:null, brHint:false, brPre:null });
+  Object.assign(ol, { local:B, view:null, err:"", sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, sheet:false, brLv:null, brWhy:null, brHint:false, brPre:null, ba:null });
   olApply(brView(B));
   brKick();
 }
@@ -9760,12 +9839,13 @@ function brPanelHTML(){
   const bots = ol.brMode==="bots";
   return `<section class="panel">
   <h2>Bridge</h2>
-  <div class="sub">${bots ? "Practice against three bots: you sit South with a bot partner North. The bots bid by the house system. Never saved." : "Practice on one phone: you play all four seats in turn. North stays at the top; the hand below is the seat to act's (declarer's when dummy plays). Never saved."}</div>
+  <div class="sub">${bots ? `Practice against three bots: you sit South with a bot partner North. The bots bid by the house system.${ol.brBest ? " You're always dealt the hand with the most high-card points." : ""} Never saved.` : "Practice on one phone: you play all four seats in turn. North stays at the top; the hand below is the seat to act's (declarer's when dummy plays). Never saved."}</div>
     <div class="seg sp-mode">${[["bots","With bots"],["seat","Hot seat"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-brmode="${k}" aria-pressed="${ol.brMode===k}">${l}</button>`).join("")}</div>
     <div class="seg sp-mode">${[["rubber","Rubber"],["chicago","Chicago"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-brform="${k}" aria-pressed="${ol.brForm===k}">${l}</button>`).join("")}</div>
     ${bots ? `<div class="seg sp-mode">${BOT_LEVELS.map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-brlevel="${k}" aria-pressed="${ol.brLevel===k}">${l}</button>`).join("")}</div>` : ""}
+    ${bots ? `<div class="seg sp-mode">${[[false,"Dealt at random"],[true,"Most points to you"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-brbest="${k ? 1 : ""}" aria-pressed="${ol.brBest===k}">${l}</button>`).join("")}</div>` : ""}
     <button type="button" class="btn" id="brDeal">Deal</button>
-    ${(()=>{ const done = brCourseDone(); return `<details class="fold"><summary><span>Beginners' course</span><span class="sv">${done.size} of ${BR_COURSE.length}</span></summary><div class="fold-body"><div class="br-course">${BR_COURSE.map((L, i)=> `<button type="button" class="btn ghost" data-brcourse="${i}">${done.has(i) ? "&#10003; " : ""}${i + 1}. ${esc(L.t)}</button>`).join("")}</div></div></details>`; })()}
+    ${(()=>{ const done = brCourseDone(); return `<details class="fold"><summary><span>Beginners' course</span><span class="sv">${done.size} of ${BR_COURSE.length}</span></summary><div class="fold-body"><div class="picker-hint">New to cards? Start with the basics. The Whist tutorial is an optional minute of play before part 1.</div><div class="br-course"><button type="button" class="btn ghost" data-ba="bridge">${LS.get(BA_KEY) ? "&#10003; " : ""}The basics</button><button type="button" class="btn ghost" data-tufrom="bridge">${LS.get(WH_TUT_KEY) ? "&#10003; " : ""}Warm-up: the Whist tutorial</button>${BR_COURSE.map((L, i)=> `<button type="button" class="btn ghost" data-brcourse="${i}">${done.has(i) ? "&#10003; " : ""}${i + 1}. ${esc(L.t)}</button>`).join("")}</div></div></details>`; })()}
     <details class="fold"${brLab.run || brLab.imps.length ? " open" : ""}><summary><span>Bot lab</span></summary><div class="fold-body">
       <div class="row">${[["brLabA", brLab.a, BOT_LEVELS, "First pair"], ["brLabB", brLab.b, BOT_LEVELS, "Second pair"], ["brLabN", String(brLab.n), [["20","20 deals"],["50","50 deals"],["200","200 deals"]], "Deals"]].map(([id, v, os, al])=> `<select id="${id}" aria-label="${al}">${os.map(([k, l])=> `<option value="${k}"${k===v ? " selected" : ""}>${l}</option>`).join("")}</select>`).join("")}</div>
       <button type="button" class="btn ghost" id="brLabRun" style="margin-top:10px">${brLab.run ? "Stop" : "Run"}</button>
@@ -9802,9 +9882,9 @@ function brTableHTML(v, fb){
   const centre = held ? held.cards : v.trick, cr = held ? held.r : v.dealNo, auc = v.phase==="auction" && !between;
   const timed = v.status==="play" && !!v.deadline, tl = timed ? olTurnLeft(v) : null, act = v.act ?? v.turn, seat = v.seat;
   const cl = !between && v.claim ? v.claim : null;
-  const lastCall = s=>{ const e = v.auction.findLast(x=> x.s===s); return e ? brCallHTML(e.call) : ""; };
+  const calls = s=>{ const es = v.auction.filter(x=> x.s===s); return es.map((e, j)=> `<span${j===es.length - 1 ? ' class="ls"' : ""}>${e.call==="P" ? "–" : brCallHTML(e.call)}</span>`).join(" "); };
   const role = s=> !k || auc ? "" : s===v.declarer ? "declarer" : s===v.dummy ? "dummy" : "";
-  const info = s=> `<span class="bw"><span class="ol-ct">${auc ? lastCall(s) || (v.turn===s ? "…" : "") : role(s)}</span>${v.vul[s & 1] ? '<span class="ol-ct bust">vul</span>' : ""}</span>`;
+  const info = s=> `<span class="bw"><span class="ol-ct${auc ? " br-cs" : ""}">${auc ? calls(s) || (v.turn===s ? "…" : "") : role(s)}</span>${v.vul[s & 1] ? '<span class="ol-ct bust">vul</span>' : ""}</span>`;
   const seats = [0, 1, 2, 3].filter(s=> s!==pos).map(s=>{
     const [x, y] = seatAt(s);
     return `<div class="ol-seat${v.turn===s && !between ? " turn" : ""}${(v.players[s] || {}).away ? " away" : ""}" style="left:${x};top:${y}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top"><span class="nm">${esc(names[s])}</span></span>${info(s)}${timed && !between && act===s ? '<i class="ol-tm"></i>' : ""}</div>`;
@@ -9890,7 +9970,7 @@ function brDoneHTML(v){
     const i = v.course.i, L = BR_COURSE[i], d = v.deals.at(-1), nx = BR_COURSE[i + 1], names = v.players.map(p=> p.name);
     return `<section class="panel">
     <h2>Part ${i + 1} · ${esc(L.t)}</h2>
-    <div class="sub">${d && d.c ? `${brContractHTML(d.c)} by ${esc(names[d.c.by])} · ${brResultText(d)}` : "Passed out"}</div>
+    <div class="sub">${d && d.c ? `${brContractHTML(d.c)} by ${esc(names[d.c.by])}${d.plays.length ? ` · ${d.tricks} of the first ${d.plays.length} tricks` : ""}` : "Passed out"}</div>
     <p class="br-after">${brSay(L.after)}</p>
     ${d ? brHandsHTML(d, names) : ""}
     ${nx ? `<button type="button" class="btn" data-brcourse="${i + 1}" style="margin-top:14px">Next: ${esc(nx.t)}</button>` : `<div class="picker-hint" style="margin-top:14px">That's the whole course. Try a deal with bots next.</div>`}
@@ -9983,6 +10063,7 @@ function brWire(){
   const lrn = $("#brLearn"); if(lrn) lrn.ontoggle = ()=>{ ol.brLearn = lrn.open; };
   $$("#app [data-brmode]").forEach(b=> b.onclick = ()=>{ ol.brMode = b.dataset.brmode; render(); });
   $$("#app [data-brlevel]").forEach(b=> b.onclick = ()=>{ ol.brLevel = b.dataset.brlevel; render(); });
+  $$("#app [data-brbest]").forEach(b=> b.onclick = ()=>{ ol.brBest = !!b.dataset.brbest; render(); });
   const la = $("#brLabA"); if(la) la.onchange = ()=>{ brLab.a = la.value; };
   const lb = $("#brLabB"); if(lb) lb.onchange = ()=>{ brLab.b = lb.value; };
   const ln = $("#brLabN"); if(ln) ln.onchange = ()=>{ brLab.n = +ln.value; };
