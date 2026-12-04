@@ -8094,7 +8094,7 @@ function wireOnline(){
    --------------------------------------------------------------- */
    const BOT_LEVELS = [["easy","Easy"],["medium","Medium"],["hard","Hard"]];
    const BOT_ELO = { easy:1400, medium:1500, hard:1600 };
-   const BOT_VERSION = 9;
+   const BOT_VERSION = 10;
 const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,  bidSamples:0,  voids:false, weigh:false, spite:0,   temp:0, boost:{} },
   medium: { eps:0,   bidNoise:0, samples:12, bidSamples:12, voids:true,  weigh:false, spite:0.5, temp:1, boost:{} },
@@ -8122,9 +8122,9 @@ function bLegal(hand, led){ if(led < 0) return hand; const f = hand.filter(c=> b
 
 function bGone(cards){ const g = [0,0,0,0]; for(const c of cards) g[bSuit(c)] |= 1 << bRank(c); return g; }
 // Fast contract-aware play: need > 0 wants tricks, need <= 0 wants none. gone: per-suit bitmasks of cards played; v: the bot's version (lab A/B).
-// v9 tests v2's play rules under v8's search and utility (§17).
+// From v9 the play rules come back one step at a time under v8's search and utility (§17): v9 plays v2's, v10 v3's.
 function bPolicy(hand, trick, t, need, n, gone, v){
-  if(v >= 9) v = 2;
+  if(v >= 9) v = v >= 10 ? 3 : 2;
   const led = trick.length ? bSuit(trick[0].c) : -1, legal = bLegal(hand, led);
   if(legal.length===1) return legal[0];
   const pw = c=> bRank(c) + (bSuit(c)===t ? 13 : 0);
