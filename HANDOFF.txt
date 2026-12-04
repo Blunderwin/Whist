@@ -28,6 +28,7 @@ SECTION INDEX
 §13  Open Items
 §14  Admin Mode
 §15  Drink Unlocks
+§16  Online Play
 
 ════════════════════════════════════════════════════════════
 §0  GLOBAL INVARIANTS
@@ -42,13 +43,15 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
    decide every name. Whist keeps the original unsuffixed names (cw_games,
    cw_active) so old data is never orphaned.
 4. The game in progress is device-local. Only finished games reach Supabase,
-   and saveGame writes locally first so a result is never lost.
+   and saveGame writes locally first so a result is never lost. Online games
+   are the exception: the server holds them throughout (§16).
 5. Stats are derived, never stored. Every Hall of Fame figure is computed
    client-side from stored games.
 6. A player is a slot. players[] is ordered; bids, tricks and giveTo are
    arrays indexed by that slot. Cross-game identity is the name string.
-7. The Supabase project is shared with pl-predictions. Whist owns cw_ tables
-   only and never touches a pl_ object. §3.
+7. The Supabase project is shared with other apps (pl-predictions, plus ua_
+   and mt_ tables). Whist owns cw_ tables only and never touches another
+   app's object. §3.
 8. The repo is public. Only the anon key belongs in the file.
 9. 2-player is its own game (isDuel, §5). Duels stay out of every rating,
    stat, record, unlock and comparison; only the table-size filter's
@@ -58,9 +61,11 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
 §1  PRODUCT & DEPLOY
 KEYWORDS: what it is, pub scorekeeper, tabs, GitHub Pages, live URL, deploy
 ════════════════════════════════════════════════════════════
-A phone-first pub scorekeeper for Contract Whist. Three tabs: Whist (the
-straight game), Twist (the same game plus drinks, §6) and Stats (the Hall of
-Fame, §10). Up to 13 players (maxPlayersFor).
+A phone-first pub scorekeeper for Contract Whist. Four tabs: Whist (the
+straight game), Twist (the same game plus drinks, §6), Online (Whist played
+from different places, server-dealt, §16; admin only for now, §14) and
+Stats (the Hall of Fame, §10).
+Up to 13 players (maxPlayersFor); 7 online.
 Live at https://blunderwin.github.io/Whist/ — GitHub Pages serving index.html
 from main. Deploy = push to main; Pages rebuilds in about a minute.
 
@@ -114,8 +119,18 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   to anon: cw_touch_device(p_id, p_kind) inserts, or bumps last_seen and
   opens; cw_label_device(p_id, p_label) sets the label, blank clears it.
   Added Dec 2026 for admin device tracking (§14).
+- cw_online_games — finished online games: cw_games' shape plus started_at,
+  timeouts (jsonb per seat) and code. Rounds carry the full card record
+  (§16). Anon RLS: select only; written by cw_ol__finish, never the page.
+  tableName("online") / gamesKey("online") route Storage.getGames to it.
+- cw_ol_tables, cw_ol_seats, cw_ol_events — live online tables, seats
+  (hands, seat-token hashes) and the action log. RLS on, no anon policies,
+  table and sequence grants revoked from anon: reached only through the
+  SECURITY DEFINER cw_ol_* functions (§16). Internal cw_ol__* helpers have
+  execute revoked from public, anon and authenticated. Added Dec 2026.
 The setup SQL is also in a comment above CONFIG in index.html (§13); it
-predates cw_devices, whose SQL lives only in this section's history.
+predates cw_devices and the online tables, whose SQL lives only in this
+section's history.
 
 ════════════════════════════════════════════════════════════
 §4  GAME DATA MODEL
@@ -194,7 +209,8 @@ roundDrinks is per round; drinkTotals sums the game. Entry shows one combined
 KEYWORDS: state, boot, render, view/wire pattern, editing, finishIfDone,
 cw_tab, wake lock, syncWakeLock
 ════════════════════════════════════════════════════════════
-A single `state` object: tab, active{whist,twist}, games{whist,twist},
+A single `state` object: tab, active{whist,twist}, games{whist,twist,online},
+hofScope (Hall of Fame scope, table or online, §16),
 editing, setupPlayers, stat filters, statMode (whist / twist / players),
 playerMode and playerSort (Players page, §10), knownPlayerNames, drinks
 (drink of choice per lower-cased name, §9), shuffles (saved shuffle set per
@@ -211,7 +227,9 @@ favourite drinks and shuffle sets, restores
 the last tab (localStorage cw_tab, a UI preference, not game data), then
 renders; a storage failure starts fresh rather than blocking.
 render() is innerHTML-and-rewire: a view* function returns HTML and its
-wire* partner attaches handlers. Stats → viewStats; no active game →
+wire* partner attaches handlers. Stats → viewStats (run inside
+withOnlineGames when hofScope is online, §16); Online → viewOnline; no
+active game →
 viewSetup; otherwise viewGame. A new element needs both halves. render
 already calls the wire* partner, so handlers never call wire* again after
 render.
@@ -1464,6 +1482,22 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   The general tables (By bid, Hooked by hand, Game situations, Trump
   suits, Everyone v everyone) are Whist only too; Twist would need the
   same tallies. Its Lucky table does use fair share.
+- Online (§16) polls once a second rather than using Realtime; fine for a
+  few tables. A lost seat token (cleared storage, another browser) can't
+  get back in. No spectators, rematch or kick. A table everyone abandons
+  mid-game saves nothing. Anyone with the anon key can open tables (no
+  rate limit). Online Twist isn't built.
+- Hiding Online behind admin (§14) is a UI lock: the cw_ol_* functions
+  still answer anyone with the anon key.
+- Bots (§17) only play practice games on one phone. Seating them at online
+  tables needs a seat per bot, driven from the host's browser (which could
+  then see the bots' hands) or by a server-side runner, plus a rule keeping
+  bot games out of online Elo and stats. Bots think on the main thread (a
+  Hard move is tens of ms); move them to a Worker if phones stutter.
+  BOT_CFG and BOT_PERSONAS aren't tuned against the Bot lab yet.
+- PlayerDirectory carries a stray shufDraft property, and a state-field
+  comment fused onto the "Shuffle set" comment line above setShuffle.
+  Harmless; tidy when next in there.
 
 ════════════════════════════════════════════════════════════
 §14  ADMIN MODE
@@ -1494,6 +1528,10 @@ Gated features:
   (cw_devices, §3), most recent first: label or kind, "this one" for the
   current device, opens, first seen, last seen (agoText), and a Name button
   that prompts for a label. devicesSeq drops a stale load.
+- Online (§16) and bots (§17). setTab hides the Online tab button and
+  render sends an online tab back to Whist, so a saved tab or a ?t= link
+  lands on Whist. The Hall of Fame's Over the table / Online switch is
+  hidden, and leaving admin mode resets hofScope to table.
 Tracking runs for everyone, not just admins. deviceId keeps a random id in
 localStorage (cw_device). Devices.touch calls cw_touch_device at boot and on
 visibilitychange, only while visible and at most once per DEVICE_GAP (30
@@ -1520,7 +1558,8 @@ Built:
   lock (S Shown, H Hint, X Secret), how (the unlock), tag, hint, tw (the
   Twist route) and test(p, x). Starters set start and have no test. It
   sits with the stats helpers after championshipHTML, away from DRINKS.
-- drinkUnlocks() walks both modes' finished games once, in finishedAt
+- drinkUnlocks() walks both modes' over-the-table finished games (from
+  state.games.table inside the online scope, §16) once, in finishedAt
   order. Per lower-cased name it keeps a running record p (games, wins,
   runs, nights, partners, tables, h2h: games running above each
   opponent, dows: weekdays played, clean: flawless games, steals: wins
@@ -1929,3 +1968,158 @@ batch dropped Round on the House, for everyone making a hand, because it
 only ever happened on the 1-card hand; a martini or coupe for no trumps,
 because a waisted glass hides the level; a pewter tankard, which hid the
 level; and a Pimm's name, because no brand names are allowed.)
+
+════════════════════════════════════════════════════════════
+§16  Online Play
+§17  Bots & Practice
+KEYWORDS: online, Online tab, viewOnline, wireOnline, ol, Online.rpc, olPoll,
+olApply, olHold, olClock, olBoot, olLegal, olForbidden, olGame, lobby, host,
+join, public, private, table code, ?t= link, seat token, cw_online,
+cw_ol_tables, cw_ol_seats, cw_ol_events, cw_online_games, cw_ol_state,
+cw_ol_create, cw_ol_join, cw_ol_start, cw_ol_bid, cw_ol_trumps, cw_ol_play,
+cw_ol_leave, cw_ol_lobbies, cw_ol__tick, turn timer, away, auto-play,
+hofScope, withOnlineGames, Over the table, card record
+════════════════════════════════════════════════════════════
+Status: built Dec 2026, first version. Whist only; no Twist online. Admin
+only for now (§14). Practice against bots (§17) draws on this table view.
+The server deals and referees. Postgres holds the deck, every hand, the
+turn and the rules; the page sends moves and draws what cw_ol_state
+returns. A hand only ever leaves the server in its owner's own view, so
+hands stay hidden from devtools.
+Server (tables in §3):
+- cw_ol_tables: code (4 letters, no I or O, unique among lobby and play
+  tables), is_public, status lobby → play → done (or abandoned), max_seats
+  2–7, settings (house scoring; startCards capped at the deal by
+  startCap's rule), n, start_dealer (random), round_idx, phase bid →
+  trumps → play, turn_seat / turn_started / turn_deadline, trick (cards so
+  far), trick_no, last_trick {r, no, win, cards}, cur (the hand in play,
+  secret), rounds (finished hands, full record), version (bumped on every
+  change), game_id.
+- cw_ol_seats: name (unique per table, case-blind), drink (drinkFor at
+  join), is_host, token_hash (sha256 of the seat token), hand, timeouts,
+  away, last_seen. seat is null in the lobby and drawn at random at the deal.
+- cw_ol_events: every action with a timestamp (create, join, leave, start,
+  deal, bid, trumps, play, trick, round, timeout, finish).
+- Public functions (granted to anon), all SECURITY DEFINER: cw_ol_create,
+  cw_ol_join (return {code, token}), cw_ol_leave, cw_ol_start, cw_ol_bid,
+  cw_ol_trumps, cw_ol_play (return the caller's view), cw_ol_state (view, or
+  {same} when p_since matches version), cw_ol_lobbies (public lobby tables
+  active in the last 2h). Moves lock the table row, so double taps and
+  racing polls serialise.
+Rules as played: dealt one at a time from the dealer's left; left of the
+dealer bids first, the dealer last and hooked (relaxed on the final hand,
+§5); highest bidder picks trumps, ties to the first to reach the bid; left
+of the dealer leads the first trick; follow suit if you can; highest trump
+wins, else highest of the suit led; the winner leads. roundScore scoring.
+Turn timer: 30s (OL_TURN_MS on the page, cw_ol__turn on the server). No
+cron: cw_ol_state runs cw_ol__tick, which moves for a seat past its
+deadline: bid 0 (1 if 0 breaks the hook), trumps its longest suit, its
+lowest legal card (lowest non-trump when it can't follow). The seat turns
+away and gets 8s turns until it acts. Someone must be polling for the clock
+to run. Leaving mid-game marks the seat away; it auto-plays to the end.
+Card record (each round in cw_online_games.rounds): cards, dealerIndex,
+deck (the full shuffled order), hands (each seat's dealt hand), bids,
+bidMs, bidAuto, trumps, trumpsBy, trumpsMs, trumpsAuto, lead, plays
+([{lead, win, cards:[{s, c, ms, auto}]}] in order), tricks, dealtAt,
+endedAt, plus bidsLocked and recorded so every existing stat reads it.
+Cards are rank + suit, 23456789TJQKA × SHDC ("TS" is the ten of spades).
+Page:
+- Online tab, between Twist and Hall of Fame. viewOnline picks home (name,
+  Host / Join, Open tables), connecting, lobby (code, share link, seats,
+  host deals), table, done or closed.
+- ol holds client state (not in state). The seat token persists in
+  localStorage cw_online {code, token}; the name in cw_ol_name.
+- olPoll runs every OL_POLL_MS while the tab is visible. With no table it
+  refreshes Open tables every 5s, into #olLobbies only, so typing survives.
+- olApply keeps the server clock skew and renders on a new version only. A
+  new last_trick starts olHold: the trick stays 1.4s, sweeps to the
+  winner, then the table moves on; a new hand is held back until then.
+- Animations: a played card flies in from its seat (.in, --fx/--fy), the
+  trick sweeps (.sweep, --wx/--wy), a new hand deals in (.deal, staggered).
+  ol.shown and ol.dealt stop re-renders replaying them. Reduced motion
+  skips them.
+- Play: tap a card to lift it, tap again to play; illegal cards dim on your
+  turn. Bids are buttons, the hook's banned bid disabled (olForbidden).
+  The server re-checks everything.
+- ?t=CODE opens the Online tab with the code filled in, then strips the
+  query (olBoot). The wake lock is held while an online game is in play.
+Hall of Fame: an Over the table / Online switch (state.hofScope). Online
+runs the same viewStats / wireStats inside withOnlineGames, which swaps
+state.games to {whist: the online games, twist: [], table: the real games}
+for that render. Online has its own Elo, awards, records, Championship and
+100 Club, never mixed with games over the table. Twist and the Players
+dataset switch are hidden there. Online games unlock no drinks.
+Judgement calls: random seating; 7 seats at most; tap twice to play;
+deliberately dumb auto-moves; a leaver's seat stays. Lobbies idle 2h leave
+the public list; any table idle 6h is marked abandoned the next time
+someone opens one.
+
+════════════════════════════════════════════════════════════
+§17  BOTS & PRACTICE
+KEYWORDS: bot, bots, practice, Practice against bots, persona, BOT_PERSONAS,
+BOT_LEVELS, BOT_CFG, easy, medium, hard, botBid, botTrumps, botPlay,
+bPolicy, bRollout, bSample, bDeal, bWeight, bEst, bBestTrump, bUtil,
+bChoose, spite, hunt, grab, hook, prNew, prDeal, prBid, prTrumps, prPlay,
+prBan, prView, prKnow, prBotMove, prKick, prStart, ol.local, Bot lab, lab
+════════════════════════════════════════════════════════════
+Status: built Dec 2026, first version, admin only (§14). Practice games are
+dealt and refereed on the phone and never saved, so bots never reach Elo,
+stats or unlocks.
+Practice: the Online home's "Practice against bots" panel picks players
+(2–7, you plus bots), first hand (capped by startCap) and one level for
+the table. prStart seats you at slot 0 and gives each bot a different
+persona (dropping one whose name matches yours); the first dealer is
+random. ol.local holds the game. While it is set, viewOnline draws
+olTableHTML or olDoneHTML from prView, which builds the same view
+cw_ol_state returns (§16), so the felt, hand, bids, trumps, holds and
+animations are the online ones. olSend routes moves to prBid / prTrumps /
+prPlay, olPoll skips, olForget clears it. No turn timer.
+Referee (pr*): the §16 rules exactly. prDeck shuffles with crypto, dealt
+one at a time from the dealer's left; bids from the dealer's left with the
+dealer hooked (prBan, relaxed on the final hand); highestBidder picks
+trumps; left of the dealer leads; follow suit; highest trump, else highest
+of the suit led; the winner leads; roundScore. prKick schedules the bot to
+move: 2s after a trick ends so the sweep plays, else 0.65–1.3s. prBotMove
+plays safe on any error (bid 0, or 1 when hooked; no trumps; first legal
+card).
+What a bot knows (prKnow): its own hand plus public facts — bids, trumps
+and who picked, tricks won, every card played this round, card counts,
+voids (a seat that didn't follow a led suit has none left), game totals
+and the hook's banned bid. Never another hand.
+Engine: cards are 0–51 (suit × 13 + rank, suits SHDC as BS). bPolicy is a
+fast contract-aware player: wanting tricks it leads high and wins cheaply
+(lowest winner when last to play or trumping, else highest); wanting none
+it leads low and plays its highest card that still loses. A seat whose
+contract is gone chases every trick, since a miss still scores its tricks.
+bRollout plays a round out with bPolicy for every seat. bEst is a rough
+trick count for easy bids, sampled opponents' bids and weighting.
+Levels (BOT_CFG):
+- Easy: bids bEst plus persona bias and ±1 noise; plays bPolicy with a 20%
+  random legal card; trumps bBestTrump; no spite.
+- Medium: Monte Carlo, 12 samples. bSample / bDeal deal the unseen cards at
+  random to fit card counts and voids; each option is rolled out; softmax
+  on average utility at 2.5× the persona's temperature; half spite.
+- Hard: 40 samples (36 for bids), each weighted by how well the deal fits
+  every opponent's bid (bWeight; the picker's judged with trumps); full
+  spite; the persona's own temperature.
+Bidding (medium/hard): one shared set of samples. For each legal bid,
+later bidders bid bEst on their sampled hand (the dealer stepping off the
+hook), the highest bidder picks bBestTrump, the round is rolled out and
+scored. Trumps: all five options rolled out. Play: each legal card forced
+first, then rolled out.
+Utility (bUtil): own roundScore minus spite × each other seat's
+roundScore, weighted 1 + hunt if level with or ahead of the bot, else
+1 − hunt/2. Spite is why a bot hooks the table as dealer, raises a bid to
+take tricks someone needs, and once its own contract is gone feeds tricks
+to players who need none, starves those who need them, or trumps in. All
+of it comes from the one score, not separate rules.
+Personas (BOT_PERSONAS): bias (points per bid trick; + bids up), grab
+(points for being the trump picker), spite, hunt, temp. Banker (low bids,
+little spite), Gambler (bids up to pick trumps), Spoiler (spite 0.9),
+Professor (coldest, pure percentages), Shark (hunts the leader), Nan
+(fair, almost no spite).
+Bot lab (in the practice panel): N bot-only games at the panel's size and
+first hand, each seat a random level and persona, run in 40ms slices
+(labStep) so the page stays live. Shows per level and per persona: seats,
+win share against fair share, average points, contracts made. Not saved.
+For checking Hard > Medium > Easy and tuning BOT_CFG and BOT_PERSONAS.
