@@ -4955,7 +4955,7 @@ function findGameById(mode, id){
        hookDodger:  L(`The share of the hands they dealt where they made their contract. The dealer bids last and, with the hook on, can't bid the number that makes the bids add up to the cards.`, `Needs 4+ deals.`),
        opener:      L(`The share of the hands where they bid first, on the dealer's left, and made their contract.`, `Needs 4+ such hands.`),
        oneCard:     L(`The share of their one-card hands where they made their contract.`, `Needs 3+ one-card hands.`),
-       bigHand:     L(`The share of their hands of 8 cards or more where they made their contract.`, `Needs 4+ such hands.`),
+       bigHand:     A(`The share of their hands of 8 cards or more where they made their contract.`, `Levelled by table size and card count: their count is divided by what an average player got on the same hands, so a diet of 10-card hands isn't held against them. The raw figure is shown first.`, `Needs 4+ such hands.`),
        suit:        A(`Their favourite trump is the suit they've picked most often (${pick}). The figure is the share of those hands they made; the board ranks by it.`, `Not levelled. Needs 3+ picks of that suit.`),
        topDog:      L(`The share of their games they won. A shared win counts as a win.`, `Needs 3+ games. The card shows only above average.`),
        front:       A(`Each game, the share of the rest of the table they finished above: first of 5 is 100%, third of 5 is 50%, last is 0%. Players on the same total share the higher place. Averaged over their games.`, `Not levelled; the share already allows for table size. Needs 3+ games.`),
@@ -6662,9 +6662,9 @@ function computeStatsWhist(games, countFilter){
         s.trumpsFair += 1/n;
         s.tricksFair += r.cards/n;
       });
+      g.players.forEach((_,k)=>{ stand[k] += roundScore(r.bids[k], r.tricks[k], g.settings); });
       // Hooked: the hook was in force and banned a real number, and the dealer
       // took exactly that number. hookSet goes to the dealer's right, who bid last before them.
-      g.players.forEach((_,k)=>{ stand[k] += roundScore(r.bids[k], r.tricks[k], g.settings); });
       const dl = r.dealerIndex, dTr = r.tricks[dl];
       if(n>=3 && g.settings.hook && !(g.settings.relaxLast && r===g.rounds[g.rounds.length-1]) && dTr!=null && r.bids.every(x=> x!=null)){
         const banned = r.cards - r.bids.reduce((a,x,k)=> a + (k===dl ? 0 : x), 0);
