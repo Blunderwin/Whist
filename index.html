@@ -8305,17 +8305,17 @@ function prDeck(){
   for(let i=d.length-1;i>0;i--){ const j = rnd[i] % (i+1); [d[i],d[j]] = [d[j],d[i]]; }
   return d;
 }
-// solo: the cw_solo_start reply; the server then deals every hand (§17).
-function prNew(players, cards, solo){
+// solo: the cw_solo_start reply; the server then deals every hand (§17). fix: the lab's first dealer and one deck per hand.
+function prNew(players, cards, solo, fix){
   const n = players.length, startCards = Math.max(1, Math.min(cards|0, startCap(n)));
-  const P = { n, players, settings:solo ? solo.settings : { ...DEFAULTS, startCards }, startDealer:solo ? solo.startDealer : Math.floor(Math.random()*n), roundIdx:0, rounds:[],
+  const P = { n, players, settings:solo ? solo.settings : { ...DEFAULTS, startCards }, startDealer:solo ? solo.startDealer : fix ? fix.dealer % n : Math.floor(Math.random()*n), roundIdx:0, rounds:[],
     status:"play", version:1, cur:null, phase:"bid", turn:0, trick:[], trickNo:0, lastTrick:null, timer:null, kicked:null,
-    solo:solo ? { id:solo.id, token:solo.token, deck:solo.deck, err:"", busy:false } : null };
+    decks:fix ? fix.decks : null, solo:solo ? { id:solo.id, token:solo.token, deck:solo.deck, err:"", busy:false } : null };
   prDeal(P);
   return P;
 }
 function prDeal(P){
-  const n = P.n, cards = P.settings.startCards - P.roundIdx, dealer = (P.startDealer + P.roundIdx) % n, deck = P.solo ? P.solo.deck : prDeck();
+  const n = P.n, cards = P.settings.startCards - P.roundIdx, dealer = (P.startDealer + P.roundIdx) % n, deck = P.solo ? P.solo.deck : P.decks ? P.decks[P.roundIdx] : prDeck();
   if(P.solo) P.solo.deck = null;
   const hands = Array.from({length:n}, ()=> []);
   for(let i=0;i<cards*n;i++) hands[(dealer+1+i) % n].push(deck[i]);
@@ -8512,18 +8512,32 @@ function soloMoveHTML(P){
 }
 
 // Bot lab: bot-only games in 40ms slices, tallied per level and per persona.
-const lab = { run:false, open:false, games:25, ab:0, done:0, total:0, P:null, by:null, rated:[], who:{}, gen:0, paintAt:0 };
+const lab = { run:false, open:false, games:25, ab:0, lvPick:"", done:0, total:0, P:null, by:null, rated:[], who:{}, gen:0, paintAt:0 };
+// One game's seating and deals. Against an older version the next game replays them with every seat's version swapped (lab.twin).
 function labGame(){
-  const per = bShuffle(BOT_PERSONAS.slice()), flip = Math.random() < 0.5;
-  return prNew(Array.from({length:lab.seats}, (_,i)=>{ const p = per[i % per.length], lv = BOT_LEVELS[Math.floor(Math.random()*BOT_LEVELS.length)];
-    const v = lab.vs && (i % 2===0)!==flip ? lab.vs : BOT_VERSION;
-    const name = `${lv[1]} ${p.name}${i < per.length ? "" : " II"}${lab.vs ? " v"+v : ""}`;
+  let s = lab.twin;
+  if(s) lab.twin = null;
+  else {
+    const pick = ()=> lab.level ? BOT_LEVELS.find(l=> l[0]===lab.level) : BOT_LEVELS[Math.floor(Math.random()*BOT_LEVELS.length)];
+    s = { per:bShuffle(BOT_PERSONAS.slice()), flip:Math.random() < 0.5, lv:Array.from({length:lab.seats}, pick),
+      dealer:Math.floor(Math.random()*lab.seats), decks:Array.from({length:lab.cards}, ()=> prDeck()) };
+    if(lab.vs) lab.twin = { ...s, flip:!s.flip };
+  }
+  return prNew(Array.from({length:lab.seats}, (_,i)=>{ const p = s.per[i % s.per.length], lv = s.lv[i];
+    const v = lab.vs && (i % 2===0)!==s.flip ? lab.vs : BOT_VERSION;
+    const name = `${lv[1]} ${p.name}${i < s.per.length ? "" : " II"}${lab.vs ? " v"+v : ""}`;
     lab.who[name] = { L:lv[0], P:p.key, V:v };
-    return { name, bot:{ persona:p, level:lv[0], v } }; }), lab.cards);
+    return { name, bot:{ persona:p, level:lv[0], v } }; }), lab.cards, null, s);
 }
 function labTally(P){
   const g = prGame(P), { missMult, makeCount, ...st } = g.settings, ld = leaders(g);
   lab.rated.push({ ...g, settings:st, finishedAt:new Date().toISOString() });
+  if(lab.vs){
+    const w = P.players.map((_,i)=> ld.winners.includes(i) ? 1/ld.winners.length : 0);
+    const edge = a=>{ const s = [0,0], c = [0,0]; P.players.forEach((p,i)=>{ const j = p.bot.v===BOT_VERSION ? 0 : 1; s[j] += a[i]; c[j]++; }); return s[0]/c[0] - s[1]/c[1]; };
+    const d = [edge(ld.totals), edge(w)];
+    if(lab.half){ lab.dup.push(d.map((x,q)=> (x + lab.half[q])/2)); lab.half = null; } else lab.half = d;
+  }
   P.players.forEach((p,i)=>{
     const made = P.rounds.filter(r=> r.bids[i]===r.tricks[i]).length;
     for(const key of ["L"+p.bot.level, "P"+p.bot.persona.key, "C"+p.bot.level+p.bot.persona.key, "S"+((i - P.startDealer - 1 + P.n) % P.n), "V"+p.bot.v, "X"+p.bot.v+p.bot.level]){
@@ -8582,6 +8596,7 @@ function labStep(gen){
 function labToggle(){
   if(lab.run){ lab.run = false; labPaint(); return; }
   Object.assign(lab, { run:true, done:0, total:lab.games, P:null, by:{}, rated:[], who:{}, gen:lab.gen+1, seats:ol.prSeats, cards:ol.prCards, vs:lab.ab, people:labHuman(ol.prSeats), t0:performance.now(), ms:0,
+    level:lab.lvPick, twin:null, half:null, dup:[],
     x:{ tr:{}, hands:0, over:0, under:0, level:0, bb:[], aces:[] } });
   labPaint();
   const gen = lab.gen; setTimeout(()=> labStep(gen), 0);
@@ -8596,12 +8611,20 @@ function labElo(){
   }
   return out;
 }
+// Same-deal pairs: the new version's edge per seat per game, in points and in win share, with a 95% margin.
+function labDup(){
+  const m = lab.dup.length;
+  if(m < 2) return "";
+  const stat = q=>{ const xs = lab.dup.map(d=> d[q]), mean = xs.reduce((a,b)=> a+b, 0)/m, sd = Math.sqrt(xs.reduce((a,b)=> a + (b-mean)**2, 0)/(m-1)); return [mean, 1.96*sd/Math.sqrt(m)]; };
+  const [p, pm] = stat(0), [w, wm] = stat(1), sg = x=> (x >= 0 ? "+" : "−") + Math.abs(x);
+  return `<div class="picker-hint"><b>Same deals, seats swapped</b> (${m} pairs): v${BOT_VERSION} against v${lab.vs} ${sg(+(w*100).toFixed(1))} ±${(wm*100).toFixed(1)} points of win share, ${sg(+p.toFixed(1))} ±${pm.toFixed(1)} points a game. Clear only when a range misses 0.</div>`;
+}
 function labHTML(){
   if(!lab.by) return `<div class="picker-hint">No runs yet.</div>`;
   const pct = x=> Math.round(x*100) + "%", el = labElo(), rt = key=> el[key] && el[key].g ? Math.round(el[key].r/el[key].g) : null;
   const row = (label, key)=>{ const r = lab.by[key], e = rt(key); return r ? `<li><span><b>${esc(label)}</b><br><small>${r.g} seats · won ${pct(r.w/r.g)} ±${pct(1.96*Math.sqrt(r.w/r.g*(1-r.w/r.g)/r.g))} (fair ${pct(r.f/r.g)}) · ${(r.pts/r.g).toFixed(1)} pts · made ${pct(r.m/r.h)}${e==null ? "" : ` · Elo ${e}`}</small></span></li>` : ""; };
   const gap = rt("Lhard")!=null && rt("Leasy")!=null ? ` · Elo gap Hard − Easy ${rt("Lhard") - rt("Leasy")}` : lab.done && !Object.keys(el).length ? " · duels aren't rated" : "";
-  return `<div class="picker-hint">${lab.done} of ${lab.total} games${lab.done && lab.ms ? ` · ${Math.round(lab.done*60000/lab.ms)} a minute` : ""} · bots v${BOT_VERSION}${lab.vs ? ` against v${lab.vs}` : ""}${lab.run ? " · running…" : ""}${gap}</div>
+  return `<div class="picker-hint">${lab.done} of ${lab.total} games${lab.done && lab.ms ? ` · ${Math.round(lab.done*60000/lab.ms)} a minute` : ""} · bots v${BOT_VERSION}${lab.vs ? ` against v${lab.vs}` : ""}${lab.level ? ` · ${lab.level} only` : ""}${lab.run ? " · running…" : ""}${gap}</div>${lab.vs ? labDup() : ""}
     <ul class="ol-list">${lab.vs ? [BOT_VERSION, lab.vs].map(v=> row("v"+v, "V"+v)).join("") : ""}${BOT_LEVELS.map(([k,l])=> row(l, "L"+k)).join("")}${BOT_PERSONAS.map(p=> row(p.name, "P"+p.key)).join("")}</ul>${labGridHTML(pct, rt)}${labChecksHTML(pct, row)}`;
 }
 function labGridHTML(pct, rt){
@@ -8651,10 +8674,11 @@ function prPanelHTML(){
     </div>
     ${soloLineHTML(LS.get(OL_NAME_KEY) || "")}
     <details class="devices" id="labBox" style="margin:16px 0 0"${lab.open ? " open" : ""}><summary>Bot lab</summary>
-      <div class="picker-hint">Bots play each other at the size and first hand above, each seat a random level and style.</div>
-      <div class="row">
+    <div class="picker-hint">Bots play each other at the size and first hand above, each seat a random style, and a random level unless you pick one. Against an older version, every deal is played twice with the versions swapped seat for seat.</div>
+    <div class="row">
       <div><select id="labGames">${[10,25,100,250,1000].map(k=>`<option value="${k}"${k===lab.games ? " selected" : ""}>${k} games</option>`).join("")}</select></div>
-        <div><select id="labVs">${[0, ...Array.from({length:BOT_VERSION-2}, (_,i)=> BOT_VERSION-1-i)].map(x=>`<option value="${x}"${x===lab.ab ? " selected" : ""}>v${BOT_VERSION}${x ? ` against v${x}` : " only"}</option>`).join("")}</select></div>
+      <div><select id="labVs">${[0, ...Array.from({length:BOT_VERSION-2}, (_,i)=> BOT_VERSION-1-i)].map(x=>`<option value="${x}"${x===lab.ab ? " selected" : ""}>v${BOT_VERSION}${x ? ` against v${x}` : " only"}</option>`).join("")}</select></div>
+      <div><select id="labLv">${[["","All levels"], ...BOT_LEVELS].map(([k,l])=>`<option value="${k}"${k===lab.lvPick ? " selected" : ""}>${k ? l+" only" : l}</option>`).join("")}</select></div>
         <div><button type="button" class="btn sm" id="labRun">${lab.run ? "Stop" : "Run"}</button></div>
       </div>
       <div id="labOut">${labHTML()}</div>
@@ -8672,6 +8696,7 @@ function prWire(){
   const lb = $("#labBox"); if(lb) lb.ontoggle = ()=>{ lab.open = lb.open; };
   const g = $("#labGames"); if(g) g.onchange = ()=>{ lab.games = +g.value; };
   const vs = $("#labVs"); if(vs) vs.onchange = ()=>{ lab.ab = +vs.value; };
+  const lvp = $("#labLv"); if(lvp) lvp.onchange = ()=>{ lab.lvPick = lvp.value; };
   const r = $("#labRun"); if(r) r.onclick = labToggle;
 }
 

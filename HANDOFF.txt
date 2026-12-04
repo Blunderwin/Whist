@@ -2220,8 +2220,9 @@ prDeal, prBid, prTrumps, prPlay, prBan, prView, prKnow, prBotMove, prKick,
 prStart, ol.local, Bot lab, lab, labElo, lab Elo, Hard − Easy gap,
 labGridHTML, labChecksHTML, labDeal, fairness checks, bGone, top card,
 A/B, lab.ab, lab.vs, banking, sure tricks, drawing trumps, temp, labGame,
-labTally, labCount, labHuman, lab.people, P.labEst, Bots v people, dealer
-handicap, win chance, k.left, boost, games a minute
+labTally, labCount, labHuman, lab.people, P.labEst, Bots v people, win
+chance, k.left, boost, games a minute, duplicate, same deals, labDup,
+lab.twin, lab.level, level lock
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, bots at BOT_VERSION 6, admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Solo games (below) are
@@ -2330,7 +2331,8 @@ at Medium: both far too loose. Until v5 persona temp set strength: in v1
 Professor won 36% and Nan 9%.) Check: on a 1000-game run every persona's
 win share sits within its margin of fair share at each level.
 Bot lab (in the practice panel): 10–1000 bot-only games at the panel's size and
-first hand, each seat a random level and persona, run in 40ms slices
+first hand, each seat a random persona and a random level unless the level
+picker locks one (lab.lvPick, locked at Run as lab.level), run in 40ms slices
 (labStep) so the page stays live. Each seat is named for its level and
 persona ("Hard Shark"; " II" on a repeated persona at 7 seats) and lab.who
 maps the name back, so a run's games are rated by eloRatings as they stand
@@ -2364,8 +2366,15 @@ doesn't mix them. A/B: the lab's second picker (lab.ab, locked at Run as
 lab.vs: the rival's version, or 0 for none) seats BOT_VERSION against any
 earlier version back to 2, half of each table each,
 on alternating seats, the version in each seat's name so each is rated
-apart. A row per version shows win share ± its margin: adopt a change only
-when the new version's range sits clearly above the old one's.
+apart. Duplicate: labGame draws each game's personas, levels, first dealer
+and one deck per hand (prNew's fix, P.decks, read by prDeal), and in an A/B
+run the next game replays them with every seat's version swapped
+(lab.twin). labTally pairs the two and labDup shows the new version's edge
+per seat per game in win share and points, each ± a 95% margin. That
+cancels card luck, which the plain per-version rows can't: Easy plays
+identically in v6 and v7, yet its edge over v2 read +4 in one run and −6 in
+the next. Adopt a change only when a duplicate range misses 0, ideally at
+one level (Hard only).
 For checking Hard > Medium > Easy, tuning BOT_CFG and BOT_PERSONAS, and
 testing the Elo factors (§10 Hall of Fame — Stats): if the size, length
 and deal-share factors are right, the Hard − Easy gap holds across table
@@ -2436,13 +2445,14 @@ Lab findings, Dec 2026, 4 players, first hand 10, 250 games a run:
   worth 0.5 or more (about a fifth of bot zeros, mostly Easy's bid noise)
   make about half. A broken zero takes 2+ tricks twice as often as people's,
   by design: every trick then scores.
-- The dealer's hook costs about 5 points of win share: at 4 players and 10
-  hands the first dealer and the seat after deal three times, the other two
-  twice, and those two won about 27–28% to 23%. A check on the deal-share
-  factor in Elo (§10).
-- An A/B lead swings early and settles; read only the final ± margins.
-- Open: bots bid 3+ more than people (20% v 16% of bids) and make it less
-  (37% v 44%); read the Hard column before tuning.
+- Win share by seat: no reliable pattern. Two runs had the 1st and 4th
+  bidders low, a third had the 3rd lowest (18%); over three runs only the
+  2nd stood out. (A dealer-hook reading was recorded here too early.)
+- An A/B lead swings early and settles; read only the final ± margins, and
+  between versions only the duplicate ranges.
+- Bids of 3+: all bots bid them more than people (21% v 16%) and make them
+  less (38% v 44%), but that is Easy and Medium. Hard bids 3+ on 29% of
+  its bids and makes 46%; its zeros make 75% (people 78%).
 Version 7 (Dec 2026): bUtil scores the chance of finishing first (above);
 Hard searches twice the deals (boost 2). The lab header shows games a
 minute, so the cost of boost is visible. Test: Hard v7 against Hard v2
@@ -2450,3 +2460,9 @@ in the version grid; a clear win is 5+ points of win share. If it wins,
 rerun with hard boost 1 to see which change earned it. Left alone: later
 bidders in bid rollouts still bid round(bEst); doing better means nested
 search, too slow on a phone.
+Result, 250 games against v2, all levels: v7 23% ±4%, v2 27% ±4%; Hard v7
+36%, v2 42% (each ±7%). No gain and possibly a loss. Suspect: the
+win-chance score weighs each rival at about a third, a total rival weight
+near the bot's own, like the v1 spite that wrecked hands, on rival scores
+the rollouts only guess. Next: duplicate, Hard only, v7 against v6, then
+again with hard boost 1, to split the two changes.
