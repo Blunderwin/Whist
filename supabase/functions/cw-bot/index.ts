@@ -19,12 +19,12 @@ const BOT_CFG = {
   hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0 }
 };
 const BOT_PERSONAS = [
-  { key:"banker",    name:"Banker",    bias:-0.15, grab:0,    blurb:"bids low and banks it" },
-  { key:"gambler",   name:"Gambler",   bias:0.15,  grab:0.5,  blurb:"backs a long suit to pick trumps" },
-  { key:"hustler",   name:"Hustler",   bias:0,     grab:0.25, blurb:"breaks a rival's contract when it pays" },
-  { key:"professor", name:"Professor", bias:0,     grab:0,    blurb:"plays the percentages" },
-  { key:"shark",     name:"Shark",     bias:0.1,   grab:0.25, blurb:"keeps the leader honest" },
-  { key:"nan",       name:"Nan",       bias:-0.1,  grab:0,    blurb:"plays fair, mostly" }
+  { key:"banker",    name:"Banker",    bias:-0.15, grab:0    },
+  { key:"gambler",   name:"Gambler",   bias:0.15,  grab:0.5  },
+  { key:"hustler",   name:"Hustler",   bias:0,     grab:0.25 },
+  { key:"professor", name:"Professor", bias:0,     grab:0    },
+  { key:"shark",     name:"Shark",     bias:0.1,   grab:0.25 },
+  { key:"nan",       name:"Nan",       bias:-0.1,  grab:0    }
 ];
 
 const BS = "SHDC";

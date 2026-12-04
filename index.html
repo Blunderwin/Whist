@@ -663,16 +663,7 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .ol-sheet .sh-hd h3{margin:0;font-family:"Cinzel";font-size:21px;font-weight:700;color:var(--ink)}
 .ol-sheet .sh-hd small{display:block;font-size:13.5px;color:var(--ash)}
 .ol-x{flex:0 0 44px;height:44px;padding:0;border-radius:50%;border:1px solid var(--line-2);background:var(--card);color:var(--ink);font-size:24px;line-height:1}
-.ol-std{list-style:none;margin:12px 0 16px;padding:0}
-.ol-std li{display:flex;align-items:center;gap:10px;min-height:48px;border-top:1px solid var(--line)}
-.ol-std .pos{flex:0 0 26px;height:26px;display:grid;place-items:center;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line-2);font-family:"Space Mono";font-size:12px;font-weight:700}
-.ol-std li.lead .pos{background:var(--gold);color:#3d2a00;box-shadow:none}
-.ol-std .elo-card.sm{margin:0;vertical-align:0}
-.ol-std .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ol-std li.me .nm{color:var(--blue)}
-.ol-std .ol-tot{min-width:44px;text-align:right;font-size:20px}
-.ol-std li.lead .ol-tot{color:var(--gold-dk)}
-.tbl ~ .shelf{margin-top:16px}
+.ol-sheet .shelf{margin:12px 0 14px}
 .ol-ledger th .nm{display:block;max-width:7em;margin:0 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ol-ledger th.me{color:var(--blue)}
 .ol-ledger td small,.ol-ledger th small{color:var(--ash);font-family:"Space Mono";letter-spacing:0;text-transform:none}
@@ -7817,12 +7808,12 @@ function olBotKick(){
       .then(()=> olPoll()).catch(()=>{});
   }, 650 + Math.random()*650);
 }
-// A lobby bot (§17): a persona no seat is named for and an everyday drink no seat holds, as prSeat picks them.
+// A lobby bot (§17): a hidden random persona, a botNames name and an everyday drink no seat holds.
 function olBotPick(v){
-  const names = new Set(v.players.map(p=> p.name.toLowerCase())), held = new Set(v.players.map(p=> p.drink));
-  const per = bShuffle(BOT_PERSONAS.filter(p=> !names.has(p.name.toLowerCase())))[0] || bShuffle(BOT_PERSONAS.slice())[0];
+  const held = new Set(v.players.map(p=> p.drink));
+  const per = bShuffle(BOT_PERSONAS.slice())[0];
   const drinks = UNLOCKS.filter(u=> u.lock==='S' && DRINKS.some(d=> d.key===u.key)).map(u=> u.key), free = drinks.filter(d=> !held.has(d)), pool = free.length ? free : drinks;
-  return { persona:per.key, drink:pool.length ? pool[Math.floor(Math.random()*pool.length)] : null };
+  return { persona:per.key, name:botNames(1, v.players.map(p=> p.name))[0], drink:pool.length ? pool[Math.floor(Math.random()*pool.length)] : null };
 }
 // Play the bots online (§17): a private table of you and server bots at the panel's size, first hand and level, dealt at once.
 async function prOnline(){
@@ -7832,7 +7823,7 @@ async function prOnline(){
   PlayerDirectory.upsert([name]);
   try{
     let v = await Online.rpc("cw_ol_state", { p_code:r.code, p_token:r.token, p_since:null });
-    for(let i=1;i<ol.prSeats;i++){ const b = olBotPick(v); v = await Online.rpc("cw_ol_add_bot", { p_code:r.code, p_token:r.token, p_level:ol.prLevel, p_persona:b.persona, p_drink:b.drink }); }
+    for(let i=1;i<ol.prSeats;i++){ const b = olBotPick(v); v = await Online.rpc("cw_ol_add_bot", { p_code:r.code, p_token:r.token, p_level:ol.prLevel, p_persona:b.persona, p_drink:b.drink, p_name:b.name }); }
     await Online.rpc("cw_ol_start", { p_code:r.code, p_token:r.token });
   }finally{ await olEnter(r); }
 }
@@ -8017,10 +8008,8 @@ function olTableHTML(v, fb){
   const rows = (v.rounds || []).map(r=> `<tr><td class="rh">${r.cards}c</td>${seq.map(s=> `<td class="sc"><span class="${r.bids[s]===r.tricks[s] ? "made" : ""}">${roundScore(r.bids[s], r.tricks[s], v.settings)}</span><br><small>bid ${r.bids[s]}/${r.tricks[s]}</small></td>`).join("")}</tr>`).join("");
   const live = ["bid","trumps","play"].includes(v.phase) ? `<tr class="editing"><td class="rh">${v.cards}c</td>${seq.map(s=>{ const k = ct(s); return `<td class="sc"><span class="ol-ct ${k.c}">${k.t || "·"}</span></td>`; }).join("")}</tr>` : "";
   const pad = `<div class="pad ol-ledger"><h3>Hand by hand</h3><table><thead><tr><th>Rnd</th>${seq.map(s=> `<th${s===me ? ' class="me"' : ""} title="${esc(names[s])}"><span class="nm">${esc(names[s])}</span>${v.players[s].away ? "<small>away</small>" : ""}</th>`).join("")}</tr></thead><tbody>${rows + live || `<tr><td colspan="${n+1}" class="rh" style="text-align:center">No hands played yet</td></tr>`}</tbody><tfoot><tr><td>Total</td>${seq.map(s=> `<td${ahead(s) ? ' class="lead"' : ""}>${tot[s]}</td>`).join("")}</tr></tfoot></table></div>`;
-  const std = seq.slice().sort((a,b)=> tot[b] - tot[a]).map(s=> `<li class="${ahead(s) ? "lead" : ""}${s===me ? " me" : ""}"><span class="pos">${hands ? pos(s) : "–"}</span>${rk[s]}<span class="nm">${esc(names[s])}</span>${kHTML(ct(s))}<span class="ol-tot">${tot[s]}</span></li>`).join("");
-  const sheet = ol.sheet ? `<button type="button" class="ol-shade" data-olsheet aria-label="Close scores"></button><div class="ol-sheet" role="dialog" aria-modal="true" aria-label="Scores"><div class="sh-hd"><div><h3>Scores</h3><small>Hand ${v.roundIdx+1} of ${v.settings.startCards} · ${v.cards} card${v.cards===1 ? "" : "s"}</small></div><button type="button" class="ol-x" data-olsheet aria-label="Close scores">&times;</button></div><ul class="ol-std">${std}</ul>${pad}</div>` : "";
+  const sheet = ol.sheet ? `<button type="button" class="ol-shade" data-olsheet aria-label="Close scores"></button><div class="ol-sheet" role="dialog" aria-modal="true" aria-label="Scores"><div class="sh-hd"><div><h3>Scores</h3><small>Hand ${v.roundIdx+1} of ${v.settings.startCards} · ${v.cards} card${v.cards===1 ? "" : "s"}</small></div><button type="button" class="ol-x" data-olsheet aria-label="Close scores">&times;</button></div>${shelf(g, tot, ld, null, ol.local ? null : "online", v.players.map(p=> p.drink))}${pad}</div>` : "";
   return `<div class="tbl${tl && tl.left < tl.len*.27 ? " low" : ""}" style="--t:${tl ? Math.min(1, tl.left/tl.len).toFixed(3) : 1}">${bar}${felt}${tray}<div class="ol-hand${myPlay ? " mine" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div></div>
-  ${shelf(g, tot, ld, null, ol.local ? null : "online", v.players.map(p=> p.drink))}
   <button type="button" class="btn ghost" id="olLeave" style="margin-top:14px">Leave the game</button>${sheet}`;
 }
 function olDoneHTML(v){
@@ -8109,7 +8098,7 @@ function wireOnline(){
   };
   const start = $("#olStart"); if(start) start.onclick = ()=> olAct(()=> olSend("cw_ol_start", {}));
   const botLv = $("#olBotLv"); if(botLv) botLv.onchange = ()=>{ ol.botLevel = botLv.value; };
-  const addBot = $("#olAddBot"); if(addBot) addBot.onclick = ()=> olAct(()=>{ const b = olBotPick(ol.view); return olSend("cw_ol_add_bot", { p_level:ol.botLevel, p_persona:b.persona, p_drink:b.drink }); });
+  const addBot = $("#olAddBot"); if(addBot) addBot.onclick = ()=> olAct(()=>{ const b = olBotPick(ol.view); return olSend("cw_ol_add_bot", { p_level:ol.botLevel, p_persona:b.persona, p_drink:b.drink, p_name:b.name }); });
   $$("#app [data-oldrop]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_drop_bot", { p_name:b.dataset.oldrop })));
   const leave = $("#olLeave");
   if(leave) leave.onclick = ()=>{
@@ -8172,13 +8161,30 @@ const BOT_CFG = {
   hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0 }
 };
 const BOT_PERSONAS = [
-  { key:"banker",    name:"Banker",    bias:-0.15, grab:0,    blurb:"bids low and banks it" },
-  { key:"gambler",   name:"Gambler",   bias:0.15,  grab:0.5,  blurb:"backs a long suit to pick trumps" },
-  { key:"hustler",   name:"Hustler",   bias:0,     grab:0.25, blurb:"breaks a rival's contract when it pays" },
-  { key:"professor", name:"Professor", bias:0,     grab:0,    blurb:"plays the percentages" },
-  { key:"shark",     name:"Shark",     bias:0.1,   grab:0.25, blurb:"keeps the leader honest" },
-  { key:"nan",       name:"Nan",       bias:-0.1,  grab:0,    blurb:"plays fair, mostly" }
+  { key:"banker",    name:"Banker",    bias:-0.15, grab:0    },
+  { key:"gambler",   name:"Gambler",   bias:0.15,  grab:0.5  },
+  { key:"hustler",   name:"Hustler",   bias:0,     grab:0.25 },
+  { key:"professor", name:"Professor", bias:0,     grab:0    },
+  { key:"shark",     name:"Shark",     bias:0.1,   grab:0.25 },
+  { key:"nan",       name:"Nan",       bias:-0.1,  grab:0    }
 ];
+const BOT_NAMES = [
+  "Alfie","Amelia","Archie","Ava","Barry","Beryl","Brenda","Callum","Carol","Charlie","Chloe","Clive","Colin","Connor","Daisy","Damian","Darren","Debbie","Declan","Dennis",
+  "Derek","Dorothy","Dylan","Edith","Eileen","Eleanor","Ellie","Elsie","Emily","Ethan","Evie","Fergus","Fiona","Florence","Fraser","Freya","Gareth","Gavin","Gemma","Geoffrey",
+  "Georgia","Gordon","Graham","Gwen","Hamish","Harriet","Harry","Hayley","Heather","Hugh","Iain","Imogen","Isla","Ivy","Jack","Jacob","Jade","Jasmine","Jean","Joan",
+  "Jodie","Joyce","Kathleen","Keith","Kerry","Kevin","Kieran","Kirsty","Lachlan","Leanne","Lewis","Lily","Linda","Logan","Lorna","Lucy","Luke","Lydia","Maisie","Malcolm",
+  "Margaret","Martin","Maureen","Megan","Mia","Moira","Morag","Mohammed","Nadia","Neil","Niamh","Nigel","Noah","Norman","Olive","Oliver","Ollie","Owen","Pamela","Patrick",
+  "Pauline","Peggy","Phoebe","Poppy","Priya","Rachel","Raj","Reggie","Rhiannon","Rhys","Rita","Robbie","Rory","Rosie","Ruby","Ruth","Ryan","Sandra","Scarlett","Sean",
+  "Seren","Shane","Sharon","Sheila","Shirley","Siobhan","Sophie","Stacey","Stanley","Stuart","Sunil","Sybil","Tariq","Tegan","Terry","Theo","Tilly","Tom","Tracey","Trevor",
+  "Una","Valerie","Vera","Vince","Wayne","Wendy","Wyn","Yasmin","Zara","Zoe","Aled","Angus","Arthur","Bethan","Bryn","Cerys","Ciaran","Dafydd","Eilidh","Elliot",
+  "Ewan","Gethin","Grace","Hollie","Ianto","Isaac","Kai","Leon","Mabel","Marcus","Mavis","Millie","Nathan","Nia","Percy","Reuben","Sid","Sinead","Tamsin","Wilfred",
+  "Aisha","Alan","Alison","Ann","Bernard","Bill","Brian","Cath","Craig","Dave","Doreen","Elaine","Gail","Glenys","Hilda","Ian","Jim","June","Ken","Lesley"
+];
+// Bot seat names (§17): k random BOT_NAMES, none a known player's or in taken.
+function botNames(k, taken){
+  const no = new Set([...(state.knownPlayerNames || []), ...taken].map(n=> String(n).trim().toLowerCase()));
+  return bShuffle(BOT_NAMES.filter(n=> !no.has(n.toLowerCase()))).slice(0, k);
+}
 
 const BS = "SHDC";
 const bcInt = c=> BS.indexOf(c[1])*13 + OL_RANKS.indexOf(c[0]);
@@ -8488,10 +8494,10 @@ function prKick(){
   P.timer = setTimeout(()=>{ if(ol.local!==P) return; prBotMove(P); olApply(prView(P, 0)); prKick(); }, wait);
 }
 function prSeat(name){
-  const per = bShuffle(BOT_PERSONAS.filter(p=> p.name.toLowerCase()!==name.toLowerCase()));
+  const per = bShuffle(BOT_PERSONAS.slice()), names = botNames(ol.prSeats - 1, [name]);
   const drinks = bShuffle(UNLOCKS.filter(u=> u.lock==='S' && DRINKS.some(d=> d.key===u.key)).map(u=> u.key));
   const players = [{ name, bot:null }];
-  for(let i=1;i<ol.prSeats;i++){ const p = per[(i-1) % per.length]; players.push({ name: i-1 < per.length ? p.name : p.name+" II", bot:{ persona:p, level:ol.prLevel, v:BOT_VERSION }, drink:drinks[(i-1) % drinks.length] }); }
+  for(let i=1;i<ol.prSeats;i++) players.push({ name:names[i-1], bot:{ persona:per[(i-1) % per.length], level:ol.prLevel, v:BOT_VERSION }, drink:drinks[(i-1) % drinks.length] });
   return players;
 }
 function prBegin(P){
@@ -8730,7 +8736,6 @@ function prPanelHTML(){
       <div><label class="fld" for="prCards">First hand</label><select id="prCards">${Array.from({length:13}, (_,i)=> 13-i).map(k=>`<option value="${k}"${k===ol.prCards ? " selected" : ""}>${k} card${k===1 ? "" : "s"}</option>`).join("")}</select></div>
     </div>
     <div class="seg modes ol3">${BOT_LEVELS.map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-prlevel="${k}" aria-pressed="${ol.prLevel===k}">${l}</button>`).join("")}</div>
-    <div class="picker-hint">Each bot plays its own way: ${BOT_PERSONAS.map(p=>`<b>${esc(p.name)}</b> ${esc(p.blurb)}`).join(" · ")}.</div>
     <div class="row">
       <div><button type="button" class="btn ghost" id="prDeal">Practice</button></div>
       <div><button type="button" class="btn" id="prOnline">Play online</button></div>

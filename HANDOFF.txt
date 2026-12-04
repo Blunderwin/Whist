@@ -150,7 +150,9 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   cw_ol_seats_bot_token keeps bot and token_hash exclusive. cw_ol_bot_know
   and cw_ol_bot_move are granted to service_role only, for the cw-bot Edge
   Function; cw_ol__know is internal. cw_ol_add_bot and cw_ol_drop_bot are
-  granted to anon. Added Dec 2026 (§17, Server bots).
+  granted to anon. Added Dec 2026 (§17, Server bots). cw_ol_add_bot takes
+  the bot's seat name as p_name (default null, seated as "Bot"); until the
+  hidden-persona change (Dec 2026) it named the bot for its persona.
 History: cw_solo_live, cw_solo_games and the cw_solo_* functions held Solo
 (Dec 2026); all were dropped when Solo folded into online play (§17).
 The setup SQL is also in a comment above CONFIG in index.html (§13); it
@@ -2142,15 +2144,16 @@ Page:
 - Table view (olTableHTML), one screen top to bottom: a bar (hand n/N,
   cards, the bid meter — running total, then over/under once all are in —
   the trumps card and who called it, and Scores), the felt (green baize),
-  your tray, your hand. Below sit the shelf (§9 Game Screen; each seat's
-  drink: its pick at join online, a bot's drink for the game, §17) and
-  Leave. Scores opens a sheet over the table (ol.sheet; the shade or ×
-  closes it; its scroll survives re-renders through ol.sheetY): standings
-  by total with each seat's live contract, then the scorepad (.ol-ledger:
-  a column per seat from you, a row per finished hand as on the Whist
-  scorepad, the hand in play highlighted with its live contracts, totals
-  underneath, the leader gold). (Until Dec 2026 the scorepad sat below the
-  table; before that a This hand / Last / Total ledger and no shelf.) While
+  your tray, your hand. Below sits Leave. Scores opens a sheet over the
+  table (ol.sheet; the shade or × closes it; its scroll survives
+  re-renders through ol.sheetY): the shelf (§9 Game Screen; each seat's
+  drink: its pick at join online, a bot's drink for the game, §17), then
+  the scorepad (.ol-ledger: a column per seat from you, a row per finished
+  hand as on the Whist scorepad, the hand in play highlighted with its live
+  contracts, totals underneath, the leader gold). The shelf lives only in
+  the sheet: its glasses' clip ids (gc<slot>) must be unique on the page.
+  (Until Dec 2026 the shelf and scorepad sat below the table; before that a
+  This hand / Last / Total ledger and no shelf.) While
   it shows, render sets body.ol-on, which hides the page header, footer
   and admin devices (the tabs stay so you can step away) and scrolls to
   the top.
@@ -2242,7 +2245,8 @@ carries its deviceId so admin links (§14) can tie seats to players later.
 §17  BOTS & PRACTICE
 KEYWORDS: bot, bots, practice, Play the bots, Play online, prOnline,
 BOT_ELO, BOT_VERSION, bot version, server bots, cw-bot, olBotKick,
-olBotPick, cw_ol_add_bot, cw_ol_bot_move, botMs,
+olBotPick, cw_ol_add_bot, cw_ol_bot_move, botMs, BOT_NAMES, botNames,
+bot names, hidden persona,
 prSeat, prBegin, prMs, persona, BOT_PERSONAS, BOT_LEVELS, BOT_CFG, easy,
 medium, hard, botBid, botTrumps, botPlay, bPolicy, bRollout, bSample,
 bDeal, bWeight, bEst, bBestTrump, bUtil, bChoose, spite, grab, hook, prNew,
@@ -2264,7 +2268,7 @@ over the table or online, stats or unlocks.
 Practice: the Online home's "Play the bots" panel picks players (2–7, you
 plus bots), first hand (capped by startCap) and one level for the table,
 then Practice or Play online. prSeat seats you at slot 0 and gives each bot a
-different persona (dropping one whose name matches yours) and a random
+name from botNames, a different hidden persona while they last and a random
 drink for the game from the everyday unlocks (UNLOCKS lock S), no two alike
 while they last; prView passes each seat's drink and a bot's level (bot)
 to the table (§16). You keep your drink of choice. prStart deals a
@@ -2339,8 +2343,12 @@ level. bias (points per bid trick; + leans up) and grab (points for being
 the trump picker) are tie-break sized, under a point between neighbouring
 bids, so a persona only shows where options are close: Banker and Nan lean
 low, Gambler and Shark lean up, Gambler most likes picking trumps, Hustler
-and Shark a little, Professor is neutral. The blurbs for Hustler and Shark
-describe what every bot does through bUtil. Check: on a 1000-game run every
+and Shark a little, Professor is neutral. Personas are hidden: a bot sits
+under a random British first name (BOT_NAMES, 200 of them, via botNames,
+never a seated name or one in the player roster, state.knownPlayerNames),
+and only the Bot lab names personas. History: until Dec 2026 bots were
+named for their persona and the panel listed each one's blurb.
+Check: on a 1000-game run every
 persona's win share sits within its margin of fair share; one of six
 missing in a run is expected, so only a repeat counts.
 Bot lab (in the practice panel): 10–1000 bot-only games at the panel's size and
@@ -2402,7 +2410,7 @@ and deal-share factors are right, the Hard − Easy gap holds across table
 sizes and first hands.
 Play online (the panel's second button, prOnline): opens a private table
 (cw_ol_create at the panel's size and first hand), adds a bot for every
-other seat at the panel's level (cw_ol_add_bot; persona and drink by
+other seat at the panel's level (cw_ol_add_bot; name, persona and drink by
 olBotPick), deals (cw_ol_start) and enters it (olEnter, in a finally, so
 a failure partway lands you in that table's lobby to finish by hand).
 From there it is an ordinary online game (§16) with server bots (Server
@@ -2492,12 +2500,13 @@ safe move. cw-bot never returns the move. A bot's turn lasts botMs (10s);
 if cw-bot never comes, cw_ol__tick's auto-move covers it, counting a
 timeout but never marking a bot away, so a bot is never a forfeit. The
 view sends bot (its level) and live true for a bot seat. cw_ol_add_bot
-(code, token, level, persona key, drink) names the bot for its persona
-(" II" if taken); cw_ol_drop_bot (code, token, name) removes one; both are
-host only, lobby only, and return the host's view.
+(code, token, level, persona key, drink, name) seats the bot under the
+page's name (trimmed to 24, "Bot" if blank, " II" if taken);
+cw_ol_drop_bot (code, token, name) removes one; both are host only, lobby
+only, and return the host's view.
 Page: the lobby's host gets Add a bot with a level picker (ol.botLevel);
-olBotPick gives it a persona no seat is named for and an everyday drink no
-seat holds, as prSeat does. A bot's row reads "bot · level" and the host
+olBotPick gives it a random hidden persona, a botNames name and an everyday
+drink no seat holds. A bot's row reads "bot · level" and the host
 can remove it (×). At the table a bot wears its level's card
 (BOT_ELO, as in Practice) and its turn bar runs over botMs.
 olBotKick: on a bot's turn with no trick hold running (olHold calls it
