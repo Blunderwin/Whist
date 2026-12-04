@@ -1557,20 +1557,17 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   CPU-limit failures, which fall to the bot clock. Bots move only while
   someone at the table polls; a table you walk away from waits for the
   6-hour sweep. BOT_ELO is a guess until the Bot lab sets it.
-- Bots V2 (§17, Bots V2 on trial): own trump call and play fit are built on
-  the page and together beat V1 clearly (§17). Weighted resampling (rs)
-  and exact endings (exact) are built but off on the page. Next, a local
-  lab run (§17, Local lab) of V1 and V2.1–V2.5 to split them; keep each
-  only on a clear win, else remove it and its flag, and turn on in
-  BOT_CFG.hard (bumping BOT_VERSION) any new one that wins. If V2 is kept,
-  re-copy cw-bot (its know builder must add hist, or play fit stays off
-  there) and watch its CPU against the local lab's ms a move. Next
-  candidates: tree search over what each seat can
-  know (ISMCTS) in place of flat rollouts, the big build; then models
-  fitted from lab data for later bidders, bWeight's spread and bUtil's
-  spread, and a void-safe bDeal. Untested: banking alone on V1's rules.
-  Strength against people is unmeasured; online games with bots will
-  show it.
+- Bots V2 (§17, Bots V2): the own trump call, on the page and in cw-bot
+  at BOT_VERSION 2. Watch cw-bot's logs for CPU-limit failures (the local
+  lab reads ×1.6 V1's ms a move, most of it in bids); a failure falls to
+  the bot clock's auto-move. Next candidates: later bidders modelled
+  from lab data (bots bid 3+ far more often than people, §17); tree
+  search over what each seat can know (ISMCTS) in place of flat
+  rollouts, the big build; then models fitted from lab data for
+  bWeight's spread and bUtil's spread, and a void-safe bDeal. Untested:
+  banking alone on V1's rules; weighted resampling on the own call
+  alone. Strength against people is unmeasured; online games with bots
+  will show it.
 - Online strikes aren't built. A forfeit (§16) costs rating only. Proposed:
   3 forfeits in a rolling 20 games bar public tables for 24 hours, shown on
   the player page, rather than costing extra Elo. Needs strikes counted by
@@ -2294,12 +2291,11 @@ chance, k.left, boost, games a minute, duplicate, same deals, labDup,
 lab.twin, lab.level, level lock, bBudget, P.labPick, labCopy, Copy, one
 card, 1 after a 1, snipe, trumps off best suit, audit, ×12, lab workers,
 labWorkerURL, labPool, labSend, labDone, labStop, labFail, labMove, at once,
-V1, Bots V1, Bots V2, V2 on trial, own trump call, own, play fit, fit,
-bFit, k.hist, rs, weighted resampling, bDraw, exact, exact endings,
-bSolve, bPlayOut, local lab, botlab.mjs, tools/botlab.mjs, V2.1, V2.2,
-V2.3, V2.4, V2.5, variants, ms a move, engine errors
+V1, Bots V1, Bots V2, own trump call, own, play fit, weighted
+resampling, exact endings, local lab, botlab.mjs, tools/botlab.mjs,
+VARIANTS, ms a move, engine errors
 ════════════════════════════════════════════════════════════
-Status: built Dec 2026, page bots at V2 on trial (BOT_VERSION 2), cw-bot at V1, admin only (§14). Practice games are
+Status: built Dec 2026, bots at V2 (BOT_VERSION 2, cw-bot too), admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Online games with bots
 (Server bots, below) are saved but rated nowhere. Neither reaches Elo
 over the table or online, stats or unlocks.
@@ -2374,8 +2370,9 @@ card a 1 after a 1 loses, because the bid search gives trumps to the
 earlier 1 (ties go to the earlier bidder), and Hard almost never bids it;
 when all bid 0 the picker's five-call search dodges the trick (Hard made
 84–90% against a blind 75% at 4 players); an underbid table can call a
-weak suit the same way. Gap: the bid search assumes the picker calls
-bBestTrump, so a bidder can't see a snipe call coming (§13, Bots V2).
+weak suit the same way. Gap: the bid search assumes another picker calls
+bBestTrump, so a bidder can't see a rival's snipe call coming; since V2
+it scores its own call properly (Bots V2, below).
 Personas (BOT_PERSONAS): style, not strength. Temperature belongs to the
 level. bias (points per bid trick; + leans up) and grab (points for being
 the trump picker) are tie-break sized, under a point between neighbouring
@@ -2490,43 +2487,37 @@ at 4 players, first hand 10, Hard only, 1000 games unless noted:
 - Audit at v8: no bug that changes play. bDeal drops every void after 12
   failed tries, so late in a hand at 5–7 players a sample can give a seat
   a suit it showed out of (small; §13, Bots V2).
-Bots V2 on trial (Dec 2026): two changes on the page, Hard only, each
-gated by k.v >= 2 and a BOT_CFG.hard flag; cw-bot stays V1 until the lab
-clears them (§13 Open Items). First run (same deals, 4 players, first
-hand 10, Hard only, 1000 games): +2.8 ±0.8 points a game, +7.1 ±2.9 win
-share against V1, the biggest clear win yet; lab Elo 1531 v 1469. Bids
-3+ stay high (25% of bids, made 38%; people 16%, 44%).
-- Own trump call (own): in the bid search, a sample where the bot would be
-  the picker rolls out all five calls, and each bid scores with the one
-  call best summed over those samples (not the best per deal, which would
-  see every hand). Another picker still calls bBestTrump.
-- Play fit (fit 0.5, bFit): in play, each sample's weight is also scaled
-  by how well it explains every opponent's plays this hand. bFit rebuilds
-  each opponent's starting hand (sample plus playedBy), replays the hand
-  from k.hist (prKnow's finished tricks, seat and card) and the current
-  trick, and takes fit off the log weight each time bPolicy, given a real
-  choice, would have played another card; floored like bWeight. With no
-  k.hist (cw-bot's V1 builder) it weighs nothing.
-- Weighted resampling (rs, bDraw; off on the page): botPlay draws rs times
-  its samples, weighs them all (bWeight, bFit), keeps samples of them in
-  proportion to weight (systematic) and rolls each kept deal out once,
-  weighted by how often it was kept, so rollouts go to deals that fit.
-  Play only; bidding and trumps draw as before.
-- Exact endings (exact, bSolve, bPlayOut; off on the page): every play-out
-  (bid search, trumps, play) goes through bPlayOut, which solves it
-  exactly when each hand's card count factorial multiplies to at most
-  exact (2000: any 2-card ending, 3-card endings at 4 players), else rolls
-  out. bSolve sees every hand of the sample: each seat plays its best for
-  itself, the bot by bUtil, a rival by its own hand's score.
+Bots V2 (Dec 2026): the own trump call (own), Hard only, gated by
+k.v >= 2 and BOT_CFG.hard.own. In the bid search, a sample where the bot
+would be the picker rolls out all five calls, and each bid scores with
+the one call best summed over those samples (not the best per deal,
+which would see every hand). Another picker still calls bBestTrump.
+Local lab, 15000 games (500 same-deals pairs a match-up, 4 players,
+first hand 10, Hard only): +2.5 ±0.5 points a game, +4.8 ±1.7 win share
+against V1, at ×1.6 V1's ms a move. In the first page-lab run (with play
+fit, below) bids of 3+ stayed high: 25% of bids, made 38% (people 16%,
+44%). Trialled with it in the same local run and removed, Dec 2026; the
+trial V2 carried play fit too, and no saved game or cw-bot ran it, so
+BOT_VERSION stayed 2:
+- Play fit (each play sample weighted by how well it explains opponents'
+  plays this hand under bPolicy): +0.1 ±0.4 alone; the own call with it
+  read −0.3 ±0.8 against the own call alone.
+- Weighted resampling (play drew 4× the samples and rolled out 240 kept
+  by weight): +2.5 ±0.5, +6.0 ±1.5 win share, on the own call and play
+  fit; +0.7 ±0.7 points over them, not clear, at ×2.5 V1's cost.
+- Exact endings (play-outs solved exactly once hands were small, every
+  hand of the sample in view): +1.6 ±0.5, below the own call alone
+  (−1.1 ±0.8 points, −3.3 ±2.8 win share) at ×6.0 the cost. Solving a
+  sample with every hand seen trusts endings the bot can't see.
 Local lab (tools/botlab.mjs, Dec 2026): a same-deals tournament on the
 Mac under Node, for comparisons too big for the page lab. It reads the
 engine out of index.html (labWorkerURL's list plus prNew and the
 constants it needs, each by name), so it can't drift; a renamed or
 duplicated top-level name stops it with an error. Variants are its own
-labels, not BOT_VERSIONs: V1; V2.1 own call only (fit 0); V2.2 play fit
-only (own off); V2.3 both, the live V2; V2.4 V2.3 plus rs 4; V2.5 V2.3
-plus exact 2000. Each is a Hard seat whose BOT_CFG.hard is swapped in
-before its move. Every match-up gets the same number of jobs; a job is one
+labels (VARIANTS), not BOT_VERSIONs: each is a Hard seat at a version
+whose BOT_CFG.hard gets its cfg overrides before its move. Now V1 and V2;
+a candidate is a new entry with its flag, gated in the engine by k.v.
+Every match-up gets the same number of jobs; a job is one
 seating and one deck per hand, played twice with the two variants on
 alternate seats and then swapped, as the page lab's A/B. It prints
 ratings against V1 from all match-ups pooled (least squares, ±95% by
@@ -2561,7 +2552,7 @@ Server bots (Dec 2026): bots sit at online tables and think on Supabase,
 in the cw-bot Edge Function (supabase/functions/cw-bot/index.ts, deployed
 from the dashboard's Edge Functions editor, Verify JWT on). Decisions:
 the engine is copied into the function by hand (BOT_VERSION through
-botPlay, plus roundScore and OL_RANKS; at V1), so
+botPlay, plus roundScore and OL_RANKS; at V2), so
 every bump re-copies it and redeploys; the page triggers moves; online
 games with a bot are left out of online Elo and the Hall of Fame; Solo was
 removed and folded into online play (Play online, above); timed-out

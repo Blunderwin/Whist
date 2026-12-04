@@ -8269,7 +8269,7 @@ function wireOnline(){
 const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,   bidSamples:0,   voids:false, weigh:false, temp:0 },
   medium: { eps:0,   bidNoise:0, samples:12,  bidSamples:12,  voids:true,  weigh:false, temp:1 },
-  hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true, fit:0.5 }
+  hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true }
 };
 const BOT_PERSONAS = [
   { key:"banker",    name:"Banker",    bias:-0.15, grab:0    },
@@ -8415,58 +8415,6 @@ function bWeight(k, hs){
   }
   return Math.exp(Math.max(lw, -8));
 }
-// How well a sampled deal fits how each opponent has played this hand (V2): every real choice bPolicy would have made differently costs fit.
-function bFit(k, hs, fit){
-  if(!k.hist) return 1;
-  const h = hs.map((x,s)=> s===k.me ? [] : x.concat(k.playedBy[s])), won = Array(k.n).fill(0);
-  let lw = 0;
-  for(const tk of [...k.hist, k.trick]){
-    const tr = [];
-    for(const e of tk){
-      if(e.s!==k.me){
-        const hd = h[e.s], need = k.bids[e.s] - won[e.s];
-        if(bLegal(hd, tr.length ? bSuit(tr[0].c) : -1).length > 1 && bPolicy(hd, tr, k.trumps, need < 0 || need > hd.length ? 1 : need, k.n)!==e.c) lw -= fit;
-        hd.splice(hd.indexOf(e.c), 1);
-      }
-      tr.push(e);
-    }
-    if(tr.length===k.n){ let w = tr[0]; for(const e of tr) if(bBeats(e.c, w.c, k.trumps)) w = e; won[w.s]++; }
-  }
-  return Math.exp(Math.max(lw, -8));
-}
-// The deals botPlay rolls out, each with its weight. V2 with rs: draws rs times as many, keeps samples of them by weight (systematic) and rolls each kept deal out once, weighted by its count.
-function bDraw(k, C){
-  const v2 = k.v >= 2, m = v2 && C.rs > 1 ? Math.round(C.samples * C.rs) : C.samples, d = [];
-  for(let i=0;i<m;i++){ const hs = bSample(k, C.voids); d.push([hs, C.weigh ? bWeight(k, hs) * (v2 && C.fit ? bFit(k, hs, C.fit) : 1) : 1]); }
-  if(m===C.samples) return d;
-  const step = d.reduce((a,x)=> a + x[1], 0) / C.samples, out = [];
-  let at = Math.random()*step, acc = 0;
-  for(const [hs, w] of d){ acc += w; let c = 0; while(at < acc){ c++; at += step; } if(c) out.push([hs, c]); }
-  return out;
-}
-// One play-out: exact (bSolve) for a V2 seat with exact when every hand's card count factorial multiplies to at most exact, else bRollout.
-function bPlayOut(k, C, hands, bids, won, trick, turn, t, first){
-  if(k.v >= 2 && C.exact){
-    let f = 1; for(const h of hands) for(let i=2;i<=h.length;i++) f *= i;
-    if(f <= C.exact) return bSolve(k, hands, bids, won, trick, turn, t, first);
-  }
-  return bRollout(hands, bids, won, trick, turn, t, k.n, first);
-}
-// Plays a sample out exactly, every hand in view: each seat picks its best for itself, the bot by bUtil, a rival by its own hand's score. first forces the opening card.
-function bSolve(k, hands, bids, won, trick, turn, t, first){
-  const h = hands[turn];
-  if(!h.length) return won;
-  let best = null, bv = -Infinity;
-  for(const c of first!=null ? [first] : bLegal(h, trick.length ? bSuit(trick[0].c) : -1)){
-    const hs = hands.slice(); hs[turn] = h.filter(x=> x!==c);
-    let tr = trick.concat([{ s:turn, c }]), w2 = won, nx = (turn+1) % k.n;
-    if(tr.length===k.n){ let w = tr[0]; for(const e of tr) if(bBeats(e.c, w.c, t)) w = e; w2 = won.slice(); w2[w.s]++; tr = []; nx = w.s; }
-    const out = bSolve(k, hs, bids, w2, tr, nx, t, null);
-    const v = turn===k.me ? bUtil(k, bids, out) : roundScore(bids[turn], out[turn], k.settings);
-    if(v > bv){ bv = v; best = out; }
-  }
-  return best;
-}
 
 function botBid(k){
   const P = k.persona, C = BOT_CFG[k.level], n = k.n, opts = [];
@@ -8496,10 +8444,10 @@ function botBid(k){
       }
       let pk = order[0]; for(const s of order) if(bids[s] > bids[pk]) pk = s;
       if(own && pk===k.me){
-        for(let q=0;q<5;q++) UT[j][q] += w * (bUtil(k, bids, bPlayOut(k, C, hs, bids, zero, [], order[0], q-1)) + P.grab);
+        for(let q=0;q<5;q++) UT[j][q] += w * (bUtil(k, bids, bRollout(hs, bids, zero, [], order[0], q-1, n)) + P.grab);
         return;
       }
-      const won = bPlayOut(k, C, hs, bids, zero, [], order[0], tr[pk]);
+      const won = bRollout(hs, bids, zero, [], order[0], tr[pk], n);
       U[j] += w * (bUtil(k, bids, won) + (pk===k.me ? P.grab : 0));
     });
   }
@@ -8513,7 +8461,7 @@ function botTrumps(k){
   for(let i=0; i<C.samples; i++){
     const hs = bSample(k, false), w = C.weigh ? bWeight(k, hs) : 1;
     W += w;
-    ts.forEach((t,j)=>{ U[j] += w * bUtil(k, k.bids, bPlayOut(k, C, hs, k.bids, zero, [], k.lead, t)); });
+    ts.forEach((t,j)=>{ U[j] += w * bUtil(k, k.bids, bRollout(hs, k.bids, zero, [], k.lead, t, k.n)); });
   }
   return codes[bChoose(U.map(u=> u/W), C.temp)];
 }
@@ -8527,9 +8475,10 @@ function botPlay(k){
   }
   const U = legal.map(()=> 0);
   let W = 0;
-  for(const [hs, w] of bDraw(k, C)){
+  for(let i=0; i<C.samples; i++){
+    const hs = bSample(k, C.voids), w = C.weigh ? bWeight(k, hs) : 1;
     W += w;
-    legal.forEach((c,j)=>{ U[j] += w * bUtil(k, k.bids, bPlayOut(k, C, hs, k.bids, k.won, k.trick, k.me, t, c)); });
+    legal.forEach((c,j)=>{ U[j] += w * bUtil(k, k.bids, bRollout(hs, k.bids, k.won, k.trick, k.me, t, k.n, c)); });
   }
   return legal[bChoose(U.map(u=> u/W), C.temp)];
 }
@@ -8632,7 +8581,7 @@ function prKnow(P, s){
   const bot = P.players[s].bot;
   return { n, me:s, settings:P.settings, cards:c.cards, dealer:c.dealerIndex, lead:c.lead, lastHand:P.roundIdx===P.settings.startCards-1,
     hand:c.hands[s].map(bcInt), bids:c.bids.slice(), trumps:c.trumps==null ? null : BS.indexOf(c.trumps), trumpsBy:c.trumpsBy,
-    won:c.tricks.slice(), trick:P.trick.map(e=> ({ s:e.s, c:bcInt(e.c) })), hist:c.plays.map(x=> x.cards.map(e=> ({ s:e.s, c:bcInt(e.c) }))), played, playedBy, voids,
+    won:c.tricks.slice(), trick:P.trick.map(e=> ({ s:e.s, c:bcInt(e.c) })), played, playedBy, voids,
     counts:c.hands.map(h=> h.length), tot:totals(prGame(P)), ban:P.phase==="bid" ? prBan(P) : null,
     persona:bot.persona, level:bot.level, v:bot.v || BOT_VERSION, left:P.settings.startCards - 1 - P.roundIdx };
 }
@@ -8792,7 +8741,7 @@ function labStop(){
 // The workers' script: this page's own engine and referee, so it can't drift from what Practice plays.
 function labWorkerURL(){
   if(lab.url) return lab.url;
-  const fns = [bidOrder, highestBidder, roundScore, totals, bShuffle, bBeats, bLegal, bPolicy, bRollout, bEst, bBestTrump, bChoose, bUtil, bDeal, bSample, bWeight, bFit, bDraw, bPlayOut, bSolve, botBid, botTrumps, botPlay,
+  const fns = [bidOrder, highestBidder, roundScore, totals, bShuffle, bBeats, bLegal, bPolicy, bRollout, bEst, bBestTrump, bChoose, bUtil, bDeal, bSample, bWeight, botBid, botTrumps, botPlay,
     prDeck, prDeal, prMs, prBan, prBid, prTrumps, prPlay, prGame, prKnow, prBotMove, labDeal, labMove];
   const src = [
     `const OL_RANKS = ${JSON.stringify(OL_RANKS)};`, `const BS = ${JSON.stringify(BS)};`, `const BOT_VERSION = ${BOT_VERSION};`, `const BOT_CFG = ${JSON.stringify(BOT_CFG)};`,

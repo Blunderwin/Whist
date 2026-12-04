@@ -1,5 +1,5 @@
 // Local Bot lab (§17, Local lab): one same-deals tournament between engine variants, played with index.html's own engine. Node 18+ on the Mac.
-// node tools/botlab.mjs --games 15000 --players 4 --first 10 --threads 9 --only V1,V2.3,V2.5
+// node tools/botlab.mjs --games 15000 --players 4 --first 10 --threads 9 --only V1,V2
 import { readFileSync } from "node:fs";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { cpus } from "node:os";
@@ -8,12 +8,8 @@ import { webcrypto } from "node:crypto";
 
 // Every variant is a Hard bot: v picks the engine's version gates, cfg overrides BOT_CFG.hard as index.html has it.
 const VARIANTS = [
-  { key:"V1",   v:1, cfg:{},             what:"Bots V1" },
-  { key:"V2.1", v:2, cfg:{ fit:0 },      what:"own trump call only" },
-  { key:"V2.2", v:2, cfg:{ own:false },  what:"play fit only" },
-  { key:"V2.3", v:2, cfg:{},             what:"own call + play fit (live V2)" },
-  { key:"V2.4", v:2, cfg:{ rs:4 },       what:"V2.3 + weighted resampling" },
-  { key:"V2.5", v:2, cfg:{ exact:2000 }, what:"V2.3 + exact endings" }
+  { key:"V1", v:1, cfg:{}, what:"Bots V1" },
+  { key:"V2", v:2, cfg:{}, what:"own trump call" }
 ];
 
 const shuffle = a=>{ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
