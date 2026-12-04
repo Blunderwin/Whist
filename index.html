@@ -1436,8 +1436,8 @@ const CONFIG = {
 // Per-mode storage keys / table names. Whist keeps the original,
 // unsuffixed keys + table so existing data isn't orphaned.
 function activeKey(mode){ return mode==="twist" ? "cw_active_twist" : "cw_active"; }
-function gamesKey(mode){ return mode==="twist" ? "cw_games_twist" : mode==="online" ? "cw_games_online" : mode==="solo" ? "cw_games_solo" : "cw_games"; }
-function tableName(mode){ return mode==="twist" ? "cw_twist_games" : mode==="online" ? "cw_online_games" : mode==="solo" ? "cw_solo_games" : "cw_games"; }
+function gamesKey(mode){ return mode==="twist" ? "cw_games_twist" : mode==="online" ? "cw_games_online" : "cw_games"; }
+function tableName(mode){ return mode==="twist" ? "cw_twist_games" : mode==="online" ? "cw_online_games" : "cw_games"; }
 
 /* ---- Local adapter: localStorage with in-memory fallback ---- */
 const mem = new Map();
@@ -1504,8 +1504,7 @@ function gameToRow(g){ return { id:g.id, created_at:g.createdAt, finished_at:g.f
   players:g.players, settings:g.settings, start_dealer:g.startDealer, rounds:g.rounds, winner:g.winner||null, drinks:g.drinks||null, device:g.device||null }; }
 function rowToGame(r,mode){ return { id:r.id, mode, createdAt:r.created_at, finishedAt:r.finished_at,
   players:r.players, settings:r.settings, startDealer:r.start_dealer, rounds:r.rounds, winner:r.winner, drinks:r.drinks||null, device:r.device||null,
-  ...(mode==="solo" ? { startedAt:r.started_at, status:r.status, level:r.level, bots:r.bots }
-    : mode==="online" ? { startedAt:r.started_at, status:r.status, code:r.code, forfeits:r.forfeits||null, timeouts:r.timeouts||null, devices:r.devices||null } : {}) }; }
+  ...(mode==="online" ? { startedAt:r.started_at, status:r.status, code:r.code, forfeits:r.forfeits||null, timeouts:r.timeouts||null, devices:r.devices||null } : {}) }; }
 
 const Storage = CONFIG.backend === "supabase" ? SupabaseAdapter : LocalAdapter;
 
@@ -1754,7 +1753,7 @@ function drinkTotals(g){
    const state = {
      tab: "whist",                 // "whist" | "twist" | "stats"
      active: { whist:null, twist:null },
-     games:  { whist:[], twist:[], online:[], solo:[] },
+     games:  { whist:[], twist:[], online:[] },
      hofScope: "table",             // Hall of Fame scope: "table" (over the table) | "online" (§16)
      editing: null,
      admin: false,                  // admin mode (toggleAdmin); memory only, a reload ends it
@@ -1792,7 +1791,6 @@ async function boot(){
     state.games.whist  = await Storage.getGames("whist");
     state.games.twist  = await Storage.getGames("twist");
     state.games.online = await Storage.getGames("online");
-    state.games.solo   = await Storage.getGames("solo");
   }catch(e){
     console.warn("Boot storage read failed — starting fresh:", e);
   }
@@ -1966,11 +1964,11 @@ async function showDevices(){
     showDevices();
   });
 }
-// Online and Solo seats only (§14): a seat played from a linked device counts as that player; any other
+// Online seats only (§14): a seat played from a linked device counts as that player; any other
 // seat keeps its typed name, marked if a linked seat in the same game already has it.
 function linkGame(g){
   const typed = g.typed || g.players;
-  const devs = Array.isArray(g.devices) ? g.devices : g.mode==="solo" ? [g.device] : [];
+  const devs = Array.isArray(g.devices) ? g.devices : [];
   const out = typed.slice(), used = new Set(), linked = typed.map((n,i)=> deviceLinks[devs[i]] || null);
   linked.forEach((w,i)=>{ if(w && !used.has(w.toLowerCase())){ out[i] = w; used.add(w.toLowerCase()); } else linked[i] = null; });
   out.forEach((n,i)=>{ if(!linked[i]){ const m = used.has(n.toLowerCase()) ? `${n} (other device)` : n; out[i] = m; used.add(m.toLowerCase()); } });
@@ -1982,7 +1980,6 @@ function linkGame(g){
 }
 function relinkGames(){
   state.games.online = (state.games.online || []).map(linkGame);
-  state.games.solo = (state.games.solo || []).map(linkGame);
 }
 
 // Keep the phone awake while a hand is in play. No-op where unsupported.
@@ -7600,7 +7597,6 @@ function wireStats(){
    draws what cw_ol_state returns; a hand only ever reaches its owner.
    --------------------------------------------------------------- */
    const OL_KEY = "cw_online", OL_NAME_KEY = "cw_ol_name", OL_POLL_MS = 1000, OL_TURN_MS = 30000;
-   const SOLO_KEY = "cw_solo";
 const OL_SUIT = { S:"\u2660\uFE0E", H:"\u2665\uFE0E", D:"\u2666\uFE0E", C:"\u2663\uFE0E" };
 const OL_RANKS = "23456789TJQKA";
 const ol = { code:null, token:null, view:null, err:"", busy:false, polling:false, form:"", joinCode:"", seats:4, cards:10, pub:false,
@@ -7626,14 +7622,6 @@ function withOnlineGames(fn){
 
 function olBoot(){
   try{ const s = JSON.parse(LS.get(OL_KEY) || "null"); if(s && s.code && s.token){ ol.code = s.code; ol.token = s.token; } }catch{}
-  try{
-    const p = JSON.parse(LS.get(SOLO_KEY) || "null");
-    if(p && p.solo && p.status==="play"){
-      Object.assign(p, { timer:null, kicked:null }); p.solo.busy = false;
-      ol.local = p; ol.view = prView(p, 0); ol.seenTrick = p.lastTrick ? p.lastTrick.r + "." + p.lastTrick.no : null;
-      prKick();
-    }
-  }catch{}
   const t = new URLSearchParams(location.search).get("t");
   if(t){
     state.tab = "online";
@@ -7709,7 +7697,7 @@ async function olEnter(r){
 function olForget(){
   clearTimeout(ol.holdT); clearTimeout(ol.botT);
   if(ol.local) clearTimeout(ol.local.timer);
-  LS.del(OL_KEY); LS.del(SOLO_KEY);
+  LS.del(OL_KEY);
   Object.assign(ol, { code:null, token:null, view:null, sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, lobbies:null, local:null });
 }
 async function olHost(){
@@ -7788,6 +7776,18 @@ function olBotPick(v){
   const per = bShuffle(BOT_PERSONAS.filter(p=> !names.has(p.name.toLowerCase())))[0] || bShuffle(BOT_PERSONAS.slice())[0];
   const drinks = UNLOCKS.filter(u=> u.lock==='S' && DRINKS.some(d=> d.key===u.key)).map(u=> u.key), free = drinks.filter(d=> !held.has(d)), pool = free.length ? free : drinks;
   return { persona:per.key, drink:pool.length ? pool[Math.floor(Math.random()*pool.length)] : null };
+}
+// Play the bots online (§17): a private table of you and server bots at the panel's size, first hand and level, dealt at once.
+async function prOnline(){
+  const name = olName();
+  if(!name) throw new Error("Enter your name first.");
+  const r = await Online.rpc("cw_ol_create", { p_name:name, p_drink:drinkFor(name), p_public:false, p_seats:ol.prSeats, p_cards:ol.prCards, p_device:deviceId() });
+  PlayerDirectory.upsert([name]);
+  try{
+    let v = await Online.rpc("cw_ol_state", { p_code:r.code, p_token:r.token, p_since:null });
+    for(let i=1;i<ol.prSeats;i++){ const b = olBotPick(v); v = await Online.rpc("cw_ol_add_bot", { p_code:r.code, p_token:r.token, p_level:ol.prLevel, p_persona:b.persona, p_drink:b.drink }); }
+    await Online.rpc("cw_ol_start", { p_code:r.code, p_token:r.token });
+  }finally{ await olEnter(r); }
 }
 function olClock(){
   const v = ol.view, tb = $("#app .tbl");
@@ -7868,12 +7868,11 @@ function olLobbyHTML(v, fb){
     <button type="button" class="btn ghost" id="olLeave">${v.isHost ? "Close the table" : "Leave"}</button>
   </section>`;
 }
-// Each seat's rating card (§10): online by the online Elo, a bot by its level's rating; Practice and Solo by your Solo rating and a bot's level rating.
+// Each seat's rating card (§10): a person by the online Elo, a bot by its level's rating (BOT_ELO), online and in Practice alike.
 function olCardsHTML(v){
   if(v.players.length===2) return v.players.map(()=> "");
-  if(!ol.local){ const elo = eloRatings(state.games.online || []); return v.players.map(p=> p.bot ? eloCardHTML(eloCard(SOLO_BOT_ELO[p.bot] ?? ELO_START), 'sm') : eloChipHTML(elo, p.name)); }
-  const e = soloElo(state.games.solo)[deviceLinks[deviceId()] || v.meName];
-  return v.players.map(p=> eloCardHTML(p.bot ? eloCard(SOLO_BOT_ELO[p.bot] ?? ELO_START) : e && e.games>=ELO_RANKING_GAMES ? eloCard(e.rating) : null, 'sm'));
+  const elo = eloRatings(state.games.online || []);
+  return v.players.map(p=> p.bot ? eloCardHTML(eloCard(BOT_ELO[p.bot] ?? ELO_START), 'sm') : eloChipHTML(elo, p.name));
 }
 function olTableHTML(v, fb){
   const n = v.players.length, me = v.me ?? 0, names = v.players.map(p=> p.name), rk = olCardsHTML(v);
@@ -7888,7 +7887,7 @@ function olTableHTML(v, fb){
   const ct = s=>{
     const b = bids[s], w = won[s] || 0;
     if(b==null) return { t:"", c:"" };
-    if(v.phase!=="play" && v.phase!=="wait") return { t:`bid ${b}`, c:"" };
+    if(v.phase!=="play") return { t:`bid ${b}`, c:"" };
     return { t:`${w}/${b}`, c:w===b ? "made" : (w > b || b - w > rem) ? "bust" : "" };
   };
   const timed = v.status==="play" && !!v.deadline, tl = timed ? olTurnLeft(v) : null;
@@ -7907,7 +7906,7 @@ function olTableHTML(v, fb){
   }).join("");
   if(!peek) ol.shown = shown;
   const between = !!hold && hold.r!==v.roundIdx;
-  const fin = (between || v.phase==="wait") && v.me!=null ? (v.rounds || []).at(-1) : null;
+  const fin = between && v.me!=null ? (v.rounds || []).at(-1) : null;
   const res = fin ? `${fin.bids[v.me]===fin.tricks[v.me] ? `You made ${fin.bids[v.me]}` : `You took ${fin.tricks[v.me]} of ${fin.bids[v.me]}`} · +${roundScore(fin.bids[v.me], fin.tricks[v.me], v.settings)}` : "";
   let call = "";
   if(hold) call = `<b>${nameOf(hold.win)}</b> ${hold.win===v.me ? "take" : "takes"} the trick${res ? `<br>${res}` : ""}`;
@@ -7927,10 +7926,7 @@ function olTableHTML(v, fb){
   ol.turnKey = mine ? tk : null;
   let say, ctl = "";
   if(between) say = "Hand over. Dealing the next…";
-  else if(v.phase==="wait"){
-    say = v.soloErr ? `<span class="r">${esc(v.soloErr)}</span>` : `${res ? `${res} · ` : ""}<span class="q">Saving the hand…</span>`;
-    if(v.soloErr) ctl = `<button type="button" class="btn sm" id="soloRetry" style="margin-top:8px">Try again</button>`;
-  } else if(v.phase==="bid"){
+  else if(v.phase==="bid"){
     const ban = olForbidden(v), m = v.cards + 1;
     if(mine){
       say = `Your bid${ban!=null ? ` <span class="q">· the hook bars ${ban}</span>` : ""}`;
@@ -7955,7 +7951,7 @@ function olTableHTML(v, fb){
   const live = ["bid","trumps","play"].includes(v.phase) ? `<tr class="editing"><td class="rh">${v.cards}c</td>${seq.map(s=>{ const k = ct(s); return `<td class="sc"><span class="ol-ct ${k.c}">${k.t || "·"}</span></td>`; }).join("")}</tr>` : "";
   const pad = `<div class="pad ol-ledger"><h3>Scorepad</h3><table><thead><tr><th>Rnd</th>${seq.map(s=> `<th${s===me ? ' class="me"' : ""} title="${esc(names[s])}"><span class="nm">${esc(names[s])}</span>${v.players[s].away ? "<small>away</small>" : ""}</th>`).join("")}</tr></thead><tbody>${rows + live || `<tr><td colspan="${n+1}" class="rh" style="text-align:center">No hands played yet</td></tr>`}</tbody><tfoot><tr><td>Total</td>${seq.map(s=> `<td${ld.max>0 && ld.winners.includes(s) ? ' class="lead"' : ""}>${tot[s]}</td>`).join("")}</tr></tfoot></table></div>`;
   return `<div class="tbl${tl && tl.left < tl.len*.27 ? " low" : ""}" style="--t:${tl ? Math.min(1, tl.left/tl.len).toFixed(3) : 1}">${bar}${felt}${tray}<div class="ol-hand${myPlay ? " mine" : ""}" style="--gaps:${Math.max(1, hand.length - 1)}">${handHTML}</div></div>
-  ${shelf(g, tot, ld, null, ol.local ? "solo" : "online", v.players.map(p=> p.drink))}
+  ${shelf(g, tot, ld, null, ol.local ? null : "online", v.players.map(p=> p.drink))}
   ${pad}
   <button type="button" class="btn ghost" id="olLeave" style="margin-top:14px">Leave the game</button>`;
 }
@@ -7975,11 +7971,10 @@ function olDoneHTML(v){
       ${!ol.local && !bots && isChampionship(g) ? `<div class="champ-tag">Championship ${CHAMP_ICON}</div>` : ""}
       <h2>${w} win${ld.winners.length===1 ? "s" : ""}</h2>
       ${you ? `<div class="sub">${you}</div>` : ""}
-      <div class="sub">${ol.local ? esc(v.code) : `Table ${esc(v.code)}`} · ${tableTag(g.players.length, R.length)} · ${ol.local ? (ol.local.solo ? "saved" : "not saved") : bots ? "saved, not rated: bots played" : "saved to the online Hall of Fame"}</div>
+      <div class="sub">${ol.local ? esc(v.code) : `Table ${esc(v.code)}`} · ${tableTag(g.players.length, R.length)} · ${ol.local ? "not saved" : bots ? "saved, not rated: bots played" : "saved to the online Hall of Fame"}</div>
       <div class="suits" aria-hidden="true"><span>&spades;&#xFE0E;</span><span class="r">&hearts;&#xFE0E;</span><span>&clubs;&#xFE0E;</span><span class="r">&diams;&#xFE0E;</span></div>
     </div>
     <ul class="standings">${order.map(i=>`<li class="${ld.winners.includes(i) ? "win" : ""}${v.me===i ? " is-live" : ""}"><span><span class="pos">${pos(i)}</span>${esc(g.players[i])}</span><span class="pts">${ld.totals[i]}</span><span class="ol-made">made ${made(i)} of ${R.length}</span></li>`).join("")}</ul>
-    ${ol.local && ol.local.solo ? soloMoveHTML(ol.local) : ""}
     ${hbh}
     ${ol.local ? `<button type="button" class="btn" id="prAgain" style="margin-top:14px">Deal again</button>` : ""}
     <button type="button" class="btn${ol.local ? " ghost" : ""}" id="olBack" style="margin-top:10px">Back to the lobby</button>
@@ -8051,12 +8046,6 @@ function wireOnline(){
   const leave = $("#olLeave");
   if(leave) leave.onclick = ()=>{
     const v = ol.view;
-    if(ol.local && ol.local.solo && v && v.status==="play"){
-      if(!confirm("Leave this Solo game? It counts as a forfeit: last place.")) return;
-      const s = ol.local.solo;
-      olAct(async ()=>{ try{ await Online.rpc("cw_solo_quit", { p_id:s.id, p_token:s.token }); }catch(e){} olForget(); soloRefresh(); render(); });
-      return;
-    }
     if(ol.local){ if(v && v.status==="play" && !confirm("Leave this practice game?")) return; olForget(); render(); return; }
     if(v && v.status==="play" && !confirm("Leave the game? Your hands will be played for you, and it counts as a forfeit: rated last.")) return;
     if(v && v.status==="lobby" && v.isHost && !confirm("Close the table for everyone?")) return;
@@ -8104,7 +8093,7 @@ function wireOnline(){
    own hand and public facts only (prKnow).
    --------------------------------------------------------------- */
    const BOT_LEVELS = [["easy","Easy"],["medium","Medium"],["hard","Hard"]];
-   const SOLO_BOT_ELO = { easy:1400, medium:1500, hard:1600 };
+   const BOT_ELO = { easy:1400, medium:1500, hard:1600 };
    const BOT_VERSION = 9;
 const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,  bidSamples:0,  voids:false, weigh:false, spite:0,   temp:0, boost:{} },
@@ -8333,18 +8322,17 @@ function prDeck(){
   for(let i=d.length-1;i>0;i--){ const j = rnd[i] % (i+1); [d[i],d[j]] = [d[j],d[i]]; }
   return d;
 }
-// solo: the cw_solo_start reply; the server then deals every hand (§17). fix: the lab's first dealer and one deck per hand.
-function prNew(players, cards, solo, fix){
+// fix: the lab's first dealer and one deck per hand.
+function prNew(players, cards, fix){
   const n = players.length, startCards = Math.max(1, Math.min(cards|0, startCap(n)));
-  const P = { n, players, settings:solo ? solo.settings : { ...DEFAULTS, startCards }, startDealer:solo ? solo.startDealer : fix ? fix.dealer % n : Math.floor(Math.random()*n), roundIdx:0, rounds:[],
+  const P = { n, players, settings:{ ...DEFAULTS, startCards }, startDealer:fix ? fix.dealer % n : Math.floor(Math.random()*n), roundIdx:0, rounds:[],
     status:"play", version:1, cur:null, phase:"bid", turn:0, trick:[], trickNo:0, lastTrick:null, timer:null, kicked:null,
-    decks:fix ? fix.decks : null, solo:solo ? { id:solo.id, token:solo.token, deck:solo.deck, err:"", busy:false } : null };
+    decks:fix ? fix.decks : null };
   prDeal(P);
   return P;
 }
 function prDeal(P){
-  const n = P.n, cards = P.settings.startCards - P.roundIdx, dealer = (P.startDealer + P.roundIdx) % n, deck = P.solo ? P.solo.deck : P.decks ? P.decks[P.roundIdx] : prDeck();
-  if(P.solo) P.solo.deck = null;
+  const n = P.n, cards = P.settings.startCards - P.roundIdx, dealer = (P.startDealer + P.roundIdx) % n, deck = P.decks ? P.decks[P.roundIdx] : prDeck();
   const hands = Array.from({length:n}, ()=> []);
   for(let i=0;i<cards*n;i++) hands[(dealer+1+i) % n].push(deck[i]);
   P.cur = { cards, dealerIndex:dealer, deck, hands, dealt:hands.map(h=> h.slice()), bids:Array(n).fill(null), bidMs:Array(n).fill(null), tricks:Array(n).fill(0),
@@ -8390,17 +8378,10 @@ function prPlay(P, s, card){
     P.lastTrick = { r:P.roundIdx, no:P.trickNo, win:w.s, cards:P.trick };
     P.trick = []; P.trickNo++; P.turn = w.s;
     if(!c.hands[w.s].length){
-      const rec = { cards:c.cards, dealerIndex:c.dealerIndex, bids:c.bids.slice(), tricks:c.tricks.slice(), trumps:c.trumps };
-      P.rounds.push(rec);
-      if(P.solo){
-        Object.assign(rec, { deck:c.deck, hands:c.dealt, bidMs:c.bidMs, trumpsBy:c.trumpsBy, trumpsMs:c.trumpsMs, lead:c.lead, plays:c.plays,
-          dealtAt:c.dealtAt, endedAt:new Date().toISOString(), bidsLocked:true, recorded:true });
-        P.phase = "wait"; P.turn = null;
-      } else {
-        P.roundIdx++;
-        if(P.roundIdx >= P.settings.startCards){ P.status = "done"; P.phase = null; P.turn = null; }
-        else prDeal(P);
-      }
+      P.rounds.push({ cards:c.cards, dealerIndex:c.dealerIndex, bids:c.bids.slice(), tricks:c.tricks.slice(), trumps:c.trumps });
+      P.roundIdx++;
+      if(P.roundIdx >= P.settings.startCards){ P.status = "done"; P.phase = null; P.turn = null; }
+      else prDeal(P);
     }
   } else P.turn = (s+1) % P.n;
   P.version++;
@@ -8414,7 +8395,7 @@ function prAct(P, fn, a){
 function prGame(P){ return { players:P.players.map(p=> p.name), settings:P.settings, rounds:P.rounds.map(r=> ({ ...r, recorded:true })) }; }
 function prView(P, me){
   const c = P.cur;
-  return { code:P.solo ? "Solo" : "Practice", soloErr:P.solo ? P.solo.err : "", status:P.status, public:false, maxSeats:P.n, settings:P.settings, version:P.version, now:Date.now(),
+  return { code:"Practice", status:P.status, public:false, maxSeats:P.n, settings:P.settings, version:P.version, now:Date.now(),
     players:P.players.map((p,i)=> ({ name:p.name, seat:i, host:i===me, drink:p.drink || null, bot:p.bot ? p.bot.level : null, away:false, timeouts:0, live:true, count:c.hands[i].length })),
     me, meName:P.players[me].name, isHost:true, hand:c.hands[me].slice(), roundIdx:P.roundIdx, startDealer:P.startDealer,
     rounds:P.rounds.map(r=> ({ ...r })), cards:c.cards, dealer:c.dealerIndex, bids:c.bids.slice(), tricks:c.tricks.slice(),
@@ -8454,8 +8435,6 @@ function prKick(){
   const P = ol.local;
   if(!P) return;
   clearTimeout(P.timer);
-  soloSave(P);
-  if(P.phase==="wait"){ soloNext(P); return; }
   if(P.status!=="play" || !P.players[P.turn].bot) return;
   const wait = P.lastTrick && P.lastTrick!==P.kicked ? 2000 : 650 + Math.random()*650;
   P.kicked = P.lastTrick;
@@ -8481,66 +8460,8 @@ function prStart(){
   prBegin(prNew(prSeat(name), ol.prCards));
 }
 
-// Solo (§17): Practice with the server dealing and keeping every hand, so a game is saved, rated and a quit is known.
-async function soloStart(){
-  const name = olName();
-  if(!name) throw new Error("Enter your name first.");
-  const players = prSeat(name);
-  const r = await Online.rpc("cw_solo_start", { p_name:name, p_level:ol.prLevel, p_bots:players.slice(1).map(p=> ({ name:p.name, persona:p.bot.persona.key, v:String(BOT_VERSION) })), p_cards:ol.prCards, p_device:deviceId() });
-  PlayerDirectory.upsert([name]);
-  players[0].name = r.name;
-  prBegin(prNew(players, ol.prCards, r));
-}
-function soloSave(P){ if(P && P.solo && P.status==="play") LS.set(SOLO_KEY, JSON.stringify({ ...P, timer:null, kicked:null })); }
-function soloRefresh(){ Storage.getGames("solo").then(gs=>{ state.games.solo = gs.map(linkGame); if(state.tab==="online") render(); }).catch(()=>{}); }
-async function soloNext(P){
-  if(!P.solo || P.phase!=="wait" || P.solo.busy) return;
-  P.solo.busy = true; P.solo.err = "";
-  try{
-    const r = await Online.rpc("cw_solo_round", { p_id:P.solo.id, p_token:P.solo.token, p_round:P.rounds.at(-1) });
-    if(r.closed){
-      P.solo.busy = false;
-      if(ol.local===P){ olForget(); ol.err = "That Solo game was closed and counts as a forfeit."; soloRefresh(); render(); }
-      return;
-    }
-    P.roundIdx++;
-    if(r.done){ P.status = "done"; P.phase = null; LS.del(SOLO_KEY); soloRefresh(); }
-    else { P.solo.deck = r.deck; prDeal(P); }
-  }catch(e){ P.solo.err = olMsg(e); }
-  P.solo.busy = false; P.version++;
-  if(ol.local!==P) return;
-  olApply(prView(P, 0));
-  if(!P.solo.err) prKick();
-}
-// You against bots pinned at SOLO_BOT_ELO; only you move. A forfeit scores nothing against anyone.
-function soloElo(games){
-  const m = {};
-  (games||[]).filter(g=> !isDuel(g)).sort((a,b)=> new Date(a.startedAt || a.finishedAt) - new Date(b.startedAt || b.finishedAt)).forEach(g=>{
-    const nm = g.players[0], e = m[nm] || (m[nm] = { rating:ELO_START, games:0, forfeits:0, log:{} });
-    const n = g.players.length, br = SOLO_BOT_ELO[g.level] ?? ELO_START, t = totals(g), quit = g.status!=="done", pre = e.rating;
-    let ex = 0, ac = 0;
-    for(let j=1;j<n;j++){ ex += 1/(1+10**((br-pre)/400)); ac += quit ? 0 : t[0]>t[j] ? 1 : t[0]<t[j] ? 0 : 0.5; }
-    e.rating = pre + eloK(n, g.settings.startCards)*(ac-ex); e.games++; if(quit) e.forfeits++;
-    e.log[g.id] = { pre, post:e.rating };
-  });
-  return m;
-}
-function soloLineHTML(typed){
-  const name = deviceLinks[deviceId()] || typed, e = soloElo(state.games.solo)[name];
-  if(!e) return `<div class="picker-hint">No Solo games yet${name ? ` for ${esc(name)}` : ""}. Ranked after ${ELO_RANKING_GAMES}; two-player games aren't rated.</div>`;
-  const ranked = e.games>=ELO_RANKING_GAMES;
-  return `<div class="picker-hint">${eloCardHTML(ranked ? eloCard(e.rating) : null, 'sm')} Solo rating ${ranked ? Math.round(e.rating) : `· ${ELO_RANKING_GAMES - e.games} to go`} · ${e.games} game${e.games===1 ? "" : "s"}${e.forfeits ? ` · ${e.forfeits} forfeit${e.forfeits===1 ? "" : "s"}` : ""}</div>`;
-}
-function soloMoveHTML(P){
-  if(P.n===2) return `<div class="picker-hint" style="text-align:center">Two-player games aren't rated.</div>`;
-  const e = soloElo(state.games.solo)[deviceLinks[deviceId()] || P.players[0].name], x = e && e.log[P.solo.id];
-  if(!x) return `<div class="picker-hint" style="text-align:center">Updating your Solo rating…</div>`;
-  const a = Math.round(x.pre), b = Math.round(x.post), d = b - a;
-  return `<div class="picker-hint" style="text-align:center">Solo rating ${a} → ${b} (${d>=0 ? "+" : ""}${d})</div>`;
-}
-
-// Bot lab: bot-only games in 40ms slices, tallied per level and per persona.
-const lab = { run:false, open:false, games:25, ab:0, lvPick:"", done:0, total:0, P:null, by:null, rated:[], who:{}, gen:0, paintAt:0 };
+// Bot lab: bot-only games played in parallel workers (labSend), else in 40ms slices on the page (labStep), tallied per level and per persona.
+const lab = { run:false, open:false, games:25, ab:0, lvPick:"", done:0, total:0, sent:0, P:null, pool:null, threads:0, url:null, by:null, rated:[], who:{}, gen:0, paintAt:0 };
 // One game's seating and deals. Against an older version the next game replays them with every seat's version swapped (lab.twin).
 function labGame(){
   let s = lab.twin;
@@ -8555,7 +8476,7 @@ function labGame(){
     const v = lab.vs && (i % 2===0)!==s.flip ? lab.vs : BOT_VERSION;
     const name = `${lv[1]} ${p.name}${i < s.per.length ? "" : " II"}${lab.vs ? " v"+v : ""}`;
     lab.who[name] = { L:lv[0], P:p.key, V:v };
-    return { name, bot:{ persona:p, level:lv[0], v } }; }), lab.cards, null, s);
+    return { name, bot:{ persona:p, level:lv[0], v } }; }), lab.cards, s);
 }
 function labTally(P){
   const g = prGame(P), { missMult, makeCount, ...st } = g.settings, ld = leaders(g);
@@ -8578,11 +8499,20 @@ function labTally(P){
     lab.x.tr[r.trumps] = (lab.x.tr[r.trumps]||0) + 1;
     labCount(lab.x, r, P.players.map(p=> p.bot.level), (P.labEst||[])[ri], (P.labPick||[])[ri]);
   });
+  (P.labAces||[]).forEach(a=> a.forEach((x,q)=>{ lab.x.aces[q] = (lab.x.aces[q]||0) + x; }));
 }
+// At each hand's first bid: aces by seat from the dealer's left, and each hand's rough worth. Runs in a worker, so it writes to P only.
 function labDeal(P){
   const c = P.cur, n = P.n;
-  c.hands.forEach((h,s)=>{ const q = (s - c.dealerIndex - 1 + n) % n; lab.x.aces[q] = (lab.x.aces[q]||0) + h.filter(x=> x[0]==="A").length; });
+  (P.labAces || (P.labAces = [])).push(c.hands.map((_,q)=> c.hands[(c.dealerIndex + 1 + q) % n].filter(x=> x[0]==="A").length));
   (P.labEst || (P.labEst = [])).push(c.hands.map(h=> bEst(h.map(bcInt), null, n)));
+}
+// One move of a lab game, noting the picker's best suit by the rough count first (P.labPick).
+function labMove(P){
+  const c = P.cur;
+  if(P.phase==="bid" && c.bids.every(b=> b==null)) labDeal(P);
+  if(P.phase==="trumps") (P.labPick || (P.labPick = []))[P.roundIdx] = { s:P.turn, best:"NSHDC"[bBestTrump(c.hands[P.turn].map(bcInt), P.n) + 1] };
+  prBotMove(P);
 }
 // One hand into a tally: bids by value; zeros by table, level (lv), hand estimate (est) and tricks taken; on one card, bids after an earlier 1 (o) and the picker when all bid 0 (pz); the trump picker on and off its best suit (pk, bots only).
 function labCount(x, r, lv, est, pk){
@@ -8619,24 +8549,70 @@ function labStep(gen){
       lab.P = labGame();
     }
     if(lab.P.status==="done"){ labTally(lab.P); lab.done++; lab.P = null; }
-      else {
-        const Q = lab.P, c = Q.cur;
-        if(Q.phase==="bid" && c.bids.every(b=> b==null)) labDeal(Q);
-        if(Q.phase==="trumps") (Q.labPick || (Q.labPick = []))[Q.roundIdx] = { s:Q.turn, best:"NSHDC"[bBestTrump(c.hands[Q.turn].map(bcInt), Q.n) + 1] };
-        prBotMove(Q);
-      }
+    else labMove(lab.P);
   }
   lab.ms = performance.now() - lab.t0;
   if(!lab.run || performance.now() - lab.paintAt > 500){ lab.paintAt = performance.now(); labPaint(); }
   if(lab.run) setTimeout(()=> labStep(gen), 0);
 }
 function labToggle(){
-  if(lab.run){ lab.run = false; labPaint(); return; }
-  Object.assign(lab, { run:true, done:0, total:lab.games, P:null, by:{}, rated:[], who:{}, gen:lab.gen+1, seats:ol.prSeats, cards:ol.prCards, vs:lab.ab, people:labHuman(ol.prSeats), t0:performance.now(), ms:0,
+  if(lab.run){ labStop(); return; }
+  Object.assign(lab, { run:true, done:0, sent:0, total:lab.games, P:null, by:{}, rated:[], who:{}, gen:lab.gen+1, seats:ol.prSeats, cards:ol.prCards, vs:lab.ab, people:labHuman(ol.prSeats), t0:performance.now(), ms:0,
     level:lab.lvPick, twin:null, half:null, dup:[],
-    x:{ tr:{}, hands:0, over:0, under:0, level:0, bb:[], aces:[] } });
+    x:{ tr:{}, hands:0, over:0, under:0, level:0, bb:{}, aces:[] } });
+  if(labPool()){ lab.threads = lab.pool.length; lab.pool.forEach(labSend); }
+  else { lab.threads = 1; const gen = lab.gen; setTimeout(()=> labStep(gen), 0); }
   labPaint();
-  const gen = lab.gen; setTimeout(()=> labStep(gen), 0);
+}
+function labStop(){
+  lab.run = false;
+  if(lab.pool) lab.pool.forEach(w=> w.terminate());
+  lab.pool = null;
+  labPaint();
+}
+// The workers' script: this page's own engine and referee, so it can't drift from what Practice plays.
+function labWorkerURL(){
+  if(lab.url) return lab.url;
+  const fns = [bidOrder, highestBidder, roundScore, totals, bBudget, bShuffle, bBeats, bLegal, bGone, bPolicy, bRollout, bEst, bBestTrump, bChoose, bUtil, bDeal, bSample, bWeight, botBid, botTrumps, botPlay,
+    prDeck, prDeal, prMs, prBan, prBid, prTrumps, prPlay, prGame, prKnow, prBotMove, labDeal, labMove];
+  const src = [
+    `const OL_RANKS = ${JSON.stringify(OL_RANKS)};`, `const BS = ${JSON.stringify(BS)};`, `const BOT_VERSION = ${BOT_VERSION};`, `const BOT_CFG = ${JSON.stringify(BOT_CFG)};`,
+    `const olRank = ${olRank};`, `const bcInt = ${bcInt};`, `const bcStr = ${bcStr};`, `const bSuit = ${bSuit};`, `const bRank = ${bRank};`,
+    ...fns.map(String),
+    `onmessage = e=> postMessage({ gen:e.data.gen, Ps:e.data.Ps.map(P=>{ while(P.status==="play") labMove(P); return P; }) });`
+  ].join("\n");
+  return lab.url = URL.createObjectURL(new Blob([src], { type:"text/javascript" }));
+}
+function labPool(){
+  try{
+    const url = labWorkerURL(), k = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1));
+    lab.pool = Array.from({length:k}, ()=>{ const w = new Worker(url); w.onmessage = e=> labDone(w, e.data); w.onerror = labFail; return w; });
+  }catch(e){ console.warn("Lab workers unavailable, playing on the page:", e); lab.pool = null; }
+  return !!lab.pool;
+}
+// A job is one game, or a same-deals pair in an A/B run, so labTally still sees the pair back to back.
+function labSend(w){
+  if(!lab.run || lab.sent >= lab.total) return;
+  const Ps = [labGame()];
+  if(lab.twin && lab.sent + 1 < lab.total) Ps.push(labGame()); else lab.twin = null;
+  lab.sent += Ps.length;
+  w.postMessage({ gen:lab.gen, Ps });
+}
+function labDone(w, d){
+  if(!lab.run || d.gen!==lab.gen) return;
+  for(const P of d.Ps){ labTally(P); lab.done++; }
+  lab.ms = performance.now() - lab.t0;
+  if(lab.done >= lab.total){ labStop(); return; }
+  labSend(w);
+  if(performance.now() - lab.paintAt > 500){ lab.paintAt = performance.now(); labPaint(); }
+}
+// A worker that breaks hands the rest of the run to the page; its jobs in flight are dropped.
+function labFail(e){
+  if(!lab.pool) return;
+  console.warn("Lab worker failed, playing on the page:", e && e.message);
+  lab.pool.forEach(w=> w.terminate());
+  Object.assign(lab, { pool:null, threads:1, sent:lab.done, twin:null, P:null });
+  if(lab.run){ const gen = lab.gen; setTimeout(()=> labStep(gen), 0); }
 }
 function labElo(){
   const out = {};
@@ -8661,7 +8637,7 @@ function labHTML(){
   const pct = x=> Math.round(x*100) + "%", el = labElo(), rt = key=> el[key] && el[key].g ? Math.round(el[key].r/el[key].g) : null;
   const row = (label, key)=>{ const r = lab.by[key], e = rt(key); return r ? `<li><span><b>${esc(label)}</b><br><small>${r.g} seats · won ${pct(r.w/r.g)} ±${pct(1.96*Math.sqrt(r.w/r.g*(1-r.w/r.g)/r.g))} (fair ${pct(r.f/r.g)}) · ${(r.pts/r.g).toFixed(1)} pts · made ${pct(r.m/r.h)}${e==null ? "" : ` · Elo ${e}`}</small></span></li>` : ""; };
   const gap = rt("Lhard")!=null && rt("Leasy")!=null ? ` · Elo gap Hard − Easy ${rt("Lhard") - rt("Leasy")}` : lab.done && !Object.keys(el).length ? " · duels aren't rated" : "";
-  return `<div class="picker-hint">${lab.done} of ${lab.total} games · ${lab.seats} players, first hand ${lab.cards}${lab.done && lab.ms ? ` · ${Math.round(lab.done*60000/lab.ms)} a minute` : ""} · bots v${BOT_VERSION}${lab.vs ? ` against v${lab.vs}` : ""}${lab.level ? ` · ${lab.level} only` : ""}${lab.run ? " · running…" : ""}${gap}</div>${lab.vs ? labDup() : ""}
+  return `<div class="picker-hint">${lab.done} of ${lab.total} games · ${lab.seats} players, first hand ${lab.cards}${lab.done && lab.ms ? ` · ${Math.round(lab.done*60000/lab.ms)} a minute` : ""}${lab.threads > 1 ? ` · ${lab.threads} at once` : ""} · bots v${BOT_VERSION}${lab.vs ? ` against v${lab.vs}` : ""}${lab.level ? ` · ${lab.level} only` : ""}${lab.run ? " · running…" : ""}${gap}</div>${lab.vs ? labDup() : ""}
     <ul class="ol-list">${lab.vs ? [BOT_VERSION, lab.vs].map(v=> row("v"+v, "V"+v)).join("") : ""}${BOT_LEVELS.map(([k,l])=> row(l, "L"+k)).join("")}${BOT_PERSONAS.map(p=> row(p.name, "P"+p.key)).join("")}</ul>${labGridHTML(pct, rt)}${labChecksHTML(pct, row)}`;
 }
 function labGridHTML(pct, rt){
@@ -8701,7 +8677,7 @@ function labPaint(){
 function prPanelHTML(){
   return `<section class="panel">
   <h2>Play the bots</h2>
-  <div class="sub">You and up to six bots. Practice is dealt on this phone and never saved. Solo is dealt by the server, saved and rated: leaving, or not coming back within 6 hours, counts as last place.</div>
+  <div class="sub">You and up to six bots. Practice is dealt on this phone and never saved. Play online opens a private table of you and server bots: saved but not rated, with 30 seconds a turn.</div>
     <div class="row">
       <div><label class="fld" for="prSeats">Players</label><select id="prSeats">${[2,3,4,5,6,7].map(k=>`<option value="${k}"${k===ol.prSeats ? " selected" : ""}>${k}</option>`).join("")}</select></div>
       <div><label class="fld" for="prCards">First hand</label><select id="prCards">${Array.from({length:13}, (_,i)=> 13-i).map(k=>`<option value="${k}"${k===ol.prCards ? " selected" : ""}>${k} card${k===1 ? "" : "s"}</option>`).join("")}</select></div>
@@ -8710,9 +8686,8 @@ function prPanelHTML(){
     <div class="picker-hint">Each bot plays its own way: ${BOT_PERSONAS.map(p=>`<b>${esc(p.name)}</b> ${esc(p.blurb)}`).join(" · ")}.</div>
     <div class="row">
       <div><button type="button" class="btn ghost" id="prDeal">Practice</button></div>
-      <div><button type="button" class="btn" id="soloDeal">Solo</button></div>
+      <div><button type="button" class="btn" id="prOnline">Play online</button></div>
     </div>
-    ${soloLineHTML(LS.get(OL_NAME_KEY) || "")}
     <details class="devices" id="labBox" style="margin:16px 0 0"${lab.open ? " open" : ""}><summary>Bot lab</summary>
     <div class="picker-hint">Bots play each other at the size and first hand above, each seat a random style, and a random level unless you pick one. Against an older version, every deal is played twice with the versions swapped seat for seat.</div>
     <div class="row">
@@ -8731,9 +8706,8 @@ function prWire(){
   const c = $("#prCards"); if(c) c.onchange = ()=>{ ol.prCards = +c.value; };
   $$("#app [data-prlevel]").forEach(b=> b.onclick = ()=>{ ol.prLevel = b.dataset.prlevel; render(); });
   const d = $("#prDeal"); if(d) d.onclick = ()=> olAct(async ()=> prStart());
-  const so = $("#soloDeal"); if(so) so.onclick = ()=> olAct(soloStart);
-  const a = $("#prAgain"); if(a) a.onclick = ()=> olAct(async ()=> ol.local && ol.local.solo ? soloStart() : prStart());
-  const sr = $("#soloRetry"); if(sr) sr.onclick = ()=>{ if(ol.local) soloNext(ol.local); };
+  const so = $("#prOnline"); if(so) so.onclick = ()=> olAct(prOnline);
+  const a = $("#prAgain"); if(a) a.onclick = ()=> olAct(async ()=> prStart());
   const lb = $("#labBox"); if(lb) lb.ontoggle = ()=>{ lab.open = lb.open; };
   const g = $("#labGames"); if(g) g.onchange = ()=>{ lab.games = +g.value; };
   const vs = $("#labVs"); if(vs) vs.onchange = ()=>{ lab.ab = +vs.value; };
