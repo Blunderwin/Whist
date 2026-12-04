@@ -609,7 +609,9 @@ st.slots, bid position, p.nb, p.nbD, seatSd, thorn in the side, good
 neighbour, hook setter, hooked, hookSet, nil denied, nilDenied, pMid,
 pBefore, spitedBy, Raised, hand sizes, handSizesHTML, st.handSizes, By hand
 size, hs1–hs10, best and worst, bestWorstHTML, usualDef, vs their usual,
-vs usual, posFirst, posBefore, posDeal, a.desc, dim
+vs usual, posFirst, posMid, posBefore, posDeal, a.desc, dim, cellDef,
+cell boards, tapc, p.cells, boardOK, tile key, li.me, awardHowHTML, info
+button, awardInfo, awardHow, dialog.how, how it's worked out
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
 (statFilter / statFilterTwist → countFilter). "All tables (3+)" leaves duels
@@ -866,7 +868,19 @@ the same as the record tiles, so the holder
 is always its #1. The leaderboard opens with a one-line description from
 AWARD_DESC, keyed by award key and shared by both modes (record boards use
 the rec:* keys). Descriptions say what the stat is, never how it's
-calculated or gated; that lives in the paragraph below, not in the app.
+calculated or gated. The mechanics sit behind an "i" button at the right
+of the board heading (#awardInfo), which opens a modal <dialog> (#awardHow,
+.how; Esc, Close or a tap outside shuts it) built by awardHowHTML(key,
+mode): what counts, the minimum, any levelling and the games gate. Every
+board has an entry: stats, rivalries, seating, records, streaks, ratings,
+Best and worst (hs1–hs10 share one) and Highest average. A key with no
+entry shows no button, so a new board needs one. Twist overrides a key
+with t:key (only t:trumpHog, which Twist levels by sizePar instead of a
+fair share). awardHowHTML reads global constants (HOF_MIN_GAMES, RUN_MIN,
+NB_MIN, SPLIT_G, ELO_*) at render time, but repeats ones local to the stats
+views (MIN 8 hands, MING 3 games, RIVAL_MIN 5, TABLE_BASELINE_MIN 20, each
+award's own floor): change one and change its text. The paragraphs below
+stay the reference. (Until Dec 2026 the mechanics lived only in this doc.)
 Pair awards (Whist only; st.rivalries holds every pair with RIVAL_MIN = 5+
 games together, leader first): biggest rivalry = the closest record
 (|wins − losses| ÷ games, then most games), biggest win difference = wins
@@ -1155,6 +1169,25 @@ plays after them. Only 3+ tables count.
   awardBoardHTML after AWARD_DESC. Hook dodger and opening gambit equal the
   average-player view of posDeal and posFirst. Butterfingers and small-hand
   master were drafted and dropped for the 1-, 2- and 3-card boards.
+  posMid (Middle) was added with the cell boards, for the Best and worst
+  table and the player's By bid position row.
+- Every figure opens everyone's. Cells of the Hand sizes and Seating tables,
+  and the Won / Win / Made cells of the player page's By table size (both
+  modes), are td.tapc (dotted underline) and open a raw board through
+  cellDef, the fallback in both modes' awardDetail lookup. Keys:
+  cell:h:<size>:<cards>, cell:p:<size>:<seat slot>, cell:t:<players>:win
+  or :made. Rows are made (or won) ÷ chances as it happened, highest
+  first; under 5 hands (3 games) they sort last and fade. Raw is fair
+  because a cell is one table size. Data: p.cells ('h|size|cards',
+  'p|size|slot', 6+ pooled like st.slots) and the existing gamesByCount,
+  winsByCount, roundsByCount and contractsByCount.
+- Player page: a tile given a board key opens that board (boardOK: the key
+  is in awardDefs or recDefs, is avgScore, or is elo* on Whist, so a key a
+  mode lacks leaves a plain tile). Tiles with no ranking behind them
+  (games, current form, rating, card, 100 Club, At the table, lucky table)
+  stay plain. By hand size and By bid position rows open the hs and pos
+  boards. A board opened from a player page marks that player's row
+  (li.me: blue bar, bold name), read from awardDetail.from.
 Limits: a seat that never swaps can't be told from the line-up, and in Dec
 2026 no pair had more than 10 games side by side, so most cells are faded.
 Names must be entered in seating order for any of this to mean anything.

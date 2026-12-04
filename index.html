@@ -411,6 +411,9 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
 .cmp.seat td.luck{opacity:.4}
 .cmp.seat td small{display:block;font-family:"Spectral";font-size:10.5px;color:var(--ash)}
 .hof.board li.dim{opacity:.45}
+.hof.board li.me{box-shadow:inset 3px 0 0 var(--blue)}
+.hof.board li.me .nm{font-weight:700}
+.cmp td.tapc{cursor:pointer;text-decoration:underline dotted var(--ash);text-underline-offset:3px}
 .fm-w,.fm-l,.fm-d{margin:0 1px}
 .fm-w{color:var(--blue);font-weight:700}
 .fm-l{color:var(--red)}
@@ -487,6 +490,13 @@ details.explain > summary::-webkit-details-marker{display:none}
 details.explain > summary::after{content:"\203A";display:inline-block;margin-left:6px;transition:transform .15s}
 details.explain[open] > summary::after{transform:rotate(90deg)}
 details.explain p{font-size:13px;color:var(--ash);margin:6px 0 0}
+.btn.info-btn{margin-left:auto;flex:0 0 auto;width:32px;height:32px;padding:0;border-radius:50%;font-family:"Spectral";font-style:italic;font-size:17px;letter-spacing:0;text-transform:none}
+dialog.how{width:min(92vw,480px);max-height:84vh;overflow:auto;padding:0;border:none;border-radius:var(--r);background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line),var(--shadow)}
+dialog.how::backdrop{background:rgba(11,11,13,.55)}
+.how-in{padding:20px}
+.how-in h3{margin:0 0 10px;font-size:15px;letter-spacing:.12em;text-transform:uppercase}
+.how-in p{font-size:14px;line-height:1.5;color:var(--ink-2);margin:0 0 10px}
+.how-in form{display:flex;justify-content:flex-end;margin-top:14px}
 
 .foot{text-align:center;color:var(--ash);font-size:12px;margin-top:24px}
 .pill{display:inline-block;font-size:11px;background:var(--card);border:1px solid var(--line-2);border-radius:999px;padding:3px 10px;color:var(--ash)}
@@ -4885,7 +4895,179 @@ function findGameById(mode, id){
      eloGain:    "The biggest rating rise from a single game.",
      eloDrop:    "The biggest rating fall from a single game."
    };
-function awardRows(players, gt, fn, fmt, opts={}){
+   // The "i" popup on a board: how the figure is worked out, gated and levelled.
+   // A function, not a table, so it reads the constants at render time. Twist
+   // overrides a key with t:key. MIN 8, MING 3, RIVAL_MIN 5 and the 20-hand
+   // baseline are local to the stats views and repeated here: keep them in step.
+   function awardHowHTML(key, mode){
+     const gate = `Ranks players with ${HOF_MIN_GAMES}+ finished games, Whist and Twist together.`;
+     const lv = `Levelled by table size: their count is divided by what an average player got from the same chances at the same table sizes in the games showing, so &ldquo;+12% vs avg&rdquo; means 12% more than that. The raw figure is shown first.`;
+     const exp = `the expected score: what an average player scores with the same cards dealt at the same table size, once there are 20 such hands (else the nearest table size that has 20, else all tables)`;
+     const recAll = `Every finished game in the games showing counts; no games minimum.`;
+     const each = `Best each shows each player's top entry; All shows every entry.`;
+     const runTxt = k=> `Runs follow the games showing in date order and carry from one game to the next. A run still going at the latest game is highlighted. Runs shorter than ${RUN_MIN[k]} aren't listed. Best each shows each player's longest; All shows every run.`;
+     const eloBase = `Ratings use every finished Whist game of 3+ players in the order they finished, whatever the filter; Twist, duels and team games are left out. Everyone starts at ${ELO_START} and is ranked after ${ELO_RANKING_GAMES} games.`;
+     const vsExp = `Against each opponent, expected is 1 &divide; (1 + 10^((their rating &minus; yours) &divide; 400)), averaged over the table.`;
+     const night = `A night runs until 6am: a game finished before then counts to the evening before. The tag is the date; a row opens that night's last game.`;
+     const pair = `Every pair with 5+ games at the same table, both with ${HOF_MIN_GAMES}+ games. Each game, whoever finished higher takes a win from the other; the same total is a draw (d).`;
+     const usual = `vs their usual: their rate here against an average player at the same table sizes, divided by the same figure for all their hands, which takes out how good they are overall. vs average player: the plain levelled figure.`;
+     const pick = `the highest bid, a tie going to whoever bid it first`;
+     const hookRule = `The hook: the dealer, bidding last, can't bid the number that makes all the bids add up to the cards. A hand counts when the hook is on (not relaxed on the final hand), the table is 3+ and every bid is in. The dealer is hooked when they take exactly the banned number of tricks, missing their bid. Bids can't show intent, so this records what happened, not why.`;
+     const nb = `Seating is the order names were entered: each player sits on the previous one's left. For each game at a table of 4+, every player gets a game figure: their score in each hand &divide; ${exp}, averaged, then divided by their own usual, so 1.00 is a normal game for them. For each side, the neighbour's figure minus the average figure of everyone else at the table (this player and that neighbour left out), averaged over games.`;
+     const nbTail = `Either side takes each player's weaker side for Thorn in the side, stronger for Good neighbour; Left and Right fix the side. Needs ${NB_MIN}+ games at 4+ tables on that side. A faded row is within luck: the average is smaller than twice its spread &divide; &radic;games.`;
+     const norm = `each game's score &divide; the expected score for its hands at its table size, scaled to a standard ${NORM_STANDARD_CARDS}-hand game`;
+     const std = `scaled to a standard ${NORM_STANDARD_CARDS}-hand game by cards dealt only: &times; (the expected total for ${NORM_STANDARD_CARDS} hands &divide; the expected total for this game's hands). When the game wasn't ${NORM_STANDARD_CARDS} hands the real score is shown too.`;
+     const tw = `Drinks: the miss multiplier (2 unless the game set otherwise) for every trick a contract misses by, plus the hand-off count (1 unless set otherwise) for every drink handed over on a made contract`;
+     const L = (what, ...rest)=> [what, lv, ...rest, gate];
+     const A = (...xs)=> [...xs, gate];
+     const Rp = (...xs)=> [...xs, recAll, each];
+     const Rt = (...xs)=> [...xs, recAll];
+     const Rn = (k, ...xs)=> [...xs, runTxt(k)];
+     const E = (...xs)=> [...xs, eloBase];
+     const H = {
+       trumpHog:    A(`Each hand, ${pick} picks trumps. Their trump picks are divided by their fair share: one hand in N at an N-player table, added up over every hand they played. 1.00&times; is exactly their share.`, `Not levelled further, since the fair share already allows for table size. Needs 8+ hands. The card shows only above 1.00&times;.`),
+       't:trumpHog':A(`Each hand, ${pick} picks trumps. Their trump picks are divided by what an average player picked from the same number of hands at the same table sizes, so 1.00&times; is an average share.`, `Needs 8+ hands. The card shows only above 1.00&times;.`),
+       wallflower:  A(`Each hand, ${pick} picks trumps. Their trump picks are divided by their fair share: one hand in N at an N-player table, added up over every hand they played. Lowest first.`, `Not levelled further, since the fair share already allows for table size. Needs 8+ hands. The card shows only below 1.00&times;.`),
+       closer:      L(`Of the hands where they picked trumps (${pick}), the share where they made their contract.`, `Needs 5+ trump picks.`),
+       overbids:    L(`Walking the bids in order from the dealer's left, an overbid is a bid higher than every bid before it in that hand; the first bidder can't overbid. The figure is overbids as a share of every hand they bid.`, `Needs 8+ hands.`),
+       spite:       L(`A spite raise is an overbid of exactly one over a top bid of 1 or more (2 over 1, 4 over 3; 1 over 0 doesn't count) that stood as the highest bid, so the raise won them trumps. The figure is spite raises as a share of every hand they bid.`, `Needs 8+ hands.`),
+       bold:        L(`Each hand, their bid divided by the cards dealt (bidding 3 on 6 cards is 50%), averaged over every hand.`, `Needs 8+ hands.`),
+       ghost:       L(`The share of their hands where they bid zero, made or not.`, `Needs 8+ hands.`),
+       greedy:      L(`The share of their hands of 2+ cards where they bid every card. One-card hands are left out, since bidding one there is ordinary.`, `Needs 8+ such hands.`),
+       comebackKid: L(`For each win (shared wins included), whether they were behind at halfway: below the top running total after the first half of the hands, rounded down (5 of 10, 4 of 9). Level top at halfway isn't behind. The figure is the share of their wins that came from behind; each win is one chance.`, `Needs 3+ wins.`),
+       halves:      A(`Every hand is scored as a ratio to ${exp}. The first half of the hands and the second half are averaged separately; the middle hand of an odd-length game is left out. 1st and 2nd show each half against an average player.`, `The gap is second half minus first half. Biggest swing ranks by its size either way, Finishes stronger by second over first, Starts stronger the other way. A row headlines only with a gap of 5% or more in its direction.`, `Needs 8+ hands in each half.`),
+       nil:         L(`Of their zero bids, the share they made by taking no tricks.`, `Needs 5+ zero bids.`),
+       sharp:       L(`The share of their hands where the tricks they took equalled their bid.`, `Needs 8+ hands.`),
+       accurate:    L(`Each hand, how many tricks they finished from their bid either way (bid 3, took 1 is 2; a made contract is 0), averaged over every hand. Lowest first.`, `Needs 8+ hands.`),
+       bigTalker:   A(`Total bid minus total tricks taken, divided by hands played: how far over their tricks they bid on average. The board runs from most over to most under.`, `Not levelled. Needs 8+ hands. The card shows only for a player who is over.`),
+       sandbagger:  A(`Total tricks taken minus total bid, divided by hands played: how far over their bid they win on average. The board runs from most under-bid to most over-bid.`, `Not levelled. Needs 8+ hands. The card shows only for a player who is under.`),
+       bust:        L(`The share of their hands where they missed their bid, either way.`, `Needs 8+ hands.`),
+       nearMiss:    L(`Of the contracts they missed, the share missed by exactly one trick.`, `Needs 5+ misses.`),
+       carCrash:    L(`Of the contracts they missed, how many tricks off they finished on average.`, `Needs 5+ misses.`),
+       hoover:      A(`Their tricks taken divided by their fair share: the cards dealt &divide; players at the table, added up over every hand they played. 1.00&times; is exactly their share.`, `Not levelled further, since the fair share already allows for table size. Needs 8+ hands. The card shows only above 1.00&times;.`),
+       dealer:      A(`Their average points a hand when not dealing, minus their average points a hand when dealing. The dealer bids last and carries the hook, so a positive figure is what dealing costs them a hand.`, `Not levelled. Needs 4+ hands dealing and 4+ not.`),
+       hookDodger:  L(`The share of the hands they dealt where they made their contract. The dealer bids last and, with the hook on, can't bid the number that makes the bids add up to the cards.`, `Needs 4+ deals.`),
+       opener:      L(`The share of the hands where they bid first, on the dealer's left, and made their contract.`, `Needs 4+ such hands.`),
+       oneCard:     L(`The share of their one-card hands where they made their contract.`, `Needs 3+ one-card hands.`),
+       bigHand:     L(`The share of their hands of 8 cards or more where they made their contract.`, `Needs 4+ such hands.`),
+       suit:        A(`Their favourite trump is the suit they've picked most often (${pick}). The figure is the share of those hands they made; the board ranks by it.`, `Not levelled. Needs 3+ picks of that suit.`),
+       topDog:      L(`The share of their games they won. A shared win counts as a win.`, `Needs 3+ games. The card shows only above average.`),
+       front:       A(`Each game, the share of the rest of the table they finished above: first of 5 is 100%, third of 5 is 50%, last is 0%. Players on the same total share the higher place. Averaged over their games.`, `Not levelled; the share already allows for table size. Needs 3+ games.`),
+       fastStart:   L(`The share of their games where they led outright after the first hand. A shared lead doesn't count.`, `Needs 3+ games.`),
+       wire:        L(`The share of their games where they were top or level top after every hand, then won.`, `Needs 3+ games.`),
+       thief:       L(`The share of their games they won (shared wins count) after going into the final hand below the top total. One-hand games are left out.`, `Needs 3+ games.`),
+       bottle:      L(`The share of their games where they went into the final hand top or level top and didn't win.`, `Needs 3+ games.`),
+       improved:    A(`Each game becomes a normalised score: ${norm}. The figure is the average of their last 5 games minus the average of all their earlier ones.`, `Needs 6+ games in the games showing. The card shows only for a gain of more than half a point.`),
+       steady:      A(`The spread (standard deviation) of their normalised game scores: ${norm}. Smallest first.`, `Needs 3+ games.`),
+       rollercoaster: A(`The spread (standard deviation) of their normalised game scores: ${norm}. Largest first.`, `Needs 3+ games.`),
+       bridesmaid:  L(`The share of their games where they finished second. Players on the same total share the higher place, so after a tie for first the next player is third.`, `Needs 3+ games.`),
+       spoon:       L(`The share of their games at tables of 3+ where they finished last, shared last included.`, `Needs 3+ such games.`),
+       rivalry:     [pair, `Closest first: the gap between wins and losses &divide; games, smallest first, then more games.`],
+       winDiff:     [pair, `Ranked by wins minus losses for the player ahead, then more games. Level records are left out.`],
+       oneSided:    [pair, `Ranked by the share of their games together that the player ahead won (draws count as games), so 7&ndash;1 beats 20&ndash;10. Level records are left out.`],
+       thorn:       A(nb, `Ranked most negative first: the neighbour does worst next to them. 3-player tables are left out, since there the two sides mirror each other.`, nbTail),
+       goodNb:      A(nb, `Ranked most positive first: the neighbour does best next to them. 3-player tables are left out, since there the two sides mirror each other.`, nbTail),
+       hookSet:     L(`${hookRule} This board credits the player on the dealer's right, who bids last before them and so sets the banned number. The figure is the share of those hands where the dealer was hooked; nil denied is the share where the banned number was 0.`, `Needs 10+ such hands. The card shows only above average.`),
+       hooked:      L(`${hookRule} The figure is the share of their hook deals where they were hooked.`, `Needs 10+ such deals. The card shows only above average.`),
+       posFirst:    A(`Contracts made when bidding first, on the dealer's left.`, usual, `Needs 10+ such hands.`),
+       posBefore:   A(`Contracts made when bidding last before the dealer, on the dealer's right.`, usual, `Needs 10+ such hands.`),
+       posDeal:     A(`Contracts made when dealing. The dealer bids last and, with the hook on, can't bid the number that makes the bids add up to the cards.`, usual, `Needs 10+ such hands.`),
+       heaviest:    L(`Drinks taken a game. ${tw} to them, and one each for the winner and the loser at the end. Each game is one chance.`, `Needs 3+ games.`),
+       sober:       L(`Drinks taken a game, fewest first. ${tw} to them, and one each for the winner and the loser at the end. Each game is one chance.`, `Needs 3+ games.`),
+       generous:    L(`Drinks they handed out. Making a contract lets a player hand drinks to someone, worth the hand-off count (1 unless the game set otherwise); a hand-off on a missed contract doesn't count. Shown a game, levelled a hand.`, `Needs 8+ hands.`),
+       target:      L(`Drinks other players handed to them on made contracts, a hand.`, `Needs 8+ hands.`),
+       grudge:      [`Every giver &rarr; target pair with 3+ games together and 3+ drinks handed over, both with ${HOF_MIN_GAMES}+ games. A fair share assumes hand-offs are spread evenly: each one adds 1 &divide; (players &minus; 1) of its drinks to every other player's share. The figure is drinks handed to that target &divide; that fair share, so 2.0&times; is twice an even spread.`, `The card shows only above 1.0&times;.`],
+       driest:      L(`The share of their hands where they took no drink: they made their contract and nobody handed them one. The end-of-game drinks aren't part of a hand.`, `Needs 8+ hands.`),
+       avgScore:    A(`Every hand is scored as a ratio to ${exp}. The ratios are averaged over all their hands and scaled to a standard ${NORM_STANDARD_CARDS}-hand game, so long games and easy tables don't inflate it.`),
+       streak:      Rn('streak', `Games won in a row, shared wins included.`),
+       drought:     Rn('drought', `Games in a row without a win. A shared win ends it.`),
+       spoonStreak: Rn('spoonStreak', `Last places in a row, shared last included. Only tables of 3+ count; duels neither extend nor break it.`),
+       neverLoses:  Rn('neverLoses', `Games in a row not finishing last. Only tables of 3+ count; duels neither extend nor break it.`),
+       middle:      Rn('middle', `Games in a row finishing neither first nor last; a share of either breaks it. Only tables of 3+ count; duels neither extend nor break it.`),
+       form:        Rn('form', `Games in a row scoring above the expected total for the game's hands: the sum, hand by hand, of ${exp}. Scoring exactly that breaks it.`),
+       slump:       Rn('slump', `Games in a row scoring below the expected total for the game's hands: the sum, hand by hand, of ${exp}. Scoring exactly that breaks it.`),
+       h2h:         Rn('h2h', `Games in a row one player finished above another. Games without both of them don't count; finishing level breaks it. A row opens the leader.`),
+       nilStreak:   Rn('nilStreak', `Zero bids made in a row. Only zero bids count: other bids neither extend nor break it, a missed zero bid does.`),
+       ghostStreak: Rn('ghostStreak', `Hands in a row bidding zero, made or not. Any other bid breaks it.`),
+       bidStreak:   Rn('bidStreak', `Hands in a row bidding 1 or more. One-card hands are skipped: they neither count nor break it.`),
+       greedyStreak:Rn('greedyStreak', `Hands of 2+ cards in a row bidding every card. One-card hands are skipped.`),
+       trumpStreak: Rn('trumpStreak', `Hands in a row picking trumps (${pick}).`),
+       trumpless:   Rn('trumpless', `Hands in a row without picking trumps.`),
+       hotHand:     Rn('hotHand', `Contracts made in a row.`),
+       coldHand:    Rn('coldHand', `Contracts missed in a row.`),
+       closerStreak:Rn('closerStreak', `Contracts made in a row on hands where they picked trumps. Other hands neither count nor break it.`),
+       hookStreak:  Rn('hookStreak', `Contracts made in a row on hands they dealt. Other hands neither count nor break it.`),
+       bigStreak:   Rn('bigStreak', `Contracts made in a row on hands of 8+ cards. Other hands neither count nor break it.`),
+       wetStreak:   Rn('wetStreak', `Hands in a row taking a drink, from a miss or a hand-off.`),
+       dryStreak:   Rn('dryStreak', `Hands in a row without a drink.`),
+       targetStreak:Rn('targetStreak', `Hands in a row being handed a drink by someone who made their contract.`),
+       'rec:breaks':  [`Games in date order. When a player wins, the longest current win run among the players at the table who didn't win is checked; if it was 2+, the win ended it. Shared wins count for each winner. Ranked by the length of the run ended.`, recAll, each],
+       'rec:hot':     Rp(`Contracts one player made in a row within one game.`),
+       'rec:cold':    Rp(`Contracts one player missed in a row within one game.`),
+       'rec:high':    Rp(`One player's final total in one game, as scored. Not scaled for game length, so longer games score more.`),
+       'rec:low':     Rp(`One player's final total in one game, ${std} Lowest first.`),
+       'rec:lowWin':  Rp(`A winner's final total (shared wins count), ${std} Lowest first.`),
+       'rec:highLoss':Rp(`The highest final total from a player who didn't win (a shared win counts as a win). As scored, not scaled.`),
+       'rec:comeback':Rp(`After every hand, how far each player was behind the leader. For each eventual winner (shared wins included), their biggest gap at any point; the name after &ldquo;ran down&rdquo; led at that moment.`),
+       'rec:blown':   Rp(`After every hand, how far each player was ahead of the next-best total. The biggest lead held by a player who didn't go on to win.`),
+       flawless:      Rp(`Games where a player made every contract. Hardest first: fewer players, then more hands; duels come last. The big number is the table size.`),
+       'rec:nils':    Rp(`Zero bids one player made (bid 0, took 0) in one game.`),
+       'rec:tricks':  Rp(`Tricks one player took in one game. Not scaled for game length.`),
+       'rec:picks':   Rp(`Hands where one player picked trumps (${pick}) in one game.`),
+       'rec:crash':   Rp(`Contracts one player missed in one game.`),
+       'rec:greedy':  Rp(`Hands of 2+ cards where one player bid every card, in one game.`),
+       rough:         Rp(`Drinks one player took in one game, the end-of-game drinks included.`),
+       'rec:gave':    Rp(`Drinks one player handed out in one game: each hand-off on a made contract is worth the hand-off count (1 unless set otherwise).`),
+       'rec:recv':    Rp(`Drinks handed to one player in one game.`),
+       'rec:takes':   Rp(`Each time a player becomes the outright leader after a hand when someone else, or nobody, led outright before. A shared lead in between doesn't reset it. Needs 2+.`),
+       'rec:nightGames': Rp(night, `Games one player played in one night. Needs 2+.`),
+       'rec:nightWins':  Rp(night, `Wins one player had in one night, shared wins included. Needs 2+.`),
+       'rec:nightLasts': Rp(night, `Last places one player had in one night at tables of 3+, shared last included. Needs 2+.`),
+       'rec:closest': Rt(`The gap between first and second on final totals. A shared win is a gap of 0 and comes first.`),
+       'rec:blowout': Rt(`The gap between first and second on final totals, biggest first. Shared wins are left out.`),
+       'rec:swings':  Rt(`After each hand, who leads outright. A change counts each time a different player takes the outright lead from the last outright leader; a shared lead neither counts nor resets it.`),
+       'rec:table':   Rt(`All the points scored in the game &divide; players. As scored, so longer games score more.`),
+       'rec:lowTable':Rt(`All the points scored in the game &divide; players, ${std} Lowest first.`),
+       'rec:tight':   Rt(`The gap from first to last on final totals, at tables of 3+. Bigger tables spread wider, so each game is divided by the average gap at its table size and ranked by that, smallest first. The big number is the raw gap.`),
+       'rec:wide':    Rt(`The gap from first to last on final totals, at tables of 3+. Bigger tables spread wider, so each game is divided by the average gap at its table size and ranked by that, biggest first. The big number is the raw gap.`),
+       'rec:sharp':   Rt(`The share of every contract at the table that was made. Small tables make fewer, so each game is divided by the average share at its table size and ranked by that, highest first.`),
+       'rec:blood':   Rt(`The share of every contract at the table that was made. Small tables make fewer, so each game is divided by the average share at its table size and ranked by that, lowest first.`),
+       'rec:crawl':   Rt(`Drinks taken by the whole table in one game, the end-of-game drinks included.`),
+       'rec:flawless':Rt(`Every game where a player made every contract, newest first. The tile counts them and names the latest.`),
+       'rec:split':   Rt(`Every time a player finished a game on exactly ${SPLIT_G}, newest first. The tile counts them and names the latest.`),
+       'rec:heats':   Rt(`Every game where two or more players finished level on the top total, newest first. The tile counts them and names the latest.`),
+       'rec:hand':    Rp(`The most points one player scored in a single hand. The tag shows cards dealt and table size.`),
+       'rec:miss':    Rp(`The furthest one player finished from their bid in one hand, either way.`),
+       'rec:carnage': Rt(`The most players who missed their contract in one hand.`),
+       'rec:over':    Rt(`Every bid in a hand added up, minus the cards dealt: the most over. With the hook on, the bids can only add up to the cards on a final hand where it's relaxed.`),
+       'rec:under':   Rt(`The cards dealt minus every bid in a hand added up: the most under. With the hook on, the bids can only add up to the cards on a final hand where it's relaxed.`),
+       'rec:rise':    Rt(`At tables of 3+, a hand that took a player from last, or level last, to the outright lead. Not counted when everyone was level before it. Newest first.`),
+       'rec:fall':    Rt(`At tables of 3+, a hand that took the outright leader to outright last. Newest first.`),
+       'rec:alone':   Rt(`At tables of 5+, a hand where exactly one player made their contract. Newest first.`),
+       'rec:thirst':  Rp(`Drinks one player took in one hand: misses plus hand-offs to them. The end-of-game drinks aren't part of a hand.`),
+       eloPeak:   E(`Their highest rating after any game, counted only once their ranking games are done. Now is their current rating.`),
+       eloLow:    E(`Their lowest rating after any game, counted only once their ranking games are done. Now is their current rating.`),
+       eloClimb:  E(`Their current rating minus their rating five games ago. Needs 6+ rated games. The card shows only a rise.`),
+       eloOver:   E(`For each game they were already ranked going into: the share of the table they finished above (a tie counts half), minus the share their rating expected. ${vsExp} The figure is the average gap, in % of the table.`),
+       eloUnder:  E(`For each game they were already ranked going into: the share of the table they finished above (a tie counts half), minus the share their rating expected. ${vsExp} The figure is the average gap, in % of the table; most below first.`),
+       eloTough:  E(`For each game they were ranked going into, their opponents' average rating going in (players still ranking count at their actual rating), averaged over those games. Highest first.`),
+       eloSoft:   E(`For each game they were ranked going into, their opponents' average rating going in (players still ranking count at their actual rating), averaged over those games. Lowest first.`),
+       eloGiant:  E(`Wins at tables of 4+ as the outright lowest-rated player going in, ${ELO_UPSET_GAP}+ below the opponents' average. Only games they were ranked going into.`),
+       eloFallen: E(`Last places at tables of 4+ (not a shared win) as the outright highest-rated player going in, ${ELO_UPSET_GAP}+ above the opponents' average. Only games they were ranked going into.`),
+       eloToughT: E(`The average rating at the table going in, highest first. Only games where every player was already ranked. A game is zero-sum, so it's also the average coming out.`),
+       eloSoftT:  E(`The average rating at the table going in, lowest first. Only games where every player was already ranked. A game is zero-sum, so it's also the average coming out.`),
+       eloWide:   E(`The gap between the highest and lowest rating at the table going in, biggest first. Only games where every player was already ranked.`),
+       eloTight:  E(`The gap between the highest and lowest rating at the table going in, smallest first. Only games where every player was already ranked.`),
+       eloUpset:  E(`The winner's expected share of the table, lowest first. ${vsExp} With a shared win, the winner with the lowest expected share. Only games where every player was already ranked.`),
+       eloGain:   E(`One game's change is k &times; (actual &minus; expected): actual counts 1 for each player finished above and &frac12; for a tie; ${vsExp.replace(', averaged over the table', ', summed over the table')} k = ${ELO_K} &divide; &radic;(players &minus; 1) &times; &radic;(rounds &divide; ${NORM_STANDARD_CARDS}) &times; the share of the table that deals (rounds &divide; players, at most 1). Biggest rise first; only games the player was ranked going into.`),
+       eloDrop:   E(`One game's change is k &times; (actual &minus; expected): actual counts 1 for each player finished above and &frac12; for a tie; ${vsExp.replace(', averaged over the table', ', summed over the table')} k = ${ELO_K} &divide; &radic;(players &minus; 1) &times; &radic;(rounds &divide; ${NORM_STANDARD_CARDS}) &times; the share of the table that deals (rounds &divide; players, at most 1). Biggest fall first; only games the player was ranked going into.`)
+     };
+     const hs = /^hs(\d+)$/.exec(key);
+     const h = hs ? A(`Contracts made on ${hs[1]}-card hands, each judged against the same hand size at the same table size.`, usual, `Needs 10+ such hands.`)
+       : (mode==='twist' && H['t:'+key]) || H[key];
+     return h ? h.map(x=> `<p>${x}</p>`).join('') : '';
+   }
+   function awardRows(players, gt, fn, fmt, opts={}){
   const sorter = opts.cmp ? (x,y)=>opts.cmp(x.p,y.p) : opts.asc ? (x,y)=>x.v-y.v : (x,y)=>y.v-x.v;
   return players
     .filter(p=>(gt[p.name]||0)>=HOF_MIN_GAMES)
@@ -4954,17 +5136,41 @@ function bestWorstHTML(defs, items, head){
 }
 function seatOverviewHTML(st, defs){
   const sizes = Object.keys(st.slots || {}).sort((a,b)=> parseInt(a,10)-parseInt(b,10));
-  const table = sizes.length ? `<table class="cmp sizes"><tr><th>Bidding</th>${sizes.map(k=>`<th>${k}p</th>`).join('')}</tr>${SEAT_SLOTS.map((l,q)=>`<tr><th>${l}</th>${sizes.map(k=>{ const c = st.slots[k][q]; return `<td>${c[1] ? Math.round(c[0]/c[1]*100)+'%' : '&ndash;'}</td>`; }).join('')}</tr>`).join('')}</table>` : '';
-  const bw = bestWorstHTML(defs, [['First', 'posFirst'], ['Before the dealer', 'posBefore'], ['Dealer', 'posDeal']], 'Bidding');
-  return `<div class="picker-hint">Contracts made by where a player bids, each table size on its own. The dealer bids last and carries the hook.</div>${table}${bw}${awardsGridHTML(defs, SEAT_GROUPS, `Neighbour stats go to players with ${HOF_MIN_GAMES}+ games.`)}`;
+  const cell = (k, q)=>{ const c = st.slots[k][q]; return c[1] ? `<td class="tapc" data-award="cell:p:${k}:${q}" title="${c[0]} of ${c[1]}">${Math.round(c[0]/c[1]*100)}%</td>` : '<td>&ndash;</td>'; };
+  const table = sizes.length ? `<table class="cmp sizes"><tr><th>Bidding</th>${sizes.map(k=>`<th>${k}p</th>`).join('')}</tr>${SEAT_SLOTS.map((l,q)=>`<tr><th>${l}</th>${sizes.map(k=> cell(k, q)).join('')}</tr>`).join('')}</table>` : '';
+  const bw = bestWorstHTML(defs, [['First', 'posFirst'], ['Middle', 'posMid'], ['Before the dealer', 'posBefore'], ['Dealer', 'posDeal']], 'Bidding');
+  return `<div class="picker-hint">Contracts made by where a player bids, each table size on its own. The dealer bids last and carries the hook. Tap a figure for every player's.</div>${table}${bw}${awardsGridHTML(defs, SEAT_GROUPS, `Neighbour stats go to players with ${HOF_MIN_GAMES}+ games.`)}`;
 }
 function handSizesHTML(st, defs){
   const hs = st.handSizes || {}, sizes = Object.keys(hs).sort((a,b)=> parseInt(a,10)-parseInt(b,10));
   const cards = [...new Set(sizes.flatMap(k=> Object.keys(hs[k]).map(Number)))].sort((a,b)=> a-b);
   if(!cards.length) return '<div class="picker-hint">No hands yet.</div>';
-  const cell = c=> c && c[1] ? `<td title="${c[0]} of ${c[1]}">${Math.round(c[0]/c[1]*100)}%</td>` : '<td>&ndash;</td>';
+  const cell = (k, n)=>{ const c = hs[k][n]; return c && c[1] ? `<td class="tapc" data-award="cell:h:${k}:${n}" title="${c[0]} of ${c[1]}">${Math.round(c[0]/c[1]*100)}%</td>` : '<td>&ndash;</td>'; };
   const bw = bestWorstHTML(defs, cards.map(c=> [`${c} card${c===1?'':'s'}`, 'hs'+c]), 'Cards');
-  return `<div class="picker-hint">Contracts made by cards in the hand, each table size on its own. Each player's split is on their page.</div><table class="cmp sizes"><tr><th>Cards</th>${sizes.map(k=>`<th>${k}p</th>`).join('')}</tr>${cards.map(c=>`<tr><th>${c} card${c===1?'':'s'}</th>${sizes.map(k=> cell(hs[k][c])).join('')}</tr>`).join('')}</table>${bw}`;
+  return `<div class="picker-hint">Contracts made by cards in the hand, each table size on its own. Tap a figure for every player's; each player's split is on their page.</div><table class="cmp sizes"><tr><th>Cards</th>${sizes.map(k=>`<th>${k}p</th>`).join('')}</tr>${cards.map(c=>`<tr><th>${c} card${c===1?'':'s'}</th>${sizes.map(k=> cell(k, c)).join('')}</tr>`).join('')}</table>${bw}`;
+}
+// Raw board behind one tappable cell (td.tapc): cell:h:<size>:<cards>,
+// cell:p:<size>:<seat slot> or cell:t:<players>:win|made. Every player with
+// a chance there, made (or won) ÷ chances as it happened, highest first;
+// under 5 hands (3 games) they sort last, faded.
+function cellDef(st, key){
+  const [tag, kind, a, b] = String(key).split(':');
+  if(tag!=='cell') return null;
+  const win = kind==='t' && b==='win', unit = win ? 'game' : 'hand', min = win ? 3 : 5;
+  const get = kind==='h' ? p=> p.cells && p.cells['h|'+a+'|'+b]
+    : kind==='p' ? p=> p.cells && p.cells['p|'+a+'|'+b]
+    : kind==='t' ? p=> win ? [(p.winsByCount||{})[a]||0, (p.gamesByCount||{})[a]||0] : [(p.contractsByCount||{})[a]||0, (p.roundsByCount||{})[a]||0]
+    : null;
+  if(!get) return null;
+  const rows = st.players.map(p=> ({ p, c:get(p) })).filter(x=> x.c && x.c[1])
+    .map(x=> ({ ...x, r:x.c[0]/x.c[1], thin:x.c[1]<min }))
+    .sort((x,y)=> x.thin-y.thin || y.r-x.r || y.c[1]-x.c[1] || x.p.name.localeCompare(y.p.name))
+    .map(x=> ({ name:x.p.name, player:x.p.name, val:`${Math.round(x.r*100)}% · ${x.c[0]} of ${x.c[1]} ${unit}${x.c[1]===1 ? '' : 's'}`, lead:true, dim:x.thin }));
+  const what = kind==='h' ? `${b}-card hands` : kind==='p' ? (SEAT_SLOTS[+b] || 'Seat') : win ? 'Wins' : 'Contracts made';
+  const desc = kind==='h' ? `How often each player makes their contract on ${b}-card hands at this table size.`
+    : kind==='p' ? 'How often each player makes their contract bidding from this seat at this table size.'
+    : win ? 'How often each player wins at this table size.' : 'How often each player makes their contract at this table size.';
+  return { key, label:`${what} · ${a} players`, rows, desc, note:`everyone with a ${unit} here, as it happened · faded under ${min} ${unit}s` };
 }
 function awardsGridHTML(defs, groups, empty){
   const card = a=>{
@@ -4982,15 +5188,17 @@ function awardBoardHTML(a, scope){
   const view = a.views ? (a.views[state.boardView] || a.views[0]) : null;
   const list = view ? view[1] : a.rows;
   const rows = list.map((r,i)=>{
-    const cls = `${r.player || r.game ? 'hof-row' : ''}${r.live ? ' is-live' : ''}${r.dim ? ' dim' : ''}`;
+    const cls = `${r.player || r.game ? 'hof-row' : ''}${r.live ? ' is-live' : ''}${r.dim ? ' dim' : ''}${r.player && state.awardDetail && r.player===state.awardDetail.from ? ' me' : ''}`;
     const tap = r.player ? ` data-player="${esc(r.player)}" style="cursor:pointer"`
       : r.game ? ` data-game="${esc(r.game)}" style="cursor:pointer"` : '';
     return `<li class="${cls}"${tap}${r.live ? ' title="Still going"' : ''}><span class="rk">${i+1}</span><span class="nv"><span class="nm">${esc(r.name)}</span><span class="aw-v">${r.val}</span></span>${tap?'<span class="chev">&rsaquo;</span>':'<span></span>'}</li>`;
   }).join('');
+  const how = awardHowHTML(a.key, state.awardDetail && state.awardDetail.mode);
   return `<section class="panel" id="awardDetail">
     <div class="drill-head">
       <button class="btn ghost sm" id="closeAward">&larr; Back</button>
       <h2>${a.label}</h2>
+      ${how ? `<button class="btn ghost info-btn" id="awardInfo" type="button" aria-label="How it's worked out" aria-haspopup="dialog">i</button>` : ''}
     </div>
     <div class="sub">${esc(scope)} · ${a.note || `players with ${HOF_MIN_GAMES}+ games`}</div>
     ${AWARD_DESC[a.key] || a.desc ? `<div class="picker-hint" style="margin-top:8px">${AWARD_DESC[a.key] || a.desc}</div>` : ''}
@@ -4998,6 +5206,7 @@ function awardBoardHTML(a, scope){
     ${a.run ? `<div class="picker-hint" style="margin-top:8px">Highlighted runs are still going.</div>` : ''}
     ${list.some(r=> r.dim) ? `<div class="picker-hint" style="margin-top:8px">Faded rows could still be luck.</div>` : ''}
     ${rows ? `<ul class="hof board" style="margin-top:10px">${rows}</ul>` : `<div class="empty">Nobody qualifies yet.</div>`}
+    ${how ? `<dialog class="how" id="awardHow" aria-labelledby="awardHowT"><div class="how-in"><h3 id="awardHowT">${a.label}</h3>${how}<form method="dialog"><button class="btn sm">Close</button></form></div></dialog>` : ''}
   </section>`;
 }
 
@@ -5379,7 +5588,12 @@ function playerAwardsHTML(defs, name){
      const pct = (a,b)=> b ? Math.round(a/b*100) : 0;
      const per = (a,b,dp=1)=> b ? (a/b).toFixed(dp) : '&ndash;';
      const s = n=> n===1 ? '' : 's';
-     const tile = (big, lbl, who)=> `<div class="stat"><div class="big">${big}</div><div class="lbl">${lbl}</div>${who ? `<div class="who">${who}</div>` : ''}</div>`;
+     // A tile given the key of a board this mode has opens that board (data-award).
+     const boardOK = k=> !!k && ([...awardDefs, ...recDefs].some(a=> a.key===k) || k==='avgScore' || (!twist && /^elo/.test(k)));
+     const tile = (big, lbl, who, key)=>{
+       const k = boardOK(key) ? key : '';
+       return `<div class="stat${k ? ' tap' : ''}"${k ? ` role="button" tabindex="0" data-award="${k}"` : ''}><div class="big">${big}</div><div class="lbl">${lbl}</div>${who ? `<div class="who">${who}</div>` : ''}</div>`;
+     };
      const grid = (title, tiles)=> `<h3 class="sec">${title}</h3><div class="stat-grid">${tiles.filter(Boolean).join('')}</div>`;
      const form = pd.activeStreak>1 ? [pd.activeStreak, 'wins in a row'] : pd.activeStreak<=-5 ? [Math.abs(pd.activeStreak), 'games without a win'] : ['&ndash;', 'no streak'];
      const tend = pd.rounds ? (pd.bidSum-pd.tricksWon)/pd.rounds : 0, even = Math.abs(tend)<0.05;
@@ -5421,12 +5635,12 @@ function playerAwardsHTML(defs, name){
      });
      const histLeft = mine.length - histN;
      const histMore = histLeft>0 ? `<button class="btn ghost sm" id="moreHist" style="margin-top:12px">Show ${Math.min(RECENT_PAGE, histLeft)} more &middot; ${histLeft} left</button>` : '';
-     const rateRow = (lbl, key)=>{
+     const rateRow = (lbl, key, board)=>{
        const k = pd.opp && pd.opp[key]; if(!k) return '';
-       const ok = k>=5 && pd.idx[key]!=null;
-       return `<tr><th>${lbl}</th><td>${rawPct(pd, key)}%</td><td>${ok ? pctOff(pd.idx[key]) : '&middot;'}</td><td>${ok && pd.idx.made ? pctOff(pd.idx[key]/pd.idx.made) : '&middot;'}</td><td>${k}</td></tr>`;
+       const ok = k>=5 && pd.idx[key]!=null, tap = boardOK(board) ? ` data-award="${board}" style="cursor:pointer"` : '';
+       return `<tr${tap}><th>${lbl}</th><td>${rawPct(pd, key)}%</td><td>${ok ? pctOff(pd.idx[key]) : '&middot;'}</td><td>${ok && pd.idx.made ? pctOff(pd.idx[key]/pd.idx.made) : '&middot;'}</td><td>${k}</td></tr>`;
      };
-     const bands = twist ? '' : [...Array(MAX_START_CARDS)].map((_,k)=> rateRow(`${k+1} card${k ? 's' : ''}`, 'hs'+(k+1))).join('');
+     const bands = twist ? '' : [...Array(MAX_START_CARDS)].map((_,k)=> rateRow(`${k+1} card${k ? 's' : ''}`, 'hs'+(k+1), 'hs'+(k+1))).join('');
      const nbG = y=> pd.nb && pd.nb[y] ? pd.nb[y].L[0] + pd.nb[y].R[0] : 0;
      const nbNames = pd.nb && !st.duel ? [...new Set([...Object.keys(pd.nb), ...Object.keys(pd.spitedBy)])].sort((a,b)=> nbG(b)-nbG(a) || (pd.spitedBy[b]||0)-(pd.spitedBy[a]||0) || a.localeCompare(b)) : [];
      const seatCell = c=>{
@@ -5437,31 +5651,31 @@ function playerAwardsHTML(defs, name){
      const nbSide = side=>{ const d = pd.nbD && pd.nbD[side]; return d && d.length>=NB_MIN ? pctOff(1 + d.reduce((a,x)=> a+x, 0)/d.length) : null; };
      const nbTile = (side, lbl)=>{ const v = nbSide(side), k = pd.nbD ? pd.nbD[side].length : 0; return tile(v || '&ndash;', lbl, v ? `${k} games at 4+ tables` : `needs ${NB_MIN} games at 4+ tables`); };
      const seatHTML = nbNames.length ? foldHTML('pseat', 'Neighbours', `<div class="picker-hint">Left bids and plays straight after them; right goes straight before, and is the last to bid when they deal. The first two tiles: how the player on each side scores next to them, against that player's usual and the rest of the table (tables of 4+). The table: their own score against their usual with each player beside them. Faded could be luck, and a seat that never swaps can't be told from the line-up. Raised: spite raises that player made on them.</div>
-       <div class="stat-grid">${nbTile('L', 'Player on their left')}${nbTile('R', 'Player on their right')}${pd.opp.hookSet ? tile(`${rawPct(pd, 'hookSet')}%`, 'Hooks set', `${pd.opp.hookSet} deals &middot; ${pd.nilDenied} nil denied`) : ''}${pd.opp.hooked ? tile(`${rawPct(pd, 'hooked')}%`, 'Hooked', `of ${pd.opp.hooked} deals`) : ''}</div>
+       <div class="stat-grid">${nbTile('L', 'Player on their left')}${nbTile('R', 'Player on their right')}${pd.opp.hookSet ? tile(`${rawPct(pd, 'hookSet')}%`, 'Hooks set', `${pd.opp.hookSet} deals &middot; ${pd.nilDenied} nil denied`, 'hookSet') : ''}${pd.opp.hooked ? tile(`${rawPct(pd, 'hooked')}%`, 'Hooked', `of ${pd.opp.hooked} deals`, 'hooked') : ''}</div>
        <table class="cmp sizes seat"><tr><th>Player</th><th>Left</th><th>Right</th><th>Raised</th></tr>${nbNames.map(y=> `<tr><th>${esc(y)}</th>${seatCell(pd.nb[y] && pd.nb[y].L)}${seatCell(pd.nb[y] && pd.nb[y].R)}<td>${pd.spitedBy[y]||'&ndash;'}</td></tr>`).join('')}</table>
        <h3 class="sec">By bid position</h3>
-       <table class="cmp sizes"><tr><th>Bidding</th><th>Made</th><th>vs avg</th><th>vs usual</th><th>Hands</th></tr>${rateRow('First', 'open')}${rateRow('Middle', 'pMid')}${rateRow('Before the dealer', 'pBefore')}${rateRow('Dealer', 'hook')}</table>`, `${nbNames.filter(nbG).length} beside them`) : '';
+       <table class="cmp sizes"><tr><th>Bidding</th><th>Made</th><th>vs avg</th><th>vs usual</th><th>Hands</th></tr>${rateRow('First', 'open', 'posFirst')}${rateRow('Middle', 'pMid', 'posMid')}${rateRow('Before the dealer', 'pBefore', 'posBefore')}${rateRow('Dealer', 'hook', 'posDeal')}</table>`, `${nbNames.filter(nbG).length} beside them`) : '';
      return `<section class="panel" id="playerDetail">${head}
        ${sub}
        ${pm}
        <div class="stat-grid" style="margin-top:12px">
          ${tile(pd.games, `Game${s(pd.games)}`, `${pd.rounds} hand${s(pd.rounds)}`)}
-         ${tile(pd.wins, `Win${s(pd.wins)}`, `${pct(pd.wins, pd.games)}% of games`)}
-         ${tile(Math.round(pd.normAvg), 'Average score', `per ${NORM_STANDARD_CARDS}-hand game`)}
-         ${tile(pd.bestGame, 'Best game', pd.bestGameTag ? `<span class="tag-diff">${pd.bestGameTag}</span>` : '')}
-         ${tile(`${pct(pd.frontSum, pd.games)}%`, 'Table beaten', `average place ${per(pd.finishSum, pd.games)}`)}
+         ${tile(pd.wins, `Win${s(pd.wins)}`, `${pct(pd.wins, pd.games)}% of games`, 'topDog')}
+         ${tile(Math.round(pd.normAvg), 'Average score', `per ${NORM_STANDARD_CARDS}-hand game`, 'avgScore')}
+         ${tile(pd.bestGame, 'Best game', pd.bestGameTag ? `<span class="tag-diff">${pd.bestGameTag}</span>` : '', 'rec:high')}
+         ${tile(`${pct(pd.frontSum, pd.games)}%`, 'Table beaten', `average place ${per(pd.finishSum, pd.games)}`, 'front')}
          ${tile(form[0], 'Current form', form[1])}
        </div>
        ${grid('Results', [
          me && tile(Math.round(me.rating), 'Rating', eloPos ? `#${eloPos} of ${elo.ranked.length}` : `ranking game ${me.games} of ${ELO_RANKING_GAMES}`),
          me && tile(eloCardHTML(myCard, 'big'), 'Card', myCard ? `${myCard.name}<br>${eloStepsHTML(me.rating)}` : `face down · ${ELO_RANKING_GAMES-me.games} more game${s(ELO_RANKING_GAMES-me.games)}`),
-         eloPos && tile(Math.round(me.peak), 'Peak', eloCard(me.peak).name),
-         eloPos && tile(Math.round(me.low), 'Floor', eloCard(me.low).name),
-         tile(pd.runnerUps, 'Seconds', `${pct(pd.runnerUps, pd.games)}% of games`),
-         tile(pd.spoons, 'Last places', pd.spoonGames ? `${pct(pd.spoons, pd.spoonGames)}% at 3+ tables` : 'no 3+ tables yet'),
-         tile(pd.bestStreak, 'Best win streak', `game${s(pd.bestStreak)} in a row`),
-         pd.perfectGames!=null && tile(pd.perfectGames, 'Flawless games', pd.hardestPerfect ? `hardest <span class="tag-diff">${pd.hardestPerfect.tag}</span>` : 'every contract made'),
-         pd.lastHandSteals!=null && tile(pd.lastHandSteals, 'Last-hand steals', 'won from behind'),
+         eloPos && tile(Math.round(me.peak), 'Peak', eloCard(me.peak).name, 'eloPeak'),
+         eloPos && tile(Math.round(me.low), 'Floor', eloCard(me.low).name, 'eloLow'),
+         tile(pd.runnerUps, 'Seconds', `${pct(pd.runnerUps, pd.games)}% of games`, 'bridesmaid'),
+         tile(pd.spoons, 'Last places', pd.spoonGames ? `${pct(pd.spoons, pd.spoonGames)}% at 3+ tables` : 'no 3+ tables yet', 'spoon'),
+         tile(pd.bestStreak, 'Best win streak', `game${s(pd.bestStreak)} in a row`, 'streak'),
+         pd.perfectGames!=null && tile(pd.perfectGames, 'Flawless games', pd.hardestPerfect ? `hardest <span class="tag-diff">${pd.hardestPerfect.tag}</span>` : 'every contract made', 'rec:flawless'),
+         pd.lastHandSteals!=null && tile(pd.lastHandSteals, 'Last-hand steals', 'won from behind', 'thief'),
          tile(club, '100 Club', `${HUNDRED_CLUB_SCORE}+ in ${HUNDRED_CLUB_ROUNDS} hands`),
          !twist && tile(champ ? champ.wins : 0, `Championships ${CHAMP_ICON}`, champ ? `won of ${champ.games} played` : 'none played')
        ])}
@@ -5471,32 +5685,32 @@ function playerAwardsHTML(defs, name){
          usual && usual[1]>=2 && tile(`${usual[1]}&times;`, 'Usual table', esc(usual[0].split('|').filter(x=> x!==pd.name).join(', ')))
        ])}
        ${grid('Bidding', [
-         tile(`${pct(pd.contracts, pd.rounds)}%`, 'Contracts made', `${pd.contracts} of ${pd.rounds}`),
-         tile(`${pct(pd.busts, pd.rounds)}%`, 'Busts', pd.busts ? `${per(pd.missMarginSum, pd.busts)} tricks off on average` : 'never busted'),
-         tile(per(pd.bidErrSum, pd.rounds, 2), 'Average error', 'tricks off a hand'),
-         tile(even ? 'True' : sgn(tend, 2), 'Bidding', even ? 'bids what they take' : tend>0 ? 'bids over a hand' : 'bids under a hand'),
-         tile(`${pct(pd.bidSum, pd.cardSum)}%`, 'Cards bid', 'share of each hand'),
-         tile(`${pct(pd.nilBids, pd.rounds)}%`, 'Zero bids', `${pd.nilMade} of ${pd.nilBids} made`),
-         tile(`${pct(pd.overbids, pd.rounds)}%`, 'Overbids', twist ? 'outbid the table' : `${pd.minRaises} spite raise${s(pd.minRaises)}`)
+         tile(`${pct(pd.contracts, pd.rounds)}%`, 'Contracts made', `${pd.contracts} of ${pd.rounds}`, 'sharp'),
+         tile(`${pct(pd.busts, pd.rounds)}%`, 'Busts', pd.busts ? `${per(pd.missMarginSum, pd.busts)} tricks off on average` : 'never busted', 'bust'),
+         tile(per(pd.bidErrSum, pd.rounds, 2), 'Average error', 'tricks off a hand', 'accurate'),
+         tile(even ? 'True' : sgn(tend, 2), 'Bidding', even ? 'bids what they take' : tend>0 ? 'bids over a hand' : 'bids under a hand', tend>=0 ? 'bigTalker' : 'sandbagger'),
+         tile(`${pct(pd.bidSum, pd.cardSum)}%`, 'Cards bid', 'share of each hand', 'bold'),
+         tile(`${pct(pd.nilBids, pd.rounds)}%`, 'Zero bids', `${pd.nilMade} of ${pd.nilBids} made`, 'ghost'),
+         tile(`${pct(pd.overbids, pd.rounds)}%`, 'Overbids', twist ? 'outbid the table' : `${pd.minRaises} spite raise${s(pd.minRaises)}`, 'overbids')
        ])}
        ${grid(twist ? 'Tricks' : 'Tricks &amp; trumps', [
-         tile(`${pct(pd.tricksWon, pd.tricksAvail)}%`, 'Tricks won', `${pd.tricksWon} of ${pd.tricksAvail}`),
-         tile(`${pct(pd.trumpsPicked, pd.rounds)}%`, twist ? 'Top bidder' : 'Picks trumps', 'of hands'),
-         tile(`${pct(pd.trumpsMade, pd.trumpsPicked)}%`, 'Made top bidding', `${pd.trumpsMade} of ${pd.trumpsPicked}`),
-         fav && tile(suit[fav], 'Favourite trump', `${pd.trumpsBySuit[fav]} picks · ${pct(pd.trumpsMadeBySuit[fav]||0, pd.trumpsBySuit[fav])}% made`),
-         pd.dealerRounds!=null && tile(per(pd.dealerPts, pd.dealerRounds), 'Dealing', `pts a hand · ${per(pd.nonDealerPts, pd.nonDealerRounds)} otherwise`)
+         tile(`${pct(pd.tricksWon, pd.tricksAvail)}%`, 'Tricks won', `${pd.tricksWon} of ${pd.tricksAvail}`, 'hoover'),
+         tile(`${pct(pd.trumpsPicked, pd.rounds)}%`, twist ? 'Top bidder' : 'Picks trumps', 'of hands', 'trumpHog'),
+         tile(`${pct(pd.trumpsMade, pd.trumpsPicked)}%`, 'Made top bidding', `${pd.trumpsMade} of ${pd.trumpsPicked}`, 'closer'),
+         fav && tile(suit[fav], 'Favourite trump', `${pd.trumpsBySuit[fav]} picks · ${pct(pd.trumpsMadeBySuit[fav]||0, pd.trumpsBySuit[fav])}% made`, 'suit'),
+         pd.dealerRounds!=null && tile(per(pd.dealerPts, pd.dealerRounds), 'Dealing', `pts a hand · ${per(pd.nonDealerPts, pd.nonDealerRounds)} otherwise`, 'dealer')
        ])}
        ${twist ? grid('Drinks', [
-         tile(per(pd.drinksDown, pd.games), 'Drinks a game', `${pd.drinksDown} in all`),
-         tile(per(pd.drinksGiven, pd.games), 'Handed out a game', `${pd.drinksGiven} in all`),
-         tile(`${pct(pd.dryRounds, pd.rounds)}%`, 'Dry hands', `${pd.dryRounds} of ${pd.rounds}`),
-         tile(pd.bestDryStreak, 'Best dry run', 'hands in a row'),
-         tile(pd.roughNight, 'Roughest night', 'drinks in one game')
+         tile(per(pd.drinksDown, pd.games), 'Drinks a game', `${pd.drinksDown} in all`, 'heaviest'),
+         tile(per(pd.drinksGiven, pd.games), 'Handed out a game', `${pd.drinksGiven} in all`, 'generous'),
+         tile(`${pct(pd.dryRounds, pd.rounds)}%`, 'Dry hands', `${pd.dryRounds} of ${pd.rounds}`, 'driest'),
+         tile(pd.bestDryStreak, 'Best dry run', 'hands in a row', 'dryStreak'),
+         tile(pd.roughNight, 'Roughest night', 'drinks in one game', 'rough')
        ]) : ''}
        ${grid('Form', [
          tile(lucky ? `${lucky.count}p` : '&ndash;', 'Lucky table', lucky ? `${Math.round(lucky.rate*100)}% won over ${lucky.games}` : 'needs 2 games at a size'),
-         tile(imp!=null ? sgn(imp) : '&ndash;', 'Improvement', imp!=null ? `last 5 ${pd.recentAvg.toFixed(0)} v ${pd.baselineAvg.toFixed(0)} before` : 'needs 6+ games'),
-         tile(sd!=null ? `&plusmn;${sd.toFixed(1)}` : '&ndash;', 'Swing', sd!=null ? 'pts game to game' : 'needs 3+ games')
+         tile(imp!=null ? sgn(imp) : '&ndash;', 'Improvement', imp!=null ? `last 5 ${pd.recentAvg.toFixed(0)} v ${pd.baselineAvg.toFixed(0)} before` : 'needs 6+ games', 'improved'),
+         tile(sd!=null ? `&plusmn;${sd.toFixed(1)}` : '&ndash;', 'Swing', sd!=null ? 'pts game to game' : 'needs 3+ games', 'rollercoaster')
        ])}
        <div class="sp-pair">
        <div class="chart-card"><div class="ctitle">Score by game · ${series.length} game${s(series.length)}</div>${sparklineSVG(series.map(({f})=> f.t[f.i]), {tips: scoreTips, go: true})}</div>
@@ -5505,7 +5719,8 @@ function playerAwardsHTML(defs, name){
        <h3 class="sec">Head to head</h3>
        ${opps.length ? `<div class="picker-hint">Finished above&ndash;below, then points margin. Tap one for the full comparison.</div><ul class="hof pairs">${opps.map(r=>`<li class="hof-row" data-cmpa="${esc(r.a)}" data-cmpb="${esc(r.b)}" style="cursor:pointer"><span class="nv"><span class="nm">${esc(r.b)}</span><span class="aw-v">${pairLine(r)}</span></span><span class="chev">&rsaquo;</span></li>`).join('')}</ul>` : `<div class="picker-hint">No shared games yet.</div>`}
        <h3 class="sec">By table size</h3>
-       <table class="cmp sizes"><tr><th>Table</th><th>Games</th><th>Won</th><th>Win</th><th>Made</th></tr>${sizes.map(nc=>{ const g = pd.gamesByCount[nc], w = pd.winsByCount[nc]||0; return `<tr><th>${nc} players</th><td>${g}</td><td>${w}</td><td>${pct(w, g)}%</td><td>${pct(pd.contractsByCount[nc]||0, pd.roundsByCount[nc]||0)}%</td></tr>`; }).join('')}</table>
+       <div class="picker-hint">Tap a figure for every player's at that table size.</div>
+       <table class="cmp sizes"><tr><th>Table</th><th>Games</th><th>Won</th><th>Win</th><th>Made</th></tr>${sizes.map(nc=>{ const g = pd.gamesByCount[nc], w = pd.winsByCount[nc]||0, tw = `class="tapc" data-award="cell:t:${nc}:win"`; return `<tr><th>${nc} players</th><td>${g}</td><td ${tw}>${w}</td><td ${tw}>${pct(w, g)}%</td><td class="tapc" data-award="cell:t:${nc}:made">${pct(pd.contractsByCount[nc]||0, pd.roundsByCount[nc]||0)}%</td></tr>`; }).join('')}</table>
        ${bands ? `<h3 class="sec">By hand size</h3><div class="picker-hint">vs avg: an average player on the same hand at the same table size. vs usual: against their own contract rate. Both from 5 hands.</div><table class="cmp sizes"><tr><th>Cards</th><th>Made</th><th>vs avg</th><th>vs usual</th><th>Hands</th></tr>${bands}</table>` : ''}
        ${seatHTML}
        ${foldHTML('phist', 'Match history', `<ul class="hof">${hist}</ul>${histMore}`, `${mine.length} game${s(mine.length)}`)}
@@ -6340,6 +6555,8 @@ function computeStatsWhist(games, countFilter){
           sl[slot][0] += +made; sl[slot][1]++;
           const hc = handSizes[sk] || (handSizes[sk] = {}), hcc = hc[r.cards] || (hc[r.cards] = [0,0]);
           hcc[0] += +made; hcc[1]++;
+          const pc = s.cells || (s.cells = {}), cH = pc['h|'+sk+'|'+r.cards] || (pc['h|'+sk+'|'+r.cards] = [0,0]), cP = pc['p|'+sk+'|'+slot] || (pc['p|'+sk+'|'+slot] = [0,0]);
+          cH[0] += +made; cH[1]++; cP[0] += +made; cP[1]++;   // per player, for the cell boards (cellDef)
         }
         tal(s, n, 'made', made);
         tal(s, n, 'bust', !made);
@@ -6564,6 +6781,7 @@ function viewStatsWhist(modeSeg){
   };
   const posDefs = [
     usualDef('posFirst', 'open', 'Bidding first', 'How well this player makes their contract when bidding first.'),
+    usualDef('posMid', 'pMid', 'Bidding in the middle', 'How well this player makes their contract when bidding neither first nor last before the dealer.'),
     usualDef('posBefore', 'pBefore', 'Bidding before the dealer', 'How well this player makes their contract when bidding last before the dealer.'),
     usualDef('posDeal', 'hook', 'Dealing', 'How well this player makes their contract when dealing.')
   ];
@@ -6654,7 +6872,7 @@ function viewStatsWhist(modeSeg){
   }
   let awardSection = '';
   if(state.awardDetail && state.awardDetail.mode==='whist' && !state.playerDetail && !state.gameDetail){
-    const ad = [...awardDefs, ...recDefs, avgDef, ...eloD].find(a=>a.key===state.awardDetail.key);
+    const ad = [...awardDefs, ...recDefs, avgDef, ...eloD].find(a=>a.key===state.awardDetail.key) || cellDef(st, state.awardDetail.key);
     if(ad) awardSection = awardBoardHTML(ad, ad.key.startsWith('elo') ? 'every Whist game' : cfLabel);
   }
   const anyDrillIn = state.playerDetail || gameDetailSection || awardSection;
@@ -6951,7 +7169,7 @@ function viewStatsTwist(modeSeg){
   const scopeT = cf==='all' ? 'every table of 3+' : cf==='2' ? '2-player duels' : cf+'-player games';
   let awardSection = '';
   if(state.awardDetail && state.awardDetail.mode==='twist' && !state.playerDetail && !state.gameDetail){
-    const ad = [...awardDefs, ...recDefs, avgDef].find(a=>a.key===state.awardDetail.key);
+    const ad = [...awardDefs, ...recDefs, avgDef].find(a=>a.key===state.awardDetail.key) || cellDef(st, state.awardDetail.key);
     if(ad) awardSection = awardBoardHTML(ad, scopeT);
   }
   const anyDrillIn = state.playerDetail || gameDetailSection || awardSection;
@@ -6994,6 +7212,8 @@ function wireStats(){
   });
   const closeAward = $('#app #closeAward');
   if(closeAward) closeAward.onclick = ()=>{ const ad = state.awardDetail; state.awardDetail=null; state.playerDetail = ad.from || null; render(); window.scrollTo(0, ad.y || 0); };
+  const awardInfo = $('#app #awardInfo'), awardHow = $('#app #awardHow');
+  if(awardInfo && awardHow){ awardInfo.onclick = ()=> awardHow.showModal(); awardHow.onclick = e=>{ if(e.target===awardHow) awardHow.close(); }; }
   const moreRecent = $('#app #moreRecent');
   if(moreRecent) moreRecent.onclick = ()=>{ state.recentShown += RECENT_PAGE; render(); };
   const moreHist = $('#app #moreHist');
