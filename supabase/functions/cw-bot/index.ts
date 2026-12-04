@@ -12,12 +12,13 @@ function roundScore(bid, tricks, st){
   return st.failTricks ? tricks : 0;
 }
 
-const BOT_VERSION = 7;
+const BOT_VERSION = 8;
 const BOT_CFG = {
-  easy:   { eps:0.2, bidNoise:1, samples:0,  bidSamples:0,  voids:false, weigh:false, spite:0,   temp:0, boost:1 },
-  medium: { eps:0,   bidNoise:0, samples:12, bidSamples:12, voids:true,  weigh:false, spite:0.5, temp:1, boost:1 },
-  hard:   { eps:0,   bidNoise:0, samples:40, bidSamples:36, voids:true,  weigh:true,  spite:1,   temp:0, boost:2 }
+  easy:   { eps:0.2, bidNoise:1, samples:0,  bidSamples:0,  voids:false, weigh:false, spite:0,   temp:0, boost:{} },
+  medium: { eps:0,   bidNoise:0, samples:12, bidSamples:12, voids:true,  weigh:false, spite:0.5, temp:1, boost:{} },
+  hard:   { eps:0,   bidNoise:0, samples:40, bidSamples:36, voids:true,  weigh:true,  spite:1,   temp:0, boost:{ 7:2, 8:6 } }
 };
+function bBudget(C, v, n){ let m = 1; for(const [ver, x] of Object.entries(C.boost)) if(v >= +ver) m = x; return n*m; }
 const BOT_PERSONAS = [
   { key:"banker",    name:"Banker",    bias:-0.15, grab:0,    spite:0.1,  blurb:"bids low and banks it" },
   { key:"gambler",   name:"Gambler",   bias:0.15,  grab:0.5,  spite:0.15, blurb:"backs a long suit to pick trumps" },
@@ -174,7 +175,7 @@ function botBid(k){
   const hookOn = k.settings.hook && !(k.lastHand && k.settings.relaxLast);
   const lam = P.spite*C.spite, U = opts.map(()=> 0), zero = Array(n).fill(0);
   let W = 0;
-  for(let i=0, N = C.bidSamples * (k.v >= 7 ? C.boost : 1); i<N; i++){
+  for(let i=0, N = bBudget(C, k.v, C.bidSamples); i<N; i++){
     const hs = bSample(k, false), w = C.weigh ? bWeight(k, hs) : 1, est = hs.map(h=> bEst(h, null, n)), tr = hs.map(h=> bBestTrump(h, n));
     W += w;
     opts.forEach((b,j)=>{
@@ -199,7 +200,7 @@ function botTrumps(k){
   if(!C.samples) return codes[ts.indexOf(bBestTrump(k.hand, k.n))];
   const lam = k.persona.spite*C.spite, U = [0,0,0,0,0], zero = Array(k.n).fill(0);
   let W = 0;
-  for(let i=0, N = C.samples * (k.v >= 7 ? C.boost : 1); i<N; i++){
+  for(let i=0, N = bBudget(C, k.v, C.samples); i<N; i++){
     const hs = bSample(k, false), w = C.weigh ? bWeight(k, hs) : 1;
     W += w;
     ts.forEach((t,j)=>{ U[j] += w * bUtil(k, k.bids, bRollout(hs, k.bids, zero, [], k.lead, t, k.n, null, null, k.v), lam); });
@@ -216,7 +217,7 @@ function botPlay(k){
   }
   const lam = k.persona.spite*C.spite, U = legal.map(()=> 0);
   let W = 0;
-  for(let i=0, N = C.samples * (k.v >= 7 ? C.boost : 1); i<N; i++){
+  for(let i=0, N = bBudget(C, k.v, C.samples); i<N; i++){
     const hs = bSample(k, C.voids), w = C.weigh ? bWeight(k, hs) : 1;
     W += w;
     legal.forEach((c,j)=>{ U[j] += w * bUtil(k, k.bids, bRollout(hs, k.bids, k.won, k.trick, k.me, t, k.n, c, gone, k.v), lam); });

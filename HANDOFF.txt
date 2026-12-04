@@ -140,7 +140,7 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   (not null, default 'done'). Rounds carry the full card record (§16), an
   abandoned game's completed hands only. Anon RLS: select only; written by
   cw_ol__close, never the page. tableName("online") / gamesKey("online")
-  route Storage.getGames to it, done games only.
+  route Storage.getGames to it, done games with no bot only (§17).
 - cw_ol_tables, cw_ol_seats, cw_ol_events — live online tables, seats
   (hands, seat-token hashes) and the action log. RLS on, no anon policies,
   table and sequence grants revoked from anon: reached only through the
@@ -1543,13 +1543,14 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   (no rate limit). Online Twist isn't built.
 - Hiding Online behind admin (§14) is a UI lock: the cw_ol_* functions
   still answer anyone with the anon key.
-- Server bots (§17): the server side and cw-bot are built; the page (Add
-  bot in the lobby, the ping, the stats filter) and folding Solo into
-  online play are still to do, per briefs/server-bots.md. Until then bots
-  play only on the phone (Practice, Solo, Bot lab), on the main thread (a
-  Hard move is tens of ms); move them to a Worker if phones stutter.
-  cw-bot's engine is a hand copy, so a BOT_VERSION bump means re-copying
-  and redeploying it.
+- Server bots (§17): built and wired at online tables. Folding Solo into
+  online play (phase 5 of briefs/server-bots.md) is still to do; until
+  then Solo and Practice bots play on the phone, on the main thread; move
+  them to a Worker if phones stutter. cw-bot's engine is a hand copy, so
+  a BOT_VERSION bump means re-copying and redeploying it. Every polling
+  phone pings, so k people at a table can cost k searches per bot move
+  (only the first lands). Hard at v8 searches six times v1's deals: watch
+  the function's logs for CPU-limit failures, which fall to the bot clock.
 - Solo (§17) trusts the phone: it holds the bots' hands, and the server
   checks each hand's deal but not its play, so Solo ratings stay personal
   until briefs/server-bots.md lands. SOLO_BOT_ELO is a guess until the Bot
@@ -2111,7 +2112,8 @@ dealer bids first, the dealer last and hooked (relaxed on the final hand,
 of the dealer leads the first trick; follow suit if you can; highest trump
 wins, else highest of the suit led; the winner leads. roundScore scoring.
 Turn timer: 30s, 8s once away, stamped into each table's settings
-(turnMs, awayMs) by cw_ol_create so a later change never muddles old
+(turnMs, awayMs, and botMs 10000 for a bot seat, §17) by cw_ol_create so
+a later change never muddles old
 timing stats; cw_ol__turn reads them (falling back to 30s / 8s for older
 tables) and olTurnLeft scales the bar by them (OL_TURN_MS the fallback). No
 cron: cw_ol_state runs cw_ol__tick, which moves for a seat past its
@@ -2505,3 +2507,45 @@ v7's). More samples cut noise by the square root, but the rollouts still
 play bPolicy, so gains should flatten. Test: duplicate, Hard only, v8
 against v7, 1000 games. If clear, try ×12; if not, the ceiling is the
 rollout policy. Watch games a minute and how quick Hard feels on a phone.
+Server bots (Dec 2026): bots sit at online tables and think on Supabase,
+in the cw-bot Edge Function (supabase/functions/cw-bot/index.ts, deployed
+from the dashboard's Edge Functions editor, Verify JWT on). Decisions:
+the engine is copied into the function by hand (BOT_VERSION through
+botPlay with bBudget, plus roundScore and OL_RANKS; at BOT_VERSION 8), so
+every bump re-copies it and redeploys; the page triggers moves; online
+games with a bot are left out of online Elo and the Hall of Fame; Solo is
+to be removed and folded into online play, its games ordinary online
+games with bots; timed-out people keep the dumb auto-move; only the host
+adds bots, in the lobby.
+Server: cw-bot calls cw_ol_bot_know(code), null unless the turn is a
+bot's, else cw_ol__know for that seat: its own hand, settings, version,
+bids, tricks, trumps, this hand's plays, the trick, card counts and each
+finished hand's bids and tricks, never another hand or the deck. cw-bot
+builds prKnow's object from it (lead is left of the dealer, as before
+trumps it isn't stored), runs botBid / botTrumps / botPlay at its own
+BOT_VERSION and sends cw_ol_bot_move(code, version, seat, move, bv). That
+locks the table and returns false unless the version, the turn and a bot
+seat still match, so duplicate pings are harmless; else it stamps bot.v,
+logs a 'bot' event and moves through cw_ol__bid / __trumps / __play with
+auto false. An engine error or a refused move falls back to prBotMove's
+safe move. cw-bot never returns the move. A bot's turn lasts botMs (10s);
+if cw-bot never comes, cw_ol__tick's auto-move covers it, counting a
+timeout but never marking a bot away, so a bot is never a forfeit. The
+view sends bot (its level) and live true for a bot seat. cw_ol_add_bot
+(code, token, level, persona key, drink) names the bot for its persona
+(" II" if taken); cw_ol_drop_bot (code, token, name) removes one; both are
+host only, lobby only, and return the host's view.
+Page: the lobby's host gets Add a bot with a level picker (ol.botLevel);
+olBotPick gives it a persona no seat is named for and an everyday drink no
+seat holds, as prSeat does. A bot's row reads "bot · level" and the host
+can remove it (×). At the table a bot wears its level's card
+(SOLO_BOT_ELO, as in Practice) and its turn bar runs over botMs.
+olBotKick: on a bot's turn with no trick hold running (olHold calls it
+when one ends) it waits 0.65–1.3s, as prKick does, then posts {code} to
+cw-bot once per table version (ol.botAt) and polls; a failed ping is left
+to the bot clock. Storage.getGames("online") asks for bots=is.null, so
+bot games reach no online Elo, stat, award or Bot lab people row; the
+done screen says "saved, not rated: bots played" and drops the
+Championship tag.Decisions settled and phases 1-4 built Dec 2026 (HANDOFF §17, Server
+bots). Open a new session with: "Read briefs/server-bots.md and HANDOFF
+§17. Build phase 5." Settled: 1a (hand copy), 2a, 3a, 5 and 6 as

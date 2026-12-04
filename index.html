@@ -1479,7 +1479,7 @@ const SupabaseAdapter = {
   async getGames(mode){
     const table = tableName(mode);
     try{
-      const res = await fetch(this._url(`${table}?select=*&finished_at=not.is.null${mode==="online" ? "&status=eq.done" : ""}&order=finished_at.asc`), { headers:this._h() });
+      const res = await fetch(this._url(`${table}?select=*&finished_at=not.is.null${mode==="online" ? "&status=eq.done&bots=is.null" : ""}&order=finished_at.asc`), { headers:this._h() });
       if(!res.ok) throw new Error("HTTP "+res.status);
       const games = (await res.json()).map(row=>rowToGame(row,mode));
       try{ const m={}; games.forEach(g=>m[g.id]=g); LS.set(gamesKey(mode), JSON.stringify(m)); }catch{} // mirror for offline
@@ -7605,7 +7605,7 @@ const OL_SUIT = { S:"\u2660\uFE0E", H:"\u2665\uFE0E", D:"\u2666\uFE0E", C:"\u266
 const OL_RANKS = "23456789TJQKA";
 const ol = { code:null, token:null, view:null, err:"", busy:false, polling:false, form:"", joinCode:"", seats:4, cards:10, pub:false,
   lobbies:null, lobbyTick:0, skew:0, sel:null, hold:null, holdT:null, seenTrick:null, shown:new Set(), dealt:null, peek:false, turnKey:null, warned:null,
-  local:null, prSeats:4, prCards:10, prLevel:"medium" };
+  local:null, prSeats:4, prCards:10, prLevel:"medium", botLevel:"medium", botT:null, botAt:null };
 
 const Online = {
   async rpc(fn, args){
@@ -7654,7 +7654,7 @@ function olTop(trick, tr){
   return w;
 }
 function olTurnLeft(v){
-  const p = v.players[v.turn], s = v.settings || {}, len = p && p.away ? (s.awayMs || 8000) : (s.turnMs || OL_TURN_MS);
+  const p = v.players[v.turn], s = v.settings || {}, len = p && p.bot ? (s.botMs || 10000) : p && p.away ? (s.awayMs || 8000) : (s.turnMs || OL_TURN_MS);
   return { left:Math.max(0, v.deadline - (Date.now() + ol.skew)), len };
 }
 function olPlayHint(v){
@@ -7707,7 +7707,7 @@ async function olEnter(r){
   olApply(await Online.rpc("cw_ol_state", { p_code:r.code, p_token:r.token, p_since:null }));
 }
 function olForget(){
-  clearTimeout(ol.holdT);
+  clearTimeout(ol.holdT); clearTimeout(ol.botT);
   if(ol.local) clearTimeout(ol.local.timer);
   LS.del(OL_KEY); LS.del(SOLO_KEY);
   Object.assign(ol, { code:null, token:null, view:null, sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, lobbies:null, local:null });
@@ -7758,6 +7758,7 @@ function olApply(v){
   if(v.status==="done" && (!prev || prev.status!=="done")) Storage.getGames("online").then(gs=>{ state.games.online = gs.map(linkGame); }).catch(()=>{});
   if(ol.sel && !(v.hand||[]).includes(ol.sel)) ol.sel = null;
   if(state.tab==="online") render();
+  olBotKick();
 }
 // A finished trick stays on the felt, sweeps to its winner, then the table moves on.
 function olHold(lt){
@@ -7765,8 +7766,28 @@ function olHold(lt){
   ol.hold = lt;
   ol.holdT = setTimeout(()=>{
     $$("#app .ol-trick .olc").forEach(el=> el.classList.add("sweep"));
-    ol.holdT = setTimeout(()=>{ ol.hold = null; if(state.tab==="online") render(); }, 450);
+    ol.holdT = setTimeout(()=>{ ol.hold = null; if(state.tab==="online") render(); olBotKick(); }, 450);
   }, 1400);
+}
+// A bot's turn at an online table (§17): after any trick hold, wait as prKick does, then ask cw-bot to move, once per version.
+function olBotKick(){
+  const v = ol.view;
+  clearTimeout(ol.botT);
+  if(ol.local || !ol.code || ol.hold || !v || v.status!=="play" || v.turn==null || !(v.players[v.turn] || {}).bot || ol.botAt===v.version) return;
+  const ver = v.version;
+  ol.botT = setTimeout(()=>{
+    if(!ol.view || ol.view.version!==ver || ol.botAt===ver) return;
+    ol.botAt = ver;
+    fetch(CONFIG.supabase.url.replace(/\/$/,"") + "/functions/v1/cw-bot", { method:"POST", headers:SupabaseAdapter._h(), body:JSON.stringify({ code:ol.code }) })
+      .then(()=> olPoll()).catch(()=>{});
+  }, 650 + Math.random()*650);
+}
+// A lobby bot (§17): a persona no seat is named for and an everyday drink no seat holds, as prSeat picks them.
+function olBotPick(v){
+  const names = new Set(v.players.map(p=> p.name.toLowerCase())), held = new Set(v.players.map(p=> p.drink));
+  const per = bShuffle(BOT_PERSONAS.filter(p=> !names.has(p.name.toLowerCase())))[0] || bShuffle(BOT_PERSONAS.slice())[0];
+  const drinks = UNLOCKS.filter(u=> u.lock==='S' && DRINKS.some(d=> d.key===u.key)).map(u=> u.key), free = drinks.filter(d=> !held.has(d)), pool = free.length ? free : drinks;
+  return { persona:per.key, drink:pool.length ? pool[Math.floor(Math.random()*pool.length)] : null };
 }
 function olClock(){
   const v = ol.view, tb = $("#app .tbl");
@@ -7838,7 +7859,8 @@ function olLobbyHTML(v, fb){
     <div class="ol-code">${esc(v.code)}</div>
     <div class="sub" style="text-align:center">${ps.length} of ${v.maxSeats} seated · first hand ${sc} card${sc===1 ? "" : "s"}</div>
     <button type="button" class="btn ghost" id="olShare" style="margin-top:12px">Share the link</button>
-    <ul class="standings">${ps.map((p,i)=>`<li${p.name===v.meName ? ' class="is-live"' : ""}><span><span class="pos">${i+1}</span>${esc(p.name)}</span><span class="pts">${[p.host ? "host" : "", p.name===v.meName ? "you" : ""].filter(Boolean).join(" · ")}</span></li>`).join("")}</ul>
+    <ul class="standings">${ps.map((p,i)=>`<li${p.name===v.meName ? ' class="is-live"' : ""}><span><span class="pos">${i+1}</span>${esc(p.name)}</span><span class="pts">${[p.host ? "host" : "", p.bot ? "bot · " + ((BOT_LEVELS.find(l=> l[0]===p.bot) || [])[1] || p.bot) : "", p.name===v.meName ? "you" : ""].filter(Boolean).join(" · ")}${v.isHost && p.bot ? ` <button type="button" class="btn sm ghost" data-oldrop="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">&times;</button>` : ""}</span></li>`).join("")}</ul>
+    ${v.isHost && !full ? `<div class="row" style="margin-top:12px"><select id="olBotLv" aria-label="Bot level">${BOT_LEVELS.map(([k,l])=>`<option value="${k}"${k===ol.botLevel ? " selected" : ""}>${l}</option>`).join("")}</select><button type="button" class="btn ghost" id="olAddBot">Add a bot</button></div>` : ""}
     ${v.isHost
       ? `<button type="button" class="btn" id="olStart"${ps.length<2 ? " disabled" : ""}>Deal${full ? "" : ` with ${ps.length}`}</button><div class="picker-hint" style="text-align:center;margin-top:6px">Seats are drawn at random when you deal.</div>`
       : `<div class="picker-hint" style="text-align:center">Waiting for the host to deal.</div>`}
@@ -7846,10 +7868,10 @@ function olLobbyHTML(v, fb){
     <button type="button" class="btn ghost" id="olLeave">${v.isHost ? "Close the table" : "Leave"}</button>
   </section>`;
 }
-// Each seat's rating card (§10): online by the online Elo; Practice and Solo by your Solo rating and a bot's level rating.
+// Each seat's rating card (§10): online by the online Elo, a bot by its level's rating; Practice and Solo by your Solo rating and a bot's level rating.
 function olCardsHTML(v){
   if(v.players.length===2) return v.players.map(()=> "");
-  if(!ol.local){ const elo = eloRatings(state.games.online || []); return v.players.map(p=> eloChipHTML(elo, p.name)); }
+  if(!ol.local){ const elo = eloRatings(state.games.online || []); return v.players.map(p=> p.bot ? eloCardHTML(eloCard(SOLO_BOT_ELO[p.bot] ?? ELO_START), 'sm') : eloChipHTML(elo, p.name)); }
   const e = soloElo(state.games.solo)[deviceLinks[deviceId()] || v.meName];
   return v.players.map(p=> eloCardHTML(p.bot ? eloCard(SOLO_BOT_ELO[p.bot] ?? ELO_START) : e && e.games>=ELO_RANKING_GAMES ? eloCard(e.rating) : null, 'sm'));
 }
@@ -7939,6 +7961,7 @@ function olTableHTML(v, fb){
 }
 function olDoneHTML(v){
   const g = olGame(v), ld = leaders(g), R = g.rounds, order = g.players.map((_,i)=> i).sort((a,b)=> ld.totals[b] - ld.totals[a]);
+  const bots = v.players.some(p=> p.bot);
   const w = ld.winners.map(i=> esc(g.players[i])).join(" &amp; ");
   const pos = i=> 1 + ld.totals.filter(x=> x > ld.totals[i]).length, made = i=> R.filter(r=> r.bids[i]===r.tricks[i]).length;
   const you = v.me==null ? "" : pos(v.me)===1 ? (ld.winners.length>1 ? "You share the win." : "You win.") : `You finish ${["","1st","2nd","3rd"][pos(v.me)] || pos(v.me) + "th"} on ${ld.totals[v.me]}.`;
@@ -7949,10 +7972,10 @@ function olDoneHTML(v){
   <span class="idx br" aria-hidden="true">A<svg class="pip"><use href="#pip"/></svg></span>
     <div class="winner">
       <svg class="cup-ace" viewBox="0 0 100 100" aria-hidden="true"><use href="#aceSpade"/></svg>
-      ${!ol.local && isChampionship(g) ? `<div class="champ-tag">Championship ${CHAMP_ICON}</div>` : ""}
+      ${!ol.local && !bots && isChampionship(g) ? `<div class="champ-tag">Championship ${CHAMP_ICON}</div>` : ""}
       <h2>${w} win${ld.winners.length===1 ? "s" : ""}</h2>
       ${you ? `<div class="sub">${you}</div>` : ""}
-      <div class="sub">${ol.local ? esc(v.code) : `Table ${esc(v.code)}`} · ${tableTag(g.players.length, R.length)} · ${ol.local ? (ol.local.solo ? "saved" : "not saved") : "saved to the online Hall of Fame"}</div>
+      <div class="sub">${ol.local ? esc(v.code) : `Table ${esc(v.code)}`} · ${tableTag(g.players.length, R.length)} · ${ol.local ? (ol.local.solo ? "saved" : "not saved") : bots ? "saved, not rated: bots played" : "saved to the online Hall of Fame"}</div>
       <div class="suits" aria-hidden="true"><span>&spades;&#xFE0E;</span><span class="r">&hearts;&#xFE0E;</span><span>&clubs;&#xFE0E;</span><span class="r">&diams;&#xFE0E;</span></div>
     </div>
     <ul class="standings">${order.map(i=>`<li class="${ld.winners.includes(i) ? "win" : ""}${v.me===i ? " is-live" : ""}"><span><span class="pos">${pos(i)}</span>${esc(g.players[i])}</span><span class="pts">${ld.totals[i]}</span><span class="ol-made">made ${made(i)} of ${R.length}</span></li>`).join("")}</ul>
@@ -8022,6 +8045,9 @@ function wireOnline(){
     }catch(e){ if(!e || e.name!=="AbortError") olFlash(url, "info"); }
   };
   const start = $("#olStart"); if(start) start.onclick = ()=> olAct(()=> olSend("cw_ol_start", {}));
+  const botLv = $("#olBotLv"); if(botLv) botLv.onchange = ()=>{ ol.botLevel = botLv.value; };
+  const addBot = $("#olAddBot"); if(addBot) addBot.onclick = ()=> olAct(()=>{ const b = olBotPick(ol.view); return olSend("cw_ol_add_bot", { p_level:ol.botLevel, p_persona:b.persona, p_drink:b.drink }); });
+  $$("#app [data-oldrop]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_drop_bot", { p_name:b.dataset.oldrop })));
   const leave = $("#olLeave");
   if(leave) leave.onclick = ()=>{
     const v = ol.view;
