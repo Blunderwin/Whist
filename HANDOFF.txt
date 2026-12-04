@@ -2219,9 +2219,11 @@ bDeal, bWeight, bEst, bBestTrump, bUtil, bChoose, spite, grab, hook, prNew,
 prDeal, prBid, prTrumps, prPlay, prBan, prView, prKnow, prBotMove, prKick,
 prStart, ol.local, Bot lab, lab, labElo, lab Elo, Hard − Easy gap,
 labGridHTML, labChecksHTML, labDeal, fairness checks, bGone, top card,
-A/B, lab.ab, lab.vs, banking, sure tricks, drawing trumps, temp
+A/B, lab.ab, lab.vs, banking, sure tricks, drawing trumps, temp, labGame,
+labTally, labCount, labHuman, lab.people, P.labEst, Bots v people, dealer
+handicap, win chance, k.left, boost, games a minute
 ════════════════════════════════════════════════════════════
-Status: built Dec 2026, first version, admin only (§14). Practice games are
+Status: built Dec 2026, bots at BOT_VERSION 6, admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Solo games (below) are
 saved and rated on their own. Neither reaches Elo over the table or online,
 stats or unlocks.
@@ -2286,7 +2288,7 @@ Levels (BOT_CFG):
 - Medium: Monte Carlo, 12 samples. bSample / bDeal deal the unseen cards at
   random to fit card counts and voids; each option is rolled out; softmax
   on average utility at temperature 1 (BOT_CFG.temp); half spite.
-- Hard: 40 samples (36 for bids), each weighted by how well the deal fits
+- Hard: 40 samples (36 for bids; twice that from v7, BOT_CFG.boost), each weighted by how well the deal fits
   every bid made so far (bWeight; the picker's judged with trumps), in
   bidding as well as trumps and play (v1 bid unweighted); full
   spite; temperature 0, so always its best-scoring option.
@@ -2307,6 +2309,15 @@ gone feeds or starves a rival, or trumps in, when that helps it win. All
 of it comes from the one score, not separate rules. (The first version,
 Dec 2026, summed every seat with spite up to 0.9, and bots wrecked their
 own hands for it.)
+From v7 bUtil scores the chance of finishing first instead: for each rival,
+a logistic on the gap between totals after this hand, spread by
+7 × √(hands left after it, k.left) + 2, multiplied across rivals. That is
+scaled to read as points near level (× spread × 2^n ÷ (n − 1), three
+quarters of the weight) plus a quarter of the hand's own score, so a
+decided game still plays sensibly. Early it behaves like points with spite
+of about 1 ÷ (n − 1) towards each rival; late it protects a lead or gambles
+from behind; on the last hand it is nearly exact. Persona spite is ignored
+from v7; the spite above stays for older versions in the lab.
 Personas (BOT_PERSONAS): style, not strength. Temperature belongs to the
 level (BOT_CFG.temp). bias (points per bid trick; + leans up) and grab
 (points for being the trump picker) are tie-break sized, under a point
@@ -2337,10 +2348,11 @@ there. Then labChecksHTML. First, Bots v people: labCount tallies each hand
 for the bots and, through labHuman (lab.people, built at Run), for every
 finished table, Twist and online game at the lab's size: bid share and made
 by bid (0, 1, 2, 3+), zeros made by table (over, level, under) and zeros
-taking 1, 2 or 3+ tricks. Bots only: zeros made by level, and by hand worth
-(bEst of the dealt hand, P.labEst, filled by labDeal). Dec 2026 at 4
-players: people made 78% of zeros (166 bids), the bots 68%; bids of 1
-matched (48% v 49%). Then the fairness checks: trumps picked
+taking 1, 2 or 3+ tricks, each for all bots, for Hard alone (the fairest
+match for people; labCount also keys every tally by level) and for people.
+People's games mix house rules (hook off, other first hands). Bots only:
+zeros made by level, and by hand worth (bEst of the dealt hand, P.labEst,
+filled by labDeal). Then the fairness checks: trumps picked
 by call (the four suits should match; no trumps is its own call), aces
 dealt by seat from the dealer's left (labDeal, at each hand's first bid;
 should be even), bids v cards for bots and people (over, level, under),
@@ -2411,6 +2423,30 @@ check widened and a SOLO_BOT_ELO entry) or a stronger Hard: more samples.
 Version 5 (Dec 2026): drawing trumps (above); temperature by level alone
 (Medium 1, Hard 0) and persona bias and grab cut to tie-break size.
 Version 6 (Dec 2026): discards ranked by card rank when wanting none
-(above). Open: zero bids. Suspects: Easy's ±1 bid noise and 20% random
-card; and bid rollouts in which nobody tries to break a zero, while
-spiteful Medium and Hard players do, so 0 looks safer than it is.
+(above). prSeat stamps bot.v, so a resumed Solo game keeps the version it
+started on.
+Lab findings, Dec 2026, 4 players, first hand 10, 250 games a run:
+- v3–v6 rules showed no overall gain on v2's (25.5% v 24.5% over two
+  runs). By level they looked better on Easy and Medium, which play them
+  directly, and no better on Hard, whose search makes up for them. Strength
+  came from dropping randomness: Hard − Easy Elo gap 135 at v1, about 180
+  since v5.
+- Zeros: people make 78%, Hard bots 76%, Medium 70%, Easy 59%; the gap is
+  the lower levels' deliberate handicap, not a bug. Zeros bid on hands
+  worth 0.5 or more (about a fifth of bot zeros, mostly Easy's bid noise)
+  make about half. A broken zero takes 2+ tricks twice as often as people's,
+  by design: every trick then scores.
+- The dealer's hook costs about 5 points of win share: at 4 players and 10
+  hands the first dealer and the seat after deal three times, the other two
+  twice, and those two won about 27–28% to 23%. A check on the deal-share
+  factor in Elo (§10).
+- An A/B lead swings early and settles; read only the final ± margins.
+- Open: bots bid 3+ more than people (20% v 16% of bids) and make it less
+  (37% v 44%); read the Hard column before tuning.
+Version 7 (Dec 2026): bUtil scores the chance of finishing first (above);
+Hard searches twice the deals (boost 2). The lab header shows games a
+minute, so the cost of boost is visible. Test: Hard v7 against Hard v2
+in the version grid; a clear win is 5+ points of win share. If it wins,
+rerun with hard boost 1 to see which change earned it. Left alone: later
+bidders in bid rollouts still bid round(bEst); doing better means nested
+search, too slow on a phone.
