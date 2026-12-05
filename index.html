@@ -848,6 +848,7 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-ledger td small,.ol-ledger th small{color:var(--ash);font-family:"Space Mono";letter-spacing:0;text-transform:none}
 .ol-ledger tfoot td.lead{color:var(--gold-dk)}
 .standings li .ol-made{flex-basis:100%;text-align:right;font-family:"Space Mono";font-size:12px;color:var(--ash)}
+.standings.ol-seats{max-width:none}
 .ol-hbh th,.ol-hbh td{padding:6px 5px;font-family:"Space Mono";font-size:12.5px;white-space:nowrap}
 .ol-hbh th .r{color:var(--red)}
 .br-dummy{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:14px;background:var(--card);box-shadow:0 0 0 1px var(--line),var(--shadow)}
@@ -2078,6 +2079,26 @@ function isChampionship(g){
   return Object.keys(CHAMPIONSHIP.rules).every(k=> s[k]===CHAMPIONSHIP.rules[k]);
 }
 function isDuel(g){ return !!g && Array.isArray(g.players) && g.players.length===2; }
+const PACE_REFUSE_S = 20, PACE_FLAG_S = 35, PACE_FLAG_TOTAL_S = 60;
+function paceAt(g, i, now){
+  const k = Math.min(3, i+1), from = i+1-k;
+  const start = from===0 ? Date.parse(g.createdAt) : g.rounds[from-1].at;
+  return start ? (now - start) / 1000 / k : null;
+}
+function pace(g){
+  if(!g || (g.mode!=="whist" && g.mode!=="twist")) return null;
+  let roll = null;
+  g.rounds.forEach((r,i)=>{ if(r.at){ const a = paceAt(g, i, r.at); if(a!=null && (roll==null || a<roll)) roll = a; } });
+  const total = g.finishedAt && g.createdAt ? (Date.parse(g.finishedAt) - Date.parse(g.createdAt)) / 1000 : null;
+  const per = total!=null ? total / g.rounds.length : null;
+  return { total, per, roll, flag: (roll!=null && roll < PACE_FLAG_S) || (per!=null && per < PACE_FLAG_TOTAL_S) };
+}
+function durText(s){ return s < 90 ? Math.round(s) + "s" : Math.round(s/60) + " min"; }
+function paceHTML(g){
+  const p = state.admin ? pace(g) : null; if(!p) return '';
+  const bits = [p.total!=null ? `${durText(p.total)} total, ${durText(p.per)} a hand` : '', p.roll!=null ? `quickest run ${durText(p.roll)} a hand` : ''].filter(Boolean).join(' · ');
+  return bits ? `<div class="sub" style="margin-top:6px;color:var(--${p.flag?'red':'ash'})">${p.flag?'&#9873; Too fast to be real? ':'Pace: '}${bits}</div>` : '';
+}
 function difficultyRank(players, rounds){ return (players===2 ? 100 : players)*100 - rounds; } // lower = harder
 function tableTag(players, rounds){ return `${players}p · ${rounds}r`; }
 // champMark always takes the same width, so text after a tag sits in the
@@ -2678,10 +2699,39 @@ function allKnownNames(){
   });
   return [...seen.values()].sort((a,b)=>a.localeCompare(b));
 }
+function confirmNewPlayers(names){
+  const known = new Set(allKnownNames().map(k=> k.toLowerCase()));
+  const fresh = [...new Set(names.map(n=> (n||"").trim()).filter(n=> n && !n.includes('+') && !known.has(n.toLowerCase())))];
+  if(!fresh.length) return true;
+  return confirm(fresh.length===1 ? `Add ${fresh[0]} as a new player?` : `Add new players: ${fresh.join(", ")}?`);
+}
 
 // Type-to-filter dropdown under each name field, fed by allKnownNames().
 // Only opens once at least one character has been typed — with a roster
 // that grows over time, showing the full list on focus alone gets unwieldy.
+function wireSuggest(inp, box, known, taken, onPick){
+  const renderSug = ()=>{
+    const q = inp.value.trim().toLowerCase();
+    if(!q){ box.hidden = true; box.innerHTML = ""; return; }   // require >=1 letter
+    const others = taken();
+    const matches = known.filter(n=>{
+      const lo = n.toLowerCase();
+      return lo.includes(q) && lo!==q && !others.includes(lo);
+    }).slice(0,6);
+    box.innerHTML = matches.map(n=>`<button type="button" data-pick="${esc(n)}">${esc(n)}</button>`).join("");
+    box.hidden = matches.length===0;
+  };
+  inp.addEventListener('focus', renderSug);
+  inp.addEventListener('input', renderSug);
+  inp.addEventListener('blur', ()=> setTimeout(()=>{ box.hidden = true; }, 150));
+  box.addEventListener('mousedown', e=>{
+    const btn = e.target.closest('[data-pick]'); if(!btn) return;
+    e.preventDefault();
+    inp.value = btn.dataset.pick;
+    box.hidden = true;
+    onPick(btn.dataset.pick);
+  });
+}
 function wireNameSuggest(mode){
   const known = allKnownNames();
   if(!known.length) return;
@@ -2689,28 +2739,9 @@ function wireNameSuggest(mode){
     const i = +inp.dataset.pi;
     const box = $(`#app .suggest[data-sug="${i}"]`);
     if(!box) return;
-    const renderSug = ()=>{
-      const q = inp.value.trim().toLowerCase();
-      if(!q){ box.hidden = true; box.innerHTML = ""; return; }   // require >=1 letter
-      const others = state.setupPlayers[mode].map((n,idx)=> idx===i?null:(n||"").trim().toLowerCase()).filter(Boolean);
-      const matches = known.filter(n=>{
-        const lo = n.toLowerCase();
-        return lo.includes(q) && lo!==q && !others.includes(lo);
-      }).slice(0,6);
-      box.innerHTML = matches.map(n=>`<button type="button" data-pick="${esc(n)}">${esc(n)}</button>`).join("");
-      box.hidden = matches.length===0;
-    };
-    inp.addEventListener('focus', renderSug);
-    inp.addEventListener('input', renderSug);
-    inp.addEventListener('blur', ()=> setTimeout(()=>{ box.hidden = true; }, 150));
-    box.addEventListener('mousedown', e=>{
-      const btn = e.target.closest('[data-pick]'); if(!btn) return;
-      e.preventDefault();
-      inp.value = btn.dataset.pick;
-      state.setupPlayers[mode][i] = btn.dataset.pick;
-      box.hidden = true;
-      updateRoundsHint(mode); refreshDealerOpts(mode); paintSetupGlass(mode, i);
-    });
+    wireSuggest(inp, box, known,
+      ()=> state.setupPlayers[mode].map((n,idx)=> idx===i?null:(n||"").trim().toLowerCase()).filter(Boolean),
+      pick=>{ state.setupPlayers[mode][i] = pick; updateRoundsHint(mode); refreshDealerOpts(mode); paintSetupGlass(mode, i); });
   });
 }
 
@@ -2773,6 +2804,7 @@ function startGame(mode){
   if(names.length<2) return;
   const dup = names.find((nm,i)=> names.findIndex(x=>x.toLowerCase()===nm.toLowerCase())!==i);
   if(dup){ alert(`"${dup}" is at the table twice — give each player their own name.`); return; }
+  if(!confirmNewPlayers(names.filter((nm,i)=> (state.setupPlayers[mode][i]||"").trim()))) return;
   const settings = {
     startCards: clampInt($("#startCards").value,1,startCap(names.length))||Math.min(names.length===2 ? DUEL_START_CARDS : DEFAULTS.startCards, startCap(names.length)),
     bonus: DEFAULTS.bonus,
@@ -5076,7 +5108,11 @@ function wireEntry(mode){
       if(tr.some(x=>x==null) || tr.reduce((a,x)=>a+(x||0),0)!==r.cards){
         $('#fb').innerHTML = `<span class="tag warn">Tricks must total exactly ${r.cards}.</span>`; return;
       }
-      r.tricks = tr; r.recorded = true; r.bidsLocked = true;
+      const first = !r.recorded, now = Date.now(), p = first && !state.admin ? paceAt(g, idx, now) : null;
+      if(p!=null && p < PACE_REFUSE_S){
+        $('#fb').innerHTML = `<span class="tag warn">Too quick for a real hand. Record again in ${Math.ceil((PACE_REFUSE_S - p) * Math.min(3, idx+1))}s.</span>`; return;
+      }
+      r.tricks = tr; r.recorded = true; r.bidsLocked = true; if(first) r.at = now;
       state.editing = null; finishIfDone(g,mode); Storage.setActive(mode,g); render();
     };
     $('#editbids').onclick = ()=>{ r.bidsLocked = false; Storage.setActive(mode,g); render(); };
@@ -5181,7 +5217,11 @@ function wireEntry(mode){
       if(madeNow.some(pi=> gv[pi]==null)){
         $('#fb').innerHTML = `<span class="tag warn">Tap who gets each made contract's drink.</span>`; return;
       }
-      r.tricks = tr; r.giveTo = gv; r.recorded = true; r.bidsLocked = true;
+      const first = !r.recorded, now = Date.now(), p = first && !state.admin ? paceAt(g, idx, now) : null;
+      if(p!=null && p < PACE_REFUSE_S){
+        $('#fb').innerHTML = `<span class="tag warn">Too quick for a real hand. Record again in ${Math.ceil((PACE_REFUSE_S - p) * Math.min(3, idx+1))}s.</span>`; return;
+      }
+      r.tricks = tr; r.giveTo = gv; r.recorded = true; r.bidsLocked = true; if(first) r.at = now;
       state.editing = null; finishIfDone(g,mode); Storage.setActive(mode,g); render();
     };
     $('#editbids').onclick = ()=>{ r.bidsLocked = false; Storage.setActive(mode,g); render(); };
@@ -6534,6 +6574,7 @@ function playerAwardsHTML(defs, name){
     ${nav ? `<div class="gnav"><button class="btn ghost sm" data-gnav="${nav.older ? esc(nav.older.id) : ''}"${nav.older ? '' : ' disabled'}>&lsaquo; Older</button><span>${esc(nav.label)} · ${nav.pos} of ${nav.n}</span><button class="btn ghost sm" data-gnav="${nav.newer ? esc(nav.newer.id) : ''}"${nav.newer ? '' : ' disabled'}>Newer &rsaquo;</button></div>` : ''}
     <div class="sub">${d?d.toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}):''} · ${tableTag(g.players.length, g.rounds.length)} · ${esc(g.players.join(', '))}</div>
     ${ex ? `<div class="sub" style="margin-top:6px">Table average rating ${Math.round(ex.mean)}</div>` : ''}
+    ${paceHTML(g)}
     <ul class="standings" style="margin-top:14px">${standings}</ul>
     <div class="pad" style="margin-top:14px">
       <h3>Hand by hand</h3>
@@ -7644,7 +7685,7 @@ function viewStatsWhist(modeSeg){
   const recent = recentList.map(g=>{
     const d = new Date(g.finishedAt); const t=totals(g);
     const champ = esc(g.winner||''); const top=Math.max(...t), ex = eloByGame.get(g.id);
-    return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">&#9824;&#xFE0E;</span><span><span class="nm">${champ}</span><br><span class="meta">${gameTag(g)}${ex ? ` · avg rating ${Math.round(ex.mean)}` : ''} · ${esc(g.players.join(', '))}</span></span><span class="w">${top}</span><span class="meta">${d.toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
+    return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">&#9824;&#xFE0E;</span><span><span class="nm">${champ}</span><br><span class="meta">${gameTag(g)}${ex ? ` · avg rating ${Math.round(ex.mean)}` : ''} · ${esc(g.players.join(', '))}${state.admin && (pace(g)||{}).flag ? ' · <span style="color:var(--red)">&#9873; fast</span>' : ''}</span></span><span class="w">${top}</span><span class="meta">${d.toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
   }).join("");
   const recentLeft = st.recent.length - recentList.length;
   const recentMore = recentLeft>0 ? `<button class="btn ghost sm" id="moreRecent" style="margin-top:12px">Show ${Math.min(RECENT_PAGE, recentLeft)} more &middot; ${recentLeft} left</button>` : '';
@@ -7940,7 +7981,7 @@ function viewStatsTwist(modeSeg){
   const recent = recentList.map(g=>{
     const d = new Date(g.finishedAt); const t=totals(g);
     const champ = esc(g.winner||''); const top=Math.max(...t);
-    return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">&#9824;&#xFE0E;</span><span><span class="nm">${champ}</span><br><span class="meta">${gameTag(g)} · ${esc(g.players.join(', '))}</span></span><span class="w">${top}</span><span class="meta">${d.toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
+    return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">&#9824;&#xFE0E;</span><span><span class="nm">${champ}</span><br><span class="meta">${gameTag(g)} · ${esc(g.players.join(', '))}${state.admin && (pace(g)||{}).flag ? ' · <span style="color:var(--red)">&#9873; fast</span>' : ''}</span></span><span class="w">${top}</span><span class="meta">${d.toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
   }).join("");
   const recentLeft = st.recent.length - recentList.length;
   const recentMore = recentLeft>0 ? `<button class="btn ghost sm" id="moreRecent" style="margin-top:12px">Show ${Math.min(RECENT_PAGE, recentLeft)} more &middot; ${recentLeft} left</button>` : '';
@@ -8208,6 +8249,7 @@ function olForget(){
 async function olHost(){
   const name = olName();
   if(!name) throw new Error("Enter your name first.");
+  if(!confirmNewPlayers([name])) return;
   const r = ol.hostGame==="bridge"
     ? await Online.rpc("cw_br_create", { p_name:name, p_drink:drinkFor(name), p_public:ol.pub, p_form:ol.brForm, p_device:deviceId() })
     : await Online.rpc("cw_ol_create", { p_name:name, p_drink:drinkFor(name), p_public:ol.pub, p_seats:ol.seats, p_cards:ol.cards, p_device:deviceId() });
@@ -8218,6 +8260,7 @@ async function olJoin(code){
   const name = olName(), c = (code||"").trim().toUpperCase();
   if(!name) throw new Error("Enter your name first.");
   if(!/^[A-Z]{4}$/.test(c)) throw new Error("A table code is four letters.");
+  if(!confirmNewPlayers([name])) return;
   let r;
   try{ r = await Online.rpc("cw_ol_join", { p_code:c, p_name:name, p_drink:drinkFor(name), p_device:deviceId() }); }
   catch(e){
@@ -8359,6 +8402,7 @@ function olBotPick(v){
 async function prOnline(){
   const name = olName();
   if(!name) throw new Error("Enter your name first.");
+  if(!confirmNewPlayers([name])) return;
   const r = await Online.rpc("cw_ol_create", { p_name:name, p_drink:drinkFor(name), p_public:false, p_seats:ol.seats, p_cards:ol.cards, p_device:deviceId() });
   PlayerDirectory.upsert([name]);
   try{
@@ -8371,6 +8415,7 @@ async function prOnline(){
 async function brOnline(){
   const name = olName();
   if(!name) throw new Error("Enter your name first.");
+  if(!confirmNewPlayers([name])) return;
   const r = await Online.rpc("cw_br_create", { p_name:name, p_drink:drinkFor(name), p_public:false, p_form:ol.brForm, p_device:deviceId() });
   PlayerDirectory.upsert([name]);
   try{
@@ -8413,7 +8458,7 @@ function segGrp(lab, attr, opts, cur, hint){
   return `<label class="fld">${lab}</label><div class="seg sp-mode${opts.length===3 ? " g3" : ""}" role="group" aria-label="${lab}">${opts.map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-${attr}="${k}" aria-pressed="${cur===k}">${l}</button>`).join("")}</div>${hint ? `<div class="picker-hint">${hint}</div>` : ""}`;
 }
 function olHomeHTML(fb){
-  const br = ol.hostGame==="bridge", names = [...new Set(state.knownPlayerNames || [])], f = ol.form;
+  const br = ol.hostGame==="bridge", f = ol.form;
   const scoring = segGrp("Scoring", "brform", [["rubber","Rubber"],["chicago","Chicago"]], ol.brForm, ol.brForm==="chicago" ? "Four deals, vulnerability set by the deal number." : "Play until one side wins two games; a side with a game is vulnerable.");
   const size = `<div class="row ol-size">
       <div><label class="fld" for="olSeats">${f==="bots" ? "Players" : "Seats"}</label><select id="olSeats">${[2,3,4,5,6,7].map(k=>`<option value="${k}"${k===ol.seats ? " selected" : ""}>${k}</option>`).join("")}</select></div>
@@ -8447,8 +8492,10 @@ function olHomeHTML(fb){
     <h2>Play online</h2>
     <div class="sub">Play from anywhere. The server deals and keeps every hand hidden. 30 seconds a turn, then it plays for you.</div>
     <label class="fld" for="olName">Your name</label>
-    <input type="text" id="olName" maxlength="24" autocomplete="off" list="olNames" placeholder="Name" value="${esc(LS.get(OL_NAME_KEY) || "")}" />
-    <datalist id="olNames">${names.map(n=>`<option value="${esc(n)}"></option>`).join("")}</datalist>
+    <div class="namebox">
+      <input type="text" id="olName" maxlength="24" autocomplete="off" placeholder="Name" value="${esc(LS.get(OL_NAME_KEY) || "")}" />
+      <div class="suggest" id="olSug" hidden></div>
+    </div>
     <div class="seg modes ol-forms ol3">${[["host","Host a game"],["join","Join a game"],["bots","With bots"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-olform="${k}" aria-pressed="${f===k}">${l}</button>`).join("")}</div>
     ${f==="host" ? host : f==="join" ? join : f==="bots" ? bots : ""}
     ${fb}
@@ -8477,12 +8524,12 @@ function olLobbyHTML(v, fb){
     ${ol.watch ? `<div class="picker-hint" style="text-align:center;margin-top:10px">${tm ? "This screen is the table." : "Watching."} The game shows here once the host deals.</div>` : `<button type="button" class="btn ghost" id="olShare" style="margin-top:12px">Share the link</button>${tm && !v.isHost ? `<button type="button" class="btn ghost" id="olBeTable" style="margin-top:8px">Make this device the table</button>` : ""}`}
     ${v.isHost && !br ? `<div class="seg sp-mode" style="margin-top:12px"><button type="button" class="btn sm ghost segbtn" data-oltm="0" aria-pressed="${!tm}">Online</button><button type="button" class="btn sm ghost segbtn" data-oltm="1" aria-pressed="${tm}">At the table</button></div><div class="picker-hint">${tm ? "Everyone in one room, phones as hands. Put an iPad or spare screen in the middle: Online, Join a game, this code, Watch / be the table. 90 seconds a turn." : "Played from anywhere. 30 seconds a turn."}</div>` : ""}
     ${tm ? `<div class="picker-hint" style="text-align:center;margin-top:6px">${v.screen ? "Table screen connected." : "No table screen yet."}</div>` : ""}
-    <ul class="standings">${ps.map((p,i)=>`<li${p.name===v.meName ? ' class="is-live"' : ""}><span><span class="pos">${i+1}</span>${esc(p.name)}</span><span class="pts">${[p.host ? "host" : "", p.bot ? "bot · " + ((BOT_LEVELS.find(l=> l[0]===p.bot) || [])[1] || p.bot) : "", p.name===v.meName ? "you" : ""].filter(Boolean).join(" · ")}${v.isHost && tm ? ` ${mv(i, -1)}${mv(i, 1)}` : ""}${v.isHost && p.bot ? ` <button type="button" class="btn sm ghost" data-oldrop="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">&times;</button>` : ""}</span></li>`).join("")}</ul>
+    <ul class="standings ol-seats">${ps.map((p,i)=>`<li${p.name===v.meName ? ' class="is-live"' : ""}><span><span class="pos">${i+1}</span>${esc(p.name)}</span><span class="pts">${[p.host ? "host" : "", p.bot ? "bot · " + ((BOT_LEVELS.find(l=> l[0]===p.bot) || [])[1] || p.bot) : "", p.name===v.meName ? "you" : ""].filter(Boolean).join(" · ")}${v.isHost && tm ? ` ${mv(i, -1)}${mv(i, 1)}` : ""}${v.isHost && p.bot ? ` <button type="button" class="btn sm ghost" data-oldrop="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">&times;</button>` : ""}</span></li>`).join("")}</ul>
     ${v.isHost && !full ? `<div class="row" style="margin-top:12px"><select id="olBotLv" aria-label="Bot level">${BOT_LEVELS.map(([k,l])=>`<option value="${k}"${k===ol.botLevel ? " selected" : ""}>${l}</option>`).join("")}</select><button type="button" class="btn ghost" id="olAddBot">Add a bot</button></div>` : ""}
     ${v.isHost && br
       ? `<label class="fld" for="brPartner">Your partner</label><select id="brPartner">${[["", "Drawn at random"], ...ps.filter(p=> p.name!==v.meName).map(p=> [p.name, p.name])].map(([k,l])=>`<option value="${esc(k)}"${k===ol.brPartner ? " selected" : ""}>${esc(l)}</option>`).join("")}</select><button type="button" class="btn" id="brStart" style="margin-top:12px"${full ? "" : " disabled"}>Deal</button><div class="picker-hint" style="text-align:center;margin-top:6px">Bridge needs four. Partners sit opposite; seats and the first dealer are drawn at random.</div>`
       : v.isHost
-      ? `<button type="button" class="btn" id="olStart"${ps.length<2 ? " disabled" : ""}>Deal${full ? "" : ` with ${ps.length}`}</button><div class="picker-hint" style="text-align:center;margin-top:6px">${tm ? "Sit round the table in this order, clockwise, the first at the left end of the table screen." : "Seats are drawn at random when you deal."}</div>`
+      ? `<button type="button" class="btn" id="olStart" style="margin-top:12px"${ps.length<2 ? " disabled" : ""}>Deal${full ? "" : ` with ${ps.length}`}</button><div class="picker-hint" style="text-align:center;margin-top:6px">${tm ? "Sit round the table in this order, clockwise, the first at the left end of the table screen." : "Seats are drawn at random when you deal."}</div>`
       : `<div class="picker-hint" style="text-align:center">${tm ? "Sit round the table in this order, clockwise. " : ""}Waiting for the host to deal.</div>`}
     ${fb}
     <button type="button" class="btn ghost" id="olLeave">${ol.watch ? (tm ? "Stop being the table" : "Stop watching") : v.isHost ? "Close the table" : "Leave"}</button>
@@ -8505,8 +8552,8 @@ const OL_BOARD = [null, null,
   [[5,50,90],[10,8,135],[90,8,225],[95,50,270],[90,92,315],[10,92,45]],
   [[5,50,90],[10,8,135],[50,7,180],[90,8,225],[95,50,270],[90,92,315],[10,92,45]]];
 const olOff = (a, b)=> (parseFloat(a) - parseFloat(b)).toFixed(1);
-// Votes (§16 Votes): an online game with a bot, you seated. A request lives 30s from the server's until; out names the timed out and gone, who don't vote.
-const olCanVote = v=> !ol.local && v.status==="play" && !!v.meName && v.players.some(p=> p.bot);
+// Votes (§16 Votes): any online game, you seated. A request lives 30s from the server's until; out names the timed out and gone, who don't vote.
+const olCanVote = v=> !ol.local && v.status==="play" && !!v.meName;
 const olVoteOpen = v=> v.pauseReq && Date.now() + (ol.skew || 0) < v.pauseReq.until ? v.pauseReq : null;
 const olOut = v=> (v.out || []).includes(v.meName);
 const OL_VOTE = { pause:"pause the game", resume:"carry on", draw:"end the game in a draw" };
@@ -8519,7 +8566,7 @@ function olVoteHTML(v){
   const me = v.meName, yes = q.yes || [], wait = (q.need || []).filter(nm=> !yes.includes(nm)), said = yes.includes(me), what = OL_VOTE[q.kind] || "";
   return `<div class="ol-pz" role="alertdialog" aria-labelledby="olPzH"><div class="ol-pz-in"><h3 id="olPzH">${q.by===me ? `You asked to ${what}` : `${esc(q.by)} asks to ${what}`}</h3><p>${said ? `Waiting for ${wait.length ? wait.map(esc).join(", ") : "the table"}.` : "Everyone at the table has to agree."}${q.kind==="draw" ? " Nobody loses Elo, except anyone timed out." : ""}</p><div class="ol-pz-b">${said ? `<button type="button" class="btn sm ghost" data-olpz="0">Cancel</button>` : `<button type="button" class="btn sm" data-olpz="1">Agree</button><button type="button" class="btn sm ghost" data-olpz="0">No</button>`}</div></div></div>`;
 }
-// The game menu (§16): pause (the bots in a local game; online with a bot, a vote, §16 Votes), a draw (a vote), the host's switch to and from table mode once a game that began at the table is in play, and Leave.
+// The game menu (§16): pause (the bots in a local game; online, a vote, §16 Votes), a draw (a vote), the host's switch to and from table mode once a game that began at the table is in play, and Leave.
 function olMenuHTML(v){
   const s = v.settings || {}, sw = !ol.local && !v.bridge && v.isHost && v.status==="play" && !!(s.table || s.wasTable), fresh = ol.menu==="new";
   if(fresh) ol.menu = "open";
@@ -8705,7 +8752,7 @@ function olBoardHTML(v, fb){
   let annHTML = "";
   if(ann && ann.kind==="trumps" && ann.r===v.roundIdx && v.trumps!=null){
     const by = v.trumpsBy, t = v.trumps, diff = bidSum - v.cards;
-    annHTML = `${tc(t)}<span class="h">${t==="N" ? "No trumps" : ((SUITS.find(x=> x[0]===t) || [])[2] || "") + " are trumps"}</span><span class="by"><b>${esc(names[by] || "")}</b> called it on a bid of ${bids[by] ?? "?"}</span><span class="ol-ann-bids">${names.map((nm, s)=> `<span${s===by ? ' class="on"' : ""}><i>${esc(nm)}</i><b>${bids[s] ?? "–"}</b></span>`).join("")}</span><small>${bidSum} bid of ${v.cards} · ${diff ? `${Math.abs(diff)} ${diff>0 ? "over" : "under"}` : "even"}</small>`;
+    annHTML = `${tc(t)}<span class="h">${t==="N" ? "No trumps" : ((SUITS.find(x=> x[0]===t) || [])[2] || "") + " are trumps"}</span><span class="by"><b>${esc(names[by] || "")}</b> called it on a bid of ${bids[by] ?? "?"}</span>${v.lead!=null ? `<span class="by"><b>${esc(names[v.lead] || "")}</b> leads</span>` : ""}<span class="ol-ann-bids">${names.map((nm, s)=> `<span${s===by ? ' class="on"' : ""}><i>${esc(nm)}</i><b>${bids[s] ?? "–"}</b></span>`).join("")}</span><small>${bidSum} bid of ${v.cards} · ${diff ? `${Math.abs(diff)} ${diff>0 ? "over" : "under"}` : "even"}</small>`;
   } else if(ann && (ann.kind==="hand" || ann.kind==="pad")){
     annHTML = `<span class="h">${ann.kind==="hand" ? `Hand ${ann.r + 1} done` : "Scores"}</span>${shelf(g, tot, ld, null, "online", v.players.map(p=> p.drink))}${ledger(ann.kind==="hand" ? ann.r : -1)}`;
   }
@@ -8730,7 +8777,7 @@ function olDoneHTML(v){
       ${!ol.local && !bots && isChampionship(g) ? `<div class="champ-tag">Championship ${CHAMP_ICON}</div>` : ""}
       <h2>${v.drawn ? "Drawn by agreement" : `${w} win${ld.winners.length===1 ? "s" : ""}`}</h2>
       ${you ? `<div class="sub">${you}</div>` : ""}
-      <div class="sub">${ol.local ? esc(v.code) : `Table ${esc(v.code)}`} · ${tableTag(g.players.length, R.length)}${(v.settings || {}).table ? " · at the table" : ""} · ${ol.local ? "not saved" : bots ? (people>=2 ? (v.drawn ? "saved, no Elo lost except by anyone timed out" : "saved, rated without the bots") : "saved, not rated: bots played") : "saved to the online Hall of Fame"}</div>
+      <div class="sub">${ol.local ? esc(v.code) : `Table ${esc(v.code)}`} · ${tableTag(g.players.length, R.length)}${(v.settings || {}).table ? " · at the table" : ""} · ${ol.local ? "not saved" : bots && people<2 ? "saved, not rated: bots played" : v.drawn ? "saved, no Elo lost except by anyone timed out" : bots ? "saved, rated without the bots" : "saved to the online Hall of Fame"}</div>
       ${v.tut ? `<div class="sub">${brSay(WH_TUT.at(-1).after)}</div>` : ""}
       <div class="suits" aria-hidden="true"><span>&spades;&#xFE0E;</span><span class="r">&hearts;&#xFE0E;</span><span>&clubs;&#xFE0E;</span><span class="r">&diams;&#xFE0E;</span></div>
     </div>
@@ -8897,7 +8944,12 @@ function olDrag(e, b){
   ["pointerup","pointercancel","lostpointercapture"].forEach(t=> b.addEventListener(t, end));
 }
 function wireOnline(){
-  const nm = $("#olName"); if(nm) nm.oninput = ()=> LS.set(OL_NAME_KEY, nm.value.trim());
+  const nm = $("#olName");
+  if(nm){
+    nm.oninput = ()=> LS.set(OL_NAME_KEY, nm.value.trim());
+    const known = allKnownNames(), sug = $("#olSug");
+    if(known.length && sug) wireSuggest(nm, sug, known, ()=> [], pick=> LS.set(OL_NAME_KEY, pick));
+  }
   $$("#app [data-olform]").forEach(b=> b.onclick = ()=>{ ol.form = ol.form===b.dataset.olform ? "" : b.dataset.olform; ol.err = ""; render(); });
   const seats = $("#olSeats"); if(seats) seats.onchange = ()=>{ ol.seats = +seats.value; };
   const cards = $("#olCards"); if(cards) cards.onchange = ()=>{ ol.cards = +cards.value; };

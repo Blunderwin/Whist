@@ -242,6 +242,7 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   tick runs (cw_ol__resume restores it, at least 5s); drawn (boolean,
   default false) marks a table closed by a draw, its status 'done'.
   cw_ol_vote (code, token, kind 'pause' | 'draw' or null to answer, yes)
+  works at any online table (until Dec 2026 only one with a bot) and
   is granted to anon and authenticated; cw_ol__voters, cw_ol__pz,
   cw_ol__resume, cw_ol__unpaused and cw_ol__draw are internal. cw_ol__view
   and cw_br__view append cw_ol__pz (paused, drawn, out, voteBlock,
@@ -267,7 +268,8 @@ recorded, settings, DEFAULTS
 newGame(players, startDealer, settings, mode) builds every round up front,
 from settings.startCards down to 1 card. Each round holds cards, dealerIndex
 ((startDealer + roundIndex) % n), bids[], tricks[], trumps (Whist), giveTo[]
-(Twist), bidsLocked and recorded.
+(Twist), bidsLocked, recorded and at (epoch ms of the hand's first Record,
+§9 Pace; absent on hands before Dec 2026).
 Game: id, mode, createdAt, finishedAt, players, settings, startDealer, rounds,
 winner (names joined with " & " on a tie).
 DEFAULTS: startCards 10, bonus 10, addTricks, failTricks, hook, relaxLast,
@@ -388,7 +390,8 @@ setup drinks, shuffle set, shuffleSet, rollShuffles, setupPickHTML,
 paintSetupGlass, setupName, wireSetupDrinks, setShuffle, cw_shuffle_cache,
 toggleShuffle, hofPickHTML, drinkShuf, Hall of Fame shuffle, shuffleRec,
 shuffleKeys, shuffleDraft, shufDraft, saveShuffle, shuffleOff, glassFace,
-Save shuffle set, shuffle icon, setupOpts
+Save shuffle set, shuffle icon, setupOpts, wireSuggest, confirmNewPlayers,
+new player prompt
 ════════════════════════════════════════════════════════════
 Setup collects names (reorder via wireReorder/move/up), the starting dealer
 (refreshDealerOpts) and starting cards, then startGame. Scoring can't be
@@ -410,10 +413,18 @@ duel (§5). At 2 players the rows carry no rating cards.
 (Until Nov 2026 setup had a "Settings & house rules" panel and a
 "Championship table" button that trimmed the table to 3 players, and allowed
 up to 13 cards.)
-Autocomplete (wireNameSuggest) draws on allKnownNames: the cw_players roster
-pooled with names from both modes' games. PlayerDirectory reads cw_players
+Autocomplete (wireNameSuggest, built on wireSuggest) draws on allKnownNames:
+the cw_players roster pooled with names from both modes' games. The Online
+home's Your name field uses the same wireSuggest and pool (§16 Online Play).
+PlayerDirectory reads cw_players
 (cached in cw_players_cache) and upserts new names in the background. It is
 best-effort and never blocks a game starting.
+New player prompt: before a name joins the roster, confirmNewPlayers asks
+"Add X as a new player?" (native confirm) for any name not in allKnownNames,
+case-insensitive, team "+" names excepted. startGame checks typed names only
+(an EXAMPLE_NAMES fallback still joins the roster unasked); Online checks
+the Your name field on Host, Join and With bots (§16 Online Play). Declining
+cancels the start. OTT and local Practice add no roster row, so no prompt.
 Drinks at Setup: once a row has a name, its glass (drinkFor) sits beside
 it, repainted in place as the name is typed (paintSetupGlass, no render, so
 focus stays). Tapping it opens setupPickHTML under the row (state.setupDrink,
@@ -458,7 +469,8 @@ NONIC, MUG, mugLens, IPA_TULIP, WEIZEN, TANKARD, steinLens, riseCol, crown,
 crownAlways, bare, scale, tilt, straw, unlock glasses, LAGERPINT, TODDY_MUG, WHISKY_TUMBLER, ROCKS, SANGRIA_JUG, fillAt, sambucaLit, litFlame, flameTongue, flaming drinks,
 cascade, Flowing Tower, cascadeFill, drink trees, treeFill, treeStand, treeArm, treeCollar, treeCup, Martini Tree, Shot Tree, Sunrise Tree, Beer Tower,
 PODIUM_TILT, PODIUM_LABEL, PETROL_TILT, petrolLevel, petrolPour, coneFront, extinguisherJet, cupInner, cupOver, RAKI, Albanian Raki,
-entryPanel, focusAdvance, scorepad, winnerPanel, wireGame, wireEntry
+entryPanel, focusAdvance, scorepad, winnerPanel, wireGame, wireEntry, pace,
+paceAt, PACE_REFUSE_S, PACE_FLAG_S, PACE_FLAG_TOTAL_S, fake games
 ════════════════════════════════════════════════════════════
 viewGame stacks the shelf (standings as glasses filling by score), then
 entryPanel while play continues or winnerPanel once done (unless editing),
@@ -736,6 +748,17 @@ Entry is bids, then tricks. focusAdvance moves to the next field once a value
 can't take another digit, then falls through to the action button. The Whist
 entry carries the trumps picker; the Twist entry makes rows tappable for
 hand-offs (§6).
+Pace (Dec 2026), against games typed in rather than played. The first
+Record of a hand stamps r.at; re-edits keep it. paceAt averages the seconds
+per hand over the last 3 hands (fewer at the start, the first timed from
+createdAt). Record refuses a hand that would bring that under
+PACE_REFUSE_S (20s) and says how long to wait; admin mode skips the refusal
+(paper games) but still stamps. pace(g), Whist and Twist only, flags a game
+whose quickest run is under PACE_FLAG_S (35s) a hand or whose whole game
+(finishedAt − createdAt) is under PACE_FLAG_TOTAL_S (60s) a hand, so games
+from before the stamps are judged on the total. Set from real games: the
+quickest averaged 95s a hand, most 135–300s. The flag shows only in admin
+mode (§14).
 
 ════════════════════════════════════════════════════════════
 §10  HALL OF FAME — STATS
@@ -1626,6 +1649,9 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
 - cw_players allows anon update (drink picker), so anyone with the page can
   change any roster row's drink or name casing. Same trust model as the game
   tables.
+- Pace (§9) is a check on the page only: a direct anon insert skips it. Flagged
+  games still count in every stat; excluding them, or an admin delete, is
+  undecided.
 - Dark mode follows the system setting only (§11); there is no in-app
   toggle for someone whose phone is light in a dim pub.
 - Emoji left on the game screen: shelf streak marks and the Twist drink
@@ -1720,7 +1746,8 @@ KEYWORDS: admin, toggleAdmin, ADMIN_HASH, sha256Hex, adminTag, adminBusy,
 lock, finished game, code, devices, Devices, deviceId, deviceKind, DEVICE_GAP,
 showDevices, devicesHTML, agoText, adminDevices, last seen, opens,
 Devices.link, cw_link_device, player_id, Devices.links, deviceLinks,
-linkGame, relinkGames, cw_links_cache, other device, linked identity
+linkGame, relinkGames, cw_links_cache, other device, linked identity, paceHTML,
+pace flag
 ════════════════════════════════════════════════════════════
 Tapping the header hand (§11) runs toggleAdmin. Off: a prompt asks for the
 code, and its SHA-256 (sha256Hex) must equal ADMIN_HASH. On: a confirm turns
@@ -1755,6 +1782,9 @@ Gated features:
   Online switch were admin only; then Bridge (§18: the Bridge panel, the
   Host form's Whist / Bridge switch, olHost's bridge tables and the Hall
   of Fame's Online › Bridge button) was, until it opened to everyone.
+- Pace flag (§9 Pace). Hall of Fame Recent games rows of a flagged game get a
+  red "⚑ fast", and the game page shows paceHTML: total, per hand and the
+  quickest run, in red when flagged.
 Tracking runs for everyone, not just admins. deviceId keeps a random id in
 localStorage (cw_device). Devices.touch calls cw_touch_device at boot and on
 visibilitychange, only while visible and at most once per DEVICE_GAP (30
@@ -2304,6 +2334,11 @@ Page:
   both panels always shown.)
 - ol holds client state (not in state). The seat token persists in
   localStorage cw_online {code, token, watch}; the name in cw_ol_name.
+  Your name has the In person autocomplete (wireSuggest over allKnownNames,
+  §8 Setup & Player Directory); a pick saves to cw_ol_name too. (Until Dec
+  2026 it was a native datalist of the cw_players roster alone.)
+  Host, Join and With bots run confirmNewPlayers first (§8 Setup & Player
+  Directory); declining stops the action before any server call.
 - olPoll runs every OL_POLL_MS while the tab is visible. With no table it
   refreshes Open tables every 5s, into #olLobbies only, so typing survives.
 - Online.rpc gives up after 10s (fetchT, §3), so a hung call frees ol.busy
@@ -2333,8 +2368,8 @@ Page:
   upwards, off the screen). The menu (ol.menu, .ol-menu over a clear
   .ol-mshade) holds, top to bottom: in a local game Pause the bots / Carry
   on (#olPause, ol.paused: prKick and brKick hold, the felt says Paused,
-  Carry on restarts them; tapping it closes the menu); at an online game
-  with a bot, Pause the game / Carry on and End in a draw, or Ask to
+  Carry on restarts them; tapping it closes the menu); at any online
+  game, Pause the game / Carry on and End in a draw, or Ask to
   pause / Ask to carry on and Offer a draw while another person is live,
   hidden while a vote is open or you are timed out, greyed "someone else
   next" when you may not ask (§16 Votes); for the host of a
@@ -2420,7 +2455,8 @@ Page:
   felt that clears itself, or sooner on a tap (olAnnEnd).
   Trumps called: the first version showing this hand's trumps puts it up
   for OL_ANN_MS (2.6s): the trumps card, the suit, who called it on what
-  bid, every seat's bid from you round (the caller's in gold) and the
+  bid, who leads the first trick (v.lead), every seat's bid from you round
+  (the caller's in gold) and the
   over/under. Everyone sees it, the caller too; not on a fresh load or a
   rejoin mid-hand.
   Hand done: when the last trick's hold ends (olHold), OL_HAND_MS (3.4s) of
@@ -2536,8 +2572,8 @@ Page:
   made, and a Hand by hand fold (tricks/bid per hand, trumps under each hand).
   (Until Dec 2026 a panel with an elliptical felt and your seat on it, a
   thin timer bar above, recap chips and a separate scores pad.)
-- Votes (Dec 2026; olCanVote, olVoteOpen, olVoteHTML, cw_ol_vote): at an
-  online table (Whist or Bridge) with at least one bot, any seated person
+- Votes (Dec 2026; olCanVote, olVoteOpen, olVoteHTML, cw_ol_vote): at any
+  online table (Whist or Bridge), any seated person
   who isn't timed out can ask, from the game menu, to pause, to carry on
   or to end in a draw. One vote is open at a time (pause_req, §3) for
   30s: a card at the top of the screen (.ol-pz, not modal, as play goes
@@ -2566,8 +2602,9 @@ Page:
   person leaving a table with bots ends it as a draw (the Leave confirm
   says so) instead of it being played out: a solo bots game was never
   rated, so this changes no Elo. Practice keeps its local pause
-  (ol.paused). The bots-only gate is the brief's; dropping it
-  (cw_ol_vote, olCanVote) opens votes to every online game.
+  (ol.paused). A draw between people only (no bots) is rated the same
+  way: no one moves but the timed out and gone. History: until Dec 2026
+  votes were open only at tables with a bot.
 - ?t=CODE opens the Online tab with the code filled in, then strips the
   query (olBoot). The wake lock is held while an online game is in play.
 - Table mode (Dec 2026; settings.table): an in-person game with no cards.
