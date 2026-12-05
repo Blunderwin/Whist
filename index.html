@@ -2345,7 +2345,6 @@ async function toggleAdmin(){
       const g = state.tab!=="stats" ? state.active[state.tab] : null;
       if(g && g.finishedAt) endEdit();
       adminCode = "";
-      if(state.playerDetail && !lockOpen(state.playerDetail)) state.playerDetail = null;
     } else {
       if(!window.crypto || !crypto.subtle){ alert("Admin mode needs the live site (https)."); return; }
       const code = prompt("Admin code");
@@ -2411,8 +2410,8 @@ async function unlockPlayer(nm, why, offlineOk){
 function lockFoldHTML(nm){
   const on = isLocked(nm), b = (k, l, ghost)=> `<button type="button" class="btn sm${ghost ? " ghost" : ""}" data-lock="${k}">${l}</button>`;
   const body = on
-    ? `<div class="picker-hint">This page is locked, and adding ${esc(nm)} to a game asks for the password.</div><div class="row">${b("change", "Change", true)}${b("clear", "Remove", true)}${state.admin ? b("reset", "Admin reset") : ""}</div>`
-    : `<div class="picker-hint">A password locks this page and is asked for whenever someone adds ${esc(nm)} to a game.</div><div class="row">${b("set", "Set password")}</div>`;
+    ? `<div class="picker-hint">Anyone can read this page. Changing it, or adding ${esc(nm)} to a game, asks for the password.</div><div class="row">${b("change", "Change", true)}${b("clear", "Remove", true)}${state.admin ? b("reset", "Admin reset") : ""}</div>`
+    : `<div class="picker-hint">A password stops anyone changing this page or adding ${esc(nm)} to a game without it. Anyone can still read the page.</div><div class="row">${b("set", "Set password")}</div>`;
   return foldHTML("plock", "Password", body, on ? "locked" : "none");
 }
 async function lockAction(kind, nm){
@@ -2420,11 +2419,11 @@ async function lockAction(kind, nm){
   const rpc = (fn, args)=> Online.rpc(fn, { p_name:t, ...args });
   const fresh = (a, b2)=> !a ? "Enter a new password." : a.length<4 ? "Use at least 4 characters." : a!==b2 ? "The two passwords don't match." : "";
   const forms = {
-    set: { title:`Set ${t}'s password`, msg:"Opening this page or adding them to a game will ask for it. An admin can reset it.", fields:["New password", "New password again"], ok:"Set",
+    set: { title:`Set ${t}'s password`, msg:"Changing this page or adding them to a game will ask for it. An admin can reset it.", fields:["New password", "New password again"], ok:"Set",
       check: async ([a, b2])=> fresh(a, b2) || ((await rpc("cw_lock_set", { p_old:null, p_new:a })) ? "" : "They already have a password.") },
     change: { title:`Change ${t}'s password`, msg:"", fields:["Current password", "New password", "New password again"], ok:"Change",
       check: async ([o, a, b2])=> (!o ? "Enter the current password." : fresh(a, b2)) || ((await rpc("cw_lock_set", { p_old:o, p_new:a })) ? "" : "Wrong password.") },
-    clear: { title:`Remove ${t}'s password`, msg:"Their page opens for everyone and anyone can add them to a game.", fields:["Current password"], ok:"Remove",
+    clear: { title:`Remove ${t}'s password`, msg:"Anyone can then change their page and add them to a game.", fields:["Current password"], ok:"Remove",
       check: async ([o])=> !o ? "Enter the current password." : (await rpc("cw_lock_clear", { p_old:o })) ? "" : "Wrong password." },
     reset: { title:`Reset ${t}'s password`, msg:"Clears it, so they can set a new one.", fields:[], ok:"Reset",
       check: async ()=>{ await rpc("cw_lock_reset", { p_admin:adminCode }); return ""; } }
@@ -6630,7 +6629,7 @@ function playerAwardsHTML(defs, name){
        ${foldHTML('prank', 'Where they rank', playerAwardsHTML(awardDefs, pd.name), tops ? `${tops} top spot${s(tops)}` : '')}
        ${foldHTML('precs', 'Their records', playerRecordsHTML(recDefs, pd.name), held ? `${held} held` : '')}
        ${elo && elo.ranked.length ? foldHTML('pcards', 'Where the cards fall', (eloPos ? `<div class="stat-grid">${tile(Math.round(me.peak), 'Peak', eloCard(me.peak).name, 'eloPeak')}${tile(Math.round(me.low), 'Floor', eloCard(me.low).name, 'eloLow')}</div>` : '') + eloLadderHTML(elo, pd.name), myCard ? myCard.name : 'face down') : ''}
-       ${foldHTML('pdrink', 'Drinks', `${hofPickHTML(pd.name)}<h3 class="sec">Favourite drink</h3>${favDrinkBody(pd.name)}${unlockBody(pd.name)}`, esc(drinkLabel(pd.name)))}
+       ${foldHTML('pdrink', 'Drinks', `${lockOpen(nm) ? hofPickHTML(pd.name) : `<div class="row"><button type="button" class="btn ghost sm" data-lockedit>Unlock to change drink</button></div>`}<h3 class="sec">Favourite drink</h3>${favDrinkBody(pd.name)}${unlockBody(pd.name)}`, esc(drinkLabel(pd.name)))}
        ${lockFoldHTML(nm)}
      </section>`;
    }
@@ -8134,7 +8133,7 @@ function wireStats(){
   $$('#app [data-pm]').forEach(b=> b.onclick = ()=>{ state.playerMode = b.dataset.pm; state.drinkEdit=null; render(); });
   $$('#app select[data-psort]').forEach(s=> s.onchange = ()=>{ state.playerSort = s.value; render(); });
   $$('#app details[data-fold]').forEach(d=> d.addEventListener('toggle', ()=>{ state.folds[d.dataset.fold] = d.open; }));
-  $$('#app .hof-row[data-player]').forEach(li=>{ li.onclick = async ()=>{ if(Date.now()-drinkPickedAt<500) return; const nm = li.dataset.player; if(!await unlockPlayer(nm, `${nm}'s page is locked.`)) return; state.playerY = window.scrollY; state.playerDetail = nm; state.compareOn=false; state.gameDetail=null; state.drinkEdit=null; render(); window.scrollTo(0,0); }; });
+  $$('#app .hof-row[data-player]').forEach(li=>{ li.onclick = ()=>{ if(Date.now()-drinkPickedAt<500) return; state.playerY = window.scrollY; state.playerDetail = li.dataset.player; state.compareOn=false; state.gameDetail=null; state.drinkEdit=null; render(); window.scrollTo(0,0); }; });
   const openGame = id=>{ state.gameDetail = { mode: statDataset(), id, from: state.playerDetail, y: window.scrollY }; state.playerDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); };
   $$('#app .hof-row[data-game]').forEach(li=>{ li.onclick = ()=> openGame(li.dataset.game); });
   $$('#app [data-award]').forEach(b=>{
@@ -8200,6 +8199,7 @@ function wireStats(){
   $$('#app [data-shuf]').forEach(b=> b.onclick = ()=> toggleShuffle(b.closest('[data-for]'), b.dataset.shuf));
   $$('#app [data-shufsave]').forEach(b=> b.onclick = ()=>{ saveShuffle(b.closest('[data-for]')); state.drinkEdit = null; render(); });
   $$('#app [data-lock]').forEach(b=> b.onclick = ()=> lockAction(b.dataset.lock, state.playerDetail));
+  $$('#app [data-lockedit]').forEach(b=> b.onclick = async ()=>{ const nm = state.playerDetail; if(nm && await unlockPlayer(nm, `${nm} has a password. Enter it to change their drink.`)) render(); });
   const closeDetail = $('#app #closeDetail');
   if(closeDetail) closeDetail.onclick = ()=>{ const y = state.playerY || 0; state.playerDetail=null; render(); window.scrollTo(0, y); };
   const closeGameDetail = $('#app #closeGameDetail');
