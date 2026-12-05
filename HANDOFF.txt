@@ -1499,9 +1499,13 @@ Ornament, all CSS plus one SVG symbol:
   swap in the emoji. Any new ♠ ♥ ♣ ♦ needs it too; ♛ has no emoji form.
 - Card table (§16): green baize felt (navy until Dec 2026) with a gold-dk rim and a faint
   gold lattice, a rounded rectangle (an oval until Dec 2026). Cards (.olc)
-  have a top-left corner index (rank over suit) and a centre pip, court
-  cards included (a framed court design was mocked up in Dec 2026 and
-  dropped); a trump wears a gold bar along its foot. Cards, the
+  have a top-left corner index (rank over suit), the same index turned
+  upside down in the bottom-right corner (olIx, .ixb; screen readers skip
+  it; hidden on Bridge's 30px strip cards, too small for two) and a pip in
+  the dead centre, court cards included, every view and mode through
+  olFace (a framed court design was mocked up in Dec 2026 and dropped;
+  until Dec 2026 one index and the pip at 58%). A trump wears a short gold
+  bar at the left of its foot, clear of the bottom index. Cards, the
   trumps card and the trumps tiles are fixed light colours (#fff, #15161b,
   #c8102e) in both schemes, like real cards. On the table gold means "now":
   the seat to play, your tray on your turn, the timer bar, the winning card.
@@ -2165,7 +2169,7 @@ cw_ol_leave, cw_ol_lobbies, cw_ol__tick, turn timer, away, auto-play,
 hofScope, withOnlineGames, Over the table, card record, forfeit, forfeits,
 left_at, cw_ol__close, cw_ol__sweep, device, devices, turnMs, awayMs,
 table mode, At the table, board, Be the table, ol.watch, olWatch, olRing,
-olAng, olBoardHTML, plate, trick pile, flick, cw_ol_set_table, cw_ol_order, ord, watch,
+olAng, olBoardHTML, olTM, plate, trick pile, ol-flash, olGrow, flick, cw_ol_set_table, cw_ol_order, ord, watch,
 spectate, Watch / be the table, screen_seen, Make this device the table, Whist /
 Bridge switch, ol.hostGame, cw_ol_game, OL_GAME_KEY
 ════════════════════════════════════════════════════════════
@@ -2399,7 +2403,10 @@ Page:
   seat, so it never counts against max seats; ol.watch, cw_online {code,
   token:null, watch}). At a table-mode game it is the table; anywhere else
   a spectator, worded Watching / Stop watching, seeing only what players
-  see. It polls cw_ol_state with no token, which returns the view with no
+  see. Join falls back to this when cw_ol_join refuses a full or started
+  Whist table (olJoin; a warning says you're watching as a spectator), and
+  Open tables offers Watch, not Join, on a full Whist table (data-olwatch).
+  It polls cw_ol_state with no token, which returns the view with no
   hand, keeps the clock running and, at a table-mode table, stamps
   screen_seen; the lobby says "Table screen connected" while it is fresh
   (the version bumps only on stale to fresh in the lobby, so a screen that
@@ -2407,29 +2414,43 @@ Page:
   the host can hand their device over with Make this device the table
   (cw_ol_leave, then olWatch).
   The board (olBoardHTML; viewOnline picks it when v.me is null) is only a
-  table, full screen, best sideways (a portrait screen says so). Name
-  plates sit round an oval (olRing; seat 0 at the near edge, then
-  clockwise), each turned to face its own side (olAng); the turn's plate
-  is gold with its timer, the dealer's carries D. While bidding each plate
-  shows its bid and the middle the running total; then the middle holds
-  the trumps card. Cards land in front of their player, turned to them,
-  and sweep to that player's pile of won tricks (face-down backs, one per
-  trick, cleared each hand); no banners or Last on the felt. Overlays
-  flash up over the felt and clear on a tap: the trumps call with every
-  bid (6s), the scorepad at each hand's end with that hand highlighted
-  (10s), and the scorepad on any tap of the table (8s). The code and a ×
-  (stop being the table / stop watching) sit in a corner.
-  A phone at a table-mode game (.tbl.tm) is its hand: your name, dealer D
-  and contract pips (no total), the status line, the bid or trumps box
-  when it's your call, and big cards. No felt, scores or overlays: what's
-  been played is on the table. No pre-move (olPreSeat). A flicked play
-  (§16, drag) flies off the top of the phone, there being no felt to glide
-  to; the board shows it about a poll (1s) later. Games save to the online
-  Hall of Fame like any other; settings.table rides along in
-  cw_online_games.settings and the done screen says "at the table".
-  Bridge has no table mode. History: the first cut (Dec 2026) drew the
-  board inside olTableHTML with a side ledger and a Flat toggle, and kept
-  the felt and scorepad on the phones.
+  table, full screen, best sideways (a portrait screen says so). Small name
+  plates sit close to the edge round an oval (olRing at 1.12; seat 0 at the
+  near edge, then clockwise), each turned to face its own side (olAng); the
+  turn's plate is gold with a thin timer, the dealer's carries D. While
+  bidding each plate shows its bid, a "bids N" chip growing out toward the
+  middle and shrinking away as it lands (.ol-say, ol.bidAt), and the middle
+  shows the running total; after bidding the middle is empty (no trumps
+  card: the hands show trumps). Played cards are large (24vh, at most
+  170px), land in front of their player, turned to them, and sweep to that
+  player's pile of won tricks (face-down backs, one per trick, cleared each
+  hand); no banners or Last on the felt. Overlays flash up over the felt
+  and clear on a tap: the trumps call with every bid, growing in, holding
+  and shrinking away over 6s with the felt showing through (.gs, olGrow,
+  timed from ann.until so a re-render carries on), the scorepad at each
+  hand's end with that hand highlighted (10s), and the scorepad on any tap
+  of the table (8s). The code and a × (stop being the table / stop
+  watching) sit in a corner.
+  A phone at a table-mode game is its hand (.tbl.tm) only while the table
+  screen is there (olTM: a seat, settings.table and the view's screen, so a
+  table screen unseen for 20s turns every phone back into the normal
+  online view at the next move, and back again when it returns; the timers
+  stay at table mode's). It shows your name, dealer D and contract pips (no
+  total), the status line, the bid or trumps box when it's your call, and
+  big cards (150px tall, the index scaling with them); each other player's
+  bid flashes up as "Name bid N" for 2.6s (.ol-flash, ol.bidAt). Sideways
+  on a phone (under 560px tall) it is nearly all hand: no tabs or Leave
+  (turn it upright to leave), cards up to 64% of the screen height (34%
+  while the bid or trumps box shows), a strip above for the flick. No felt,
+  scores or overlays: what's been played is on the table. No pre-move
+  (olPreSeat). A flicked play (§16, drag) flies off the top of the phone,
+  there being no felt to glide to; the board shows it about a poll (1s)
+  later. Games save to the online Hall of Fame like any other;
+  settings.table rides along in cw_online_games.settings and the done
+  screen says "at the table". Bridge has no table mode. History: the first
+  cut (Dec 2026) drew the board inside olTableHTML with a side ledger and a
+  Flat toggle, and kept the felt and scorepad on the phones; the second had
+  larger plates, smaller played cards and a trumps card in the middle.
 Hall of Fame: an Over the table / Online switch (state.hofScope). Online
 runs the same viewStats / wireStats inside withOnlineGames, which swaps
 state.games to {whist: the online games, twist: [], table: the real games}
