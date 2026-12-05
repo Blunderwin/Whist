@@ -135,6 +135,11 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,7
 .seg.sp-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 8px}
 .seg.sp-mode .segbtn{width:100%}
 .seg.sp-mode.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.seg.sp-mode.g4{grid-template-columns:repeat(3,minmax(0,1fr)) auto}
+.seg.sp-mode.g4 .segbtn:last-child{padding-left:14px;padding-right:14px}
+.seg.sp-mode.g5{grid-template-columns:repeat(6,minmax(0,1fr))}
+.seg.sp-mode.g5 .segbtn{grid-column:span 2}
+.seg.sp-mode.g5 .segbtn:nth-child(n+4){grid-column:span 3}
 .seg.ott{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;margin:0 0 6px}
 .seg.ott .segbtn{width:100%;padding-left:2px;padding-right:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ott-pad .r{color:var(--red)}
@@ -8245,8 +8250,8 @@ const OL_SUIT = { S:"\u2660\uFE0E", H:"\u2665\uFE0E", D:"\u2666\uFE0E", C:"\u266
 const OL_RANKS = "23456789TJQKA";
 const ol = { code:null, token:null, view:null, err:"", busy:false, polling:false, form:"", joinCode:"", seats:4, cards:10, pub:false,
   lobbies:null, lobbyTick:0, live:null, liveOpen:null, skew:0, sel:null, hold:null, holdT:null, seenTrick:null, shown:new Set(), dealt:null, peek:false, turnKey:null, bidAt:null, warned:null,
-  local:null, prSeats:4, prCards:10, prLevel:"hard", botLevel:"hard", botT:null, botAt:null, sheet:false, sheetY:0, brForm:"rubber", brLv:null,
-  hostGame:LS.get(OL_GAME_KEY)==="bridge" ? "bridge" : "whist", brPartner:"", brWhy:null, brHint:false, brMode:"bots", brLevel:"medium", brBest:false, brAlways:false, ann:null, annT:null, pre:null, brPre:null, watch:false,
+  local:null, prSeats:4, prCards:10, prLevel:"hard", prMore:false, botLevel:"hard", botT:null, botAt:null, sheet:false, sheetY:0, brForm:"rubber", brLv:null,
+  hostGame:LS.get(OL_GAME_KEY)==="bridge" ? "bridge" : "whist", brPartner:"", brWhy:null, brHint:false, brMode:"bots", brLevel:"medium", brBest:true, brAlways:true, ann:null, annT:null, pre:null, brPre:null, watch:false,
   linger:null, boxAt:null, boxT:null, prOpen:null };
 
 const Online = {
@@ -8577,7 +8582,7 @@ function viewOnline(){
 }
 // A labelled row of segmented buttons with an optional one-line hint: Play online's forms and the Bridge panel.
 function segGrp(lab, attr, opts, cur, hint){
-  return `<label class="fld">${lab}</label><div class="seg sp-mode${opts.length===3 ? " g3" : ""}" role="group" aria-label="${lab}">${opts.map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-${attr}="${k}" aria-pressed="${cur===k}">${l}</button>`).join("")}</div>${hint ? `<div class="picker-hint">${hint}</div>` : ""}`;
+  return `<label class="fld">${lab}</label><div class="seg sp-mode${opts.length===3 ? " g3" : opts.length===4 ? " g4" : opts.length===5 ? " g5" : ""}" role="group" aria-label="${lab}">${opts.map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-${attr}="${k}" aria-pressed="${cur===k}">${l}</button>`).join("")}</div>${hint ? `<div class="picker-hint">${hint}</div>` : ""}`;
 }
 function olHomeHTML(fb){
   const br = ol.hostGame==="bridge", f = ol.form;
@@ -9193,12 +9198,16 @@ returns, so practice games draw on the online table. A bot sees its
 own hand and public facts only (prKnow).
 --------------------------------------------------------------- */
 const BOT_LEVELS = [["easy","Easy"],["medium","Medium"],["hard","Hard"]];
-const BOT_ELO = { easy:1385, medium:1491, hard:1623 };
+const PR_LEVELS = [...BOT_LEVELS, ["expert","Expert"], ["impossible","Impossible"]];
+const PR_HINT = { expert:"The bots play as a team: each one is out to stop you finishing first, not to win itself.", impossible:"Expert, and they cheat: every bot sees every hand, yours included." };
+const BOT_ELO = { easy:1385, medium:1491, hard:1623, expert:1700, impossible:1850 };
    const BOT_VERSION = 3;
 const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,   bidSamples:0,   voids:false, weigh:false, temp:0 },
   medium: { eps:0,   bidNoise:0, samples:12,  bidSamples:12,  voids:true,  weigh:false, temp:1, v3:{ samples:30, bidSamples:30, weigh:true, temp:0.5 } },
-  hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true }
+  hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true },
+  expert:     { eps:0, bidNoise:0, samples:240, bidSamples:216, voids:true, weigh:true,  temp:0, own:true, team:true },
+  impossible: { eps:0, bidNoise:0, samples:1,   bidSamples:1,   voids:true, weigh:false, temp:0, own:true, team:true, peek:true }
 };
 const BOT_PERSONAS = [
   { key:"banker",    name:"Banker",    bias:-0.15, grab:0    },
@@ -9302,6 +9311,17 @@ function bChoose(U, temp){
 // scaled to read as points near level, plus a quarter of the hand's own score.
 function bUtil(k, bids, won){
   const u = roundScore(bids[k.me], won[k.me], k.settings), sc = 7*Math.sqrt(k.left) + 2, me = k.tot[k.me] + u;
+  if(k.team && k.team.includes(false)){
+    const T = k.tot.map((t,s)=> t + roundScore(bids[s], won[s], k.settings));
+    let f = 0, fu = 0;
+    for(let h=0;h<k.n;h++){
+      if(k.team[h]) continue;
+      let q = 1;
+      for(let s=0;s<k.n;s++) if(s!==h) q /= 1 + Math.exp((T[s] - T[h])/sc);
+      f += q; fu += T[h] - k.tot[h];
+    }
+    return -0.75 * f * sc * 2**k.n / (k.n - 1) + 0.25 * (u - fu);
+  }
   let p = 1;
   for(let s=0;s<k.n;s++) if(s!==k.me) p /= 1 + Math.exp((k.tot[s] + roundScore(bids[s], won[s], k.settings) - me)/sc);
   return 0.75 * p * sc * 2**k.n / (k.n - 1) + 0.25 * u;
@@ -9326,6 +9346,7 @@ function bDeal(pool, caps, voids){
   return caps.map(x=>{ const h = p.slice(i, i+x); i += x; return h; });
 }
 function bSample(k, voids){
+  if(k.all) return k.all.map(h=> h.slice());
   const seen = new Set(k.hand.concat(k.played)), pool = [];
   for(let c=0;c<52;c++) if(!seen.has(c)) pool.push(c);
   const caps = k.counts.map((x,s)=> s===k.me ? 0 : x);
@@ -9507,7 +9528,7 @@ function prView(P, me){
     trick:P.trick.slice(), trickNo:P.trickNo, lastTrick:P.lastTrick, gameId:null,
     tut:P.tut ? { coach:P.coach || null, intro:P.seen < P.roundIdx ? P.roundIdx : null, up:P.players.slice(1).map((p, i)=> [`${p.name} · ${i ? "right" : "left"}`, c.hands[i + 1].slice()]) } : null };
 }
-// Everything seat s may know: its own hand and public facts, never another hand.
+// Everything seat s may know: its own hand and public facts, never another hand unless its level peeks (Impossible). team: seats at its own level, for a team level.
 function prKnow(P, s){
   const c = P.cur, n = P.n, voids = Array(n+1).fill(0), playedBy = Array.from({length:n}, ()=> []), played = [];
   for(const tk of [...c.plays.map(x=> x.cards), P.trick]){
@@ -9515,12 +9536,13 @@ function prKnow(P, s){
     const L = BS.indexOf(tk[0].c[1]);
     for(const e of tk){ const ci = bcInt(e.c); played.push(ci); playedBy[e.s].push(ci); if(bSuit(ci)!==L) voids[e.s] |= 1 << L; }
   }
-  const bot = P.players[s].bot;
+  const bot = P.players[s].bot, C = BOT_CFG[bot.level];
   return { n, me:s, settings:P.settings, cards:c.cards, dealer:c.dealerIndex, lead:c.lead, lastHand:P.roundIdx===P.settings.startCards-1,
     hand:c.hands[s].map(bcInt), bids:c.bids.slice(), trumps:c.trumps==null ? null : BS.indexOf(c.trumps), trumpsBy:c.trumpsBy,
     won:c.tricks.slice(), trick:P.trick.map(e=> ({ s:e.s, c:bcInt(e.c) })), played, playedBy, voids,
     counts:c.hands.map(h=> h.length), tot:totals(prGame(P)), ban:P.phase==="bid" ? prBan(P) : null,
-    persona:bot.persona, level:bot.level, v:bot.v || BOT_VERSION, left:P.settings.startCards - 1 - P.roundIdx };
+    persona:bot.persona, level:bot.level, v:bot.v || BOT_VERSION, left:P.settings.startCards - 1 - P.roundIdx,
+    team:C.team ? P.players.map(p=> !!p.bot && p.bot.level===bot.level) : null, all:C.peek ? c.hands.map(h=> h.map(bcInt)) : null };
 }
 function prBotMove(P){
   const s = P.turn;
@@ -10049,7 +10071,7 @@ function prPanelHTML(){
       <div><label class="fld" for="prSeats">Players</label><select id="prSeats">${[2,3,4,5,6,7].map(k=>`<option value="${k}"${k===ol.prSeats ? " selected" : ""}>${k}</option>`).join("")}</select></div>
       <div><label class="fld" for="prCards">First hand</label><select id="prCards">${Array.from({length:13}, (_,i)=> 13-i).map(k=>`<option value="${k}"${k===ol.prCards ? " selected" : ""}>${k} card${k===1 ? "" : "s"}</option>`).join("")}</select></div>
     </div>
-    ${segGrp("Bot level", "prlevel", BOT_LEVELS, ol.prLevel)}
+    ${segGrp("Bot level", "prlevel", ol.prMore || PR_HINT[ol.prLevel] ? PR_LEVELS : [...BOT_LEVELS, ["more","+"]], ol.prLevel, PR_HINT[ol.prLevel])}
     <button type="button" class="btn" id="prDeal" style="margin-top:12px">Deal</button>`)}
     <button type="button" class="btn ghost" data-ba="whist" style="margin-top:10px">${LS.get(WH_TUT_KEY) ? "&#10003; The basics and tutorial again" : "New to Whist? Learn the basics, then three practice hands"}</button>
     ${state.admin ? `<details class="fold" id="labBox"${lab.open ? " open" : ""}><summary><span>Bot lab</span></summary><div class="fold-body">
@@ -10067,7 +10089,7 @@ function prPanelHTML(){
 function prWire(){
   const s = $("#prSeats"); if(s) s.onchange = ()=>{ ol.prSeats = +s.value; };
   const c = $("#prCards"); if(c) c.onchange = ()=>{ ol.prCards = +c.value; };
-  $$("#app [data-prlevel]").forEach(b=> b.onclick = ()=>{ ol.prLevel = b.dataset.prlevel; render(); });
+  $$("#app [data-prlevel]").forEach(b=> b.onclick = ()=>{ const k = b.dataset.prlevel; if(k==="more") ol.prMore = true; else ol.prLevel = k; render(); });
   const d = $("#prDeal"); if(d) d.onclick = ()=> olAct(async ()=> prStart());
   const a = $("#prAgain"); if(a) a.onclick = ()=> olAct(async ()=> prStart());
   const tu = $("#tuStart"); if(tu) tu.onclick = ()=> olAct(async ()=> tuStart());

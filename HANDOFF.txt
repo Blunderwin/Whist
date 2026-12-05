@@ -264,6 +264,11 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   rejoiner is not flagged as a forfeit. Both granted to anon and
   authenticated. Rejoin goes by seat token, never device: device ids are
   readable in cw_games and cw_online_games.
+  Open tables presence (§16), Dec 2026. cw_ol_lobbies lists a public lobby
+  table only while its host seat has no left_at and last_seen within the
+  last 60 seconds (cw_ol_state touches it every 5s while the host's page is
+  visible), as well as updated in the last 2h. A closed or backgrounded host
+  page drops the table from the list; joining by code is unaffected.
 - cw_player_locks — player_id (uuid pk → cw_players.id, on delete
   cascade), pass_hash (pgcrypto bcrypt), fails, fail_at, set_at. RLS on,
   no anon policies, grants revoked from anon and authenticated: reached
@@ -2314,7 +2319,8 @@ Server (tables in §3):
   cw_ol_trumps, cw_ol_play (return the caller's view), cw_ol_state (view, or
   {same} when p_since matches version; with no seat token, the no-hand view
   a table screen draws), cw_ol_lobbies (public lobby tables active in the
-  last 2h), cw_ol_set_table and cw_ol_order (host, lobby; §16 Table mode),
+  last 2h whose host was seen in the last 60s, §3), cw_ol_set_table and
+  cw_ol_order (host, lobby; §16 Table mode),
   cw_ol_live and cw_ol_rejoin (Games in progress, §3).
   Moves lock the table row, so double taps and
   racing polls serialise.
@@ -2751,8 +2757,9 @@ for that render. Online has its own Elo, awards, records, Championship and
 100 Club, never mixed with games over the table. Twist and the Players
 dataset switch are hidden there. Online games unlock no drinks.
 Judgement calls: random seating online, the host's order at the table; 7 seats at most; tap twice to play;
-deliberately dumb auto-moves; a leaver's seat stays. Lobbies idle 2h leave
-the public list; any table idle 6h is marked abandoned the next time
+deliberately dumb auto-moves; a leaver's seat stays. Lobbies leave the
+public list when the host's page has been gone 60s or the table is idle 2h;
+any table idle 6h is marked abandoned the next time
 someone opens one (cw_ol__sweep, run by cw_ol_create). A table abandoned
 mid-game is saved to cw_online_games as status 'abandoned' by cw_ol__close
 (completed hands, timeouts, forfeits, devices, no winner), so walk-outs
@@ -2792,7 +2799,8 @@ ol.tuBridge, data-tufrom, data-ba, intro screen, tuIntroHTML, tuGo,
 P.seen, tut.intro, cards up, tut.up, cardsUpHTML,
 tuStart, tuNext, tuStep, tuDeck, tuCardHTML, P.tut, P.coach, coach,
 tuttest.mjs, tools/tuttest.mjs, BOT_GAP, P.moving, pace, prFold, ol.prOpen,
-Practice fold, pr-fold
+Practice fold, pr-fold, Expert, Impossible, PR_LEVELS, PR_HINT, team, peek,
+k.team, k.all, collusion, kingmaker, cheating, ol.prMore, more levels, g4
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, page bots and cw-bot at V3 (BOT_VERSION 3, final); open to all, Bot lab admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Online games with bots
@@ -2803,7 +2811,7 @@ Practice: a fold on the Online home (prFold, shared with the Bridge
 panel; open by default only while offline, netUp; a tap on its summary
 sets ol.prOpen until a reload or until netSeen sees the device go offline) picks players (2–7, you
 plus bots), first hand (capped by startCap) and one level for the table
-(ol.prLevel, Hard by default), then Deal. prSeat seats you at slot 0 and gives each bot a
+(ol.prLevel from PR_LEVELS, Easy to Impossible; Hard by default), then Deal. prSeat seats you at slot 0 and gives each bot a
 name from botNames, a different hidden persona while they last and a random
 drink for the game from the everyday unlocks (UNLOCKS lock S), no two alike
 while they last; prView passes each seat's drink and a bot's level (bot)
@@ -2915,7 +2923,7 @@ card).
 What a bot knows (prKnow): its own hand plus public facts — bids, trumps
 and who picked, tricks won, every card played this round, card counts,
 voids (a seat that didn't follow a led suit has none left), game totals
-and the hook's banned bid. Never another hand.
+and the hook's banned bid. Never another hand, except at Impossible (k.all, Expert and Impossible, below).
 Engine (Bots V1): cards are 0–51 (suit × 13 + rank, suits SHDC as BS).
 bPolicy is a fast contract-aware player with two rules. Leading, it plays
 its highest-ranked card when it wants tricks (a trump breaks a tie), else
@@ -2943,6 +2951,28 @@ Levels (BOT_CFG): one engine, with less search lower down.
   every bid made so far (bWeight; the picker's judged with its call), in
   bidding, trumps and play; temperature 0, so always its best-scoring
   option. More samples stopped paying at this size.
+Expert and Impossible (Dec 2026, Practice only): PR_LEVELS adds them to
+the Practice picker behind a + after Hard (ol.prMore, set by the + and
+kept until a reload; the picker also opens while either is the level),
+with PR_HINT under it; online With bots, the lobby's
+Add a bot, Bridge and the Bot lab keep BOT_LEVELS (Easy to Hard).
+- Expert: Hard's search with the team score (BOT_CFG.expert.team).
+  prKnow sets k.team, true for every seat at the bot's own level, and
+  bUtil scores the chance that no seat off the team (you) finishes
+  first, the same logistic per seat, plus a quarter of its own hand score
+  less yours. No bot is named the winner: pushing whichever bot is best
+  placed lowers your chance most, so the table kingmakes by itself.
+  Rollouts still play every seat by bPolicy, so teammates inside a
+  rollout don't cooperate; only the searching bot's choice does. A table
+  with no seat off the team falls back to the plain score.
+- Impossible: Expert that sees every hand (peek). prKnow passes k.all,
+  the hands as they stand, and bSample returns them in place of a random
+  deal, so one sample is exact and each option is a single rollout.
+No BOT_VERSION bump: Easy to Hard play exactly as before, and the new
+branches run only when k.team or k.all is set, which neither cw-bot nor
+the lab does. Online would need cw-bot's engine re-copied and, for
+Impossible, cw_ol__know returning every hand. BOT_ELO expert 1700 and
+impossible 1850 are unmeasured guesses for the rating card.
 Bidding (Medium, Hard): one shared set of samples. For each legal bid,
 later bidders bid round(bEst) on their sampled hand (the dealer stepping
 off the hook), the highest bidder picks bBestTrump, the round is rolled out
@@ -3524,17 +3554,18 @@ tables in Online bots, below.
   (brSeats: your name or "You", bot names from botNames, a random
   persona each); Hot seat is the phase 2 table. players[i].bot is
   {level, persona} or null.
-- Most points (ol.brBest, With bots only, not kept after a reload): Dealt at
+- Most points (ol.brBest, With bots only, on by default, not kept after a reload): Dealt at
   random / Most points to you. brStart passes it to brNew as B.best,
   and on each deal brDeal swaps South's hand with the one holding the
   most high-card points (brEval; ties go to the first seat). A fixed deck
   (the course, the bot lab) is never swapped.
-- Declarer (ol.brAlways, With bots only, not kept after a reload): As bid /
+- Declarer (ol.brAlways, With bots only, on by default, not kept after a reload): As bid /
   Always you. brStart passes it to brNew as B.always; when an auction ends
   with North (your bot partner) as declarer, brCall swaps the North and
   South hands and their dealt copies and makes South declarer, so you play
   it with North as dummy and West leads. The auction stays as bid. Never
   online, in the course or in the lab (South is a bot there).
+  History: until Dec 2026 Most points and Declarer were both off by default.
 - brView with bots keeps the table on South (eye 2, seat 2); me is the
   seat you play now (yours, or dummy's when you declare), else null, so
   the bidding box and hand wake only on your turn. When your partner
