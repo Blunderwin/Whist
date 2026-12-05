@@ -2801,11 +2801,12 @@ function allKnownNames(){
   });
   return [...seen.values()].sort((a,b)=>a.localeCompare(b));
 }
-function confirmNewPlayers(names){
+async function confirmNewPlayers(names){
   const known = new Set(allKnownNames().map(k=> k.toLowerCase()));
   const fresh = [...new Set(names.map(n=> (n||"").trim()).filter(n=> n && !n.includes('+') && !known.has(n.toLowerCase())))];
   if(!fresh.length) return true;
-  return confirm(fresh.length===1 ? `Add ${fresh[0]} as a new player?` : `Add new players: ${fresh.join(", ")}?`);
+  return lockAsk({ title: fresh.length===1 ? "New player" : "New players", fields:[], ok:"Add", check: async ()=> "",
+    msg: fresh.length===1 ? `Add <b>${esc(fresh[0])}</b> as a new player?` : `Add new players: <b>${fresh.map(esc).join(", ")}</b>?` });
 }
 
 // Type-to-filter dropdown under each name field, fed by allKnownNames().
@@ -2908,7 +2909,7 @@ async function startGame(mode){
   if(names.length<2) return;
   const dup = names.find((nm,i)=> names.findIndex(x=>x.toLowerCase()===nm.toLowerCase())!==i);
   if(dup){ alert(`"${dup}" is at the table twice — give each player their own name.`); return; }
-  if(!confirmNewPlayers(names.filter((nm,i)=> (state.setupPlayers[mode][i]||"").trim()))) return;
+  if(!await confirmNewPlayers(names.filter((nm,i)=> (state.setupPlayers[mode][i]||"").trim()))) return;
   const settings = {
     startCards: clampInt($("#startCards").value,1,startCap(names.length))||Math.min(names.length===2 ? DUEL_START_CARDS : DEFAULTS.startCards, startCap(names.length)),
     bonus: DEFAULTS.bonus,
@@ -8365,7 +8366,7 @@ function olForget(){
 async function olHost(){
   const name = olName();
   if(!name) throw new Error("Enter your name first.");
-  if(!confirmNewPlayers([name])) return;
+  if(!await confirmNewPlayers([name])) return;
   if(!await unlockPlayer(name, `${name} has a password. Enter it to play as them.`)) return;
   const r = ol.hostGame==="bridge"
     ? await Online.rpc("cw_br_create", { p_name:name, p_drink:drinkFor(name), p_public:ol.pub, p_form:ol.brForm, p_device:deviceId() })
@@ -8377,7 +8378,7 @@ async function olJoin(code){
   const name = olName(), c = (code||"").trim().toUpperCase();
   if(!name) throw new Error("Enter your name first.");
   if(!/^[A-Z]{4}$/.test(c)) throw new Error("A table code is four letters.");
-  if(!confirmNewPlayers([name])) return;
+  if(!await confirmNewPlayers([name])) return;
   if(!await unlockPlayer(name, `${name} has a password. Enter it to play as them.`)) return;
   let r;
   try{ r = await Online.rpc("cw_ol_join", { p_code:c, p_name:name, p_drink:drinkFor(name), p_device:deviceId() }); }
@@ -8526,7 +8527,7 @@ function olBotPick(v){
 async function prOnline(){
   const name = olName();
   if(!name) throw new Error("Enter your name first.");
-  if(!confirmNewPlayers([name])) return;
+  if(!await confirmNewPlayers([name])) return;
   if(!await unlockPlayer(name, `${name} has a password. Enter it to play as them.`)) return;
   const r = await Online.rpc("cw_ol_create", { p_name:name, p_drink:drinkFor(name), p_public:false, p_seats:ol.seats, p_cards:ol.cards, p_device:deviceId() });
   PlayerDirectory.upsert([name]);
@@ -8540,7 +8541,7 @@ async function prOnline(){
 async function brOnline(){
   const name = olName();
   if(!name) throw new Error("Enter your name first.");
-  if(!confirmNewPlayers([name])) return;
+  if(!await confirmNewPlayers([name])) return;
   if(!await unlockPlayer(name, `${name} has a password. Enter it to play as them.`)) return;
   const r = await Online.rpc("cw_br_create", { p_name:name, p_drink:drinkFor(name), p_public:false, p_form:ol.brForm, p_device:deviceId() });
   PlayerDirectory.upsert([name]);
