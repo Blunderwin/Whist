@@ -100,7 +100,7 @@ nav.tabs button[hidden]{display:none}
 .hof-head select{width:auto;flex:0 0 auto;font-size:16px;padding:6px 12px;border-radius:999px}
 
 label.fld{display:block;margin:14px 0 6px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ash)}
-input[type=text],input[type=number],select{
+input[type=text],input[type=number],input[type=password],select{
   width:100%;background:var(--card);border:1px solid var(--line-2);color:var(--ink);
   border-radius:10px;padding:12px 14px;font-size:17px;outline:none;transition:border-color .15s,box-shadow .15s}
 input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,70,160,.16)}
@@ -510,6 +510,7 @@ dialog.how::backdrop{background:rgba(11,11,13,.55)}
 .how-in h3{margin:0 0 10px;font-size:15px;letter-spacing:.12em;text-transform:uppercase}
 .how-in p{font-size:14px;line-height:1.5;color:var(--ink-2);margin:0 0 10px}
 .how-in form{display:flex;justify-content:flex-end;margin-top:14px}
+.how-in .lk-err{min-height:1.4em;margin:10px 0 0;color:var(--red-dk);font-size:13px}
 
 .foot{text-align:center;color:var(--ash);font-size:12px;margin-top:24px}
 .pill{display:inline-block;font-size:11px;background:var(--card);border:1px solid var(--line-2);border-radius:999px;padding:3px 10px;color:var(--ash)}
@@ -1895,6 +1896,7 @@ const Storage = CONFIG.backend === "supabase" ? SupabaseAdapter : LocalAdapter;
    const PLAYERS_CACHE_KEY = "cw_players_cache";
    const DRINKS_CACHE_KEY = "cw_drinks_cache";
    const SHUFFLE_CACHE_KEY = "cw_shuffle_cache";
+   const LOCKS_CACHE_KEY = "cw_locks_cache";
    const PlayerDirectory = {
      async list(){
        if(CONFIG.backend !== "supabase") return null;
@@ -1956,6 +1958,20 @@ const Storage = CONFIG.backend === "supabase" ? SupabaseAdapter : LocalAdapter;
          });
          if(!res.ok) console.warn("PlayerDirectory.setShuffle HTTP", res.status, await res.text());
        }catch(e){ console.warn("PlayerDirectory.setShuffle failed (kept locally):", e); }
+     },
+     // Lower-cased names with a password (§20); the cache keeps the last list for offline.
+     async locks(){
+       if(CONFIG.backend !== "supabase") return [];
+       try{
+         const res = await fetchT(SupabaseAdapter._url("rpc/cw_lock_names"), { method:"POST", headers:SupabaseAdapter._h(), body:"{}" });
+         if(!res.ok) throw new Error("HTTP "+res.status);
+         const names = ((await res.json()) || []).map(n=> String(n).trim().toLowerCase());
+         LS.set(LOCKS_CACHE_KEY, JSON.stringify(names));
+         return names;
+       }catch(e){
+         console.warn("PlayerDirectory.locks failed — using cache:", e);
+         try{ const c = JSON.parse(LS.get(LOCKS_CACHE_KEY) || "[]"); return Array.isArray(c) ? c : []; }catch{ return []; }
+       }
      },
   // Fire-and-forget upsert; ignores rows that already exist (unique on
   // normalized_name). Never blocks the UI and never throws upward.
@@ -2234,6 +2250,8 @@ function brSheet(deals, form){
      setupDrink: null,              // {mode, i, shuf}: the Setup row whose drink picker is open
      playerY: 0,                    // scroll position Back from a player returns to
      knownPlayerNames: [],          // shared roster, from cw_players (or cache)
+     locks: new Set(),              // lower-cased names with a password (§20)
+     unlocked: new Set(),           // locked names unlocked on this device this session (§20)
      playerDetail: null,            // name string while drilling into a player
      gameDetail: null,              // {mode, id} while drilling into a single past game
      awardDetail: null,             // {mode, key, from, y} while drilling into an award's leaderboard; from/y = where Back returns
@@ -2253,7 +2271,7 @@ function brSheet(deals, form){
      netBadge();
      addEventListener("online", ()=> netSeen(true));
      addEventListener("offline", ()=> netSeen(false));
-     const linksP = Devices.links(), namesP = PlayerDirectory.list();
+     const linksP = Devices.links(), namesP = PlayerDirectory.list(), locksP = PlayerDirectory.locks();
      try{
        state.active.whist = await Storage.getActive("whist");
        state.active.twist = await Storage.getActive("twist");
@@ -2273,6 +2291,7 @@ function brSheet(deals, form){
   catch(e){ console.warn("PlayerDirectory boot read failed:", e); state.knownPlayerNames = []; }
   state.drinks = PlayerDirectory.cachedDrinks();
   state.shuffles = PlayerDirectory.cachedShuffles();
+  state.locks = new Set(await locksP);
   const savedTab = LS.get(TAB_KEY);
   if(["whist","twist","online","stats"].includes(savedTab)) state.tab = savedTab;
   olBoot();
@@ -2320,17 +2339,95 @@ async function toggleAdmin(){
       state.admin = false;
       const g = state.tab!=="stats" ? state.active[state.tab] : null;
       if(g && g.finishedAt) endEdit();
+      adminCode = "";
+      if(state.playerDetail && !lockOpen(state.playerDetail)) state.playerDetail = null;
     } else {
       if(!window.crypto || !crypto.subtle){ alert("Admin mode needs the live site (https)."); return; }
       const code = prompt("Admin code");
       if(code===null || !code.trim()) return;
       if(await sha256Hex(code.trim()) !== ADMIN_HASH){ alert("Wrong code."); return; }
       state.admin = true;
+      adminCode = code.trim();
     }
     $("#adminTag").hidden = !state.admin;
     render();
     showDevices();
   } finally { adminBusy = false; }
+}
+
+// Player passwords (§20): the cw_lock_* functions; a UI lock, like admin mode.
+let adminCode = "";
+const isLocked = nm=> state.locks.has(String(nm||"").trim().toLowerCase());
+function lockOpen(nm){
+  const k = String(nm||"").trim().toLowerCase();
+  return !state.locks.has(k) || state.admin || state.unlocked.has(k) || String(deviceLinks[deviceId()]||"").toLowerCase()===k;
+}
+// A small modal: password fields, then check(values) resolves "" to close or a message to show; Cancel or Esc resolves false.
+function lockAsk({ title, msg, fields, ok, check }){
+  return new Promise(done=>{
+    const d = document.createElement("dialog");
+    d.className = "how";
+    d.innerHTML = `<form class="how-in"><h3>${esc(title)}</h3>${msg ? `<p>${msg}</p>` : ""}${fields.map((f, i)=> `<label class="fld" for="lk${i}">${esc(f)}</label><input type="password" id="lk${i}" maxlength="64" autocomplete="off">`).join("")}<p class="lk-err" aria-live="polite"></p><div class="row"><button type="button" class="btn ghost sm" data-lkx>Cancel</button><button type="submit" class="btn sm">${esc(ok)}</button></div></form>`;
+    document.body.appendChild(d);
+    const err = $(".lk-err", d), go = $("button[type=submit]", d), first = $("input", d);
+    const end = v=>{ if(d.open) d.close(); d.remove(); done(v); };
+    $("[data-lkx]", d).onclick = ()=> end(false);
+    d.addEventListener("cancel", e=>{ e.preventDefault(); end(false); });
+    $("form", d).onsubmit = async e=>{
+      e.preventDefault();
+      if(go.disabled) return;
+      go.disabled = true; err.textContent = "";
+      try{
+        const m = await check($$("input", d).map(i=> i.value));
+        if(!m) return end(true);
+        err.textContent = m;
+        if(first) first.select();
+      }catch(x){ err.textContent = x instanceof TypeError || (x && x.name==="AbortError") ? "Couldn't reach the server. Try again." : ((x && x.message) || "Something went wrong."); }
+      finally{ go.disabled = false; }
+    };
+    d.showModal();
+    if(first) first.focus(); else go.focus();
+  });
+}
+// True when nm may be added or opened here, else asks for the password. offlineOk lets an in-person game start without the server.
+async function unlockPlayer(nm, why, offlineOk){
+  const t = String(nm||"").trim(), k = t.toLowerCase();
+  if(lockOpen(t) || (offlineOk && !netUp)) return true;
+  return lockAsk({ title:`${t}'s password`, msg:esc(why), fields:["Password"], ok:"Unlock", check: async ([p])=>{
+    if(!p) return "Enter the password.";
+    let ok;
+    try{ ok = await Online.rpc("cw_lock_check", { p_name:t, p_pass:p }); }
+    catch(x){ if(offlineOk && !netUp) return ""; throw x; }
+    if(!ok) return "Wrong password.";
+    state.unlocked.add(k);
+    return "";
+  } });
+}
+function lockFoldHTML(nm){
+  const on = isLocked(nm), b = (k, l, ghost)=> `<button type="button" class="btn sm${ghost ? " ghost" : ""}" data-lock="${k}">${l}</button>`;
+  const body = on
+    ? `<div class="picker-hint">This page is locked, and adding ${esc(nm)} to a game asks for the password.</div><div class="row">${b("change", "Change", true)}${b("clear", "Remove", true)}${state.admin ? b("reset", "Admin reset") : ""}</div>`
+    : `<div class="picker-hint">A password locks this page and is asked for whenever someone adds ${esc(nm)} to a game.</div><div class="row">${b("set", "Set password")}</div>`;
+  return foldHTML("plock", "Password", body, on ? "locked" : "none");
+}
+async function lockAction(kind, nm){
+  const t = String(nm||"").trim(), k = t.toLowerCase(); if(!t) return;
+  const rpc = (fn, args)=> Online.rpc(fn, { p_name:t, ...args });
+  const fresh = (a, b2)=> !a ? "Enter a new password." : a.length<4 ? "Use at least 4 characters." : a!==b2 ? "The two passwords don't match." : "";
+  const forms = {
+    set: { title:`Set ${t}'s password`, msg:"Opening this page or adding them to a game will ask for it. An admin can reset it.", fields:["New password", "New password again"], ok:"Set",
+      check: async ([a, b2])=> fresh(a, b2) || ((await rpc("cw_lock_set", { p_old:null, p_new:a })) ? "" : "They already have a password.") },
+    change: { title:`Change ${t}'s password`, msg:"", fields:["Current password", "New password", "New password again"], ok:"Change",
+      check: async ([o, a, b2])=> (!o ? "Enter the current password." : fresh(a, b2)) || ((await rpc("cw_lock_set", { p_old:o, p_new:a })) ? "" : "Wrong password.") },
+    clear: { title:`Remove ${t}'s password`, msg:"Their page opens for everyone and anyone can add them to a game.", fields:["Current password"], ok:"Remove",
+      check: async ([o])=> !o ? "Enter the current password." : (await rpc("cw_lock_clear", { p_old:o })) ? "" : "Wrong password." },
+    reset: { title:`Reset ${t}'s password`, msg:"Clears it, so they can set a new one.", fields:[], ok:"Reset",
+      check: async ()=>{ await rpc("cw_lock_reset", { p_admin:adminCode }); return ""; } }
+  };
+  if(!forms[kind] || !await lockAsk(forms[kind])) return;
+  if(kind==="set" || kind==="change"){ state.locks.add(k); state.unlocked.add(k); } else state.locks.delete(k);
+  LS.set(LOCKS_CACHE_KEY, JSON.stringify([...state.locks]));
+  render();
 }
 
 // Device tracking (§14): one random id per browser; an open is a visible start, or a return after DEVICE_GAP.
@@ -2795,7 +2892,9 @@ function updateRoundsHint(mode){
   const champ = mode==="whist" && n===CHAMPIONSHIP.players && v===CHAMPIONSHIP.rounds;
   $("#roundsHint").innerHTML = `${v} rounds · ${v} → 1 cards · ${n} players${champ ? ` · Championship game ${CHAMP_ICON}` : ""}${n===2 ? " · a duel: its own game, kept out of ratings and stats" : ""}`;
 }
-function startGame(mode){
+let startBusy = false;
+async function startGame(mode){
+  if(startBusy) return;
   const known = allKnownNames();
   const names = state.setupPlayers[mode].map((s,i)=>{
     const nm = (s||"").trim() || EXAMPLE_NAMES[i] || ("Player "+(i+1));
@@ -2818,6 +2917,11 @@ function startGame(mode){
     settings.makeCount = clampInt($("#s_makeCount").value,0,10) ?? DEFAULTS.makeCount;
   }
   const dealer = parseInt($("#dealer").value,10)||0;
+  startBusy = true;
+  try{
+    for(const nm of names) if(!await unlockPlayer(nm, `${nm} has a password. Enter it to add them to this game.`, true)) return;
+  } finally { startBusy = false; }
+  if(state.active[mode]) return;
   const g = newGame(names, dealer, settings, mode);
   state.active[mode] = g;
   Storage.setActive(mode, g);
@@ -6385,7 +6489,7 @@ function playerAwardsHTML(defs, name){
      const pm = state.statMode==='players' ? pmSegHTML() : '';
      const head = `<div class="drill-head"><button class="btn ghost sm" id="closeDetail">&larr; Back</button><h2>${esc(nm)}</h2>${pd ? `<button type="button" class="pl-glass pd-glass${shuffleSet(nm).length>=2 ? ' shuf' : ''}" data-jump="pdrink" aria-label="Drink of choice: ${esc(drinkLabel(nm))}">${glassFace(nm, 'pdg')}</button>` : ''}</div>`;
      const sub = sizeSel ? `<div class="pl-tools"><div class="sub">${twist ? 'Twist' : 'Whist'}</div>${sizeSel}</div>` : `<div class="sub">${twist ? 'Twist' : 'Whist'} · ${esc(scope)}</div>`;
-     if(!pd) return `<section class="panel" id="playerDetail">${head}${sub}${pm}<div class="empty">No ${twist ? 'Twist' : 'Whist'} games for ${esc(nm)} (${esc(scope)}).</div></section>`;
+     if(!pd) return `<section class="panel" id="playerDetail">${head}${sub}${pm}<div class="empty">No ${twist ? 'Twist' : 'Whist'} games for ${esc(nm)} (${esc(scope)}).</div>${lockFoldHTML(nm)}</section>`;
      const pct = (a,b)=> b ? Math.round(a/b*100) : 0;
      const per = (a,b,dp=1)=> b ? (a/b).toFixed(dp) : '&ndash;';
      const s = n=> n===1 ? '' : 's';
@@ -6522,6 +6626,7 @@ function playerAwardsHTML(defs, name){
        ${foldHTML('precs', 'Their records', playerRecordsHTML(recDefs, pd.name), held ? `${held} held` : '')}
        ${elo && elo.ranked.length ? foldHTML('pcards', 'Where the cards fall', (eloPos ? `<div class="stat-grid">${tile(Math.round(me.peak), 'Peak', eloCard(me.peak).name, 'eloPeak')}${tile(Math.round(me.low), 'Floor', eloCard(me.low).name, 'eloLow')}</div>` : '') + eloLadderHTML(elo, pd.name), myCard ? myCard.name : 'face down') : ''}
        ${foldHTML('pdrink', 'Drinks', `${hofPickHTML(pd.name)}<h3 class="sec">Favourite drink</h3>${favDrinkBody(pd.name)}${unlockBody(pd.name)}`, esc(drinkLabel(pd.name)))}
+       ${lockFoldHTML(nm)}
      </section>`;
    }
 
@@ -8024,7 +8129,7 @@ function wireStats(){
   $$('#app [data-pm]').forEach(b=> b.onclick = ()=>{ state.playerMode = b.dataset.pm; state.drinkEdit=null; render(); });
   $$('#app select[data-psort]').forEach(s=> s.onchange = ()=>{ state.playerSort = s.value; render(); });
   $$('#app details[data-fold]').forEach(d=> d.addEventListener('toggle', ()=>{ state.folds[d.dataset.fold] = d.open; }));
-  $$('#app .hof-row[data-player]').forEach(li=>{ li.onclick = ()=>{ if(Date.now()-drinkPickedAt<500) return; state.playerY = window.scrollY; state.playerDetail = li.dataset.player; state.compareOn=false; state.gameDetail=null; state.drinkEdit=null; render(); window.scrollTo(0,0); }; });
+  $$('#app .hof-row[data-player]').forEach(li=>{ li.onclick = async ()=>{ if(Date.now()-drinkPickedAt<500) return; const nm = li.dataset.player; if(!await unlockPlayer(nm, `${nm}'s page is locked.`)) return; state.playerY = window.scrollY; state.playerDetail = nm; state.compareOn=false; state.gameDetail=null; state.drinkEdit=null; render(); window.scrollTo(0,0); }; });
   const openGame = id=>{ state.gameDetail = { mode: statDataset(), id, from: state.playerDetail, y: window.scrollY }; state.playerDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); };
   $$('#app .hof-row[data-game]').forEach(li=>{ li.onclick = ()=> openGame(li.dataset.game); });
   $$('#app [data-award]').forEach(b=>{
@@ -8085,10 +8190,11 @@ function wireStats(){
     state.drinkEdit = null;
     render();
   }; });
-  $$('#app [data-drinkedit]').forEach(b=> b.onclick = e=>{ e.stopPropagation(); if(Date.now()-drinkPickedAt<500) return; const nm = b.dataset.drinkedit; state.drinkEdit = state.drinkEdit===nm ? null : nm; state.drinkShuf = null; state.shufDraft = null; render(); });
+  $$('#app [data-drinkedit]').forEach(b=> b.onclick = async e=>{ e.stopPropagation(); if(Date.now()-drinkPickedAt<500) return; const nm = b.dataset.drinkedit; if(state.drinkEdit!==nm && !await unlockPlayer(nm, `${nm} has a password. Enter it to change their drink.`)) return; state.drinkEdit = state.drinkEdit===nm ? null : nm; state.drinkShuf = null; state.shufDraft = null; render(); });
   $$('#app [data-spmode]').forEach(b=> b.onclick = ()=>{ const box = b.closest('[data-for]'); if(!box) return; state.drinkShuf = { name: box.dataset.for, on: b.dataset.spmode==='shuffle' }; render(); });
   $$('#app [data-shuf]').forEach(b=> b.onclick = ()=> toggleShuffle(b.closest('[data-for]'), b.dataset.shuf));
   $$('#app [data-shufsave]').forEach(b=> b.onclick = ()=>{ saveShuffle(b.closest('[data-for]')); state.drinkEdit = null; render(); });
+  $$('#app [data-lock]').forEach(b=> b.onclick = ()=> lockAction(b.dataset.lock, state.playerDetail));
   const closeDetail = $('#app #closeDetail');
   if(closeDetail) closeDetail.onclick = ()=>{ const y = state.playerY || 0; state.playerDetail=null; render(); window.scrollTo(0, y); };
   const closeGameDetail = $('#app #closeGameDetail');
@@ -8250,6 +8356,7 @@ async function olHost(){
   const name = olName();
   if(!name) throw new Error("Enter your name first.");
   if(!confirmNewPlayers([name])) return;
+  if(!await unlockPlayer(name, `${name} has a password. Enter it to play as them.`)) return;
   const r = ol.hostGame==="bridge"
     ? await Online.rpc("cw_br_create", { p_name:name, p_drink:drinkFor(name), p_public:ol.pub, p_form:ol.brForm, p_device:deviceId() })
     : await Online.rpc("cw_ol_create", { p_name:name, p_drink:drinkFor(name), p_public:ol.pub, p_seats:ol.seats, p_cards:ol.cards, p_device:deviceId() });
@@ -8261,6 +8368,7 @@ async function olJoin(code){
   if(!name) throw new Error("Enter your name first.");
   if(!/^[A-Z]{4}$/.test(c)) throw new Error("A table code is four letters.");
   if(!confirmNewPlayers([name])) return;
+  if(!await unlockPlayer(name, `${name} has a password. Enter it to play as them.`)) return;
   let r;
   try{ r = await Online.rpc("cw_ol_join", { p_code:c, p_name:name, p_drink:drinkFor(name), p_device:deviceId() }); }
   catch(e){
@@ -8403,6 +8511,7 @@ async function prOnline(){
   const name = olName();
   if(!name) throw new Error("Enter your name first.");
   if(!confirmNewPlayers([name])) return;
+  if(!await unlockPlayer(name, `${name} has a password. Enter it to play as them.`)) return;
   const r = await Online.rpc("cw_ol_create", { p_name:name, p_drink:drinkFor(name), p_public:false, p_seats:ol.seats, p_cards:ol.cards, p_device:deviceId() });
   PlayerDirectory.upsert([name]);
   try{
@@ -8416,6 +8525,7 @@ async function brOnline(){
   const name = olName();
   if(!name) throw new Error("Enter your name first.");
   if(!confirmNewPlayers([name])) return;
+  if(!await unlockPlayer(name, `${name} has a password. Enter it to play as them.`)) return;
   const r = await Online.rpc("cw_br_create", { p_name:name, p_drink:drinkFor(name), p_public:false, p_form:ol.brForm, p_device:deviceId() });
   PlayerDirectory.upsert([name]);
   try{

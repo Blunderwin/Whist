@@ -254,6 +254,19 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   bots table its last person leaves, else resumes a paused table its
   leaver was the last voter of. History: cw_ol_pause (code, token, yes)
   served pause alone before draws; dropped.
+- cw_player_locks — player_id (uuid pk → cw_players.id, on delete
+  cascade), pass_hash (pgcrypto bcrypt), fails, fail_at, set_at. RLS on,
+  no anon policies, grants revoked from anon and authenticated: reached
+  only through five SECURITY DEFINER functions granted to anon and
+  authenticated. cw_lock_names() lists locked normalized names;
+  cw_lock_check(p_name, p_pass) is true for an unlocked name or the right
+  password, and after 5 misses in a row refuses for a minute;
+  cw_lock_set(p_name, p_old, p_new) sets or changes (p_old must pass the
+  check; 4+ characters; adds the roster row if missing) and
+  cw_lock_clear(p_name, p_old) removes, both returning false on a wrong
+  password so the miss still counts; cw_lock_reset(p_name, p_admin)
+  removes when the code's SHA-256 matches ADMIN_HASH (§14). Added Dec 2026
+  (§20).
 History: cw_solo_live, cw_solo_games and the cw_solo_* functions held Solo
 (Dec 2026); all were dropped when Solo folded into online play (§17).
 The setup SQL is also in a comment above CONFIG in index.html (§13); it
@@ -1739,6 +1752,11 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   shown anywhere once a seat is relinked. Online timeouts, startedAt and
   code load (rowToGame) but no stat reads them yet; abandoned online games
   don't load at all.
+- Player passwords (§20) are a UI lock: cw_ol_create, cw_ol_join and the
+  game tables never check them, so the console gets round them, and a
+  locked player's figures still show across the Hall of Fame outside their
+  page. Setup's drink picker and Rematch don't ask; offline, Setup skips
+  the prompt. No email reset.
 
 ════════════════════════════════════════════════════════════
 §14  ADMIN MODE
@@ -1747,7 +1765,7 @@ lock, finished game, code, devices, Devices, deviceId, deviceKind, DEVICE_GAP,
 showDevices, devicesHTML, agoText, adminDevices, last seen, opens,
 Devices.link, cw_link_device, player_id, Devices.links, deviceLinks,
 linkGame, relinkGames, cw_links_cache, other device, linked identity, paceHTML,
-pace flag
+pace flag, adminCode, Admin reset
 ════════════════════════════════════════════════════════════
 Tapping the header hand (§11) runs toggleAdmin. Off: a prompt asks for the
 code, and its SHA-256 (sha256Hex) must equal ADMIN_HASH. On: a confirm turns
@@ -1760,6 +1778,10 @@ code in place of NEWCODE, then put the result in ADMIN_HASH:
     [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("NEWCODE")))].map(b=>b.toString(16).padStart(2,"0")).join("")
 crypto.subtle needs a secure context, so admin mode only opens over https
 (the Pages site), not from index.html opened as a file.
+cw_lock_reset (§3) holds the same hash: change the code, replace that
+function with the new hash too. adminCode keeps the typed code in memory
+while admin mode is on, for cw_lock_reset; leaving clears it. Admin mode
+skips every player password prompt and adds Admin reset (§20).
 Gated features:
 - Editing a finished game (§7). Without admin mode, scorepad gives a
   finished game's rows no data-edit and no editable class, and its hint
@@ -3648,7 +3670,8 @@ Professor bots elsewhere, nobody vulnerable.
   it stops at the auction's end or after its stop tricks.
 
 ════════════════════════════════════════════════════════════
-§19  OTT — BRIDGE OVER THE TABLE
+§19  OTT — Bridge Over the Table
+§20  Player Passwords
 KEYWORDS: OTT, over the table, bridge score card, real cards, ott,
 ott.on, cw_ott_on, cw_active_ott, OTT_HON, ottViewHTML, ottWire,
 ottSwitchHTML, ottWireSwitch, ottDealer, ottEnd, typed honours, hon
@@ -3679,3 +3702,40 @@ cards. The phone deals nothing and only keeps the score.
   cw_active_ott). Never sent to Supabase and never in the Hall of Fame.
   Saving finished games and Hall of Fame stats are open.
 - Check: tools/bridgetest.mjs checks typed honours.
+
+════════════════════════════════════════════════════════════
+§20  PLAYER PASSWORDS
+KEYWORDS: password, lock, locked player, cw_player_locks, cw_lock_names,
+cw_lock_check, cw_lock_set, cw_lock_clear, cw_lock_reset, state.locks,
+state.unlocked, lockOpen, isLocked, unlockPlayer, lockAsk, lockAction,
+lockFoldHTML, plock, data-lock, cw_locks_cache, LOCKS_CACHE_KEY,
+PlayerDirectory.locks, adminCode, startBusy, modal
+════════════════════════════════════════════════════════════
+Status: Dec 2026. A player can set a password that locks their player page
+and is asked for whenever they're added to a game. Server side: §3
+(cw_player_locks). No email reset: an admin resets (§14).
+- Setting: the player page's Password fold (lockFoldHTML, on the full and
+  the empty page) offers Set password, or Change and Remove, plus Admin
+  reset in admin mode. lockAction runs each through lockAsk and its
+  cw_lock_* function, then updates state.locks and the cache.
+- The modal: lockAsk builds a dialog.how (§10's info dialog style) on
+  body, outside render(), with password fields. check() returns "" to
+  close or a message shown under the fields; Cancel or Esc gives false.
+- Who is asked: lockOpen is true for an unlocked name, in admin mode, for
+  a name unlocked this session (state.unlocked, memory only, so a reload
+  asks again) and on a device linked to that player (§14 Linked
+  identity). Otherwise unlockPlayer opens lockAsk and checks with
+  cw_lock_check.
+- Where: startGame (In person, Whist and Twist) for each name before the
+  game is made, startBusy dropping a second tap; olHost, olJoin, prOnline
+  and brOnline (On screen tables, Whist and Bridge) for Your name; opening
+  a player page from any .hof-row[data-player]; the Players page glass's
+  drink picker. Offline Practice and the tutorials don't ask (nothing is
+  saved). Leaving admin mode closes a locked page it opened.
+- Offline: Setup skips the prompt while netUp is false, and lets the game
+  start if the check fails offline, so a pub with no signal still plays.
+  On screen tables need the server anyway.
+- Lock list: PlayerDirectory.locks reads cw_lock_names at boot (cached in
+  cw_locks_cache) into state.locks, lower-cased like
+  cw_players.normalized_name. If the read fails with no cache, nothing is
+  locked.
