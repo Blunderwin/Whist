@@ -232,6 +232,17 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   cw_ol_bot_know and cw_ol_bot_move serve Bridge tables too, and a Bridge
   table's cur may carry sub, the seat a stand-in bot plays for (§18
   Online bots, Dec 2026).
+  cw_ol_tables.paused_at (timestamptz), pause_left_ms (int) and pause_req
+  (jsonb {kind 'pause' | 'resume', by, yes [names], at}) hold Pause (§16
+  Pause). A paused table's turn_deadline is null, so neither tick runs;
+  cw_ol__resume sets it to now plus pause_left_ms, at least 5s.
+  cw_ol_pause (code, token, yes) is granted to anon and authenticated; the
+  helpers cw_ol__voters, cw_ol__pz, cw_ol__resume and cw_ol__unpaused are
+  internal. cw_ol__view and cw_br__view append cw_ol__pz (paused,
+  pauseReq with need and until). cw_ol_bid, cw_ol_trumps, cw_ol_play,
+  cw_br_call and cw_br_claim raise "The game is paused"; cw_ol_bot_move
+  returns false; cw_ol_leave resumes the table when its leaver was the
+  last voter. Added Dec 2026.
 History: cw_solo_live, cw_solo_games and the cw_solo_* functions held Solo
 (Dec 2026); all were dropped when Solo folded into online play (§17).
 The setup SQL is also in a comment above CONFIG in index.html (§13); it
@@ -2190,7 +2201,7 @@ cw_ol_leave, cw_ol_lobbies, cw_ol__tick, turn timer, away, auto-play,
 hofScope, withOnlineGames, Over the table, card record, forfeit, forfeits,
 left_at, cw_ol__close, cw_ol__sweep, device, devices, turnMs, awayMs,
 table mode, At the table, board, Be the table, ol.watch, olWatch, OL_BOARD,
-olBoardHTML, olTM, plate, trick pile, ol-flash, olGrow, flick, fling, olSweep, olFree, olLinger, ol.linger, linger, OL_BOX_WAIT, ol.boxAt, ol-bsf, bids so far, ol-quit, no scroll, ol-lock, game menu, olMenuHTML, ol.menu, ol-menu, pause, ol.paused, olPause, idle, idleMs, wasTable, olOff, cqw, cw_ol_set_table, cw_ol_order, ord, watch,
+olBoardHTML, olTM, plate, trick pile, ol-flash, olGrow, flick, fling, olSweep, olFree, olLinger, ol.linger, linger, OL_BOX_WAIT, ol.boxAt, ol-bsf, bids so far, ol-quit, no scroll, ol-lock, game menu, olMenuHTML, ol.menu, ol-menu, pause, ol.paused, olPause, cw_ol_pause, pauseReq, paused_at, olPauseHTML, olCanPause, olPzOpen, ol-pz, ask to pause, carry on, idle, idleMs, wasTable, olOff, cqw, cw_ol_set_table, cw_ol_order, ord, watch,
 spectate, Watch / be the table, screen_seen, Make this device the table, Whist /
 Bridge switch, ol.hostGame, cw_ol_game, OL_GAME_KEY
 ════════════════════════════════════════════════════════════
@@ -2283,7 +2294,10 @@ Page:
   and ol.polling and shows "Can't reach the server" instead of freezing.
 - olApply keeps the server clock skew and renders on a new version only. A
   new last_trick starts olHold: the trick stays at least 1.4s (2.8s on the
-  board), then lingers on the felt (ol.linger, olLinger: display only, no
+  board and for spectators, ol.watch; until Dec 2026 any view with no me,
+  which caught Bridge on every bot's turn and let practice bots play two
+  cards under the held trick), then lingers on the felt (ol.linger,
+  olLinger: display only, no
   banner, no Last) while the table moves on (olFree), until the next card
   is played; olApply then sweeps it to the winner (olSweep, 450ms, that
   view's render held back meanwhile) and the card flies in. A hand's or the
@@ -2302,7 +2316,10 @@ Page:
   menu opens upwards). The menu (ol.menu, .ol-menu over a clear
   .ol-mshade) holds, top to bottom: in a local game Pause the bots / Carry
   on (#olPause, ol.paused: prKick and brKick hold, the felt says Paused,
-  Carry on restarts them; tapping it closes the menu); for the host of a
+  Carry on restarts them; tapping it closes the menu); at an online game
+  with a bot, Pause the game / Carry on, or Ask to pause / Ask to carry on
+  while another person is live, hidden while a request is open (§16
+  Pause); for the host of a
   game that began at the table, Switch to online play / Back to table mode
   (Table mode); and Leave the game. (Until Dec 2026 pause was its own bar
   button beside ≡.) Under 430px wide Scores
@@ -2443,8 +2460,11 @@ Page:
   release; 15s cap), render() waits: a view that lands meanwhile sets
   ol.redraw and is drawn on release, and the drop is judged against the
   latest view, so other players' cards never interrupt a drag. Practice
-  Bridge bots wait too (brKick rechecks every 120ms), since their search
-  runs on the page's thread and would stall the card under your finger.
+  Bridge bots wait too, as they do for a finished trick's hold (brKick
+  rechecks every 120ms), and a Medium or Hard
+  bot's card search runs in 5ms slices (brSearchGen, brBotMoveSliced) that
+  pause while a card is held or the game is paused, so it never stalls a
+  drag or a card's flight. The bot lab still runs it whole (brSearch).
   The drag itself is cheap: the felt is measured once at pointerdown, the
   card moves at most once a frame (requestAnimationFrame), and .drag sets
   will-change:transform so the card gets its own layer and the felt isn't
@@ -2498,6 +2518,26 @@ Page:
   made, and a Hand by hand fold (tricks/bid per hand, trumps under each hand).
   (Until Dec 2026 a panel with an elliptical felt and your seat on it, a
   thin timer bar above, recap chips and a separate scores pad.)
+- Pause (Dec 2026; olCanPause, olPzOpen, olPauseHTML, cw_ol_pause): at an
+  online table (Whist or Bridge) with at least one bot, any seated person
+  can ask from the game menu. The request (pause_req, §3) lasts 30s: a
+  dialog (.ol-pz) asks every other voter to Agree or say No; those who've
+  agreed see who is still to answer and can Cancel. One No or Cancel ends
+  it. Once every voter agrees the table pauses: turn_deadline is cleared
+  and its time left kept, so no clock, auto-move or bot move runs; every
+  move is refused on the server, and the page hides the bid, trumps and
+  claim controls, holds pre-moves (olPreCheck, brPreCheck) and bot pings
+  (olBotKick), and the felt, tray and board say Game paused. Carry on is
+  asked the same way and gives back the turn's time left, at least 5s.
+  Voters (cw_ol__voters): people who haven't left and were seen in the
+  last 20s for a pause, 5 minutes for a resume, so a locked phone can't
+  block a pause and a vanished player can't hold the table; the asker
+  always counts. Alone with bots you are the only voter, so it is
+  instant. The last person leaving a paused table resumes it so it plays
+  out. A table paused 6h is swept as abandoned (Judgement calls, below).
+  Practice keeps its local pause (ol.paused). The bots-only gate is the
+  brief's; dropping it (cw_ol_pause, olCanPause) opens pause to every
+  online game.
 - ?t=CODE opens the Online tab with the code filled in, then strips the
   query (olBoot). The wake lock is held while an online game is in play.
 - Table mode (Dec 2026; settings.table): an in-person game with no cards.
@@ -3059,7 +3099,7 @@ doubled, redoubled, above the line, below the line, bridgetest,
 tools/bridgetest.mjs, briefs/bridge.md, practice, hot seat, brStart,
 brNew, brDeal, brCalls, brCall, brPlay, brEnd, brAct, brView, eye,
 brTableHTML, brSheetHTML, brDoneHTML, brPanelHTML, brWire, BR_NAMES,
-BR_STRAINS, brRankOf, ol.brForm, ol.brLv, bidding box, br-box, dummy
+BR_STRAINS, brRankOf, ol.brForm, ol.brLv, bidding box, br-box, call chip, ol-say, dummy
 strip, br-dummy, cw_br_call, brAdapt, act, seat, claim, Claim button,
 pre-move, queued card, ghost card, ol.brPre, olPreSet, brPreCheck,
 br-claim, brHandsHTML, all four hands, ol.hostGame, ol.brPartner,
@@ -3174,6 +3214,16 @@ vulnerable, and the contract. Seat chips and the tray's own column show
 every call that seat has made during the auction (.br-cs: in order, the
 latest bold, in brCallShort's notation: – for No bid, X, XX), then
 declarer or dummy, and vul. X is never used for No bid: it is Double.
+Call chip, as Whist's bid chip (§16): when another seat's call is first
+seen, a gold chip grows under that seat and shrinks away over 1.8s
+(.ol-say, .bidnow; "bids 1♥", or No bid / Double / Redouble in Cinzel,
+.w). ol.bidAt is shared with Whist, keyed r "b" + dealNo and t by
+auction index; calls already in on a fresh load or rejoin are seeded at
+0 so they don't replay. It plays after the auction ends too, so the
+closing passes show. Your bidding box waits OL_BOX_WAIT (1.6s) after the
+last call by anyone else, then grows in (.ol-box.pop, olBoxIn; ol.boxAt
+keyed "b" + dealNo + ":" + auction length, so a level tap or Hint
+doesn't replay it). Until Dec 2026 the box snapped on at full size.
 History: until Dec 2026 they showed only the last call. Dummy goes face up
 after the opening lead as a strip above the felt (.br-dummy); on
 dummy's turn its cards are the playable ones and the hand below is
@@ -3193,7 +3243,10 @@ strip), worded for dummy ("dummy lost the lead"). Dummy's cards drag
 transform !important so a .back/.ret animation can't take it from the
 finger), fly on when played (.held.fling, olFlyFrom; no pivot correction,
 the strip pivots at the centre) and shake on refusal like the hand's.
-(Until Dec 2026 a played dummy card froze where you let go.) Off for
+(Until Dec 2026 a played dummy card froze where you let go.) The strip
+is always one row: cards overlap to fit (--ov from --gaps and --sg, as
+the hand), and so does the claim box's hand. It has no label: the
+felt's seat already names dummy. Off for
 dummy's owner, hot-seat practice (no seat) and during a claim; a new deal
 (dealNo) clears
 it. Kept apart from ol.pre because olPlayCard clears ol.pre on every play.
