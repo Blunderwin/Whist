@@ -2144,7 +2144,7 @@ level; and a Pimm's name, because no brand names are allowed.)
 ════════════════════════════════════════════════════════════
 §16  Online Play
 KEYWORDS: online, Online tab, viewOnline, wireOnline, ol, Online.rpc, olPoll,
-olApply, olHold, olAnnounce, olAnnEnd, ol.ann, OL_ANN_MS, OL_HAND_MS, trumps overlay, hand done overlay, pre-move, queued card, ghost card, ol.pre, olPreSet, olPreSeat, olPreNo, olGhostHTML, olRefuse, olPreCheck, ol.land, olLand, olLandC, ol.back, ol.moved, land animation, fly back, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
+olApply, olHold, olAnnounce, olAnnEnd, ol.ann, OL_ANN_MS, OL_HAND_MS, trumps overlay, hand done overlay, pre-move, queued card, ghost card, ol.pre, olPreSet, olPreSeat, olPreNo, olGhostHTML, olRefuse, olPreCheck, ol.land, olLand, olLandC, ol.back, ol.moved, ol.dragging, ol.redraw, land animation, fly back, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
 olTurnLeft, olPlayHint, olBuzz, olDrag, olPlayCard, olCardsHTML, drag, drop,
 rating cards, shelf, scorepad, scores sheet, ol.sheet, olPips, pips, bid chip, ol.bidAt, olOrd, place,
 table view, ol-on, ledger, Last, peek, bid box, compass, OL_SEATS, suit gap, bridge ready, lobby, host,
@@ -2313,7 +2313,11 @@ Page:
   counts as a drag): the felt rings gold (.drop) while the card is over it,
   and letting go there plays it from where it is (olPlayCard, shared with
   tap); anywhere else it snaps back. A click within 400ms of a drag
-  (ol.dragAt) is ignored. Legal cards on your turn, and cards you can queue
+  (ol.dragAt) is ignored. While a card is held (ol.dragging, pointerdown to
+  release; 15s cap), render() waits: a view that lands meanwhile sets
+  ol.redraw and is drawn on release, and the drop is judged against the
+  latest view, so other players' cards never interrupt a drag. Legal cards
+  on your turn, and cards you can queue
   off it (§16 Pre-move), set touch-action:none so a drag doesn't scroll the
   page. Bids and trumps come up in a box at the
   foot of the felt (.ol-box), the felt's middle being empty then, so the
@@ -2400,6 +2404,8 @@ VARIANTS, ms a move, engine errors, V3, Bots V3, bCfg, v3, calibration,
 level ladder, tutorial, Whist tutorial, WH_TUT, WH_TUT_KEY, cw_wh_tut,
 basics, The basics, BASICS, WH_BASICS, BR_BASICS, baSteps, BA_KEY,
 cw_basics, baStart, baHTML, ol.ba, who, handLbl, opts, discard,
+baCalls, baLadderHTML, ladder, line, table, rows, bid + 6, book,
+second hand low, ba-line, ba-lad, ba-tbl,
 ol.tuBridge, data-tufrom, data-ba, intro screen, tuIntroHTML, tuGo,
 P.seen, tut.intro, cards up, tut.up, cardsUpHTML,
 tuStart, tuNext, tuStep, tuDeck, tuCardHTML, P.tut, P.coach, coach,
@@ -2464,16 +2470,29 @@ throw your least useful card when you can't), and trumps (trump on
 trump, no trumps). Then the game's own, chosen by baSteps. Whist, four:
 a game of Whist (the order of a hand, hands shrinking by one), your
 contract and scoring, bid and pick trumps (count winners, longest suit),
-and the hook (with over and under). Bridge, five: partners, the auction
-(the ladder of bids, suit rank, three passes), the contract (tricks
-over six), declarer and dummy (the lead from declarer's left), and the
-score (made, down, game). Drawn in place of the Online page while ol.ba
-is set. Layout, top down: progress dots (ba-dots), the step's title,
-its lines (ba-say), the question (ask, ba-q), the board, then the
-feedback (ba-fb) and Next. The board is a trick (who labels its seats,
+and the hook (with over and under). Bridge, eight, and longer on the
+auction by choice: partners; bid + 6 (a majority of 13 is 7, so a bid
+of 1 is 7 tricks; a table of 1–7 against 7–13); the auction (what it
+decides, the dealer first and clockwise, what a bid means, and every
+bid in one scrolling line with arrows); climbing the ladder (the 7×5
+grid, arrows across and down, East's 1♥ ringed and everything to it
+greyed; tap the lowest bid that beats it); when it ends (an auction in
+N E S W columns, three No bids, the last bid is the contract and its
+declarer); the contract (a trump wins); declarer and dummy (second hand
+low: West leads J♦, dummy plays low from Q♦ 4♦, East's K♦ falls to
+your A♦ and the queen is top; East and your hand shown cards up); and
+the score (target bid + 6, overtricks, tricks down, a 2♥ table; no
+points). Drawn in place of the Online page while ol.ba is set. Layout,
+top down: progress dots (ba-dots), the step's title, its lines
+(ba-say), the question (ask, ba-q), the board, then the feedback
+(ba-fb) and Next. The board is any of: a trick (who labels its seats,
 else "led"; trumps or No trumps on its label), a hand (handLbl, else
-"Your hand"), a row of options (opts, [value, label] pairs: bids,
-suits, calls), or nothing (a step with no ok is read, then Next). A tap on a card or option
+"Your hand"), rows of cards shown but not tapped (rows, [label, cards]),
+the line of every bid (line; baCalls builds it at draw time, as
+BR_STRAINS is declared later in the file), the ladder grid (ladder, the
+bid to beat; baLadderHTML), a table (table, head and rows, suits as
+{S}), and a row of options (opts, [value, label] pairs). A step with no
+ok is read, then Next. A step with opts keeps its hand's cards untappable. A tap on a card, option or ladder bid
 sets pick: the right one shows its yes line and Next, a wrong one its no
 line (keyed by pick; a key starting with a digit must be quoted) or
 miss. The end sends Whist to the tutorial, and Bridge to course part 1
@@ -2488,7 +2507,9 @@ partners or dummy; and after that no hook, discards, auction or score,
 no intro screens and no cards up, and BR_BASICS had unquoted 5D and 7C
 keys, a syntax error. Until Dec 2026's trim the basics ran 13 Whist
 steps (12 Bridge) of long paragraphs in a lesson box, and the tutorial
-intros ran three or four paragraphs a hand.
+intros ran three or four paragraphs a hand. After it the Bridge auction
+was one two-line step with four buttons, there was no bid + 6 step, the
+score taught game points, and dummy's example was an ace over a king.
 Referee (pr*): the §16 rules exactly. prDeck shuffles with crypto, dealt
 one at a time from the dealer's left; bids from the dealer's left with the
 dealer hooked (prBan, relaxed on the final hand); highestBidder picks

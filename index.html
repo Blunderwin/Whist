@@ -780,6 +780,21 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .ba-fb{margin:14px 0 0;font-size:14px;line-height:1.45}
 .ba-yes{padding:8px 10px;border-radius:10px;box-shadow:0 0 0 1px var(--gold)}
 .ba-say .r,.ba-q .r,.ba-fb .r,.ba-row > small .r{color:var(--red)}
+.ba-line{display:flex;align-items:center;gap:4px;overflow-x:auto;margin:14px 0 0;padding:4px 2px 10px;white-space:nowrap;font-family:"Space Mono";font-size:14px;font-weight:700;-webkit-overflow-scrolling:touch}
+.ba-line span{flex:0 0 auto;padding:4px 7px;border-radius:7px;box-shadow:0 0 0 1px var(--line)}
+.ba-line i{flex:0 0 auto;font-style:normal;font-weight:400;color:var(--ash)}
+.ba-lad{display:grid;grid-template-columns:28px repeat(5,minmax(0,1fr));gap:5px;align-items:center;margin:14px 0 0}
+.ba-lad > b{text-align:center;font-size:13px}
+.ba-lad > b i{margin-left:3px;font-style:normal;font-weight:400;color:var(--ash)}
+.ba-lc{height:36px;padding:0;border-radius:8px;border:1px solid var(--ink);background:var(--card);color:var(--ink);font-family:"Space Mono";font-size:14px;font-weight:700;touch-action:manipulation}
+.ba-lc[disabled]{border:1px dashed var(--line-2);color:var(--ash);opacity:.55;cursor:not-allowed}
+.ba-lc.last{opacity:1;box-shadow:0 0 0 2px var(--gold)}
+.ba-lc[aria-pressed="true"]{background:var(--ink);color:var(--card)}
+.ba-tbl{width:100%;margin:14px 0 0;border-collapse:collapse;font-size:14px}
+.ba-tbl th,.ba-tbl td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.ba-tbl th{font-size:12px;font-weight:600;color:var(--ash)}
+.ba-line .r,.ba-lad .r,.ba-tbl .r{color:var(--red)}
+.ba-lc[aria-pressed="true"] .r{color:var(--card)}
 .olc.ok{box-shadow:0 0 0 3px var(--gold),0 4px 8px -3px rgba(0,0,0,.55)}
 .olc.miss{filter:brightness(.6) saturate(.4)}
 .ol-say{position:absolute;left:50%;top:calc(100% + 5px);z-index:3;translate:-50% 0;transform-origin:50% 0;display:flex;align-items:baseline;gap:5px;padding:3px 11px 4px;border-radius:999px;
@@ -2278,6 +2293,8 @@ async function syncWakeLock(){
 }
 
 function render(){
+  if(state.tab==="online" && ol.dragging && Date.now() - ol.dragging < 15000){ ol.redraw = true; return; }
+  ol.redraw = false;
   setTab();
   syncWakeLock();
   const app = $("#app"), wasTbl = document.body.classList.contains("ol-on");
@@ -8446,6 +8463,7 @@ function olDrag(e, b){
   if(!v || ol.busy || e.button>0 || !(olLegal(v).has(c) || olPreSeat(v, c)!=null)) return;
   const x0 = e.clientX, y0 = e.clientY, felt = $("#app .ol-felt");
   let on = false;
+  ol.dragging = Date.now();
   const over = ev=>{ if(!felt) return false; const r = felt.getBoundingClientRect(); return ev.clientX>=r.left && ev.clientX<=r.right && ev.clientY>=r.top && ev.clientY<=r.bottom; };
   const move = ev=>{
     const dx = ev.clientX - x0, dy = ev.clientY - y0;
@@ -8458,13 +8476,13 @@ function olDrag(e, b){
   };
   const end = ev=>{
     ["pointermove","pointerup","pointercancel","lostpointercapture"].forEach((t,k)=> b.removeEventListener(t, k ? end : move));
-    if(!on) return;
-    ol.dragAt = Date.now();
-    const hit = ev.type==="pointerup" && over(ev) && ol.view===v && b.isConnected;
-    if(felt) felt.classList.remove("drop");
-    if(hit && olLegal(v).has(c)){ olPlayCard(b, c); return; }
-    b.classList.remove("drag"); b.style.removeProperty("--dx"); b.style.removeProperty("--dy");
-    if(hit) olPreSet(b, v, c);
+    ol.dragging = 0;
+    const w = ol.view, hit = on && ev.type==="pointerup" && over(ev) && b.isConnected && !!w;
+    if(on){ ol.dragAt = Date.now(); if(felt) felt.classList.remove("drop"); }
+    if(hit && olLegal(w).has(c)){ ol.redraw = false; olPlayCard(b, c); return; }
+    if(on){ b.classList.remove("drag"); b.style.removeProperty("--dx"); b.style.removeProperty("--dy"); }
+    if(hit) return olPreSet(b, w, c);
+    setTimeout(()=>{ if(ol.redraw && !ol.dragging) render(); }, 0);
   };
   try{ b.setPointerCapture(e.pointerId); }catch{}
   b.addEventListener("pointermove", move);
@@ -9034,12 +9052,12 @@ const BASICS = [
     miss:"Find the highest spade." },
   { t:"Follow suit", trick:["8C","JC"], hand:["AH","4C","KS"],
     say:["Hold the suit led? You must play it, even if it can't win.",
-      "Out of it? Play anything: throw your least useful card."],
+      "None of the suit led? Then you may play any card: throw your least useful one."],
     ask:"Clubs led. Tap the card you must play.", ok:"4C",
     yes:"Right: you hold a club, so you play it.",
     miss:"You hold a club: you must play it." },
   { t:"Trumps", trumps:"S", trick:["KH","AH","5H","3S"],
-    say:["Out of the suit led, you may play a trump. Any trump beats every other suit; a higher trump beats a lower one.",
+    say:["None of the suit led? Then you may play a trump instead. Any trump beats every card of the other suits; between two trumps, the higher wins.",
       "No trumps (NT): only the suit led can win."],
     ask:"Hearts led. Tap the winner.", ok:"3S",
     yes:"Right: even the lowest trump beats the A{H}.",
@@ -9081,33 +9099,61 @@ const BR_BASICS = [
     yes:"Right: the trick's already yours. Save the K{H}.",
     no:{ KH:"North's ace already wins it. Play low and save the king.", QC:"You hold hearts: follow suit." },
     miss:"Follow suit, and play low." },
-  { t:"The auction", opts:[["1C","1{C}"],["1D","1{D}"],["1S","1{S}"],["2C","2{C}"]],
-    say:["Players bid in turn: a number 1–7 and a suit or NT. Each bid must beat the last.",
-      "Suits rank {C} {D} {H} {S}, then NT. Pass with No bid; three passes end it."],
-    ask:"East opened 1{H}. Tap the lowest bid that beats it.", ok:"1S",
-    yes:"Right: {S} outranks {H}, so 1{S} beats 1{H}.",
-    no:{ "1C":"Clubs rank below hearts.", "1D":"Diamonds rank below hearts.", "2C":"It beats 1{H}, but 1{S} is lower." },
-    miss:"Same number, higher suit." },
+  { t:"Bid + 6", opts:[["3","3"],["6","6"],["9","9"],["10","10"]],
+    table:{ head:["You bid", "Tricks you need"], rows:[["1","7: the fewest that's most of 13"],["2","8"],["3","9"],["4","10"],["5","11"],["6","12"],["7","13, every trick"]] },
+    say:["A deal has 13 tricks. To win most of them, a pair needs 7.",
+      "So the smallest bid, 1, means 7 tricks. Every bid works the same way: the number you bid, plus 6.",
+      "The first 6 tricks are called the book. Your bid counts the tricks on top of it."],
+    ask:"You bid 3. How many tricks do you need?", ok:"9",
+    yes:"Right: 3 + 6 = 9.",
+    no:{ "3":"That's the bid. Add the six: 3 + 6.", "6":"Six is the book. Add your 3 on top.", "10":"That's 4 + 6. You bid 3." },
+    miss:"Your bid, plus 6." },
+  { t:"The auction", line:true,
+    say:["Before the play, the four players bid for the contract: how many tricks their pair will take, and which suit is trumps.",
+      "The dealer calls first, then each player in turn, clockwise. A call is a bid, or No bid (a pass). You can say No bid any time.",
+      "A bid is a number and a suit: 2{H} means 8 tricks with hearts as trumps. NT means no trumps.",
+      "Every bid must be higher than the one before. Here's every bid there is, lowest to highest. Scroll along it:"] },
+  { t:"Climbing the ladder", ladder:"1H",
+    say:["The same 35 bids as a grid: read across a row, then down to the next.",
+      "Within a number, suits rank {C} lowest, then {D}, {H}, {S}, and NT highest.",
+      "To beat a bid, go further along: the same number in a higher suit, or any higher number."],
+    ask:"East opened 1{H}, ringed. Everything up to it is greyed out. Tap the lowest bid that beats it.", ok:"1S",
+    yes:"Right: 1{S}, the very next bid. Spades outrank hearts, so you don't need to go up a number.",
+    no:{ "1N":"That beats 1{H}, but there's one in between: {S} outranks {H}.", "2C":"That beats it, but 1{S} is lower and still does." },
+    miss:"Look just right of 1{H}, on the same row." },
+  { t:"When it ends", opts:[["1H","1{H}"],["1S","1{S}"],["2H","2{H}"]],
+    table:{ head:["North","East","South","West"], rows:[["","1{H}","1{S}","2{H}"],["No bid","No bid","No bid",""]] },
+    say:["Calls are written in a grid, one column a player, starting with the dealer. Here East dealt.",
+      "Three No bids in a row end the auction. The last bid is the contract, and it belongs to the pair that made it. If all four say No bid, nobody plays and the next deal starts."],
+    ask:"Tap the contract.", ok:"2H",
+    yes:"Right: 2{H}, the last bid. East–West need 8 tricks with hearts trumps. East named hearts first, so East plays it: declarer.",
+    no:{ "1H":"1{H} was beaten: two more bids came after it.", "1S":"1{S} was beaten by West's 2{H}." },
+    miss:"Find the last bid before the three No bids." },
   { t:"The contract", trumps:"H", trick:["KS"], who:["East · led"], hand:["2H","9D","QC"],
     say:["The last bid is the contract. Add six for the tricks: 1{S} needs 7, 3NT needs 9, 4{H} needs 10.",
       "Make it and your pair scores; fall short and theirs does."],
     ask:"You're in 4{H}. Spades led, you have none. Tap the winner.", ok:"2H",
     yes:"Right: hearts are trumps, so even the 2{H} wins.",
     miss:"Only a trump can win here." },
-  { t:"Declarer and dummy", trick:["KD"], who:["West · led"], hand:["AD","5D","7C"], handLbl:"Dummy's hand (North)",
+  { t:"Declarer and dummy", trick:["JD"], who:["West · led"], hand:["QD","4D","7C"], handLbl:"Dummy's hand (North)",
+    rows:[["East · cards up", ["KD","6D"]], ["Your hand (South)", ["AD","3D"]]],
     say:["Whoever first named the contract's suit is declarer; their partner is dummy.",
-      "Declarer's left leads, then dummy's cards go face up and declarer plays both hands."],
-    ask:"You're declarer, North is dummy. West led the K{D}. Tap dummy's card.", ok:"AD",
-    yes:"Right: you play dummy's cards too. The A{D} wins.",
-    no:{ "5D":"Dummy can beat the king: play the ace.", "7C":"Dummy holds diamonds: follow suit." },
-    miss:"Dummy can beat the king." },
+      "Declarer's left leads, then dummy's cards go face up and declarer plays both hands.",
+      "Second to play? Usually play low. The third player has to go high, and you keep your big card for later."],
+    ask:"You're declarer. West led the J{D}, and dummy plays second. Tap dummy's card.", ok:"4D",
+    yes:"Right: second hand low. East plays the K{D} to beat the jack, your A{D} takes it, and dummy's Q{D} is now the top diamond. Two tricks, not one.",
+    no:{ QD:"East covers with the K{D} and your A{D} takes it: three big cards for one trick. Play low and the queen lives.", "7C":"Dummy holds diamonds: follow suit." },
+    miss:"Second hand low." },
   { t:"The score", opts:[["made","Made it"],["1","One down"],["3","Three down"]],
-    say:["Make it: you score, plus a little per extra trick. Fall short: they score for each trick down.",
-      "Game is 100+: 3NT, 4{H}, 4{S}, 5{C}, 5{D}. Bid and make one for a big bonus."],
+    table:{ head:["In 2{H}, needing 8", "Result", "Who scores"], rows:[["Took 10","Made, 2 overtricks","Your pair"],["Took 8","Made exactly","Your pair"],["Took 7","One down","The other pair"],["Took 5","Three down","The other pair"]] },
+    say:["Your contract sets a target: your bid + 6 tricks.",
+      "Reach it and your pair scores. Each trick over the target is an overtrick and adds a little.",
+      "Miss it and the other pair scores instead, for every trick you're short: one down, two down, and so on.",
+      "The points themselves come later; the app adds them up for you."],
     ask:"You're in 4{S} and take 9 tricks. Tap the result.", ok:"1",
-    yes:"Right: 4{S} needs 10. One down: they score.",
-    no:{ made:"4{S} needs 6 + 4 = 10. Nine is short.", "3":"4{S} needs 10, you took 9: one down." },
-    miss:"4{S} needs 6 + 4 tricks." }
+    yes:"Right: 4 + 6 = 10 needed, 9 taken. One down: East–West score.",
+    no:{ made:"4{S} needs 4 + 6 = 10. Nine is one short.", "3":"Needs 10, took 9: just one short. One down." },
+    miss:"Your bid + 6, then count the difference." }
 ];
 const baSteps = then=> BASICS.concat(then==="bridge" ? BR_BASICS : WH_BASICS);
 const BA_KEY = "cw_basics";
@@ -9115,6 +9161,13 @@ function baStart(then){ ol.ba = { then, i:0, pick:null }; render(); }
 function baCard(c, tap, S, pick){
   const tag = tap ? "button" : "span", nm = `${c[0]==="T" ? "10" : c[0]} of ${{ S:"spades", H:"hearts", D:"diamonds", C:"clubs" }[c[1]]}`;
   return `<${tag}${tap ? ` type="button" data-bacard="${c}"` : ""} class="olc${olRed(c) ? " r" : ""}${c[1]===S.trumps ? " tr" : ""}${pick===c ? (c===S.ok ? " ok" : " miss") : ""}" aria-label="${nm}">${olFace(c)}</${tag}>`;
+}
+// Every bid, lowest first: built at draw time, as BR_STRAINS is declared further down.
+const baCalls = ()=> [1, 2, 3, 4, 5, 6, 7].flatMap(L=> [...BR_STRAINS].map(s=> L + s));
+// The 7×5 ladder: arrows across the suits and down the numbers; the bid to beat (S.ladder) ringed, it and everything below greyed.
+function baLadderHTML(S, pick, right){
+  const lo = brRankOf(S.ladder);
+  return `<div class="ba-lad"><span></span>${[...BR_STRAINS].map((s, i)=> `<b>${brStrainHTML(s)}${i < 4 ? "<i>&rarr;</i>" : ""}</b>`).join("")}${[1, 2, 3, 4, 5, 6, 7].map(L=> `<b>${L}${L < 7 ? "<i>&darr;</i>" : ""}</b>${[...BR_STRAINS].map(s=>{ const k = L + s, low = brRankOf(k) <= lo; return `<button type="button" class="ba-lc${k===S.ladder ? " last" : ""}"${low ? " disabled" : right ? "" : ` data-bacard="${k}"`} aria-pressed="${pick===k}">${brCallHTML(k)}</button>`; }).join("")}`).join("")}</div>`;
 }
 function baHTML(){
   const B = ol.ba, steps = baSteps(B.then), S = steps[B.i], br = B.then==="bridge";
@@ -9135,6 +9188,10 @@ function baHTML(){
   ${S.ask ? `<p class="ba-q">${brSay(S.ask)}</p>` : ""}
   ${tr.length ? `<div class="ba-row"><small>${S.hand ? "Played so far" : "The trick"}${tg}</small>${tr.map((c, i)=> `<span class="ba-c">${baCard(c, !S.hand && !right, S, B.pick)}<small>${S.who ? esc(S.who[i]) : i ? "&nbsp;" : "led"}</small></span>`).join("")}</div>` : ""}
   ${S.hand ? `<div class="ba-row"><small>${S.handLbl || "Your hand"}${tr.length ? "" : tg}</small>${S.hand.map(c=> baCard(c, !right && !S.opts, S, B.pick)).join("")}</div>` : ""}
+  ${(S.rows || []).map(([lb, cs])=> `<div class="ba-row"><small>${esc(lb)}</small>${cs.map(c=> baCard(c, false, S, null)).join("")}</div>`).join("")}
+  ${S.line ? `<div class="ba-line" role="img" aria-label="Every bid, lowest to highest">${baCalls().map(k=> `<span>${brCallHTML(k)}</span>`).join("<i>&rarr;</i>")}</div>` : ""}
+  ${S.ladder ? baLadderHTML(S, B.pick, right) : ""}
+  ${S.table ? `<table class="ba-tbl"><thead><tr>${S.table.head.map(h=> `<th>${brSay(h)}</th>`).join("")}</tr></thead><tbody>${S.table.rows.map(r=> `<tr>${r.map(c=> `<td>${brSay(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ""}
   ${S.opts ? `<div class="seg ott" style="--n:${S.opts.length};margin-top:14px">${S.opts.map(([k, l])=> `<button type="button" class="btn sm ghost segbtn"${right ? " disabled" : ` data-bacard="${k}"`} aria-pressed="${B.pick===k}">${brSay(l)}</button>`).join("")}</div>` : ""}
   ${fb}
     ${right ? `<button type="button" class="btn" id="baNext" style="margin-top:14px">Next</button>` : ""}
@@ -9954,8 +10011,8 @@ const BR_COURSE = [
   { t:"Trumps and no trumps", dealer:3, k:"4S", by:2, stop:4,
     hands:["S:T962 H:543 D:532 C:AKQ", "S:43 H:9876 D:876 C:8765", "S:AKQJ5 H:2 D:AKQ4 C:432", "S:87 H:AKQJT D:JT9 C:JT9"],
     learn:["In a trump contract one suit outranks the rest. When you can't follow suit you may play a trump instead, and the highest trump wins the trick.",
-      "You're playing 4{S}, so spades are trumps. West holds a run of top hearts: at no trumps East and West would take a string of heart tricks. Here, once you're out of hearts, you can trump."],
-    goal:"Play the first four tricks. Out of the suit led? Play a spade to win it.",
+      "You're playing 4{S}, so spades are trumps. West holds a run of top hearts: at no trumps East and West would take a string of heart tricks. Here, once you have no hearts left, you can trump them."],
+    goal:"Play the first four tricks. None of the suit led? Play a spade to win it.",
     after:"Trumps give control: West's top hearts were no use once you could trump. Played out, you'd take at least ten tricks, and ten in {S} or {H} is a game." },
   { t:"Dummy and declarer", dealer:1, k:"4H", by:2, stop:6,
     hands:["S:543 H:T432 D:AQ4 C:654", "S:QJT H:98 D:JT9 C:AKQJT", "S:AK2 H:AKQJ5 D:K32 C:32", "S:9876 H:76 D:8765 C:987"],
