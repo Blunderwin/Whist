@@ -6655,7 +6655,7 @@ function pmSegHTML(){
        .sort((a,b)=> new Date(a.finishedAt) - new Date(b.finishedAt))
        .forEach(g=>{
          const N = g.players.length, b = g.bots || [], H = g.players.map((_,i)=> i).filter(i=> !b[i]), n = H.length; if(n<2) return;
-         // A draw by agreement (§16 Draw): only the timed out and gone lose, as forfeiters over the planned game; no one else moves, and it adds no game, hist or log entry.
+         // A draw by agreement (§16 Votes): only the timed out and gone lose, as forfeiters over the planned game; no one else moves, and it adds no game, hist or log entry.
          const dr = g.status==="drawn", fo = i=> !!(g.forfeits && g.forfeits[i]);
          const tot = totals(g), z = ()=> Array(N).fill(null), t = z(), es = z(), pre = z(), gn = z(), sh = z(), d = z(), k = eloK(n, dr ? Math.max(g.rounds.length, (g.settings || {}).startCards || 0) : g.rounds.length, N);
          H.forEach(i=>{ t[i] = fo(i) ? -Infinity : dr ? 0 : tot[i]; es[i] = get(g.players[i]); pre[i] = es[i].rating; gn[i] = es[i].games; });
@@ -8521,7 +8521,8 @@ function olVoteHTML(v){
 function olMenuHTML(v){
   const s = v.settings || {}, sw = !ol.local && !v.bridge && v.isHost && v.status==="play" && !!(s.table || s.wasTable), fresh = ol.menu==="new";
   if(fresh) ol.menu = "open";
-  const ask = v.players.some(p=> !p.bot && p.name!==v.meName && p.live), vb = v.voteBlock || {};
+  const lapsed = v.pauseReq && !olVoteOpen(v) ? { [v.pauseReq.kind]:v.pauseReq.by } : {};
+  const ask = v.players.some(p=> !p.bot && p.name!==v.meName && p.live), vb = { ...(v.voteBlock || {}), ...lapsed };
   const vote = (id, k, label)=> vb[k]===v.meName ? `<button type="button" role="menuitem" disabled title="Someone else has to ask next">${label} · someone else next</button>` : `<button type="button" role="menuitem" id="${id}">${label}</button>`;
   const pause = ol.local && v.status==="play" ? `<button type="button" role="menuitem" id="olPause">${ol.paused ? "Carry on" : "Pause the bots"}</button>`
     : olCanVote(v) && !olVoteOpen(v) && !olOut(v) ? vote("olPause", v.paused ? "resume" : "pause", v.paused ? (ask ? "Ask to carry on" : "Carry on") : ask ? "Ask to pause" : "Pause the game") + vote("olDraw", "draw", ask ? "Offer a draw" : "End in a draw") : "";
