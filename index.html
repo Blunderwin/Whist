@@ -887,10 +887,10 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-seat.bidnow .ol-pr{transform-origin:0 50%}
 @media (prefers-reduced-motion:reduce){ .ol-say{display:none} }
 @media (prefers-reduced-motion:no-preference){
-  .ol-trick .olc.in{animation:olIn .34s cubic-bezier(.2,.7,.3,1)}
-  .ol-hand .olc.deal{animation:olDeal .42s cubic-bezier(.2,.7,.3,1) backwards}
-  .ol-hand .olc.nope{animation:olNope .32s ease-in-out}
-  .ol-trick .olc.land{animation:olLand .3s cubic-bezier(.2,.7,.3,1)}
+    .ol-trick .olc.in{animation:olIn .34s cubic-bezier(.2,.7,.3,1) var(--id,0s)}
+    .ol-hand .olc.deal{animation:olDeal .42s cubic-bezier(.2,.7,.3,1) backwards}
+    .ol-hand .olc.nope{animation:olNope .32s ease-in-out}
+    .ol-trick .olc.land{animation:olLand .3s cubic-bezier(.2,.7,.3,1) var(--id,0s)}
   .ol-hand .olc.back{animation:olBack .45s cubic-bezier(.2,.7,.3,1) backwards}
   .br-strip .olc.back{animation:olBackS .4s cubic-bezier(.2,.7,.3,1) backwards}
   .br-strip .olc.nope{animation:olNope .32s ease-in-out}
@@ -8408,15 +8408,14 @@ function olTableHTML(v, fb){
     return `<div class="ol-seat${turn ? " turn" : ""}${p.away ? " away" : ""}${ahead(s) ? " lead" : ""}${bd!=null ? " bidnow" : ""}" style="left:${x};top:${y}${bd!=null ? `;--bd:-${bd}ms` : ""}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top">${rk[s]}<span class="nm">${esc(p.name)}</span></span>${kHTML(ct(s), s, turn ? "…" : p.away ? "away" : "")}${turn && timed ? '<i class="ol-tm"></i>' : ""}${bd!=null ? `<span class="ol-say" aria-hidden="true"><small>bids</small><b>${bids[s]}</b></span>` : ""}</div>`;
   }).join("");
   const lead = held || centre.length < 2 ? null : olTop(centre, v.trumps);
-  const [wx,wy] = hold ? seatAt(hold.win) : ["50%","50%"], shown = new Set();
+  const [wx,wy] = hold ? seatAt(hold.win) : ["50%","50%"], shown = new Map();
   const trick = centre.map((e,i)=>{
-    const [x,y] = cardAt(e.s), [fx,fy] = seatAt(e.s), k = cr + ":" + e.c, fresh = !peek && !ol.shown.has(k), land = olLand(e, fresh && !peek);
-    shown.add(k);
+    const [x,y] = cardAt(e.s), [fx,fy] = seatAt(e.s), k = cr + ":" + e.c, age = olShownAge(shown, k), fresh = !peek && age < OL_IN_MS, land = olLand(e, fresh && !peek);
     const rot = (olRank(e.c)*7 + "SHDC".indexOf(e.c[1])*5) % 13 - 6, win = held && held.win===e.s;
-    return `<span class="olc${olRed(e.c) ? " r" : ""}${e.c[1]===trOf ? " tr" : ""}${land ? " land" : fresh ? " in" : ""}${win ? " win" : e===lead ? " top" : ""}" data-c="${e.c}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${fx};--fy:${fy};--wx:${wx};--wy:${wy}${land}">${olFace(e.c)}${!held && !i && centre.length>1 ? '<span class="ol-led">led</span>' : ""}</span>`;
+    return `<span class="olc${olRed(e.c) ? " r" : ""}${e.c[1]===trOf ? " tr" : ""}${land ? " land" : fresh ? " in" : ""}${win ? " win" : e===lead ? " top" : ""}" data-c="${e.c}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${fx};--fy:${fy};--wx:${wx};--wy:${wy}${land}${fresh ? `;--id:-${age}ms` : ""}">${olFace(e.c)}${!held && !i && centre.length>1 ? '<span class="ol-led">led</span>' : ""}</span>`;
   }).join("");
   if(!peek) ol.shown = shown;
-  if(ol.land && !peek && centre.some(e=> e.c===ol.land.c)) ol.land = null;
+  if(ol.land && !peek && centre.some(e=> e.c===ol.land.c && Date.now() - shown.get(cr + ":" + e.c) >= OL_IN_MS)) ol.land = null;
   const gc = ol.pre ? ol.pre.c : olLandC(me, v.roundIdx, centre), gu = centre.some(e=> e.s===me);
   if(gc && ol.land && ol.land.c===gc) ol.land.u = gu;
   const ghost = gc && !between ? olGhostHTML(gc, me, cardAt(me), gu, v.trumps, seatAt(me)) : "";
@@ -8504,13 +8503,12 @@ function olBoardHTML(v, fb){
   }).join("");
   const sp = bidding ? v.players.map((_, s)=> bids[s]==null ? null : { s, a:Date.now() - (ol.bidAt.t[s] ?? Date.now()) }).filter(x=> x && x.a < 2400).sort((a, b)=> a.a - b.a)[0] : null;
   const splash = sp ? `<div class="ol-splash" style="--bd:-${sp.a}ms" aria-hidden="true"><span class="nm">${esc(names[sp.s])} bids</span><b>${bids[sp.s]}</b><small>trick${bids[sp.s]===1 ? "" : "s"}</small></div>` : "";
-  const top = hold || centre.length < 2 ? null : olTop(centre, trOf), shown = new Set();
+  const top = hold || centre.length < 2 ? null : olTop(centre, trOf), shown = new Map();
   const [wx, wy] = hold ? at(hold.win, .9) : ["50%", "50%"];
   const trick = centre.map(e=>{
-    const [x, y] = at(e.s, .36), [fx, fy] = at(e.s, 1), k = cr + ":" + e.c, fresh = !ol.shown.has(k);
-    shown.add(k);
+    const [x, y] = at(e.s, .36), [fx, fy] = at(e.s, 1), k = cr + ":" + e.c, age = olShownAge(shown, k), fresh = age < OL_IN_MS;
     const rot = (olRank(e.c)*7 + "SHDC".indexOf(e.c[1])*5) % 13 - 6 + L[e.s][2];
-    return `<span class="olc${olRed(e.c) ? " r" : ""}${e.c[1]===trOf ? " tr" : ""}${fresh ? " in" : ""}${hold && hold.win===e.s ? " win" : e===top ? " top" : ""}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${fx};--fy:${fy};--wx:${wx};--wy:${wy}">${olFace(e.c)}</span>`;
+    return `<span class="olc${olRed(e.c) ? " r" : ""}${e.c[1]===trOf ? " tr" : ""}${fresh ? " in" : ""}${hold && hold.win===e.s ? " win" : e===top ? " top" : ""}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${fx};--fy:${fy};--wx:${wx};--wy:${wy}${fresh ? `;--id:-${age}ms` : ""}">${olFace(e.c)}</span>`;
   }).join("");
   ol.shown = shown;
   const bidSum = bids.reduce((a, b)=> a + (b || 0), 0);
@@ -8595,6 +8593,13 @@ function olPreNo(v, h, c){
 function olRefuse(b, msg){
   if(b){ b.classList.remove("nope"); void b.offsetWidth; b.classList.add("nope"); }
   olBuzz([30,40,30]); olFlash(msg);
+}
+// How long ago a trick card was first drawn, carried from ol.shown into this render's map: under OL_IN_MS it is still flying in, and a negative --id resumes the animation instead of a re-render cutting it.
+const OL_IN_MS = 340;
+function olShownAge(shown, k){
+  const t = (ol.shown.get && ol.shown.get(k)) || Date.now();
+  shown.set(k, t);
+  return Date.now() - t;
 }
 // A card sent from the queue (ol.land: card, hand, round or deal) keeps its ghost until it shows in the trick, then settles out of it there instead of flying in from the seat.
 function olLandC(h, r, centre){
@@ -10358,15 +10363,14 @@ function brTableHTML(v, fb){
     return `<div class="ol-seat${v.turn===s && !between ? " turn" : ""}${(v.players[s] || {}).away ? " away" : ""}" style="left:${x};top:${y}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top"><span class="nm">${esc(names[s])}</span></span>${info(s)}${timed && !between && act===s ? '<i class="ol-tm"></i>' : ""}</div>`;
   }).join("");
   const top = held || centre.length < 2 ? null : olTop(centre, trOf);
-  const [wx, wy] = hold ? seatAt(hold.win) : ["50%", "50%"], shown = new Set();
-  const trick = centre.map((e, i)=>{
-    const [x, y] = cardAt(e.s), [fx, fy] = seatAt(e.s), key = cr + ":" + e.c, fresh = !peek && !ol.shown.has(key), land = olLand(e, fresh && !peek);
-    shown.add(key);
-    const rot = (olRank(e.c)*7 + "SHDC".indexOf(e.c[1])*5) % 13 - 6, win = held && held.win===e.s;
-    return `<span class="olc${olRed(e.c) ? " r" : ""}${e.c[1]===trOf ? " tr" : ""}${land ? " land" : fresh ? " in" : ""}${win ? " win" : e===top ? " top" : ""}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${fx};--fy:${fy};--wx:${wx};--wy:${wy}${land}">${olFace(e.c)}${!held && !i && centre.length>1 ? '<span class="ol-led">led</span>' : ""}</span>`;
-  }).join("");
-  if(!peek) ol.shown = shown;
-  if(ol.land && !peek && centre.some(e=> e.c===ol.land.c)) ol.land = null;
+    const [wx, wy] = hold ? seatAt(hold.win) : ["50%", "50%"], shown = new Map();
+    const trick = centre.map((e, i)=>{
+      const [x, y] = cardAt(e.s), [fx, fy] = seatAt(e.s), key = cr + ":" + e.c, age = olShownAge(shown, key), fresh = !peek && age < OL_IN_MS, land = olLand(e, fresh && !peek);
+      const rot = (olRank(e.c)*7 + "SHDC".indexOf(e.c[1])*5) % 13 - 6, win = held && held.win===e.s;
+      return `<span class="olc${olRed(e.c) ? " r" : ""}${e.c[1]===trOf ? " tr" : ""}${land ? " land" : fresh ? " in" : ""}${win ? " win" : e===top ? " top" : ""}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${fx};--fy:${fy};--wx:${wx};--wy:${wy}${land}${fresh ? `;--id:-${age}ms` : ""}">${olFace(e.c)}${!held && !i && centre.length>1 ? '<span class="ol-led">led</span>' : ""}</span>`;
+    }).join("");
+    if(!peek) ol.shown = shown;
+    if(ol.land && !peek && centre.some(e=> e.c===ol.land.c && Date.now() - shown.get(cr + ":" + e.c) >= OL_IN_MS)) ol.land = null;
   const [sx, sy] = v.me!=null ? cardAt(v.me) : ["50%", "50%"];
   const slot = v.phase==="play" && !held && v.me!=null && !(ol.brPre || {})[v.me] && !olLandC(v.me, v.dealNo, centre) ? `<span class="ol-slot" style="left:${sx};top:${sy}">${esc(names[v.me])}</span>` : "";
   const res = fin && fin.c ? `${brContractHTML(fin.c)} by ${esc(names[fin.c.by])} · ${brResultText(fin)}` : "";
