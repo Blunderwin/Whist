@@ -2256,7 +2256,7 @@ function brSheet(deals, form){
      playerY: 0,                    // scroll position Back from a player returns to
      knownPlayerNames: [],          // shared roster, from cw_players (or cache)
      locks: new Set(),              // lower-cased names with a password (§20)
-     unlocked: new Set(),           // locked names unlocked on this device this session (§20)
+     unlocked: new Set(),           // locked names unlocked for changing their page this session (§20)
      playerDetail: null,            // name string while drilling into a player
      gameDetail: null,              // {mode, id} while drilling into a single past game
      awardDetail: null,             // {mode, key, from, y} while drilling into an award's leaderboard; from/y = where Back returns
@@ -2362,9 +2362,9 @@ async function toggleAdmin(){
 // Player passwords (§20): the cw_lock_* functions; a UI lock, like admin mode.
 let adminCode = "";
 const isLocked = nm=> state.locks.has(String(nm||"").trim().toLowerCase());
-function lockOpen(nm){
+function lockOpen(nm, edit){
   const k = String(nm||"").trim().toLowerCase();
-  return !state.locks.has(k) || state.admin || state.unlocked.has(k) || String(deviceLinks[deviceId()]||"").toLowerCase()===k;
+  return !state.locks.has(k) || state.admin || (edit && state.unlocked.has(k)) || String(deviceLinks[deviceId()]||"").toLowerCase()===k;
 }
 // A small modal: password fields, then check(values) resolves "" to close or a message to show; Cancel or Esc resolves false.
 function lockAsk({ title, msg, fields, ok, check }){
@@ -2393,17 +2393,18 @@ function lockAsk({ title, msg, fields, ok, check }){
     if(first) first.focus(); else go.focus();
   });
 }
-// True when nm may be added or opened here, else asks for the password. offlineOk lets an in-person game start without the server.
-async function unlockPlayer(nm, why, offlineOk){
+// True when nm may be added (or, with edit, changed) here, else asks for the password. Only edit unlocks are remembered for the session.
+// offlineOk lets an in-person game start without the server.
+async function unlockPlayer(nm, why, offlineOk, edit){
   const t = String(nm||"").trim(), k = t.toLowerCase();
-  if(lockOpen(t) || (offlineOk && !netUp)) return true;
+  if(lockOpen(t, edit) || (offlineOk && !netUp)) return true;
   return lockAsk({ title:`${t}'s password`, msg:esc(why), fields:["Password"], ok:"Unlock", check: async ([p])=>{
     if(!p) return "Enter the password.";
     let ok;
     try{ ok = await Online.rpc("cw_lock_check", { p_name:t, p_pass:p }); }
     catch(x){ if(offlineOk && !netUp) return ""; throw x; }
     if(!ok) return "Wrong password.";
-    state.unlocked.add(k);
+    if(edit) state.unlocked.add(k);
     return "";
   } });
 }
@@ -6629,7 +6630,7 @@ function playerAwardsHTML(defs, name){
        ${foldHTML('prank', 'Where they rank', playerAwardsHTML(awardDefs, pd.name), tops ? `${tops} top spot${s(tops)}` : '')}
        ${foldHTML('precs', 'Their records', playerRecordsHTML(recDefs, pd.name), held ? `${held} held` : '')}
        ${elo && elo.ranked.length ? foldHTML('pcards', 'Where the cards fall', (eloPos ? `<div class="stat-grid">${tile(Math.round(me.peak), 'Peak', eloCard(me.peak).name, 'eloPeak')}${tile(Math.round(me.low), 'Floor', eloCard(me.low).name, 'eloLow')}</div>` : '') + eloLadderHTML(elo, pd.name), myCard ? myCard.name : 'face down') : ''}
-       ${foldHTML('pdrink', 'Drinks', `${lockOpen(nm) ? hofPickHTML(pd.name) : `<div class="row"><button type="button" class="btn ghost sm" data-lockedit>Unlock to change drink</button></div>`}<h3 class="sec">Favourite drink</h3>${favDrinkBody(pd.name)}${unlockBody(pd.name)}`, esc(drinkLabel(pd.name)))}
+       ${foldHTML('pdrink', 'Drinks', `${lockOpen(nm, true) ? hofPickHTML(pd.name) : `<div class="row"><button type="button" class="btn ghost sm" data-lockedit>Unlock to change drink</button></div>`}<h3 class="sec">Favourite drink</h3>${favDrinkBody(pd.name)}${unlockBody(pd.name)}`, esc(drinkLabel(pd.name)))}
        ${lockFoldHTML(nm)}
      </section>`;
    }
@@ -8194,12 +8195,12 @@ function wireStats(){
     state.drinkEdit = null;
     render();
   }; });
-  $$('#app [data-drinkedit]').forEach(b=> b.onclick = async e=>{ e.stopPropagation(); if(Date.now()-drinkPickedAt<500) return; const nm = b.dataset.drinkedit; if(state.drinkEdit!==nm && !await unlockPlayer(nm, `${nm} has a password. Enter it to change their drink.`)) return; state.drinkEdit = state.drinkEdit===nm ? null : nm; state.drinkShuf = null; state.shufDraft = null; render(); });
+  $$('#app [data-drinkedit]').forEach(b=> b.onclick = async e=>{ e.stopPropagation(); if(Date.now()-drinkPickedAt<500) return; const nm = b.dataset.drinkedit; if(state.drinkEdit!==nm && !await unlockPlayer(nm, `${nm} has a password. Enter it to change their drink.`, false, true)) return; state.drinkEdit = state.drinkEdit===nm ? null : nm; state.drinkShuf = null; state.shufDraft = null; render(); });
   $$('#app [data-spmode]').forEach(b=> b.onclick = ()=>{ const box = b.closest('[data-for]'); if(!box) return; state.drinkShuf = { name: box.dataset.for, on: b.dataset.spmode==='shuffle' }; render(); });
   $$('#app [data-shuf]').forEach(b=> b.onclick = ()=> toggleShuffle(b.closest('[data-for]'), b.dataset.shuf));
   $$('#app [data-shufsave]').forEach(b=> b.onclick = ()=>{ saveShuffle(b.closest('[data-for]')); state.drinkEdit = null; render(); });
   $$('#app [data-lock]').forEach(b=> b.onclick = ()=> lockAction(b.dataset.lock, state.playerDetail));
-  $$('#app [data-lockedit]').forEach(b=> b.onclick = async ()=>{ const nm = state.playerDetail; if(nm && await unlockPlayer(nm, `${nm} has a password. Enter it to change their drink.`)) render(); });
+  $$('#app [data-lockedit]').forEach(b=> b.onclick = async ()=>{ const nm = state.playerDetail; if(nm && await unlockPlayer(nm, `${nm} has a password. Enter it to change their drink.`, false, true)) render(); });
   const closeDetail = $('#app #closeDetail');
   if(closeDetail) closeDetail.onclick = ()=>{ const y = state.playerY || 0; state.playerDetail=null; render(); window.scrollTo(0, y); };
   const closeGameDetail = $('#app #closeGameDetail');
