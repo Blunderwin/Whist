@@ -2122,7 +2122,7 @@ level; and a Pimm's name, because no brand names are allowed.)
 ════════════════════════════════════════════════════════════
 §16  Online Play
 KEYWORDS: online, Online tab, viewOnline, wireOnline, ol, Online.rpc, olPoll,
-olApply, olHold, olAnnounce, olAnnEnd, ol.ann, OL_ANN_MS, OL_HAND_MS, trumps overlay, hand done overlay, pre-move, queued card, ghost card, ol.pre, olPreSet, olPreSeat, olPreNo, olGhostHTML, olRefuse, olPreCheck, ol.land, olLand, olLandC, ol.back, land animation, fly back, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
+olApply, olHold, olAnnounce, olAnnEnd, ol.ann, OL_ANN_MS, OL_HAND_MS, trumps overlay, hand done overlay, pre-move, queued card, ghost card, ol.pre, olPreSet, olPreSeat, olPreNo, olGhostHTML, olRefuse, olPreCheck, ol.land, olLand, olLandC, ol.back, ol.moved, land animation, fly back, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
 olTurnLeft, olPlayHint, olBuzz, olDrag, olPlayCard, olCardsHTML, drag, drop,
 rating cards, shelf, scorepad, scores sheet, ol.sheet, olPips, pips, bid chip, ol.bidAt, olOrd, place,
 table view, ol-on, ledger, Last, peek, bid box, compass, OL_SEATS, suit gap, bridge ready, lobby, host,
@@ -2289,8 +2289,9 @@ Page:
   counts as a drag): the felt rings gold (.drop) while the card is over it,
   and letting go there plays it from where it is (olPlayCard, shared with
   tap); anywhere else it snaps back. A click within 400ms of a drag
-  (ol.dragAt) is ignored. Legal cards on your turn set touch-action:none so
-  a drag doesn't scroll the page. Bids and trumps come up in a box at the
+  (ol.dragAt) is ignored. Legal cards on your turn, and cards you can queue
+  off it (§16 Pre-move), set touch-action:none so a drag doesn't scroll the
+  page. Bids and trumps come up in a box at the
   foot of the felt (.ol-box), the felt's middle being empty then, so the
   tray keeps its height and your hand stays in view: bids are a grid of
   buttons, the hook's banned bid struck through and disabled (olForbidden);
@@ -2299,25 +2300,26 @@ Page:
 - Pre-move (ol.pre, olPreSet, olPreSeat, olPreNo, olGhostHTML, olPreCheck):
   off your turn in the play phase, play a card exactly as on your turn (tap
   to select, tap again; or drag it to the felt) and it is queued instead.
-  It leaves your hand and waits in your spot on the felt as a ghost:
-  hatched, see-through, dashed gold ring; tucked under your card while that
-  is still out, so you can queue the next card the moment you've played.
-  Tap the ghost to take it back; queueing another card swaps it. The tray
-  names it. A card that can't follow the suit already led is refused on
-  the first tap. Queued after you've played to a trick, it's for the next
-  one: queued while your card is winning, it expects to lead, else to
-  follow. When your turn comes olApply plays it at once: the ghost holds
-  its spot (ol.land, olLandC) until the card shows in the trick, even
-  through the sweep of the last one, then the card settles out of it,
-  including when it completes the trick and the table holds it (not on peek)
-  (olLand, land animation) instead of flying in from the seat; a failed
-  send puts it back in the hand. Or olApply drops it, and it flies back
-  into your hand with a red edge (ol.back, back animation) and the reason
-  in the tray: you lost the lead (beaten or trumped), you're unexpectedly
-  on lead, or it can't follow suit. A new hand, leaving or the card being gone
-  clears it silently. The same olPreSet serves Bridge (§18 Bridge,
-  Pre-move). History: until Dec 2026 one tap queued and the card stayed in
-  the hand with a dashed ring; no drag.
+  It flies from your seat to your spot on the felt and waits there as a
+  ghost: hatched, see-through, dashed gold ring; tucked under your card
+  while that is still out, so you can queue the next card the moment
+  you've played. Tap the ghost and it flies back into your hand (ol.moved
+  drives both flights); queueing another card swaps it. The tray names it.
+  A card that can't follow the suit already led is refused on the first
+  tap. Queued after you've played to a trick, it's for the next one:
+  queued while your card is winning, it expects to lead, else to follow.
+  When your turn comes olApply plays it at once. The ghost holds its spot
+  (ol.land, olLandC) until the card shows on the felt, through the sweep
+  of the last trick, and the card then settles out of it (olLand, land
+  animation) instead of flying in from the seat, also when it completes
+  the trick and the table holds it (not while peeking). A failed send puts
+  it back in the hand. Or olApply drops it: it flies back into your hand
+  with a red edge (ol.back, back animation) and the reason in the tray:
+  you lost the lead (beaten or trumped), you're unexpectedly on lead, or
+  it can't follow suit. A new hand, leaving or the card being gone clears
+  it silently. The same olPreSet serves Bridge (§18 Bridge, Pre-move).
+  History: until Dec 2026 one tap queued and the card stayed in the hand
+  with a dashed ring; no drag.
 - Bridge ready: seat placement (OL_SEATS, seatAt, cardAt), the chip's lower rows,
   the bar's trumps slot and the felt box are the parts bridge will swap
   content into (dummy face up, tricks by side, a contract, a bidding box);
@@ -2883,10 +2885,12 @@ Pre-move (ol.brPre, olPreSet, olPreSeat, brPreCheck; Dec 2026): Whist's
 dummy's too when you declare (once dummy is face up), so both can wait at
 once, each as a ghost in its own seat's spot on the felt. A hand's cards
 stay playable (tap twice or drag) off its turn, including while you play
-the other hand; the tray lists each queue. Lead/follow expectation and drops
-as Whist, landing and fly-back too (a dropped dummy card flies back up
-into the dummy strip), worded for dummy ("dummy lost the lead"). Off for dummy's owner,
-hot-seat practice (no seat) and during a claim; a new deal (dealNo) clears
+the other hand; the tray lists each queue. Lead/follow expectation, drops
+and every flight as Whist (a dummy card flies back up into the dummy
+strip), worded for dummy ("dummy lost the lead"). Dummy's cards drag
+(.br-strip .olc.drag) and shake on refusal like the hand's. Off for
+dummy's owner, hot-seat practice (no seat) and during a claim; a new deal
+(dealNo) clears
 it. Kept apart from ol.pre because olPlayCard clears ol.pre on every play.
 Scores opens brSheetHTML: each deal's contract with declarer's initial,
 its result, points below (bold) and above the line by side, then totals.

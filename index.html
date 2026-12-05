@@ -787,6 +787,9 @@ body.ol-on nav.tabs{margin:0 auto 10px}
   .ol-hand .olc.back{animation:olBack .45s cubic-bezier(.2,.7,.3,1) backwards}
   .br-strip .olc.back{animation:olBackS .4s cubic-bezier(.2,.7,.3,1) backwards}
   .br-strip .olc.nope{animation:olNope .32s ease-in-out}
+  .ol-trick .olc.queued.new{animation:olQIn .3s cubic-bezier(.2,.7,.3,1)}
+  .ol-hand .olc.ret{animation:olRet .35s cubic-bezier(.2,.7,.3,1) backwards}
+  .br-strip .olc.ret{animation:olRetS .3s cubic-bezier(.2,.7,.3,1) backwards}
   .ol-seat.turn{animation:olGlow 1.4s ease-in-out infinite alternate}
   .ol-act.pulse{animation:olPulse .8s ease-out 2}
   .ol-call{animation:olPop .25s ease-out}
@@ -801,6 +804,9 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 @keyframes olLand{from{opacity:.72;transform:translate(calc(-50% + var(--ux,0px)),calc(-50% + var(--uy,0px))) rotate(var(--ur,-4deg)) scale(1.04);box-shadow:0 0 0 1px rgba(21,22,27,.25),0 0 16px rgba(232,181,44,.5)}}
 @keyframes olBack{from{opacity:.45;transform:translateY(-130px) rotate(0deg) scale(.88);box-shadow:0 0 0 2px var(--red)}}
 @keyframes olBackS{from{opacity:.45;transform:translateY(40px) scale(.9);box-shadow:0 0 0 2px var(--red)}}
+@keyframes olQIn{from{left:var(--fx);top:var(--fy);opacity:.2;transform:translate(-50%,-50%) scale(.6)}}
+@keyframes olRet{from{opacity:.5;transform:translateY(-130px) rotate(0deg) scale(.88)}}
+@keyframes olRetS{from{opacity:.5;transform:translateY(40px) scale(.9)}}
 @keyframes olGlow{from{box-shadow:0 0 0 2px var(--gold),0 0 6px rgba(232,181,44,.4)}to{box-shadow:0 0 0 2px var(--gold),0 0 20px rgba(232,181,44,.85)}}
 @keyframes olPulse{from{box-shadow:0 0 0 2px var(--gold),0 0 0 0 rgba(232,181,44,.8)}to{box-shadow:0 0 0 2px var(--gold),0 0 0 14px rgba(232,181,44,0)}}
 @keyframes olPop{from{opacity:0;transform:translateX(-50%) translateY(6px) scale(.94)}}
@@ -8228,7 +8234,7 @@ function olTableHTML(v, fb){
   if(ol.land && !peek && centre.some(e=> e.c===ol.land.c)) ol.land = null;
   const gc = ol.pre ? ol.pre.c : olLandC(me, v.roundIdx, centre), gu = centre.some(e=> e.s===me);
   if(gc && ol.land && ol.land.c===gc) ol.land.u = gu;
-  const ghost = gc && !between ? olGhostHTML(gc, me, cardAt(me), gu, v.trumps) : "";
+  const ghost = gc && !between ? olGhostHTML(gc, me, cardAt(me), gu, v.trumps, seatAt(me)) : "";
   const [sx,sy] = cardAt(me), slot = mine && v.phase==="play" && !held && !ghost ? `<span class="ol-slot" style="left:${sx};top:${sy}">Your card</span>` : "";
   const fin = between && v.me!=null ? (v.rounds || []).at(-1) : null;
   const res = fin ? `${fin.bids[v.me]===fin.tricks[v.me] ? `You made ${fin.bids[v.me]}` : `You took ${fin.tricks[v.me]} of ${fin.bids[v.me]}`} · +${roundScore(fin.bids[v.me], fin.tricks[v.me], v.settings)}` : "";
@@ -8244,9 +8250,9 @@ function olTableHTML(v, fb){
   const handHTML = hand.map((c,i)=>{
     const k = i - mid, sn = (SUITS.find(x=> x[0]===c[1]) || [])[2] || "", brk = i>0 && c[1]!==hand[i-1][1];
     if(brk) sg++;
-    return `<button type="button" class="olc${olRed(c) ? " r" : ""}${c[1]===v.trumps ? " tr" : ""}${brk ? " sg" : ""}${myPlay && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${ol.back===c ? " back" : ""}${deal ? " deal" : ""}" data-olcard="${c}" aria-label="${c[0]==="T" ? "10" : c[0]} of ${sn}" style="--r:${(k*step).toFixed(1)}deg;--y:${(k*k*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}">${olFace(c)}</button>`;
+    return `<button type="button" class="olc${olRed(c) ? " r" : ""}${c[1]===v.trumps ? " tr" : ""}${brk ? " sg" : ""}${myPlay && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${ol.back===c ? " back" : ol.moved===c ? " ret" : ""}${deal ? " deal" : ""}" data-olcard="${c}" aria-label="${c[0]==="T" ? "10" : c[0]} of ${sn}" style="--r:${(k*step).toFixed(1)}deg;--y:${(k*k*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}">${olFace(c)}</button>`;
   }).join("");
-  ol.back = null;
+  ol.back = ol.moved = null;
   const who = esc(names[v.turn] || "");
   const tk = [v.roundIdx, v.phase, v.trickNo, (v.trick || []).length].join("."), pulse = mine && ol.turnKey!==tk;
   ol.turnKey = mine ? tk : null;
@@ -8332,8 +8338,8 @@ function olPreSet(b, v, c){
   if(h!=null && !no){
     const t = v.trick || [], top = t.some(e=> e.s===h) ? olTop(t, v.bridge ? v.contract.strain : v.trumps) : null, p = { c, t:v.trickNo || 0, lead:!!top && top.s===h };
     if(v.bridge) (ol.brPre || (ol.brPre = {}))[h] = { ...p, d:v.dealNo };
-    else ol.pre = { ...p, r:v.roundIdx };
-    olBuzz(8);
+      else ol.pre = { ...p, r:v.roundIdx };
+      olBuzz(8); ol.moved = c;
   }
   render();
   if(no) olRefuse($(`#app [data-olcard="${c}"]`), no);
@@ -8367,8 +8373,8 @@ function olLand(e, now){
   return now && L && L.c===e.c ? `;--ux:${L.u ? 26 : 0}px;--uy:${L.u ? 18 : 0}px;--ur:${L.u ? 9 : -4}deg` : "";
 }
 // A queued card on the felt: hatched and see-through, tucked under the hand's card while that is still out.
-function olGhostHTML(c, h, [x, y], under, tr){
-  return `<button type="button" class="olc queued${olRed(c) ? " r" : ""}${c[1]===tr ? " tr" : ""}${under ? " under" : ""}" data-olpre="${h}" aria-label="Queued card: tap to take it back" style="left:${x};top:${y}">${olFace(c)}</button>`;
+function olGhostHTML(c, h, [x, y], under, tr, [fx, fy]){
+  return `<button type="button" class="olc queued${olRed(c) ? " r" : ""}${c[1]===tr ? " tr" : ""}${under ? " under" : ""}${ol.moved===c ? " new" : ""}" data-olpre="${h}" aria-label="Queued card: tap to take it back" style="left:${x};top:${y};--fx:${fx};--fy:${fy}">${olFace(c)}</button>`;
 }
 // Each new view: play the queued card the moment your turn comes, or drop it if you lost the lead it was queued for or it can't follow suit.
 function olPreCheck(v){
@@ -8482,8 +8488,9 @@ function wireOnline(){
   };
   $$("#app [data-olpre]").forEach(b=> b.onclick = e=>{
     e.stopPropagation();
-    if(ol.view && ol.view.bridge){ if(ol.brPre) delete ol.brPre[b.dataset.olpre]; }
-    else ol.pre = null;
+    const bq = ol.view && ol.view.bridge ? ol.brPre || {} : null, h = b.dataset.olpre;
+    ol.moved = bq ? (bq[h] || {}).c : (ol.pre || {}).c;
+    if(bq) delete bq[h]; else ol.pre = null;
     olBuzz(8); render();
   });
   const peek = $("#olPeek"); if(peek) peek.onclick = ()=>{ ol.peek = !ol.peek; render(); };
@@ -10107,7 +10114,7 @@ function brTableHTML(v, fb){
   const qs = pq ? [seat, v.dummy].filter(h=> bq[h]).map(h=> `${olCardName(bq[h].c)} queued${h===seat ? "" : " from dummy"}${bq[h].lead ? " to lead" : ""}`) : [];
   const qLine = pq && ol.sel && v.me==null ? `<br><span class="q">${olPlayHint(v)}</span>` : qs.length ? `<br><span class="q">${qs.join(" · ")} · tap on the table to take back</span>` : "";
   const gcOf = h=> qc(h) || (pq ? olLandC(h, v.dealNo, centre) : null);
-  const ghosts = pq ? [seat, v.dummy].map(h=>{ const c = gcOf(h), u = centre.some(e=> e.s===h); if(c && ol.land && ol.land.c===c) ol.land.u = u; return c ? olGhostHTML(c, h, cardAt(h), u, trOf) : ""; }).join("") : "";
+  const ghosts = pq ? [seat, v.dummy].map(h=>{ const c = gcOf(h), u = centre.some(e=> e.s===h); if(c && ol.land && ol.land.c===c) ol.land.u = u; return c ? olGhostHTML(c, h, cardAt(h), u, trOf, seatAt(h)) : ""; }).join("") : "";
   const hand = between ? [] : olSortHand(v.eyeHand, trOf).filter(c=> c!==gcOf(seat));
   const deal = !between && ol.dealt!==v.dealNo;
   if(!between) ol.dealt = v.dealNo;
@@ -10116,7 +10123,7 @@ function brTableHTML(v, fb){
   const handHTML = hand.map((c, i)=>{
     const d = i - mid, brk = i>0 && c[1]!==hand[i-1][1], sn = (SUITS.find(x=> x[0]===c[1]) || [])[2] || "";
     if(brk) sg++;
-    const cls = `olc${olRed(c) ? " r" : ""}${c[1]===trOf ? " tr" : ""}${brk ? " sg" : ""}${mine && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${ol.back===c ? " back" : ""}${deal ? " deal" : ""}`;
+    const cls = `olc${olRed(c) ? " r" : ""}${c[1]===trOf ? " tr" : ""}${brk ? " sg" : ""}${mine && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${ol.back===c ? " back" : ol.moved===c ? " ret" : ""}${deal ? " deal" : ""}`;
     const st = `--r:${(d*step).toFixed(1)}deg;--y:${(d*d*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}`;
     return mine || preOwn ? `<button type="button" class="${cls}" data-olcard="${c}" aria-label="${c[0]==="T" ? "10" : c[0]} of ${sn}" style="${st}">${olFace(c)}</button>` : `<span class="${cls}" style="${st}">${olFace(c)}</span>`;
   }).join("");
@@ -10124,12 +10131,12 @@ function brTableHTML(v, fb){
   if(v.dummyHand && !between && v.dummy!==eye){
     const dh = olSortHand(v.dummyHand, trOf).filter(c=> c!==gcOf(v.dummy));
     const cards = dh.map((c, i)=>{
-      const cls = `olc${olRed(c) ? " r" : ""}${c[1]===trOf ? " tr" : ""}${i>0 && c[1]!==dh[i-1][1] ? " sg" : ""}${fromDummy && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${ol.back===c ? " back" : ""}`;
+      const cls = `olc${olRed(c) ? " r" : ""}${c[1]===trOf ? " tr" : ""}${i>0 && c[1]!==dh[i-1][1] ? " sg" : ""}${fromDummy && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${ol.back===c ? " back" : ol.moved===c ? " ret" : ""}`;
       return fromDummy || preDum ? `<button type="button" class="${cls}" data-olcard="${c}">${olFace(c)}</button>` : `<span class="${cls}">${olFace(c)}</span>`;
     }).join("");
     dm = `<div class="br-dummy${fromDummy ? " mine" : ""}"><small>Dummy<b>${esc(names[v.dummy])}</b></small><div class="br-strip">${cards}</div></div>`;
   }
-  ol.back = null;
+  ol.back = ol.moved = null;
   let ctl = "";
   if(auc && v.me!=null){
     const ok = brCalls(v.auction, v.turn), minLv = Math.floor(ok.min / 5) + 1, lv = Math.max(ol.brLv || minLv, minLv);
