@@ -269,6 +269,11 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   last 60 seconds (cw_ol_state touches it every 5s while the host's page is
   visible), as well as updated in the last 2h. A closed or backgrounded host
   page drops the table from the list; joining by code is unaffected.
+  cw_ol_state closes a lobby (status 'abandoned', version bumped, event
+  'abandon' with reason 'host gone') when a non-host caller finds the host
+  seat not seen for 3 minutes, unless it is a table-mode lobby whose screen
+  was seen in the last 20s. Seated guests then draw "This table was closed".
+  A returning host's own poll refreshes last_seen and never closes it.
 - cw_player_locks — player_id (uuid pk → cw_players.id, on delete
   cascade), pass_hash (pgcrypto bcrypt), fails, fail_at, set_at. RLS on,
   no anon policies, grants revoked from anon and authenticated: reached
@@ -2759,7 +2764,8 @@ dataset switch are hidden there. Online games unlock no drinks.
 Judgement calls: random seating online, the host's order at the table; 7 seats at most; tap twice to play;
 deliberately dumb auto-moves; a leaver's seat stays. Lobbies leave the
 public list when the host's page has been gone 60s or the table is idle 2h;
-any table idle 6h is marked abandoned the next time
+a lobby with a guest seated closes once its host has been gone 3 minutes
+(§3); any table idle 6h is marked abandoned the next time
 someone opens one (cw_ol__sweep, run by cw_ol_create). A table abandoned
 mid-game is saved to cw_online_games as status 'abandoned' by cw_ol__close
 (completed hands, timeouts, forfeits, devices, no winner), so walk-outs
