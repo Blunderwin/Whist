@@ -1514,7 +1514,7 @@ body{background:
 
   <div class="foot">
     <span class="pill" id="storeBadge">Local table</span>
-    &nbsp; A scorepad, not a dealer. Pour responsibly.
+    &nbsp; Pour responsibly.
   </div>
 </div>
 
@@ -10108,14 +10108,15 @@ function brGo(B){
 }
 function brPanelHTML(){
   const bots = ol.brMode==="bots";
+  const grp = (lab, attr, opts, cur, hint)=> `<label class="fld">${lab}</label><div class="seg sp-mode${opts.length===3 ? " g3" : ""}" role="group" aria-label="${lab}">${opts.map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-${attr}="${k}" aria-pressed="${cur===k}">${l}</button>`).join("")}</div>${hint ? `<div class="picker-hint">${hint}</div>` : ""}`;
   return `<section class="panel">
   <h2>Bridge</h2>
-  <div class="sub">${bots ? `Practice against three bots: you sit South with a bot partner North. The bots bid by the house system.${ol.brBest ? " You're always dealt the hand with the most high-card points." : ""} Never saved.` : "Practice on one phone: you play all four seats in turn. North stays at the top; the hand below is the seat to act's (declarer's when dummy plays). Never saved."}</div>
-    <div class="seg sp-mode">${[["bots","With bots"],["seat","Hot seat"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-brmode="${k}" aria-pressed="${ol.brMode===k}">${l}</button>`).join("")}</div>
-    <div class="seg sp-mode">${[["rubber","Rubber"],["chicago","Chicago"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-brform="${k}" aria-pressed="${ol.brForm===k}">${l}</button>`).join("")}</div>
-    ${bots ? `<div class="seg sp-mode">${BOT_LEVELS.map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-brlevel="${k}" aria-pressed="${ol.brLevel===k}">${l}</button>`).join("")}</div>` : ""}
-    ${bots ? `<div class="seg sp-mode">${[[false,"Dealt at random"],[true,"Most points to you"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-brbest="${k ? 1 : ""}" aria-pressed="${ol.brBest===k}">${l}</button>`).join("")}</div>` : ""}
-    <button type="button" class="btn" id="brDeal">Deal</button>
+  <div class="sub">Practice Bridge on this phone. Never saved.</div>
+    ${grp("Mode", "brmode", [["bots","With bots"],["seat","Hot seat"]], ol.brMode, bots ? "You sit South with a bot partner North; the bots bid by the house system." : "You play all four seats in turn. North stays at the top; the hand below is the seat to act's (declarer's when dummy plays).")}
+    ${grp("Scoring", "brform", [["rubber","Rubber"],["chicago","Chicago"]], ol.brForm, ol.brForm==="chicago" ? "Four deals, vulnerability set by the deal number." : "Play until one side wins two games; a side with a game is vulnerable.")}
+    ${bots ? grp("Bot level", "brlevel", BOT_LEVELS, ol.brLevel) : ""}
+    ${bots ? grp("Your hand", "brbest", [[false,"Dealt at random"],[true,"Most points to you"]], ol.brBest) : ""}
+    <button type="button" class="btn" id="brDeal" style="margin-top:12px">Deal</button>
     ${(()=>{ const done = brCourseDone(); return `<details class="fold"><summary><span>Beginners' course</span><span class="sv">${done.size} of ${BR_COURSE.length}</span></summary><div class="fold-body"><div class="picker-hint">New to cards? Start with the basics. The Whist tutorial is an optional minute of play before part 1.</div><div class="br-course"><button type="button" class="btn ghost" data-ba="bridge">${LS.get(BA_KEY) ? "&#10003; " : ""}The basics</button><button type="button" class="btn ghost" data-tufrom="bridge">${LS.get(WH_TUT_KEY) ? "&#10003; " : ""}Warm-up: the Whist tutorial</button>${BR_COURSE.map((L, i)=> `<button type="button" class="btn ghost" data-brcourse="${i}">${done.has(i) ? "&#10003; " : ""}${i + 1}. ${esc(L.t)}</button>`).join("")}</div></div></details>`; })()}
     <details class="fold"${brLab.run || brLab.imps.length ? " open" : ""}><summary><span>Bot lab</span></summary><div class="fold-body">
       <div class="row">${[["brLabA", brLab.a, BOT_LEVELS, "First pair"], ["brLabB", brLab.b, BOT_LEVELS, "Second pair"], ["brLabN", String(brLab.n), [["20","20 deals"],["50","50 deals"],["200","200 deals"]], "Deals"]].map(([id, v, os, al])=> `<select id="${id}" aria-label="${al}">${os.map(([k, l])=> `<option value="${k}"${k===v ? " selected" : ""}>${l}</option>`).join("")}</select>`).join("")}</div>
@@ -10339,7 +10340,7 @@ function brWire(){
   const cg = $("#brCoGo"); if(cg) cg.onclick = ()=>{ const B = ol.local; if(!B || !B.bridge || B.course==null) return; B.seen = true; olApply(brView(B)); brKick(); };
   $$("#app [data-brmode]").forEach(b=> b.onclick = ()=>{ ol.brMode = b.dataset.brmode; render(); });
   $$("#app [data-brlevel]").forEach(b=> b.onclick = ()=>{ ol.brLevel = b.dataset.brlevel; render(); });
-  $$("#app [data-brbest]").forEach(b=> b.onclick = ()=>{ ol.brBest = !!b.dataset.brbest; render(); });
+  $$("#app [data-brbest]").forEach(b=> b.onclick = ()=>{ ol.brBest = b.dataset.brbest==="true"; render(); });
   const la = $("#brLabA"); if(la) la.onchange = ()=>{ brLab.a = la.value; };
   const lb = $("#brLabB"); if(lb) lb.onchange = ()=>{ brLab.b = lb.value; };
   const ln = $("#brLabN"); if(ln) ln.onchange = ()=>{ brLab.n = +ln.value; };
