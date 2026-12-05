@@ -75,7 +75,8 @@ KEYWORDS: what it is, pub scorekeeper, tabs, GitHub Pages, live URL, deploy,
 service worker, sw.js, offline launch
 ════════════════════════════════════════════════════════════
 A phone-first pub scorekeeper for Contract Whist. Three tabs: In person
-(data-view and state.tab "whist"), Online (Whist or Bridge played from
+(data-view and state.tab "whist"), Online (labelled On screen since Dec
+2026, as it holds Practice with bots too; Whist or Bridge played from
 different places, server-dealt, §16; open to all since Dec 2026) and Stats
 (the Hall of Fame, §10). The In person tab's Whist / Bridge / Twist switch
 picks the straight game, a Bridge score card for real cards (§19 OTT) or
@@ -137,6 +138,8 @@ storeBadge in the footer shows reachability, not just the adapter (Dec
 on this phone". netSeen sets netUp from every fetchT outcome (any response
 = up; network error or timeout = down) and from the window online/offline
 events; it starts from navigator.onLine. Plain fetch calls don't feed it.
+A change of netUp re-renders the Online home (no table, no practice game);
+going offline also clears ol.prOpen so Practice opens (§17).
 (Until Dec 2026 it was a fixed label set once in boot.)
 
 Tables. Anon RLS: select/insert/update on all rows for the game tables and
@@ -2263,7 +2266,9 @@ Page:
   options are labelled rows of segmented buttons, segGrp, as in the Bridge
   panel), Open tables (the switch's game only), then Practice (§17) at
   Whist or the Bridge panel (§18) at Bridge, each led by the Practice fold
-  (prFold, §17). Be the table shows at Whist only. History: until Dec 2026
+  (prFold, §17). Be the table shows at Whist only. Offline (netUp false,
+  §3) the home is the switch, a one-line note and the Practice or Bridge
+  panel: Play online and Open tables are left out. History: until Dec 2026
   With bots was Whist only, Host's Scoring and Private / Public rows had no
   labels, and Practice was always open.
   (Until Dec 2026 Open tables came last, playing bots online sat in a Play
@@ -2294,10 +2299,12 @@ Page:
   the trumps card and who called it, Scores, and the menu button (≡,
   #olMenu, .ol-quit, olMenuHTML; in table mode it sits in the tray and the
   menu opens upwards). The menu (ol.menu, .ol-menu over a clear
-  .ol-mshade) holds Leave the game and, for the host of a game that began
-  at the table, Switch to online play / Back to table mode (Table mode). A
-  local game adds pause beside it (#olPause, ol.paused: prKick and brKick
-  hold, the felt says Paused, play restarts them). Under 430px wide Scores
+  .ol-mshade) holds, top to bottom: in a local game Pause the bots / Carry
+  on (#olPause, ol.paused: prKick and brKick hold, the felt says Paused,
+  Carry on restarts them; tapping it closes the menu); for the host of a
+  game that began at the table, Switch to online play / Back to table mode
+  (Table mode); and Leave the game. (Until Dec 2026 pause was its own bar
+  button beside ≡.) Under 430px wide Scores
   drops its word), the felt (green baize), your tray, your hand. (Until Dec
   2026 a Leave the game button sat below the table, then a × in the bar.)
   Scores opens a sheet over the
@@ -2434,7 +2441,13 @@ Page:
   (ol.dragAt) is ignored. While a card is held (ol.dragging, pointerdown to
   release; 15s cap), render() waits: a view that lands meanwhile sets
   ol.redraw and is drawn on release, and the drop is judged against the
-  latest view, so other players' cards never interrupt a drag. Legal cards
+  latest view, so other players' cards never interrupt a drag. Practice
+  Bridge bots wait too (brKick rechecks every 120ms), since their search
+  runs on the page's thread and would stall the card under your finger.
+  The drag itself is cheap: the felt is measured once at pointerdown, the
+  card moves at most once a frame (requestAnimationFrame), and .drag sets
+  will-change:transform so the card gets its own layer and the felt isn't
+  repainted under it. Legal cards
   on your turn, and cards you can queue
   off it (§16 Pre-move), set touch-action:none so a drag doesn't scroll the
   page. Bids and trumps come up in a box at the
@@ -2631,7 +2644,7 @@ against each other, ignoring bot seats (§10), and nothing else reads
 them: no Elo over the table, stats, awards or unlocks.
 Practice: a fold on the Online home (prFold, shared with the Bridge
 panel; open by default only while offline, netUp; a tap on its summary
-sets ol.prOpen until a reload) picks players (2–7, you
+sets ol.prOpen until a reload or until netSeen sees the device go offline) picks players (2–7, you
 plus bots), first hand (capped by startCap) and one level for the table
 (ol.prLevel, Hard by default), then Deal. prSeat seats you at slot 0 and gives each bot a
 name from botNames, a different hidden persona while they last and a random
@@ -3158,7 +3171,8 @@ turned to the seat to act. The bar shows the deal (n/4 at Chicago), declarer's s
 tricks against tricks needed (blue once made), or Bidding and who is
 vulnerable, and the contract. Seat chips and the tray's own column show
 every call that seat has made during the auction (.br-cs: in order, the
-latest bold, No bid as "–" to fit), then declarer or dummy, and vul.
+latest bold, in brCallShort's notation: – for No bid, X, XX), then
+declarer or dummy, and vul. X is never used for No bid: it is Double.
 History: until Dec 2026 they showed only the last call. Dummy goes face up
 after the opening lead as a strip above the felt (.br-dummy); on
 dummy's turn its cards are the playable ones and the hand below is
@@ -3222,8 +3236,13 @@ the deal in play, cw_ol_seats.hand each live hand. Schema in §3.
 - Scoring on the server: cw_br__sheet ports brSheet (same fields) with
   cw_br__trick_pts, cw_br__under, cw_br__honours and cw_br__rank; keep
   the two in step and check both after a change.
-- Clock: cw_br__turn sets 30s to call, 60s to play, 8s once the actor is
-  away, 10s (botMs) for a bot. cw_ol_state runs cw_br__tick on a Bridge
+- Clock: cw_br__turn reads settings: 30s to call, 60s to play, 10s
+  (botMs) for a bot. An away actor gets 8s (awayMs; 3s, idleMs, after
+  three timeouts in a row) only once their device has stopped polling
+  (last_seen over 15s old); one still at the table keeps the full time,
+  so one slow call doesn't shorten the rest of the game. History: until
+  Dec 2026 any away actor got 8s, even one still at the table.
+  cw_ol_state runs cw_br__tick on a Bridge
   table: a person who times out gets a stand-in bot (Online bots,
   below); if that or a bot doesn't move in time, a caller says No bid
   and a player plays its lowest legal card (lowest non-trump when it
@@ -3264,7 +3283,9 @@ Online page (phase 3, Dec 2026):
   tray names who is to play when it isn't you ("from dummy" when
   declarer plays it); away seats dim. Turn timer as §16: the bar on the
   actor's chip, or the tray with seconds on your turn; olTurnLeft reads
-  bidMs or playMs for a Bridge table and times the actor (v.act).
+  bidMs or playMs for a Bridge table and times the actor (v.act). For an
+  away person the bar's length is the first deadline the page sees, since
+  the server may give them the full time.
 - Claims: declarer, on lead with an empty trick, gets Claim at the
   felt's bottom right (confirm first). While a claim is up the box
   shows the claimer and declarer's hand; a defender gets Accept or Play
@@ -3307,10 +3328,16 @@ settled and intuited rules) as BR_RULES, one ordered table in index.html.
 - Page: the tray's auction is a bidding table (.br-auc, brAuctionHTML):
   four columns from the dealer, who always calls first, so it reads row
   by row; first names head them ("You" for your seat), the seat to call
-  in blue with a "?" in its next cell. Each call is a button (.br-ac);
+  in blue with a "?" in its next cell. Each call is a button (.br-ac)
+  in brCallShort's notation (– X XX, full words in its aria-label),
+  clipped with an ellipsis so columns never run into each other;
   tap one for what it shows (ol.brWhy, .br-why); alerted calls are
   underlined in gold. History: until Dec 2026 it was a single row of
-  calls, which didn't read as an order. Practice adds Hint in the bidding box (ol.brHint): the book's
+  calls, which didn't read as an order. While you call, the bidding box
+  (.br-box with data-brcall) fills the felt like Whist's bid box (§16):
+  levels and suits stretch to the height, type scales with vmin, capped
+  at 560×460 on desktop; the claim box keeps its small size.
+  Practice adds Hint in the bidding box (ol.brHint): the book's
   call for the seat to call, with its meaning. Not online.
 - Check: tools/bridgetest.mjs also runs set hands through brBook and
   brExplain, then bids 1000 seeded random deals with brBook at all four
