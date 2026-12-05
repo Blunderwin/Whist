@@ -8244,7 +8244,7 @@ function wireStats(){
 const OL_SUIT = { S:"\u2660\uFE0E", H:"\u2665\uFE0E", D:"\u2666\uFE0E", C:"\u2663\uFE0E" };
 const OL_RANKS = "23456789TJQKA";
 const ol = { code:null, token:null, view:null, err:"", busy:false, polling:false, form:"", joinCode:"", seats:4, cards:10, pub:false,
-  lobbies:null, lobbyTick:0, skew:0, sel:null, hold:null, holdT:null, seenTrick:null, shown:new Set(), dealt:null, peek:false, turnKey:null, bidAt:null, warned:null,
+  lobbies:null, lobbyTick:0, live:null, liveOpen:null, skew:0, sel:null, hold:null, holdT:null, seenTrick:null, shown:new Set(), dealt:null, peek:false, turnKey:null, bidAt:null, warned:null,
   local:null, prSeats:4, prCards:10, prLevel:"hard", botLevel:"hard", botT:null, botAt:null, sheet:false, sheetY:0, brForm:"rubber", brLv:null,
   hostGame:LS.get(OL_GAME_KEY)==="bridge" ? "bridge" : "whist", brPartner:"", brWhy:null, brHint:false, brMode:"bots", brLevel:"medium", brBest:false, brAlways:false, ann:null, annT:null, pre:null, brPre:null, watch:false,
   linger:null, boxAt:null, boxT:null, prOpen:null };
@@ -8341,9 +8341,13 @@ function olName(){
   if(v) LS.set(OL_NAME_KEY, v);
   return v;
 }
+// Seat tokens kept past Leave (§16 Games in progress): the last 10 tables this device sat at, so Rejoin can take the seat back.
+function olKept(){ try{ const k = JSON.parse(LS.get("cw_ol_kept") || "{}"); return k && typeof k==="object" ? k : {}; }catch{ return {}; } }
+function olKeep(code, token){ const k = olKept(); delete k[code]; k[code] = token; LS.set("cw_ol_kept", JSON.stringify(Object.fromEntries(Object.entries(k).slice(-10)))); }
 async function olEnter(r){
   Object.assign(ol, { code:r.code, token:r.token, watch:!!r.watch, view:null, err:"", form:"", sel:null, hold:null, linger:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, botAt:null, ann:null, pre:null, brPre:null, land:null, back:null, menu:false });
   LS.set(OL_KEY, JSON.stringify({ code:r.code, token:r.token, watch:!!r.watch }));
+  if(r.token) olKeep(r.code, r.token);
   olApply(await Online.rpc("cw_ol_state", { p_code:r.code, p_token:r.token, p_since:null }));
 }
 function olForget(){
@@ -8389,6 +8393,12 @@ async function olWatch(code){
   const v = await Online.rpc("cw_ol_state", { p_code:c, p_token:null, p_since:null });
   if(v.game==="bridge") throw new Error("Bridge can't be watched yet.");
   await olEnter({ code:v.code, token:null, watch:true });
+}
+async function olRejoin(code){
+  const token = olKept()[code];
+  if(!token) throw new Error("This device has no seat at that table.");
+  await Online.rpc("cw_ol_rejoin", { p_code:code, p_token:token });
+  await olEnter({ code, token });
 }
 async function olSend(fn, args){
   if(ol.local && ol.local.bridge){ brAct(ol.local, fn, args); ol.brLv = null; olApply(brView(ol.local)); brKick(); return; }
@@ -8544,7 +8554,9 @@ function olClock(){
   if(v.me!=null && v.turn===v.me && left > 0 && left < 5000 && ol.warned!==v.deadline){ ol.warned = v.deadline; olBuzz([40,60,40]); }
 }
 async function olLoadLobbies(){
-  try{ ol.lobbies = await Online.rpc("cw_ol_lobbies", {}); }catch(e){ ol.lobbies = false; }
+  const seats = Object.entries(olKept()).map(([c, t])=> ({ c, t }));
+  const [lob, live] = await Promise.all([Online.rpc("cw_ol_lobbies", {}).catch(()=> false), Online.rpc("cw_ol_live", { p_seats:seats }).catch(()=> false)]);
+  ol.lobbies = lob; ol.live = live;
   const box = $("#olLobbies");
   if(box && state.tab==="online" && !ol.code){ box.innerHTML = olLobbiesHTML(); olWireJoins(box); }
 }
@@ -8620,9 +8632,18 @@ function olLobbiesHTML(){
   const L = ol.lobbies && ol.lobbies.filter(t=> (t.game || "whist")===ol.hostGame);
   if(L===null) return `<div class="picker-hint">Looking…</div>`;
   if(!L) return `<div class="picker-hint">Couldn't load tables. Check your signal.</div>`;
-  if(!L.length) return `<div class="picker-hint">No public tables right now. Host one.</div>`;
+  if(!L.length) return `<div class="picker-hint">No public tables right now. Host one.</div>` + olLiveHTML();
   return `<ul class="ol-list">${L.map(t=>{ const ps = t.players || [], full = ps.length>=t.maxSeats, br = t.game==="bridge";
-    return `<li><span><b>${esc(t.host || "?")}</b> · <span class="mono">${esc(t.code)}</span><br><small>${ps.length} of ${t.maxSeats} seated · ${t.game==="bridge" ? `Bridge · ${t.form==="chicago" ? "Chicago" : "Rubber"}` : `first hand ${t.startCards}`} · ${esc(ps.join(", "))}</small></span>${full && !br ? `<button type="button" class="btn sm ghost" data-olwatch="${esc(t.code)}">Watch</button>` : `<button type="button" class="btn sm" data-oljoin="${esc(t.code)}"${full ? " disabled" : ""}>${full ? "Full" : "Join"}</button>`}</li>`; }).join("")}</ul>`;
+    return `<li><span><b>${esc(t.host || "?")}</b> · <span class="mono">${esc(t.code)}</span><br><small>${ps.length} of ${t.maxSeats} seated · ${t.game==="bridge" ? `Bridge · ${t.form==="chicago" ? "Chicago" : "Rubber"}` : `first hand ${t.startCards}`} · ${esc(ps.join(", "))}</small></span>${full && !br ? `<button type="button" class="btn sm ghost" data-olwatch="${esc(t.code)}">Watch</button>` : `<button type="button" class="btn sm" data-oljoin="${esc(t.code)}"${full ? " disabled" : ""}>${full ? "Full" : "Join"}</button>`}</li>`; }).join("")}</ul>` + olLiveHTML();
+}
+// Games in progress (§16): your own games in play first, Rejoin by a kept seat token, then recent public Whist games to Watch. Bridge can't be watched, so at Bridge only yours show.
+function olLiveHTML(){
+  if(!Array.isArray(ol.live)) return "";
+  const G = ol.live.filter(t=> (t.game || "whist")===ol.hostGame && (t.mine || t.game!=="bridge")), mine = G.some(t=> t.mine);
+  const body = G.length
+    ? `<ul class="ol-list">${G.map(t=> `<li><span><b>${esc(t.host || "?")}</b> · <span class="mono">${esc(t.code)}</span><br><small>${t.game==="bridge" ? `Bridge · ${t.form==="chicago" ? "Chicago" : "Rubber"}` : `hand ${t.hand}`} · ${esc((t.players || []).join(", "))}</small></span>${t.mine ? `<button type="button" class="btn sm" data-olrejoin="${esc(t.code)}">Rejoin</button>` : `<button type="button" class="btn sm ghost" data-olwatch="${esc(t.code)}">Watch</button>`}</li>`).join("")}</ul>`
+    : `<div class="picker-hint">${ol.hostGame==="bridge" ? "None of yours. Bridge games can't be watched yet." : "No public games being played right now."}</div>`;
+  return `<details class="fold ol-live"${(ol.liveOpen ?? mine) ? " open" : ""}><summary><span>Games in progress</span><span class="sv">${G.length ? G.length + (mine ? " · yours to rejoin" : "") : "none"}</span></summary><div class="fold-body">${body}</div></details>`;
 }
 function olLobbyHTML(v, fb){
   const ps = v.players, full = ps.length>=v.maxSeats, sc = v.settings.startCards, br = v.game==="bridge", tm = !br && !!v.settings.table;
@@ -8901,6 +8922,8 @@ function olDoneHTML(v){
 function olWireJoins(root){
   $$("[data-oljoin]", root).forEach(b=> b.onclick = ()=> olAct(()=> olJoin(b.dataset.oljoin)));
   $$("[data-olwatch]", root).forEach(b=> b.onclick = ()=> olAct(()=> olWatch(b.dataset.olwatch)));
+  $$("[data-olrejoin]", root).forEach(b=> b.onclick = ()=> olAct(()=> olRejoin(b.dataset.olrejoin)));
+  $$(".ol-live > summary", root).forEach(s=> s.onclick = ()=>{ ol.liveOpen = !s.parentElement.open; });
 }
 function olPlayCard(b, c){
   ol.sel = null; ol.pre = null; if(b) b.classList.add("going"); olBuzz(12);

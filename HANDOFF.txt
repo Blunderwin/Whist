@@ -32,6 +32,7 @@ SECTION INDEX
 §17  Bots & Practice
 §18  Bridge
 §19  OTT — Bridge Over the Table
+§20  Player Passwords
 
 ════════════════════════════════════════════════════════════
 §0  GLOBAL INVARIANTS
@@ -254,6 +255,15 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   bots table its last person leaves, else resumes a paused table its
   leaver was the last voter of. History: cw_ol_pause (code, token, yes)
   served pause alone before draws; dropped.
+  Games in progress (§16), Dec 2026. cw_ol_live (seats jsonb [{c, t}],
+  at most 20 read) returns up to 30 play tables: those where a given code
+  and seat token match a seat (mine true), then public ones updated in the
+  last 15 minutes; each {code, game, form, hand, players, host, mine}.
+  cw_ol_rejoin (code, token) on a play table clears the seat's left_at and
+  away, zeroes idle, bumps the version and logs event 'rejoin', so a
+  rejoiner is not flagged as a forfeit. Both granted to anon and
+  authenticated. Rejoin goes by seat token, never device: device ids are
+  readable in cw_games and cw_online_games.
 - cw_player_locks — player_id (uuid pk → cw_players.id, on delete
   cascade), pass_hash (pgcrypto bcrypt), fails, fail_at, set_at. RLS on,
   no anon policies, grants revoked from anon and authenticated: reached
@@ -2271,7 +2281,9 @@ left_at, cw_ol__close, cw_ol__sweep, device, devices, turnMs, awayMs,
 table mode, At the table, board, Be the table, ol.watch, olWatch, OL_BOARD,
 olBoardHTML, olTM, plate, trick pile, ol-flash, olGrow, flick, fling, olSweep, olFree, olLinger, ol.linger, linger, OL_BOX_WAIT, ol.boxAt, ol-bsf, bids so far, ol-quit, no scroll, ol-lock, game menu, olMenuHTML, ol.menu, ol-menu, pause, ol.paused, olPause, votes, vote, cw_ol_vote, pauseReq, pause_req, paused_at, vote_block, voteBlock, olVoteHTML, olCanVote, olVoteOpen, olOut, OL_VOTE, ol-pz, ask to pause, carry on, draw, drawn, offer a draw, olDraw, cw_ol__draw, timed out, out, someone else next, idle, idleMs, wasTable, olOff, cqw, cw_ol_set_table, cw_ol_order, ord, watch,
 spectate, Watch / be the table, screen_seen, Make this device the table, Whist /
-Bridge switch, ol.hostGame, cw_ol_game, OL_GAME_KEY
+Bridge switch, ol.hostGame, cw_ol_game, OL_GAME_KEY, Games in progress,
+olLiveHTML, ol.live, ol.liveOpen, ol-live, rejoin, olRejoin, olKept, olKeep,
+cw_ol_kept, cw_ol_live, cw_ol_rejoin
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, first version. Whist only; no Twist online. Open
 to everyone since Dec 2026 (admin only before, §14). Practice against bots (§17) draws on this table view.
@@ -2302,7 +2314,8 @@ Server (tables in §3):
   cw_ol_trumps, cw_ol_play (return the caller's view), cw_ol_state (view, or
   {same} when p_since matches version; with no seat token, the no-hand view
   a table screen draws), cw_ol_lobbies (public lobby tables active in the
-  last 2h), cw_ol_set_table and cw_ol_order (host, lobby; §16 Table mode).
+  last 2h), cw_ol_set_table and cw_ol_order (host, lobby; §16 Table mode),
+  cw_ol_live and cw_ol_rejoin (Games in progress, §3).
   Moves lock the table row, so double taps and
   racing polls serialise.
 Rules as played: dealt one at a time from the dealer's left; left of the
@@ -2363,6 +2376,17 @@ Page:
   Directory); declining stops the action before any server call.
 - olPoll runs every OL_POLL_MS while the tab is visible. With no table it
   refreshes Open tables every 5s, into #olLobbies only, so typing survives.
+  Open tables lists lobby tables only; a dealt table leaves it.
+- Games in progress (olLiveHTML, Dec 2026): a fold under Open tables in
+  #olLobbies, loaded with it (cw_ol_live, §3). Your own games in play come
+  first with Rejoin (olRejoin: cw_ol_rejoin, then olEnter), then public
+  Whist games with Watch; at Bridge only yours, as Bridge can't be watched.
+  It opens by itself when you have one to rejoin; a tap sets ol.liveOpen,
+  which survives the 5s refresh. olEnter keeps each seat token in
+  localStorage cw_ol_kept (olKeep, the last 10 tables), which olForget
+  never clears, so Leave can be undone. If cw_ol_live fails the fold is
+  left out. A bots table its last person leaves is drawn at once, so it
+  has nothing to rejoin.
 - Online.rpc gives up after 10s (fetchT, §3), so a hung call frees ol.busy
   and ol.polling and shows "Can't reach the server" instead of freezing.
 - olApply keeps the server clock skew and renders on a new version only. A
@@ -3670,8 +3694,7 @@ Professor bots elsewhere, nobody vulnerable.
   it stops at the auction's end or after its stop tricks.
 
 ════════════════════════════════════════════════════════════
-§19  OTT — Bridge Over the Table
-§20  Player Passwords
+§19  OTT — BRIDGE OVER THE TABLE
 KEYWORDS: OTT, over the table, bridge score card, real cards, ott,
 ott.on, cw_ott_on, cw_active_ott, OTT_HON, ottViewHTML, ottWire,
 ottSwitchHTML, ottWireSwitch, ottDealer, ottEnd, typed honours, hon
