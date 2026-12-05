@@ -672,8 +672,7 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .tbl.tm .ol-hand{--ch:100px;--cw:calc(var(--ch) * .7);--ov:min(4px,calc((100vw - 40px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - var(--cw) - var(--sg,0) * 10px) / var(--gaps) - var(--cw)));margin-top:auto;padding:40px 0 18px;min-height:0}
 .tbl.tm .ol-hand .olc .ix{font-size:calc(var(--ch) * .19)}
 .tbl.tm .ol-hand .olc .pp{font-size:calc(var(--ch) * .34)}
-.tbl.tm .ol-bids{gap:10px}
-.tbl.tm .ol-bid{height:58px;font-size:26px}
+.tbl.tm .ol-box:has(.ol-bid[data-olbid]){flex:1 1 auto;max-width:none;margin:0}
 @media (orientation:landscape) and (max-height:560px){
   body:has(.tbl.tm) #olLeave{display:none}
   body:has(.tbl.tm) .wrap{padding:6px 12px}
@@ -684,8 +683,6 @@ body:has(.tbl.tm) .wrap{max-width:none}
   .tbl.tm{position:relative}
   .tbl.tm .ol-qrow{position:absolute;right:14px;top:4px;z-index:5}
   .tbl.tm .ol-qrow .olc{width:46px;height:66px}
-  .tbl.tm .ol-box{max-width:min(640px,100%);padding:8px 12px 10px}
-  .tbl.tm .ol-bids{grid-template-columns:repeat(var(--colw,var(--cols)),minmax(0,1fr));margin-top:8px}
 }
 .ol-flash{position:fixed;left:50%;top:16%;z-index:30;translate:-50% 0;padding:10px 22px;border-radius:999px;background:var(--gold);color:#3d2a00;font-size:20px;white-space:nowrap;pointer-events:none;
   box-shadow:0 10px 30px -8px rgba(0,0,0,.6);animation:olSay 2.6s ease-out var(--bd,0s) both}
@@ -724,6 +721,10 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-bid{height:46px;padding:0;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--card);font-family:"Space Mono";font-size:18px;font-weight:700;touch-action:manipulation;transition:transform .1s}
 .ol-bid:active{transform:scale(.93)}
 .ol-bid[disabled]{background:transparent;color:var(--ash);border:1px dashed var(--line-2);text-decoration:line-through;cursor:not-allowed}
+.ol-box:has(.ol-bid[data-olbid]){inset:8px;width:auto;transform:none;display:flex;flex-direction:column;padding:12px}
+.ol-box:has(.ol-bid[data-olbid]) .ol-bids{flex:1 1 auto;min-height:0;grid-auto-rows:1fr;gap:10px}
+.ol-box:has(.ol-bid[data-olbid]) .ol-bid{height:auto;min-height:56px;border-radius:14px;font-size:clamp(28px,9vmin,72px)}
+@media (orientation:landscape){ .ol-box:has(.ol-bid[data-olbid]) .ol-bids{grid-template-columns:repeat(var(--colw,var(--cols)),minmax(0,1fr))} }
 .ol-suits{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}
 .ol-suit{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:70px;padding:0;border:none;border-radius:8px;
   background:#fff;color:#15161b;font-variant-emoji:text;touch-action:manipulation;transition:transform .1s;box-shadow:0 0 0 1px rgba(21,22,27,.25),0 4px 8px -3px rgba(0,0,0,.45)}
@@ -8464,7 +8465,7 @@ function olTableHTML(v, fb){
     const ban = olForbidden(v), m = v.cards + 1;
     if(mine){
       say = "Your bid";
-      ctl = `<h3>Your bid</h3><p>${ban!=null ? `You deal, so the hook bars ${ban}` : `${bidSum} of ${v.cards} bid so far`}</p><div class="ol-bids" style="--cols:${m<=5 ? m : Math.ceil(m/2)};--colw:${m<=9 ? m : Math.ceil(m/2)}">${Array.from({length:m}, (_,k)=>`<button type="button" class="ol-bid" data-olbid="${k}"${k===ban ? ' disabled title="Barred by the hook"' : ""}>${k}</button>`).join("")}</div>`;
+      ctl = `<h3>Your bid</h3><p>${ban!=null ? `You deal, so the hook bars ${ban}` : `${bidSum} of ${v.cards} bid so far`}</p><div class="ol-bids" style="--cols:${m<=3 ? m : m===4 ? 2 : m<=9 ? 3 : 4};--colw:${m<=9 ? m : Math.ceil(m/2)}">${Array.from({length:m}, (_,k)=>`<button type="button" class="ol-bid" data-olbid="${k}"${k===ban ? ' disabled title="Barred by the hook"' : ""}>${k}</button>`).join("")}</div>`;
     } else say = `${who} is bidding…`;
   } else if(v.phase==="trumps"){
     if(mine){
@@ -8575,7 +8576,7 @@ function olPreSet(b, v, c){
   const h = olPreSeat(v, c), no = h==null ? "" : olPreNo(v, h, c);
   ol.sel = null;
   if(h!=null && !no){
-    const t = v.trick || [], top = t.some(e=> e.s===h) ? olTop(t, v.bridge ? v.contract.strain : v.trumps) : null, p = { c, t:v.trickNo || 0, lead:!!top && top.s===h };
+    const t = v.trick || [], top = t.some(e=> e.s===h) ? olTop(t, v.bridge ? v.contract.strain : v.trumps) : null, p = { c, t:v.trickNo || 0, lead:top ? top.s===h : !!ol.hold && v.turn===h && !t.length };
     if(v.bridge) (ol.brPre || (ol.brPre = {}))[h] = { ...p, d:v.dealNo };
       else ol.pre = { ...p, r:v.roundIdx };
       olBuzz(8); ol.moved = c;
@@ -8583,14 +8584,14 @@ function olPreSet(b, v, c){
   render();
   if(no) olRefuse($(`#app [data-olcard="${c}"]`), no);
 }
-// The hand c would be queued for, or null: play phase, off that hand's turn, never between hands. Bridge: your own hand, and dummy's when you declare; never dummy's owner or during a claim.
+// The hand c would be queued for, or null: play phase, off that hand's turn or on it while the last trick is still on the felt, never between hands. Bridge: your own hand, and dummy's when you declare; never dummy's owner or during a claim.
 function olPreSeat(v, c){
   if(v.status!=="play" || v.phase!=="play") return null;
-  if(!v.bridge) return v.me!=null && v.turn!==v.me && !(ol.hold && ol.hold.r!==v.roundIdx) && (v.hand || []).includes(c) ? v.me : null;
+  if(!v.bridge) return v.me!=null && (v.turn!==v.me || !!ol.hold) && !(ol.hold && ol.hold.r!==v.roundIdx) && (v.hand || []).includes(c) ? v.me : null;
   const seat = v.seat;
   if(seat==null || seat===v.dummy || v.claim || (ol.hold && ol.hold.r!==v.dealNo)) return null;
   const h = (v.eyeHand || []).includes(c) ? seat : seat===v.declarer && (v.dummyHand || []).includes(c) ? v.dummy : null;
-  return h===v.me ? null : h;
+  return h===v.me && !ol.hold ? null : h;
 }
 // Why c can't wait for hand h: it doesn't follow the suit led to a trick h hasn't played to. "" when it can.
 function olPreNo(v, h, c){
@@ -8679,7 +8680,7 @@ function olDrag(e, b){
   const end = ev=>{
     ["pointermove","pointerup","pointercancel","lostpointercapture"].forEach((t,k)=> b.removeEventListener(t, k ? end : move));
     ol.dragging = 0;
-    const w = ol.view, flick = on && ev.clientY - y0 < -70, hit = on && ev.type==="pointerup" && (over(ev) || flick) && b.isConnected && !!w, ok = hit && olLegal(w).has(c), off = ok && flick && olTM(w);
+    const w = ol.view, flick = on && ev.clientY - y0 < -70, hit = on && ev.type==="pointerup" && (over(ev) || flick) && b.isConnected && !!w, ok = hit && !ol.hold && olLegal(w).has(c), off = ok && flick && olTM(w);
     if(on){ ol.dragAt = Date.now(); if(felt) felt.classList.remove("drop"); }
       if(hit && !off) olFlyFrom(b, c, ok);
       if(ok){ ol.redraw = false; if(off) b.classList.add("flick"); olPlayCard(b, c); return; }
