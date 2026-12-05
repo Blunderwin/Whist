@@ -109,7 +109,8 @@ deleted once its work lands.
 §3  STORAGE ADAPTER & SUPABASE
 KEYWORDS: Storage, LocalAdapter, SupabaseAdapter, CONFIG.backend, cw_games,
 cw_twist_games, cw_players, cw_devices, cw_touch_device, cw_label_device, RLS,
-offline cache, shared project, fetchT, timeout, _push, resend
+offline cache, shared project, fetchT, timeout, _push, resend, storeBadge,
+netBadge, netSeen
 ════════════════════════════════════════════════════════════
 CONFIG.backend picks the adapter: "supabase" (live) or "local". Both expose
 getActive / setActive / clearActive / getGames / saveGame / label.
@@ -129,7 +130,12 @@ shared with pl-predictions (§0):
   (Online.rpc after 10s, §16), so a hung request on pub wifi falls back
   like a failed one.
 - gameToRow / rowToGame map camelCase to snake_case.
-storeBadge in the header shows which adapter is live.
+storeBadge in the footer shows reachability, not just the adapter (Dec
+2026): netBadge shows Storage.label() while netUp, else "Offline · saved
+on this phone". netSeen sets netUp from every fetchT outcome (any response
+= up; network error or timeout = down) and from the window online/offline
+events; it starts from navigator.onLine. Plain fetch calls don't feed it.
+(Until Dec 2026 it was a fixed label set once in boot.)
 
 Tables. Anon RLS: select/insert/update on all rows for the game tables and
 cw_players (cw_players gained update in Nov 2026, for the drink picker).

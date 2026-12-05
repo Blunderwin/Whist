@@ -1640,9 +1640,15 @@ const LocalAdapter = {
 };
 
 /* ---- Supabase adapter (dependency-free REST) ---- */
+let netUp = navigator.onLine;
+function netSeen(up){ netUp = up; netBadge(); }
+function netBadge(){
+  const b = document.getElementById("storeBadge");
+  if(b) b.textContent = CONFIG.backend!=="supabase" || netUp ? Storage.label() : "Offline · saved on this phone";
+}
 function fetchT(url, opts, ms=8000){
   const c = new AbortController(); setTimeout(()=>c.abort(), ms);
-  return fetch(url, { ...opts, signal:c.signal }).catch(e=>{ throw c.signal.aborted ? new Error("network timeout") : e; });
+  return fetch(url, { ...opts, signal:c.signal }).then(res=>{ netSeen(true); return res; }, e=>{ netSeen(false); throw c.signal.aborted ? new Error("network timeout") : e; });
 }
 const SupabaseAdapter = {
   _h(){
@@ -2037,7 +2043,9 @@ function brSheet(deals, form){
    };
 
    async function boot(){
-     $("#storeBadge").textContent = Storage.label();
+     netBadge();
+     addEventListener("online", ()=> netSeen(true));
+     addEventListener("offline", ()=> netSeen(false));
      const linksP = Devices.links(), namesP = PlayerDirectory.list();
      try{
        state.active.whist = await Storage.getActive("whist");
