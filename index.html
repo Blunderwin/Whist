@@ -8323,7 +8323,7 @@ function olLobbyHTML(v, fb){
     ${v.isHost && br
       ? `<label class="fld" for="brPartner">Your partner</label><select id="brPartner">${[["", "Drawn at random"], ...ps.filter(p=> p.name!==v.meName).map(p=> [p.name, p.name])].map(([k,l])=>`<option value="${esc(k)}"${k===ol.brPartner ? " selected" : ""}>${esc(l)}</option>`).join("")}</select><button type="button" class="btn" id="brStart" style="margin-top:12px"${full ? "" : " disabled"}>Deal</button><div class="picker-hint" style="text-align:center;margin-top:6px">Bridge needs four. Partners sit opposite; seats and the first dealer are drawn at random.</div>`
       : v.isHost
-      ? `<button type="button" class="btn" id="olStart"${ps.length<2 ? " disabled" : ""}>Deal${full ? "" : ` with ${ps.length}`}</button><div class="picker-hint" style="text-align:center;margin-top:6px">${tm ? "Sit round the table in this order, clockwise, the first at the table screen's near edge." : "Seats are drawn at random when you deal."}</div>`
+      ? `<button type="button" class="btn" id="olStart"${ps.length<2 ? " disabled" : ""}>Deal${full ? "" : ` with ${ps.length}`}</button><div class="picker-hint" style="text-align:center;margin-top:6px">${tm ? "Sit round the table in this order, clockwise, the first at the left end of the table screen." : "Seats are drawn at random when you deal."}</div>`
       : `<div class="picker-hint" style="text-align:center">${tm ? "Sit round the table in this order, clockwise. " : ""}Waiting for the host to deal.</div>`}
     ${fb}
     <button type="button" class="btn ghost" id="olLeave">${ol.watch ? (tm ? "Stop being the table" : "Stop watching") : v.isHost ? "Close the table" : "Leave"}</button>
@@ -8337,14 +8337,14 @@ function olCardsHTML(v){
 }
 // Opponents' seats on the felt (§16), x/y % in play order from your left over the top to your right, indexed by the number of opponents; four players is the compass layout bridge uses.
 const OL_SEATS = [null, [[50,11]], [[20,24],[80,24]], [[17,34],[50,11],[83,34]], [[16,50],[30,13],[70,13],[84,50]], [[14,54],[16,25],[50,10],[84,25],[86,54]], [[13,54],[14,27],[34,10],[66,10],[86,27],[87,54]]];
-// The board's seats (§16 Table mode) by player count: [x%, y%, angle], seat 0 at the near edge, then clockwise, tucked into the edges and corners; the angle turns a plate and its cards to face that side.
+// The board's seats (§16 Table mode) by player count: [x%, y%, angle] on the landscape felt, in play order clockwise from seat 0 at the left end (two: the ends; three: an end and the far corners; four: the corners); the angle turns a plate and its cards to face that side.
 const OL_BOARD = [null, null,
-  [[50,93,0],[50,7,180]],
-  [[50,93,0],[10,8,135],[90,8,225]],
-  [[50,93,0],[6,50,90],[50,7,180],[94,50,270]],
-  [[50,93,0],[6,56,90],[10,8,135],[90,8,225],[94,56,270]],
-  [[50,93,0],[10,92,45],[10,8,135],[50,7,180],[90,8,225],[90,92,315]],
-  [[50,93,0],[10,92,45],[6,50,90],[10,8,135],[90,8,225],[94,50,270],[90,92,315]]];
+  [[5,50,90],[95,50,270]],
+  [[5,50,90],[90,8,225],[90,92,315]],
+  [[10,92,45],[10,8,135],[90,8,225],[90,92,315]],
+  [[5,50,90],[10,8,135],[90,8,225],[90,92,315],[10,92,45]],
+  [[5,50,90],[10,8,135],[90,8,225],[95,50,270],[90,92,315],[10,92,45]],
+  [[5,50,90],[10,8,135],[50,7,180],[90,8,225],[95,50,270],[90,92,315],[10,92,45]]];
 // A phone as a hand (§16 Table mode): a seat at a table-mode game whose table screen was seen in the last 20s; otherwise the normal online view.
 function olTM(v){ return v.me!=null && !!(v.settings || {}).table && !!v.screen; }
 // A contract as pips (§16): one per trick bid, five to a row, blue as won, red past the bid; a zero bid is a ring.
