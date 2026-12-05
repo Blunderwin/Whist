@@ -2361,10 +2361,11 @@ async function toggleAdmin(){
 
 // Player passwords (§20): the cw_lock_* functions; a UI lock, like admin mode.
 let adminCode = "";
+const nameOk = new Set();
 const isLocked = nm=> state.locks.has(String(nm||"").trim().toLowerCase());
 function lockOpen(nm, edit){
   const k = String(nm||"").trim().toLowerCase();
-  return !state.locks.has(k) || state.admin || (edit && state.unlocked.has(k)) || String(deviceLinks[deviceId()]||"").toLowerCase()===k;
+  return !state.locks.has(k) || state.admin || (edit ? state.unlocked.has(k) : nameOk.has(k)) || String(deviceLinks[deviceId()]||"").toLowerCase()===k;
 }
 // A small modal: password fields, then check(values) resolves "" to close or a message to show; Cancel or Esc resolves false.
 function lockAsk({ title, msg, fields, ok, check }){
@@ -2669,6 +2670,7 @@ function wireSetup(mode){
   const maxP = maxPlayersFor(mode);
   $$('#app input[data-pi]').forEach(inp=>{
     inp.oninput = ()=>{ state.setupPlayers[mode][+inp.dataset.pi] = inp.value; updateRoundsHint(mode); refreshDealerOpts(mode); paintSetupGlass(mode, +inp.dataset.pi); };
+    inp.onchange = ()=> nameEntered(inp, ()=> setupNameCleared(mode, +inp.dataset.pi));
   });
   const o = state.setupOpts[mode];
   $$('#app button[data-rm]').forEach(b=>{
@@ -2801,13 +2803,31 @@ function allKnownNames(){
   });
   return [...seen.values()].sort((a,b)=>a.localeCompare(b));
 }
-async function confirmNewPlayers(names){
+// A name put in a field (§8, §20) asks there: a new name to join the roster, a locked one for its password; Cancel clears the field.
+// nameOk holds names cleared that way until a game starts or a table is entered; Start, Host and Join ask only about the rest.
+let namePending = null;
+async function askNew(names){
   const known = new Set(allKnownNames().map(k=> k.toLowerCase()));
-  const fresh = [...new Set(names.map(n=> (n||"").trim()).filter(n=> n && !n.includes('+') && !known.has(n.toLowerCase())))];
+  const fresh = [...new Set(names.map(n=> (n||"").trim()).filter(n=> n && !n.includes('+') && !known.has(n.toLowerCase()) && !nameOk.has(n.toLowerCase())))];
   if(!fresh.length) return true;
   return lockAsk({ title: fresh.length===1 ? "New player" : "New players", fields:[], ok:"Add", check: async ()=> "",
     msg: fresh.length===1 ? `Add <b>${esc(fresh[0])}</b> as a new player?` : `Add new players: <b>${fresh.map(esc).join(", ")}</b>?` });
 }
+// A tap that left a field mid-entry waits for that field's prompt and is dropped, so a cancelled name never starts a game.
+async function confirmNewPlayers(names){
+  if(namePending){ await namePending; return false; }
+  return askNew(names);
+}
+function nameEntered(inp, clear){
+  const t = inp.value.trim(), k = t.toLowerCase();
+  if(!t || t.includes("+") || nameOk.has(k) || namePending) return;
+  namePending = (async ()=>{
+    const ok = await askNew([t]) && await unlockPlayer(t, `${t} has a password. Enter it to add them.`, true);
+    if(ok && (netUp || !isLocked(t))) nameOk.add(k);
+    else if(!ok && inp.value.trim().toLowerCase()===k){ inp.value = ""; clear(); }
+  })().finally(()=>{ namePending = null; });
+}
+function setupNameCleared(mode, i){ state.setupPlayers[mode][i] = ""; updateRoundsHint(mode); refreshDealerOpts(mode); paintSetupGlass(mode, i); }
 
 // Type-to-filter dropdown under each name field, fed by allKnownNames().
 // Only opens once at least one character has been typed — with a roster
@@ -2844,7 +2864,7 @@ function wireNameSuggest(mode){
     if(!box) return;
     wireSuggest(inp, box, known,
       ()=> state.setupPlayers[mode].map((n,idx)=> idx===i?null:(n||"").trim().toLowerCase()).filter(Boolean),
-      pick=>{ state.setupPlayers[mode][i] = pick; updateRoundsHint(mode); refreshDealerOpts(mode); paintSetupGlass(mode, i); });
+      pick=>{ state.setupPlayers[mode][i] = pick; updateRoundsHint(mode); refreshDealerOpts(mode); paintSetupGlass(mode, i); nameEntered(inp, ()=> setupNameCleared(mode, i)); });
   });
 }
 
@@ -2929,6 +2949,7 @@ async function startGame(mode){
   } finally { startBusy = false; }
   if(state.active[mode]) return;
   const g = newGame(names, dealer, settings, mode);
+  nameOk.clear();
   state.active[mode] = g;
   Storage.setActive(mode, g);
   // Grow the shared roster — locally right away (snappy autocomplete),
@@ -8352,6 +8373,7 @@ function olName(){
 function olKept(){ try{ const k = JSON.parse(LS.get("cw_ol_kept") || "{}"); return k && typeof k==="object" ? k : {}; }catch{ return {}; } }
 function olKeep(code, token){ const k = olKept(); delete k[code]; k[code] = token; LS.set("cw_ol_kept", JSON.stringify(Object.fromEntries(Object.entries(k).slice(-10)))); }
 async function olEnter(r){
+  nameOk.clear();
   Object.assign(ol, { code:r.code, token:r.token, watch:!!r.watch, view:null, err:"", form:"", sel:null, hold:null, linger:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, botAt:null, ann:null, pre:null, brPre:null, land:null, back:null, menu:false });
   LS.set(OL_KEY, JSON.stringify({ code:r.code, token:r.token, watch:!!r.watch }));
   if(r.token) olKeep(r.code, r.token);
@@ -9087,8 +9109,9 @@ function wireOnline(){
   const nm = $("#olName");
   if(nm){
     nm.oninput = ()=> LS.set(OL_NAME_KEY, nm.value.trim());
+    nm.onchange = ()=> nameEntered(nm, ()=> LS.set(OL_NAME_KEY, ""));
     const known = allKnownNames(), sug = $("#olSug");
-    if(known.length && sug) wireSuggest(nm, sug, known, ()=> [], pick=> LS.set(OL_NAME_KEY, pick));
+    if(known.length && sug) wireSuggest(nm, sug, known, ()=> [], pick=>{ LS.set(OL_NAME_KEY, pick); nameEntered(nm, ()=> LS.set(OL_NAME_KEY, "")); });
   }
   $$("#app [data-olform]").forEach(b=> b.onclick = ()=>{ ol.form = ol.form===b.dataset.olform ? "" : b.dataset.olform; ol.err = ""; render(); });
   const seats = $("#olSeats"); if(seats) seats.onchange = ()=>{ ol.seats = +seats.value; };

@@ -424,7 +424,8 @@ paintSetupGlass, setupName, wireSetupDrinks, setShuffle, cw_shuffle_cache,
 toggleShuffle, hofPickHTML, drinkShuf, Hall of Fame shuffle, shuffleRec,
 shuffleKeys, shuffleDraft, shufDraft, saveShuffle, shuffleOff, glassFace,
 Save shuffle set, shuffle icon, setupOpts, wireSuggest, confirmNewPlayers,
-new player prompt
+new player prompt, askNew, nameEntered, nameOk, namePending,
+setupNameCleared
 ════════════════════════════════════════════════════════════
 Setup collects names (reorder via wireReorder/move/up), the starting dealer
 (refreshDealerOpts) and starting cards, then startGame. Scoring can't be
@@ -452,14 +453,20 @@ home's Your name field uses the same wireSuggest and pool (§16 Online Play).
 PlayerDirectory reads cw_players
 (cached in cw_players_cache) and upserts new names in the background. It is
 best-effort and never blocks a game starting.
-New player prompt: before a name joins the roster, confirmNewPlayers asks
-"Add X as a new player?" in the lockAsk modal (§20 Player Passwords; until
-Dec 2026 a native confirm, which some browsers answered unseen) for any
-name not in allKnownNames,
-case-insensitive, team "+" names excepted. startGame checks typed names only
-(an EXAMPLE_NAMES fallback still joins the roster unasked); Online checks
-the Your name field on Host, Join and With bots (§16 Online Play). Declining
-cancels the start. OTT and local Practice add no roster row, so no prompt.
+New player prompt: asked as a name is put in. nameEntered runs on a Setup
+name field's change or suggestion pick, and on Your name's (§16 Online
+Play): askNew asks "Add X as a new player?" in the lockAsk modal (§20
+Player Passwords) for a name not in allKnownNames, case-insensitive, team
+"+" names excepted, then a locked name's password (§20). Cancel clears the
+field (setupNameCleared at Setup). A cleared name goes into nameOk until a
+game starts or a table is entered (olEnter), so the backstop
+confirmNewPlayers in startGame, Host, Join and With bots asks only about
+names that never passed a field (a saved Your name, say). A Start or Host
+tap that blurred a field mid-entry waits for that prompt (namePending) and
+is dropped; tap again. startGame checks typed names only (an EXAMPLE_NAMES
+fallback still joins the roster unasked). OTT adds no roster row, so no
+prompt. History: until Dec 2026 the prompt was a native confirm (some
+browsers answered it unseen) asked only at Start, Host or Join.
 Drinks at Setup: once a row has a name, its glass (drinkFor) sits beside
 it, repainted in place as the name is typed (paintSetupGlass, no render, so
 focus stays). Tapping it opens setupPickHTML under the row (state.setupDrink,
@@ -2384,8 +2391,10 @@ Page:
   Your name has the In person autocomplete (wireSuggest over allKnownNames,
   §8 Setup & Player Directory); a pick saves to cw_ol_name too. (Until Dec
   2026 it was a native datalist of the cw_players roster alone.)
-  Host, Join and With bots run confirmNewPlayers first (§8 Setup & Player
-  Directory); declining stops the action before any server call.
+  Your name asks the new player and password prompts as it is put in
+  (nameEntered, §8 Setup & Player Directory); Host, Join and With bots run
+  confirmNewPlayers as a backstop, and declining stops the action before
+  any server call.
 - olPoll runs every OL_POLL_MS while the tab is visible. With no table it
   refreshes Open tables every 5s, into #olLobbies only, so typing survives.
   Open tables lists lobby tables only; a dealt table leaves it.
@@ -3784,16 +3793,20 @@ admin resets (§14).
 - The modal: lockAsk builds a dialog.how (§10's info dialog style) on
   body, outside render(), with password fields. check() returns "" to
   close or a message shown under the fields; Cancel or Esc gives false.
-- Who is asked: lockOpen is true for an unlocked name, in admin mode and
-  on a device linked to that player (§14 Linked identity). For a page
+- Who is asked: lockOpen is true for an unlocked name, in admin mode, on
+  a device linked to that player (§14 Linked identity) and, for an add,
+  for a name cleared at entry this time (nameOk, §8). For a page
   edit (edit true) it is also true for a name unlocked for editing this
   session (state.unlocked, memory only, so a reload asks again); adding
   a player to a game asks every time. Otherwise unlockPlayer opens
   lockAsk and checks with cw_lock_check. History: in the first Dec 2026
   cut any unlock, setting the password included, also skipped the add
   prompt for the rest of the session.
-- Where: startGame (In person, Whist and Twist) for each name before the
-  game is made, startBusy dropping a second tap; olHost, olJoin, prOnline
+- Where: first as a name is put in (nameEntered, §8): a Setup name field
+  or Your name, on change or a suggestion pick; Cancel clears the field.
+  Then as a backstop for names not cleared there: startGame (In person,
+  Whist and Twist) for each name before the game is made, startBusy
+  dropping a second tap; olHost, olJoin, prOnline
   and brOnline (On screen tables, Whist and Bridge) for Your name; the
   player page's drink picker, which a locked page swaps for an Unlock to
   change drink button (data-lockedit) until lockOpen; the Players page
@@ -3803,7 +3816,9 @@ admin resets (§14).
   password to open a locked page at all.
 - Offline: Setup skips the prompt while netUp is false, and lets the game
   start if the check fails offline, so a pub with no signal still plays.
-  On screen tables need the server anyway.
+  The entry check skips offline too (so Practice still starts), but a
+  locked name skipped that way stays out of nameOk, so Host and Join
+  still ask; On screen tables need the server anyway.
 - Lock list: PlayerDirectory.locks reads cw_lock_names at boot (cached in
   cw_locks_cache) into state.locks, lower-cased like
   cw_players.normalized_name. If the read fails with no cache, nothing is
