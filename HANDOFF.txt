@@ -199,7 +199,9 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   table-mode table, set by cw_ol_order; cw_ol__view lists lobby seats by it
   and cw_ol_start seats by it (§16 Table mode). cw_ol_set_table and
   cw_ol_order are granted to anon and authenticated, revoked from public.
-  Added Dec 2026.
+  Added Dec 2026. cw_ol_tables.screen_seen (timestamptz): the last
+  seatless cw_ol_state poll at a table-mode table, at most every 5s; the
+  view's screen is true within 20s (§16 Table mode). Added Dec 2026.
 - cw_bridge_games — closed Bridge games: id, created_at, started_at,
   finished_at, code, players (jsonb by seat N E S W), drinks, settings
   (form, bidMs, playMs, awayMs), start_dealer, deals (each deal's full
@@ -2163,7 +2165,8 @@ cw_ol_leave, cw_ol_lobbies, cw_ol__tick, turn timer, away, auto-play,
 hofScope, withOnlineGames, Over the table, card record, forfeit, forfeits,
 left_at, cw_ol__close, cw_ol__sweep, device, devices, turnMs, awayMs,
 table mode, At the table, board, Be the table, ol.watch, olWatch, olRing,
-olAng, flat, ol.flat, flick, cw_ol_set_table, cw_ol_order, ord, Whist /
+olAng, flat, ol.flat, flick, cw_ol_set_table, cw_ol_order, ord, watch,
+spectate, Watch / be the table, screen_seen, Make this device the table, Whist /
 Bridge switch, ol.hostGame, cw_ol_game, OL_GAME_KEY
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, first version. Whist only; no Twist online. Open
@@ -2392,10 +2395,17 @@ Page:
   to 30000 / 8000 when off) and, at the table, orders the seats with the
   lobby's arrows (cw_ol_order sets cw_ol_seats.ord); cw_ol_start then seats
   by ord, clockwise, instead of at random. A spare screen (ideally an iPad)
-  joins with Be the table (olWatch: table-mode Whist only, no name, no
-  seat; ol.watch, cw_online {code, token:null, watch}). It polls
-  cw_ol_state with no token, which returns the view with no hand, so it
-  also keeps the clock running. olTableHTML draws it as the board (v.me
+  joins with Watch / be the table (olWatch: any Whist table, no name, no
+  seat, so it never counts against max seats; ol.watch, cw_online {code,
+  token:null, watch}). At a table-mode game it is the table; anywhere else
+  a spectator, worded Watching / Stop watching, seeing only what players
+  see. It polls cw_ol_state with no token, which returns the view with no
+  hand, keeps the clock running and, at a table-mode table, stamps
+  screen_seen; the lobby says "Table screen connected" while it is fresh
+  (the version bumps only on stale to fresh in the lobby, so a screen that
+  goes reads connected until the next change). A seated player who isn't
+  the host can hand their device over with Make this device the table
+  (cw_ol_leave, then olWatch). olTableHTML draws it as the board (v.me
   null, not practice): every seat round an oval (olRing; seat 0 at the near
   edge, then clockwise), larger cards, the ledger beside the felt from
   980px (under it below), the code in the status strip, Stop being the

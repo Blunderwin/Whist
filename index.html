@@ -8053,15 +8053,15 @@ async function olJoin(code){
   PlayerDirectory.upsert([name]);
   await olEnter(r);
 }
-// Be the table (§16 Table mode): a seatless screen for a table-mode Whist game; cw_ol_state with no token returns the view with no hand.
+// Watch / be the table (§16 Table mode): a seatless screen for any Whist game, the table at a table-mode one; cw_ol_state with no token returns the view with no hand.
 async function olWatch(code){
   const c = (code||"").trim().toUpperCase();
   if(!/^[A-Z]{4}$/.test(c)) throw new Error("A table code is four letters.");
   const v = await Online.rpc("cw_ol_state", { p_code:c, p_token:null, p_since:null });
-  if(v.game==="bridge") throw new Error("At the table is Whist only.");
-  if(!(v.settings || {}).table) throw new Error("That table isn't set to At the table. The host can switch it in the lobby.");
+  if(v.game==="bridge") throw new Error("Bridge can't be watched yet.");
   await olEnter({ code:v.code, token:null, watch:true });
-}
+}    <button type="button" class="btn ghost" id="olWatch" style="margin-top:10px">Watch / be the table</button>
+<div class="picker-hint">The felt and the scores, no hand, no name needed. At an At the table game this screen is the table in the middle.</div>`;
 async function olSend(fn, args){
   if(ol.local && ol.local.bridge){ brAct(ol.local, fn, args); ol.brLv = null; olApply(brView(ol.local)); brKick(); return; }
   if(ol.local){ prAct(ol.local, fn, args); olApply(prView(ol.local, 0)); prKick(); return; }
@@ -8248,8 +8248,9 @@ function olLobbyHTML(v, fb){
     <div class="hof-head"><h2>Table</h2><span class="pill">${tm ? "At the table" : v.public ? "Public" : "Private"}</span></div>
     <div class="ol-code">${esc(v.code)}</div>
     <div class="sub" style="text-align:center">${ps.length} of ${v.maxSeats} seated · ${br ? `Bridge · ${v.settings.form==="chicago" ? "Chicago" : "Rubber"}` : `first hand ${sc} card${sc===1 ? "" : "s"}`}</div>
-    ${ol.watch ? `<div class="picker-hint" style="text-align:center;margin-top:10px">This screen is the table. The game shows here once the host deals.</div>` : `<button type="button" class="btn ghost" id="olShare" style="margin-top:12px">Share the link</button>`}
-    ${v.isHost && !br ? `<div class="seg sp-mode" style="margin-top:12px"><button type="button" class="btn sm ghost segbtn" data-oltm="0" aria-pressed="${!tm}">Online</button><button type="button" class="btn sm ghost segbtn" data-oltm="1" aria-pressed="${tm}">At the table</button></div><div class="picker-hint">${tm ? "Everyone in one room, phones as hands. Put an iPad or spare screen in the middle: Online, Join a game, this code, Be the table. 90 seconds a turn." : "Played from anywhere. 30 seconds a turn."}</div>` : ""}
+    ${ol.watch ? `<div class="picker-hint" style="text-align:center;margin-top:10px">${tm ? "This screen is the table." : "Watching."} The game shows here once the host deals.</div>` : `<button type="button" class="btn ghost" id="olShare" style="margin-top:12px">Share the link</button>${tm && !v.isHost ? `<button type="button" class="btn ghost" id="olBeTable" style="margin-top:8px">Make this device the table</button>` : ""}`}
+    ${v.isHost && !br ? `<div class="seg sp-mode" style="margin-top:12px"><button type="button" class="btn sm ghost segbtn" data-oltm="0" aria-pressed="${!tm}">Online</button><button type="button" class="btn sm ghost segbtn" data-oltm="1" aria-pressed="${tm}">At the table</button></div><div class="picker-hint">${tm ? "Everyone in one room, phones as hands. Put an iPad or spare screen in the middle: Online, Join a game, this code, Watch / be the table. 90 seconds a turn." : "Played from anywhere. 30 seconds a turn."}</div>` : ""}
+    ${tm ? `<div class="picker-hint" style="text-align:center;margin-top:6px">${v.screen ? "Table screen connected." : "No table screen yet."}</div>` : ""}
     <ul class="standings">${ps.map((p,i)=>`<li${p.name===v.meName ? ' class="is-live"' : ""}><span><span class="pos">${i+1}</span>${esc(p.name)}</span><span class="pts">${[p.host ? "host" : "", p.bot ? "bot · " + ((BOT_LEVELS.find(l=> l[0]===p.bot) || [])[1] || p.bot) : "", p.name===v.meName ? "you" : ""].filter(Boolean).join(" · ")}${v.isHost && tm ? ` ${mv(i, -1)}${mv(i, 1)}` : ""}${v.isHost && p.bot ? ` <button type="button" class="btn sm ghost" data-oldrop="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">&times;</button>` : ""}</span></li>`).join("")}</ul>
     ${v.isHost && !full ? `<div class="row" style="margin-top:12px"><select id="olBotLv" aria-label="Bot level">${BOT_LEVELS.map(([k,l])=>`<option value="${k}"${k===ol.botLevel ? " selected" : ""}>${l}</option>`).join("")}</select><button type="button" class="btn ghost" id="olAddBot">Add a bot</button></div>` : ""}
     ${v.isHost && br
@@ -8258,7 +8259,7 @@ function olLobbyHTML(v, fb){
       ? `<button type="button" class="btn" id="olStart"${ps.length<2 ? " disabled" : ""}>Deal${full ? "" : ` with ${ps.length}`}</button><div class="picker-hint" style="text-align:center;margin-top:6px">${tm ? "Sit round the table in this order, clockwise, the first at the table screen's near edge." : "Seats are drawn at random when you deal."}</div>`
       : `<div class="picker-hint" style="text-align:center">${tm ? "Sit round the table in this order, clockwise. " : ""}Waiting for the host to deal.</div>`}
     ${fb}
-    <button type="button" class="btn ghost" id="olLeave">${ol.watch ? "Stop being the table" : v.isHost ? "Close the table" : "Leave"}</button>
+    <button type="button" class="btn ghost" id="olLeave">${ol.watch ? (tm ? "Stop being the table" : "Stop watching") : v.isHost ? "Close the table" : "Leave"}</button>
   </section>`;
 }
 // Each seat's rating card (§10): a person by the online Elo, a bot by its level's rating (BOT_ELO), online and in Practice alike.
@@ -8397,7 +8398,7 @@ function olTableHTML(v, fb){
   const sheet = ol.sheet ? `<button type="button" class="ol-shade" data-olsheet aria-label="Close scores"></button><div class="ol-sheet" role="dialog" aria-modal="true" aria-label="Scores"><div class="sh-hd"><div><h3>Scores</h3><small>Hand ${v.roundIdx+1} of ${v.settings.startCards} · ${v.cards} card${v.cards===1 ? "" : "s"}</small></div><button type="button" class="ol-x" data-olsheet aria-label="Close scores">&times;</button></div>${shelf(g, tot, ld, null, ol.local ? null : "online", v.players.map(p=> p.drink))}${pad}</div>` : "";
   const tcls = tl && tl.left < tl.len*.27 ? " low" : "", tsty = `--t:${tl ? Math.min(1, tl.left/tl.len).toFixed(3) : 1}`;
   if(board) return `<div class="tbl board${flat ? " flat" : ""}${tcls}" style="${tsty}">${bar}<div class="ol-act"><div class="say">${say}${fb}</div><span class="ol-cd">${esc(v.code)}</span></div><div class="ol-bd">${felt}${pad}</div></div>
-  <button type="button" class="btn ghost" id="olLeave" style="margin-top:14px">Stop being the table</button>`;
+  <button type="button" class="btn ghost" id="olLeave" style="margin-top:14px">${v.settings.table ? "Stop being the table" : "Stop watching"}</button>`;
   return `${v.tut ? tuCardHTML(v, between ? hold.r : annR ? ann.r : null) : ""}<div class="tbl${tm ? " tm" : ""}${tcls}" style="${tsty}">${bar}${felt}${tray}<div class="ol-hand${myPlay ? " mine" : canPre ? " pre" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div>${tm ? pad : ""}</div>
   <button type="button" class="btn ghost" id="olLeave" style="margin-top:14px">Leave the game</button>${sheet}`;
 }
@@ -8564,6 +8565,10 @@ function wireOnline(){
   const withBots = $("#olBots"); if(withBots) withBots.onclick = ()=> olAct(prOnline);
     const join = $("#olJoin"); if(join) join.onclick = ()=> olAct(()=> olJoin(ol.joinCode));
     const watch = $("#olWatch"); if(watch) watch.onclick = ()=> olAct(()=> olWatch(ol.joinCode));
+    const beTable = $("#olBeTable"); if(beTable) beTable.onclick = ()=> olAct(async ()=>{ const c = ol.code; await Online.rpc("cw_ol_leave", { p_code:c, p_token:ol.token }); olForget(); await olWatch(c); });  cw_ol_order are granted to anon and authenticated, revoked from public.
+    Added Dec 2026. cw_ol_tables.screen_seen (timestamptz): the last
+    seatless cw_ol_state poll at a table-mode table, at most every 5s; the
+    view's screen is true within 20s (§16 Table mode). Added Dec 2026.
   const refresh = $("#olRefresh"); if(refresh) refresh.onclick = ()=>{ ol.lobbies = null; $("#olLobbies").innerHTML = olLobbiesHTML(); olLoadLobbies(); };
   olWireJoins($("#app"));
   const share = $("#olShare");
