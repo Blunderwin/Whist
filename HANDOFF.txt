@@ -172,12 +172,13 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   §16; null on games before Dec 2026), code, devices (jsonb per seat, each
   seat's deviceId; null before Dec 2026), bots (jsonb per seat, the
   seat's {level, persona, v} or null for a person; null when no bot sat,
-  §17) and status 'done' | 'abandoned'
+  §17) and status 'done' | 'abandoned' | 'drawn'
   (not null, default 'done'). Rounds carry the full card record (§16), an
-  abandoned game's completed hands only. Anon RLS: select only; written by
-  cw_ol__close, never the page. tableName("online") / gamesKey("online")
-  route Storage.getGames to it, done games only; the page splits off
-  those with bots (state.games.onlineBots), which only the rating reads (§17).
+  abandoned or drawn game's completed hands only. Anon RLS: select only;
+  written by cw_ol__close, never the page. tableName("online") /
+  gamesKey("online") route Storage.getGames to it, done and drawn games;
+  the page splits off those with bots or drawn (state.games.onlineBots),
+  which only the rating reads (§17, §16 Votes).
 - cw_ol_tables, cw_ol_seats, cw_ol_events — live online tables, seats
   (hands, seat-token hashes) and the action log. RLS on, no anon policies,
   table and sequence grants revoked from anon: reached only through the
@@ -217,7 +218,8 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   finished_at, code, players (jsonb by seat N E S W), drinks, settings
   (form, bidMs, playMs, awayMs), start_dealer, deals (each deal's full
   record, §18), totals [N-S, E-W], winner 'NS' | 'EW' (null on a tie or
-  abandoned), timeouts, forfeits, devices, status 'done' | 'abandoned',
+  abandoned), timeouts, forfeits, devices, status 'done' | 'abandoned' |
+  'drawn' (the check allows drawn since Dec 2026, §16 Votes),
   bots (each seat's bot level, null for a person; the column is null
   when no bot sat; added Dec 2026 for the Hall of Fame, §18).
   Anon RLS: select only ("anon read"; table grants revoked, select
@@ -232,17 +234,25 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   cw_ol_bot_know and cw_ol_bot_move serve Bridge tables too, and a Bridge
   table's cur may carry sub, the seat a stand-in bot plays for (§18
   Online bots, Dec 2026).
-  cw_ol_tables.paused_at (timestamptz), pause_left_ms (int) and pause_req
-  (jsonb {kind 'pause' | 'resume', by, yes [names], at}) hold Pause (§16
-  Pause). A paused table's turn_deadline is null, so neither tick runs;
-  cw_ol__resume sets it to now plus pause_left_ms, at least 5s.
-  cw_ol_pause (code, token, yes) is granted to anon and authenticated; the
-  helpers cw_ol__voters, cw_ol__pz, cw_ol__resume and cw_ol__unpaused are
-  internal. cw_ol__view and cw_br__view append cw_ol__pz (paused,
-  pauseReq with need and until). cw_ol_bid, cw_ol_trumps, cw_ol_play,
-  cw_br_call and cw_br_claim raise "The game is paused"; cw_ol_bot_move
-  returns false; cw_ol_leave resumes the table when its leaver was the
-  last voter. Added Dec 2026.
+  Votes (§16 Votes), Dec 2026. cw_ol_tables.pause_req (jsonb {kind
+  'pause' | 'resume' | 'draw', by, yes [names], at}) holds the one open
+  vote of any kind (named before draws existed); vote_block (jsonb, kind →
+  name) holds who may not ask that kind next; paused_at (timestamptz) and
+  pause_left_ms (int) hold a pause, whose turn_deadline is null so neither
+  tick runs (cw_ol__resume restores it, at least 5s); drawn (boolean,
+  default false) marks a table closed by a draw, its status 'done'.
+  cw_ol_vote (code, token, kind 'pause' | 'draw' or null to answer, yes)
+  is granted to anon and authenticated; cw_ol__voters, cw_ol__pz,
+  cw_ol__resume, cw_ol__unpaused and cw_ol__draw are internal. cw_ol__view
+  and cw_br__view append cw_ol__pz (paused, drawn, out, voteBlock,
+  pauseReq with need and until). cw_ol__close and cw_br__close take
+  'drawn': saved with that status, forfeits flag the left and the timed
+  out (away, idle >= 3), event 'draw'; any close clears the pause.
+  cw_ol_bid, cw_ol_trumps, cw_ol_play, cw_br_call and cw_br_claim raise
+  "The game is paused"; cw_ol_bot_move returns false. cw_ol_leave draws a
+  bots table its last person leaves, else resumes a paused table its
+  leaver was the last voter of. History: cw_ol_pause (code, token, yes)
+  served pause alone before draws; dropped.
 History: cw_solo_live, cw_solo_games and the cw_solo_* functions held Solo
 (Dec 2026); all were dropped when Solo folded into online play (§17).
 The setup SQL is also in a comment above CONFIG in index.html (§13); it
@@ -867,6 +877,12 @@ finishes below everyone who stayed and level with any other forfeiter,
 whatever its score (eloRatings scores it −Infinity); the rest are rated on
 their scores among themselves. Still zero-sum. Upsets and falls read the
 same order.
+Drawn online games (status 'drawn', §16 Votes): only the seats flagged in
+forfeits (left, or timed out at the draw) are rated, as forfeiters against
+the whole table over the planned game's length (startCards), forfeiters
+level with each other; everyone else is untouched. A draw adds no game,
+hist or log entry for anyone (hist and log must stay aligned for the
+rating chart), so it never shows in swings or records. Not zero-sum.
 Online tables with bots (state.games.onlineBots, §17): only the people
 are rated, against each other, by seat (g.bots), so a bot that shares a
 person's name never touches their rating; one person alone with bots is
@@ -2201,7 +2217,7 @@ cw_ol_leave, cw_ol_lobbies, cw_ol__tick, turn timer, away, auto-play,
 hofScope, withOnlineGames, Over the table, card record, forfeit, forfeits,
 left_at, cw_ol__close, cw_ol__sweep, device, devices, turnMs, awayMs,
 table mode, At the table, board, Be the table, ol.watch, olWatch, OL_BOARD,
-olBoardHTML, olTM, plate, trick pile, ol-flash, olGrow, flick, fling, olSweep, olFree, olLinger, ol.linger, linger, OL_BOX_WAIT, ol.boxAt, ol-bsf, bids so far, ol-quit, no scroll, ol-lock, game menu, olMenuHTML, ol.menu, ol-menu, pause, ol.paused, olPause, cw_ol_pause, pauseReq, paused_at, olPauseHTML, olCanPause, olPzOpen, ol-pz, ask to pause, carry on, idle, idleMs, wasTable, olOff, cqw, cw_ol_set_table, cw_ol_order, ord, watch,
+olBoardHTML, olTM, plate, trick pile, ol-flash, olGrow, flick, fling, olSweep, olFree, olLinger, ol.linger, linger, OL_BOX_WAIT, ol.boxAt, ol-bsf, bids so far, ol-quit, no scroll, ol-lock, game menu, olMenuHTML, ol.menu, ol-menu, pause, ol.paused, olPause, votes, vote, cw_ol_vote, pauseReq, pause_req, paused_at, vote_block, voteBlock, olVoteHTML, olCanVote, olVoteOpen, olOut, OL_VOTE, ol-pz, ask to pause, carry on, draw, drawn, offer a draw, olDraw, cw_ol__draw, timed out, out, someone else next, idle, idleMs, wasTable, olOff, cqw, cw_ol_set_table, cw_ol_order, ord, watch,
 spectate, Watch / be the table, screen_seen, Make this device the table, Whist /
 Bridge switch, ol.hostGame, cw_ol_game, OL_GAME_KEY
 ════════════════════════════════════════════════════════════
@@ -2317,9 +2333,10 @@ Page:
   .ol-mshade) holds, top to bottom: in a local game Pause the bots / Carry
   on (#olPause, ol.paused: prKick and brKick hold, the felt says Paused,
   Carry on restarts them; tapping it closes the menu); at an online game
-  with a bot, Pause the game / Carry on, or Ask to pause / Ask to carry on
-  while another person is live, hidden while a request is open (§16
-  Pause); for the host of a
+  with a bot, Pause the game / Carry on and End in a draw, or Ask to
+  pause / Ask to carry on and Offer a draw while another person is live,
+  hidden while a vote is open or you are timed out, greyed "someone else
+  next" when you may not ask (§16 Votes); for the host of a
   game that began at the table, Switch to online play / Back to table mode
   (Table mode); and Leave the game. (Until Dec 2026 pause was its own bar
   button beside ≡.) Under 430px wide Scores
@@ -2518,26 +2535,38 @@ Page:
   made, and a Hand by hand fold (tricks/bid per hand, trumps under each hand).
   (Until Dec 2026 a panel with an elliptical felt and your seat on it, a
   thin timer bar above, recap chips and a separate scores pad.)
-- Pause (Dec 2026; olCanPause, olPzOpen, olPauseHTML, cw_ol_pause): at an
+- Votes (Dec 2026; olCanVote, olVoteOpen, olVoteHTML, cw_ol_vote): at an
   online table (Whist or Bridge) with at least one bot, any seated person
-  can ask from the game menu. The request (pause_req, §3) lasts 30s: a
-  dialog (.ol-pz) asks every other voter to Agree or say No; those who've
-  agreed see who is still to answer and can Cancel. One No or Cancel ends
-  it. Once every voter agrees the table pauses: turn_deadline is cleared
-  and its time left kept, so no clock, auto-move or bot move runs; every
-  move is refused on the server, and the page hides the bid, trumps and
-  claim controls, holds pre-moves (olPreCheck, brPreCheck) and bot pings
-  (olBotKick), and the felt, tray and board say Game paused. Carry on is
-  asked the same way and gives back the turn's time left, at least 5s.
-  Voters (cw_ol__voters): people who haven't left and were seen in the
-  last 20s for a pause, 5 minutes for a resume, so a locked phone can't
-  block a pause and a vanished player can't hold the table; the asker
-  always counts. Alone with bots you are the only voter, so it is
-  instant. The last person leaving a paused table resumes it so it plays
-  out. A table paused 6h is swept as abandoned (Judgement calls, below).
-  Practice keeps its local pause (ol.paused). The bots-only gate is the
-  brief's; dropping it (cw_ol_pause, olCanPause) opens pause to every
-  online game.
+  who isn't timed out can ask, from the game menu, to pause, to carry on
+  or to end in a draw. One vote is open at a time (pause_req, §3) for
+  30s: a card at the top of the screen (.ol-pz, not modal, as play goes
+  on meanwhile) asks every other voter to Agree or say No; those who've
+  agreed see who is still to answer and can Cancel. One No or Cancel
+  ends it. Voters (cw_ol__voters): people who haven't left and aren't
+  timed out (away with idle >= 3, on awayMs turns), seen in the last 20s
+  (5 minutes for carry on); the asker always counts. A timed-out person
+  can't ask or vote and sees no card, until they act again. Alone with
+  bots you are the only voter, so it is instant (End in a draw confirms
+  first). No spamming: when a vote fails (No, Cancel or 30s), its asker
+  may not ask that kind (pause, carry on and draw apart) until someone
+  else has (vote_block; an unprocessed lapse counts in the view).
+  Pause: once agreed, turn_deadline is cleared and its time left kept, so
+  no clock, auto-move or bot move runs; every move is refused on the
+  server, and the page hides the bid, trumps and claim controls, holds
+  pre-moves (olPreCheck, brPreCheck) and bot pings (olBotKick), and the
+  felt, tray and board say Game paused. Carry on gives back the turn's
+  time left, at least 5s. The last voter leaving a paused table resumes
+  it. A table paused 6h is swept as abandoned (Judgement calls, below).
+  Draw: once agreed, cw_ol__draw closes the table at once with the hands
+  finished so far, saved as 'drawn' (§3); no one loses Elo except anyone
+  timed out or gone, who loses as a forfeiter (§10 Hall of Fame — Stats).
+  The done screens say Drawn by agreement. Drawn games ride with the bot
+  games (state.games.onlineBots), so only the rating reads them. The last
+  person leaving a table with bots ends it as a draw (the Leave confirm
+  says so) instead of it being played out: a solo bots game was never
+  rated, so this changes no Elo. Practice keeps its local pause
+  (ol.paused). The bots-only gate is the brief's; dropping it
+  (cw_ol_vote, olCanVote) opens votes to every online game.
 - ?t=CODE opens the Online tab with the code filled in, then strips the
   query (olBoot). The wake lock is held while an online game is in play.
 - Table mode (Dec 2026; settings.table): an in-person game with no cards.
