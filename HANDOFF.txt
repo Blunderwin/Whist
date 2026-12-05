@@ -208,10 +208,11 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   cw_ol_seats.idle (int, default 0): a person's timeouts in a row, counted
   by cw_ol__tick and cw_br__tick (once per turn at Bridge); the BEFORE
   UPDATE trigger cw_ol_seat_idle (cw_ol__seat_idle) zeroes it whenever away
-  goes false, i.e. they act. Settings idleMs (8000 at the table, 3000
-  online; older tables fall back the same) and wasTable (true once a game
-  that began at the table is switched mid-game) are stamped by
-  cw_ol_set_table (§16 Online Play, Turn timer and Table mode). Added Dec 2026.
+  goes false, i.e. they act; at 3 the seat's turns drop to awayMs (§16
+  Turn timer). Setting wasTable (true once a game that began at the table
+  is switched mid-game) is stamped by cw_ol_set_table (§16 Online Play,
+  Table mode). Added Dec 2026. History: until Dec 2026 a setting idleMs
+  (3s online, 8s at the table) took over at 3; it is now ignored.
 - cw_bridge_games — closed Bridge games: id, created_at, started_at,
   finished_at, code, players (jsonb by seat N E S W), drinks, settings
   (form, bidMs, playMs, awayMs), start_dealer, deals (each deal's full
@@ -2230,7 +2231,7 @@ dealer bids first, the dealer last and hooked (relaxed on the final hand,
 §5); highest bidder picks trumps, ties to the first to reach the bid; left
 of the dealer leads the first trick; follow suit if you can; highest trump
 wins, else highest of the suit led; the winner leads. roundScore scoring.
-Turn timer: 30s, 8s once away, stamped into each table's settings
+Turn timer: 30s, 8s after 3 timeouts in a row, stamped into each table's settings
 (turnMs, awayMs, and botMs 10000 for a bot seat, §17) by cw_ol_create so
 a later change never muddles old
 timing stats; cw_ol__turn reads them (falling back to 30s / 8s for older
@@ -2238,11 +2239,11 @@ tables) and olTurnLeft scales the bar by them (OL_TURN_MS the fallback). No
 cron: cw_ol_state runs cw_ol__tick, which moves for a seat past its
 deadline: bid 0 (1 if 0 breaks the hook), trumps its longest suit, its
 lowest legal card (lowest non-trump when it can't follow). The seat turns
-away and gets 8s turns until it acts; after 3 timeouts in a row
-(cw_ol_seats.idle, §3) it gets idleMs, 3s (8s at the table), until it
-acts, which zeroes idle. olTurnLeft can't see idle, so for an away seat
-whose first sight of a deadline is under 70% of awayMs it sizes the bar
-by that first sight (ol.dlSeen, ol.dlFirst). Someone must be polling for the clock
+away but keeps full turns; after 3 timeouts in a row (cw_ol_seats.idle,
+§3) it gets awayMs, 8s, until it acts, which zeroes idle. History: until
+Dec 2026 one timeout gave 8s turns and three gave idleMs (3s). olTurnLeft
+can't see idle, so for an away seat it sizes the bar by its first sight
+of the deadline (ol.dlSeen, ol.dlFirst). Someone must be polling for the clock
 to run. Leaving mid-game marks the seat away and sets left_at; it
 auto-plays to the end.
 Forfeit: cw_ol__close flags a seat in cw_online_games.forfeits if it left
@@ -2371,7 +2372,7 @@ Page:
 - Turn and timer: the seat to play glows gold; on your turn the tray does,
   pulsing once per new turn (ol.turnKey). olClock sets --t (time left, 0–1)
   on .tbl, which drives a bar on the active seat or your tray, red in the
-  last 27% (.low); olTurnLeft scales by 30s, 8s for an away seat, 10s for a bot.
+  last 27% (.low); olTurnLeft scales by 30s, an away seat's first sight of its deadline, 10s for a bot.
   Practice has no deadline, so no bar.
 - Trick: cards land between the centre and their player with a small fixed
   tilt; the led card wears a small led tag and the card winning so far is
@@ -2501,8 +2502,8 @@ Page:
   query (olBoot). The wake lock is held while an online game is in play.
 - Table mode (Dec 2026; settings.table): an in-person game with no cards.
   The host switches a Whist lobby between Online and At the table
-  (cw_ol_set_table, which also stamps turnMs 90000, awayMs 30000 and idleMs
-  8000; back to 30000 / 8000 / 3000 when off). Once a game that began at the
+  (cw_ol_set_table, which also stamps turnMs 90000 and awayMs 8000; back
+  to 30000 / 8000 when off, dropping any idleMs). Once a game that began at the
   table is in play, the host can switch it to online play and back from the
   game menu (settings.wasTable keeps the option; until Dec 2026 lobby only).
   The turn in hand keeps its clock, and phones go hand-only only while a
@@ -3237,11 +3238,10 @@ the deal in play, cw_ol_seats.hand each live hand. Schema in §3.
   cw_br__trick_pts, cw_br__under, cw_br__honours and cw_br__rank; keep
   the two in step and check both after a change.
 - Clock: cw_br__turn reads settings: 30s to call, 60s to play, 10s
-  (botMs) for a bot. An away actor gets 8s (awayMs; 3s, idleMs, after
-  three timeouts in a row) only once their device has stopped polling
-  (last_seen over 15s old); one still at the table keeps the full time,
-  so one slow call doesn't shorten the rest of the game. History: until
-  Dec 2026 any away actor got 8s, even one still at the table.
+  (botMs) for a bot. An away actor keeps the full time until 3 timeouts
+  in a row (cw_ol_seats.idle), then gets 8s (awayMs) until they act.
+  History: until Dec 2026 one timeout gave 8s and three gave 3s (idleMs);
+  briefly, the short timers waited for last_seen to go 15s stale.
   cw_ol_state runs cw_br__tick on a Bridge
   table: a person who times out gets a stand-in bot (Online bots,
   below); if that or a bot doesn't move in time, a caller says No bid
@@ -3448,11 +3448,11 @@ stand in for people who time out.
 - Clock: cw_br__turn gives a bot actor botMs and clears cur.sub. When a
   person's clock runs out cw_br__tick counts the timeout, marks them
   away and starts a stand-in: cur.sub is the actor's seat and the clock
-  restarts at awayMs. If cw-bot hasn't moved by then the tick makes the
+  restarts at awayMs (8s). If cw-bot hasn't moved by then the tick makes the
   dumb move. The person can still move first; acting clears away. An
-  away person gets awayMs on each turn, then a stand-in. After 3 timeouts
-  in a row (cw_ol_seats.idle, counted once per turn, §3) both clocks drop
-  to idleMs (3s) until they act.
+  away person keeps full turns, each followed by a stand-in, until 3
+  timeouts in a row (cw_ol_seats.idle, counted once per turn, §3); then
+  their turns drop to awayMs (8s) until they act.
 - Page: olBotKick times the actor (v.act ?? v.turn) and, at Bridge, also
   pings for an away actor; the view doesn't carry sub, so a ping before
   the stand-in starts comes back idle. No ping while a claim is up.
