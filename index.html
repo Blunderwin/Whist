@@ -857,7 +857,8 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .br-strip .olc.no{filter:brightness(.6) saturate(.4)}
 .br-strip .olc.sel{transform:translateY(-5px);box-shadow:0 0 0 2px var(--gold)}
 .br-strip button.olc{cursor:pointer;touch-action:none}
-.br-strip .olc.drag{z-index:6;transition:none;will-change:transform;transform:translate(var(--dx,0px),var(--dy,0px)) scale(1.15);box-shadow:0 0 0 2px var(--gold),0 12px 20px -8px rgba(0,0,0,.7)}
+.br-strip .olc.drag{z-index:6;transition:none;will-change:transform;transform:translate(var(--dx,0px),var(--dy,0px)) scale(1.8)!important;box-shadow:0 0 0 2px var(--gold),0 12px 20px -8px rgba(0,0,0,.7)}
+.br-strip .olc.drag.held.fling{transition:transform var(--fd,.22s) cubic-bezier(.33,1,.68,1),box-shadow var(--fd,.22s) ease-out;transform:translate(var(--dx,0px),var(--dy,0px)) rotate(var(--fr,0deg)) scale(var(--fs,1.8))!important;box-shadow:0 0 0 1px rgba(21,22,27,.25),0 22px 26px -8px rgba(0,0,0,.6)}
 .br-box{padding:9px 10px 10px}
 .br-box .ol-bids{gap:4px;margin-top:8px}
 .br-box .ol-bid{height:36px;font-size:15px}
@@ -8786,7 +8787,7 @@ function olFlyFrom(b, c, play, sp, vx){
   if(!play) return;
   b.classList.add("held");
   const to = $("#app .ol-slot") || $("#app .ol-felt"), q = to && to.getBoundingClientRect();
-  if(!q || !b.closest(".ol-hand") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if(!q || !b.closest(".ol-hand, .br-strip") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const slot = to.classList.contains("ol-slot"), tx = q.left + q.width/2, ty = q.top + q.height*(slot ? .5 : .62), tw = 56;
   const D = Math.round(Math.min(360, Math.max(140, 3*Math.hypot(tx - x, ty - y) / Math.max(sp || 0, 0.8)))), fr = Math.max(-28, Math.min(28, (vx || 0)*30));
   Object.assign(ol.fly, { tx, ty, tw, D, fr });
@@ -8794,7 +8795,7 @@ function olFlyFrom(b, c, play, sp, vx){
   const dx = parseFloat(b.style.getPropertyValue("--dx")) || 0, dy = parseFloat(b.style.getPropertyValue("--dy")) || 0;
   b.style.setProperty("--fd", D + "ms"); b.style.setProperty("--fs", fs.toFixed(3)); b.style.setProperty("--fr", fr.toFixed(1) + "deg");
   b.classList.add("fling");
-  b.style.setProperty("--dx", (dx + tx - x).toFixed(1) + "px"); b.style.setProperty("--dy", (dy + ty - y - .8*h*(s0 - fs)).toFixed(1) + "px");
+  b.style.setProperty("--dx", (dx + tx - x).toFixed(1) + "px"); b.style.setProperty("--dy", (dy + ty - y - (b.closest(".ol-hand") ? .8*h*(s0 - fs) : 0)).toFixed(1) + "px");
 }
 function olFlyIn(){
   const f = ol.fly;
