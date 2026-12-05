@@ -193,6 +193,11 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   whose bot move a cw-bot ping has claimed, and when. cw_ol_bot_know sets
   them (now VOLATILE) and returns null to any later ping for that version
   within 6s (§17, Server bots). Added Dec 2026.
+  cw_ol_seats.ord (int, null until set): the host's seating order at a
+  table-mode table, set by cw_ol_order; cw_ol__view lists lobby seats by it
+  and cw_ol_start seats by it (§16 Table mode). cw_ol_set_table and
+  cw_ol_order are granted to anon and authenticated, revoked from public.
+  Added Dec 2026.
 - cw_bridge_games — closed Bridge games: id, created_at, started_at,
   finished_at, code, players (jsonb by seat N E S W), drinks, settings
   (form, bidMs, playMs, awayMs), start_dealer, deals (each deal's full
@@ -2153,7 +2158,9 @@ cw_ol_tables, cw_ol_seats, cw_ol_events, cw_online_games, cw_ol_state,
 cw_ol_create, cw_ol_join, cw_ol_start, cw_ol_bid, cw_ol_trumps, cw_ol_play,
 cw_ol_leave, cw_ol_lobbies, cw_ol__tick, turn timer, away, auto-play,
 hofScope, withOnlineGames, Over the table, card record, forfeit, forfeits,
-left_at, cw_ol__close, cw_ol__sweep, device, devices, turnMs, awayMs
+left_at, cw_ol__close, cw_ol__sweep, device, devices, turnMs, awayMs,
+table mode, At the table, board, Be the table, ol.watch, olWatch, olRing,
+olAng, flat, ol.flat, flick, cw_ol_set_table, cw_ol_order, ord
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, first version. Whist only; no Twist online. Open
 to everyone since Dec 2026 (admin only before, §14). Practice against bots (§17) draws on this table view.
@@ -2174,15 +2181,18 @@ Server (tables in §3):
 - cw_ol_seats: name (unique per table, case-blind), drink (drinkFor at
   join), device (deviceId, sent by cw_ol_create / cw_ol_join), is_host,
   token_hash (sha256 of the seat token), hand, timeouts,
-  away, last_seen, left_at (set by cw_ol_leave mid-game). seat is null in
-  the lobby and drawn at random at the deal.
+  away, last_seen, left_at (set by cw_ol_leave mid-game), ord (the host's
+  seating order, table mode only). seat is null in the lobby and drawn at
+  random at the deal, or follows ord at a table-mode table.
 - cw_ol_events: every action with a timestamp (create, join, leave, start,
   deal, bid, trumps, play, trick, round, timeout, finish, abandon).
 - Public functions (granted to anon), all SECURITY DEFINER: cw_ol_create,
   cw_ol_join (return {code, token}), cw_ol_leave, cw_ol_start, cw_ol_bid,
   cw_ol_trumps, cw_ol_play (return the caller's view), cw_ol_state (view, or
-  {same} when p_since matches version), cw_ol_lobbies (public lobby tables
-  active in the last 2h). Moves lock the table row, so double taps and
+  {same} when p_since matches version; with no seat token, the no-hand view
+  a table screen draws), cw_ol_lobbies (public lobby tables active in the
+  last 2h), cw_ol_set_table and cw_ol_order (host, lobby; §16 Table mode).
+  Moves lock the table row, so double taps and
   racing polls serialise.
 Rules as played: dealt one at a time from the dealer's left; left of the
 dealer bids first, the dealer last and hooked (relaxed on the final hand,
@@ -2220,7 +2230,7 @@ Page:
   Bridge (§18). (Until Dec 2026 Open tables came last and playing
   bots online sat in a Play the bots panel with Practice.)
 - ol holds client state (not in state). The seat token persists in
-  localStorage cw_online {code, token}; the name in cw_ol_name.
+  localStorage cw_online {code, token, watch}; the name in cw_ol_name.
 - olPoll runs every OL_POLL_MS while the tab is visible. With no table it
   refreshes Open tables every 5s, into #olLobbies only, so typing survives.
 - Online.rpc gives up after 10s (fetchT, §3), so a hung call frees ol.busy
@@ -2362,13 +2372,35 @@ Page:
   thin timer bar above, recap chips and a separate scores pad.)
 - ?t=CODE opens the Online tab with the code filled in, then strips the
   query (olBoot). The wake lock is held while an online game is in play.
+- Table mode (Dec 2026; settings.table): an in-person game with no cards.
+  The host switches a Whist lobby between Online and At the table
+  (cw_ol_set_table, which also stamps turnMs 90000 and awayMs 30000; back
+  to 30000 / 8000 when off) and, at the table, orders the seats with the
+  lobby's arrows (cw_ol_order sets cw_ol_seats.ord); cw_ol_start then seats
+  by ord, clockwise, instead of at random. A spare screen (ideally an iPad)
+  joins with Be the table (olWatch: table-mode Whist only, no name, no
+  seat; ol.watch, cw_online {code, token:null, watch}). It polls
+  cw_ol_state with no token, which returns the view with no hand, so it
+  also keeps the clock running. olTableHTML draws it as the board (v.me
+  null, not practice): every seat round an oval (olRing; seat 0 at the near
+  edge, then clockwise), larger cards, the ledger beside the felt from
+  980px (under it below), the code in the status strip, Stop being the
+  table in place of Leave. Flat (ol.flat, localStorage cw_ol_flat) turns
+  each seat and its trick cards to face its side (olAng) for a screen lying
+  flat; off, all upright for a propped screen. Phones at a table-mode game
+  (.tbl.tm) hide the seats, shorten the felt and show the scorepad under
+  the hand; a card dragged up more than 70px is played wherever it ends
+  (flick) and flies off the top of the phone. The board shows it about a
+  poll (1s) later. Games save to the online Hall of Fame like any other;
+  settings.table rides along in cw_online_games.settings and the done
+  screen says "at the table". Bridge has no table mode.
 Hall of Fame: an Over the table / Online switch (state.hofScope). Online
 runs the same viewStats / wireStats inside withOnlineGames, which swaps
 state.games to {whist: the online games, twist: [], table: the real games}
 for that render. Online has its own Elo, awards, records, Championship and
 100 Club, never mixed with games over the table. Twist and the Players
 dataset switch are hidden there. Online games unlock no drinks.
-Judgement calls: random seating; 7 seats at most; tap twice to play;
+Judgement calls: random seating online, the host's order at the table; 7 seats at most; tap twice to play;
 deliberately dumb auto-moves; a leaver's seat stays. Lobbies idle 2h leave
 the public list; any table idle 6h is marked abandoned the next time
 someone opens one (cw_ol__sweep, run by cw_ol_create). A table abandoned
