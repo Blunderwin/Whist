@@ -8060,8 +8060,7 @@ async function olWatch(code){
   const v = await Online.rpc("cw_ol_state", { p_code:c, p_token:null, p_since:null });
   if(v.game==="bridge") throw new Error("Bridge can't be watched yet.");
   await olEnter({ code:v.code, token:null, watch:true });
-}    <button type="button" class="btn ghost" id="olWatch" style="margin-top:10px">Watch / be the table</button>
-<div class="picker-hint">The felt and the scores, no hand, no name needed. At an At the table game this screen is the table in the middle.</div>`;
+}
 async function olSend(fn, args){
   if(ol.local && ol.local.bridge){ brAct(ol.local, fn, args); ol.brLv = null; olApply(brView(ol.local)); brKick(); return; }
   if(ol.local){ prAct(ol.local, fn, args); olApply(prView(ol.local, 0)); prKick(); return; }
@@ -8565,10 +8564,7 @@ function wireOnline(){
   const withBots = $("#olBots"); if(withBots) withBots.onclick = ()=> olAct(prOnline);
     const join = $("#olJoin"); if(join) join.onclick = ()=> olAct(()=> olJoin(ol.joinCode));
     const watch = $("#olWatch"); if(watch) watch.onclick = ()=> olAct(()=> olWatch(ol.joinCode));
-    const beTable = $("#olBeTable"); if(beTable) beTable.onclick = ()=> olAct(async ()=>{ const c = ol.code; await Online.rpc("cw_ol_leave", { p_code:c, p_token:ol.token }); olForget(); await olWatch(c); });  cw_ol_order are granted to anon and authenticated, revoked from public.
-    Added Dec 2026. cw_ol_tables.screen_seen (timestamptz): the last
-    seatless cw_ol_state poll at a table-mode table, at most every 5s; the
-    view's screen is true within 20s (§16 Table mode). Added Dec 2026.
+    const beTable = $("#olBeTable"); if(beTable) beTable.onclick = ()=> olAct(async ()=>{ const c = ol.code; await Online.rpc("cw_ol_leave", { p_code:c, p_token:ol.token }); olForget(); await olWatch(c); });
   const refresh = $("#olRefresh"); if(refresh) refresh.onclick = ()=>{ ol.lobbies = null; $("#olLobbies").innerHTML = olLobbiesHTML(); olLoadLobbies(); };
   olWireJoins($("#app"));
   const share = $("#olShare");
