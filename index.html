@@ -710,6 +710,7 @@ body:has(.tbl.board) .wrap{max-width:1180px}
 .ol-hand.mine .olc:not(.no){touch-action:none}
 .ol-hand .olc.drag{z-index:6;cursor:grabbing;transition:none;transform:translate(var(--dx,0px),calc(var(--y,0px) + var(--dy,0px))) scale(1.06)!important;box-shadow:0 0 0 2px var(--gold),0 18px 28px -10px rgba(0,0,0,.7)}
 .ol-hand .olc.drag.going{opacity:0;transition:opacity .2s;transform:translate(var(--dx,0px),calc(var(--y,0px) + var(--dy,0px))) scale(.85)!important}
+.ol-hand .olc.drag.going.held{opacity:1;transition:none;transform:translate(var(--dx,0px),calc(var(--y,0px) + var(--dy,0px))) scale(1.06)!important}
 @media (max-height:720px){ .ol-hand{--cw:60px;--ch:86px;padding-top:28px;min-height:126px} .ol-hand .olc .ix{font-size:17px} .ol-hand .olc .pp{font-size:30px} }
 @media (max-width:360px){ .ol-hand{--cw:54px;--ch:78px} .ol-hand .olc .ix{font-size:15px} .ol-hand .olc .pp{font-size:26px} .ol-bid{height:42px} .ol-me{flex-basis:112px} }
 .ol-shade{position:fixed;inset:0;z-index:40;padding:0;border:none;border-radius:0;background:rgba(0,0,0,.45);cursor:pointer}
@@ -858,6 +859,7 @@ body:has(.tbl.board) .wrap{max-width:1180px}
 @keyframes olSay{0%{opacity:0;scale:.2}14%{opacity:1;scale:1.3}26%{scale:.95}34%{scale:1}82%{opacity:1;scale:1}100%{opacity:0;scale:.6}}
 @keyframes olBidPop{from{opacity:0;scale:.3}}
 .seg.modes.ol3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.seg.modes.ol2{grid-template-columns:repeat(2,minmax(0,1fr))}
 
 @media (max-width:420px){ nav.tabs button{padding:9px 7px;font-size:10.5px;letter-spacing:.03em;gap:5px} .entry{grid-template-columns:1fr 56px 56px} .pint{width:66px} .awards,.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
 @media (prefers-reduced-motion:reduce){ *{transition:none!important} }
@@ -1523,7 +1525,7 @@ body{background:
   </header>
 
   <nav class="tabs" id="tabs">
-      <button data-view="whist" aria-selected="true">Whist</button>
+      <button data-view="whist" aria-selected="true">In person</button>
       <button data-view="online">Online</button>
     <button data-view="stats">Hall of Fame</button>
   </nav>
@@ -2324,7 +2326,7 @@ function render(){
     const tbl = !!$(".tbl", app);
     document.body.classList.toggle("ol-on", tbl);
     if(tbl && !wasTbl) window.scrollTo(0,0);
-    wireOnline(); return;
+    wireOnline(); olFlyIn(); return;
   }
   const mode = state.tab; // "whist" | "twist"
   if(mode==="whist" && ott.on){ app.innerHTML = ottViewHTML(); ottWire(); return; }
@@ -7926,13 +7928,13 @@ function wireStats(){
    Postgres (cw_ol_* tables and functions). The page sends moves and
    draws what cw_ol_state returns; a hand only ever reaches its owner.
    --------------------------------------------------------------- */
-   const OL_KEY = "cw_online", OL_NAME_KEY = "cw_ol_name", OL_POLL_MS = 1000, OL_TURN_MS = 30000;
+   const OL_KEY = "cw_online", OL_NAME_KEY = "cw_ol_name", OL_GAME_KEY = "cw_ol_game", OL_POLL_MS = 1000, OL_TURN_MS = 30000;
 const OL_SUIT = { S:"\u2660\uFE0E", H:"\u2665\uFE0E", D:"\u2666\uFE0E", C:"\u2663\uFE0E" };
 const OL_RANKS = "23456789TJQKA";
 const ol = { code:null, token:null, view:null, err:"", busy:false, polling:false, form:"", joinCode:"", seats:4, cards:10, pub:false,
   lobbies:null, lobbyTick:0, skew:0, sel:null, hold:null, holdT:null, seenTrick:null, shown:new Set(), dealt:null, peek:false, turnKey:null, bidAt:null, warned:null,
   local:null, prSeats:4, prCards:10, prLevel:"hard", botLevel:"hard", botT:null, botAt:null, sheet:false, sheetY:0, brForm:"rubber", brLv:null,
-  hostGame:"whist", brPartner:"", brWhy:null, brHint:false, brMode:"bots", brLevel:"medium", brBest:false, ann:null, annT:null, pre:null, brPre:null, watch:false, flat:false };
+  hostGame:LS.get(OL_GAME_KEY)==="bridge" ? "bridge" : "whist", brPartner:"", brWhy:null, brHint:false, brMode:"bots", brLevel:"medium", brBest:false, ann:null, annT:null, pre:null, brPre:null, watch:false, flat:false };
 
 const Online = {
   async rpc(fn, args){
@@ -8194,14 +8196,12 @@ function viewOnline(){
   return olTableHTML(v, fb);
 }
 function olHomeHTML(fb){
-  const names = [...new Set(state.knownPlayerNames || [])], f = ol.form;
-  const br = ol.hostGame==="bridge";
+  const br = ol.hostGame==="bridge", names = [...new Set(state.knownPlayerNames || [])], f = br && ol.form==="bots" ? "" : ol.form;
   const size = `<div class="row">
       <div><label class="fld" for="olSeats">${f==="bots" ? "Players" : "Seats"}</label><select id="olSeats">${[2,3,4,5,6,7].map(k=>`<option value="${k}"${k===ol.seats ? " selected" : ""}>${k}</option>`).join("")}</select></div>
       <div><label class="fld" for="olCards">First hand</label><select id="olCards">${Array.from({length:13}, (_,i)=> 13-i).map(k=>`<option value="${k}"${k===ol.cards ? " selected" : ""}>${k} card${k===1 ? "" : "s"}</option>`).join("")}</select></div>
     </div>`;
   const host = `
-    <div class="seg sp-mode">${[["whist","Whist"],["bridge","Bridge"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-olgame="${k}" aria-pressed="${ol.hostGame===k}">${l}</button>`).join("")}</div>
     ${br ? `<div class="seg sp-mode">${[["rubber","Rubber"],["chicago","Chicago"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-brform="${k}" aria-pressed="${ol.brForm===k}">${l}</button>`).join("")}</div>` : size}
     <div class="seg sp-mode"><button type="button" class="btn sm ghost segbtn" data-olpub="0" aria-pressed="${!ol.pub}">Private</button><button type="button" class="btn sm ghost segbtn" data-olpub="1" aria-pressed="${ol.pub}">Public</button></div>
     <div class="picker-hint">${ol.pub ? "Listed under Open tables for anyone to join." : "Only people with the code can join."} ${br ? "Four players in two partnerships. 30 seconds to call, 60 to play." : "The first hand is cut to fit the table when you deal: 13 for two, 10 for three to five, 8 for six, 7 for seven."}</div>
@@ -8214,15 +8214,16 @@ function olHomeHTML(fb){
   const join = `
     <label class="fld" for="olCode">Table code</label>
     <div class="row ol-join"><input type="text" id="olCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" value="${esc(ol.joinCode)}" /><button type="button" class="btn" id="olJoin">Join</button></div>
-    <button type="button" class="btn ghost" id="olWatch" style="margin-top:10px">Be the table</button>
-    <div class="picker-hint">For the screen in the middle of an At the table game: the felt and the scores, no hand. No name needed.</div>`;
+    ${br ? "" : `<button type="button" class="btn ghost" id="olWatch" style="margin-top:10px">Be the table</button>
+    <div class="picker-hint">For the screen in the middle of an At the table game: the felt and the scores, no hand. No name needed.</div>`}`;
   return `<section class="panel">
+    <div class="seg sp-mode">${[["whist","Whist"],["bridge","Bridge"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-olgame="${k}" aria-pressed="${ol.hostGame===k}">${l}</button>`).join("")}</div>
     <h2>Play online</h2>
     <div class="sub">Play from anywhere. The server deals and keeps every hand hidden. 30 seconds a turn, then it plays for you.</div>
     <label class="fld" for="olName">Your name</label>
     <input type="text" id="olName" maxlength="24" autocomplete="off" list="olNames" placeholder="Name" value="${esc(LS.get(OL_NAME_KEY) || "")}" />
     <datalist id="olNames">${names.map(n=>`<option value="${esc(n)}"></option>`).join("")}</datalist>
-    <div class="seg modes ol3">${[["host","Host a game"],["join","Join a game"],["bots","With bots"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-olform="${k}" aria-pressed="${f===k}">${l}</button>`).join("")}</div>
+    <div class="seg modes ${br ? "ol2" : "ol3"}">${[["host","Host a game"],["join","Join a game"], ...(br ? [] : [["bots","With bots"]])].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-olform="${k}" aria-pressed="${f===k}">${l}</button>`).join("")}</div>
     ${f==="host" ? host : f==="join" ? join : f==="bots" ? bots : ""}
     ${fb}
   </section>
@@ -8230,11 +8231,10 @@ function olHomeHTML(fb){
     <div class="hof-head"><h2>Open tables</h2><button type="button" class="btn sm ghost" id="olRefresh">Refresh</button></div>
     <div id="olLobbies">${olLobbiesHTML()}</div>
   </section>
-  ${prPanelHTML()}
-  ${brPanelHTML()}`;
+  ${br ? brPanelHTML() : prPanelHTML()}`;
 }
 function olLobbiesHTML(){
-  const L = ol.lobbies;
+  const L = ol.lobbies && ol.lobbies.filter(t=> (t.game || "whist")===ol.hostGame);
   if(L===null) return `<div class="picker-hint">Looking…</div>`;
   if(!L) return `<div class="picker-hint">Couldn't load tables. Check your signal.</div>`;
   if(!L.length) return `<div class="picker-hint">No public tables right now. Host one.</div>`;
@@ -8329,7 +8329,7 @@ function olTableHTML(v, fb){
     const [x,y] = cardAt(e.s), [fx,fy] = seatAt(e.s), k = cr + ":" + e.c, fresh = !peek && !ol.shown.has(k), land = olLand(e, fresh && !peek);
     shown.add(k);
     const rot = (olRank(e.c)*7 + "SHDC".indexOf(e.c[1])*5) % 13 - 6 + (flat ? olAng(e.s, n) : 0), win = held && held.win===e.s;
-    return `<span class="olc${olRed(e.c) ? " r" : ""}${e.c[1]===trOf ? " tr" : ""}${land ? " land" : fresh ? " in" : ""}${win ? " win" : e===lead ? " top" : ""}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${fx};--fy:${fy};--wx:${wx};--wy:${wy}${land}">${olFace(e.c)}${!held && !i && centre.length>1 ? '<span class="ol-led">led</span>' : ""}</span>`;
+    return `<span class="olc${olRed(e.c) ? " r" : ""}${e.c[1]===trOf ? " tr" : ""}${land ? " land" : fresh ? " in" : ""}${win ? " win" : e===lead ? " top" : ""}" data-c="${e.c}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${fx};--fy:${fy};--wx:${wx};--wy:${wy}${land}">${olFace(e.c)}${!held && !i && centre.length>1 ? '<span class="ol-led">led</span>' : ""}</span>`;
   }).join("");
   if(!peek) ol.shown = shown;
   if(ol.land && !peek && centre.some(e=> e.c===ol.land.c)) ol.land = null;
@@ -8433,7 +8433,7 @@ function olWireJoins(root){
 }
 function olPlayCard(b, c){
   ol.sel = null; ol.pre = null; if(b) b.classList.add("going"); olBuzz(12);
-  olAct(async ()=>{ try{ await olSend("cw_ol_play", { p_card:c }); }catch(e){ ol.land = null; render(); throw e; } });
+  olAct(async ()=>{ try{ await olSend("cw_ol_play", { p_card:c }); }catch(e){ ol.land = null; if(ol.fly) ol.fly.play = false; render(); throw e; } });
 }
 // Pre-move (§16, §18): off a hand's turn, play one of its cards as usual (tap twice, or drag to the felt) and it waits on the felt as a ghost until that hand's turn. One per hand; tap the ghost to take it back.
 function olPreSet(b, v, c){
@@ -8478,7 +8478,7 @@ function olLand(e, now){
 }
 // A queued card on the felt: hatched and see-through, tucked under the hand's card while that is still out.
 function olGhostHTML(c, h, [x, y], under, tr, [fx, fy]){
-  return `<button type="button" class="olc queued${olRed(c) ? " r" : ""}${c[1]===tr ? " tr" : ""}${under ? " under" : ""}${ol.moved===c ? " new" : ""}" data-olpre="${h}" aria-label="Queued card: tap to take it back" style="left:${x};top:${y};--fx:${fx};--fy:${fy}">${olFace(c)}</button>`;
+  return `<button type="button" class="olc queued${olRed(c) ? " r" : ""}${c[1]===tr ? " tr" : ""}${under ? " under" : ""}${ol.moved===c ? " new" : ""}" data-olpre="${h}" data-c="${c}" aria-label="Queued card: tap to take it back" style="left:${x};top:${y};--fx:${fx};--fy:${fy}">${olFace(c)}</button>`;
 }
 // Each new view: play the queued card the moment your turn comes, or drop it if you lost the lead it was queued for or it can't follow suit.
 function olPreCheck(v){
@@ -8497,7 +8497,26 @@ function olPreCheck(v){
   const c = p.c;
   setTimeout(()=>{ if(ol.view===v && !ol.busy){ ol.land = { c, h:v.me, r:v.roundIdx }; olPlayCard(null, c); } }, 0);
 }
-// Drag a card onto the felt to play it, or off its hand's turn to queue it (§16 Pre-move); under 10px it stays a tap.
+// A dropped card glides from where it was let go to wherever the next render puts it: its trick spot (play), its ghost (queued) or back in the hand (refused, failed). A play only lands in the trick.
+function olFlyFrom(b, c, play){
+  const r = b.getBoundingClientRect();
+  ol.fly = { c, play, x:r.left + r.width/2, y:r.top + r.height/2, w:r.width, at:Date.now() };
+  if(play) b.classList.add("held");
+}
+function olFlyIn(){
+  const f = ol.fly;
+  if(!f) return;
+  if(Date.now() - f.at > 4000){ ol.fly = null; return; }
+  const el = $(`#app [data-c="${f.c}"]`) || (f.play ? null : $(`#app [data-olcard="${f.c}"]`));
+  if(!el) return;
+  ol.fly = null;
+  if(!el.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  el.classList.remove("in", "new", "back", "ret");
+  const cs = getComputedStyle(el), t = cs.transform==="none" ? "" : cs.transform, m = t ? new DOMMatrix(t) : new DOMMatrix(), r = el.getBoundingClientRect();
+  const dx = f.x - (r.left + r.width/2), dy = f.y - (r.top + r.height/2), s = f.w / (el.offsetWidth || f.w);
+  el.animate([{ transform:`translate(${dx}px,${dy}px) ${t} rotate(${-Math.atan2(m.b, m.a)}rad) scale(${s})`, opacity:1 }, { transform:t || "none", opacity:cs.opacity }], { duration:260, easing:"cubic-bezier(.2,.7,.3,1)" });
+}
+// Drag a card onto the felt to play it, or off its hand's turn to queue it (§16 Pre-move); under 10px it stays a tap. Flick: let go anywhere after dragging up more than 70px.
 function olDrag(e, b){
   const v = ol.view, c = b.dataset.olcard;
   if(!v || ol.busy || e.button>0 || !(olLegal(v).has(c) || olPreSeat(v, c)!=null)) return;
@@ -8517,9 +8536,10 @@ function olDrag(e, b){
   const end = ev=>{
     ["pointermove","pointerup","pointercancel","lostpointercapture"].forEach((t,k)=> b.removeEventListener(t, k ? end : move));
     ol.dragging = 0;
-    const w = ol.view, flick = on && !!w && !!(w.settings || {}).table && ev.clientY - y0 < -70, hit = on && ev.type==="pointerup" && (over(ev) || flick) && b.isConnected && !!w;
+    const w = ol.view, flick = on && ev.clientY - y0 < -70, hit = on && ev.type==="pointerup" && (over(ev) || flick) && b.isConnected && !!w, ok = hit && olLegal(w).has(c), off = ok && flick && !!(w.settings || {}).table;
     if(on){ ol.dragAt = Date.now(); if(felt) felt.classList.remove("drop"); }
-    if(hit && olLegal(w).has(c)){ ol.redraw = false; if(flick) b.classList.add("flick"); olPlayCard(b, c); return; }
+    if(hit && !off) olFlyFrom(b, c, ok);
+    if(ok){ ol.redraw = false; if(off) b.classList.add("flick"); olPlayCard(b, c); return; }${win ? " win" : e===top ? " top" : ""}" data-c="${e.c}" style="left:${x};top:${y};
     if(on){ b.classList.remove("drag"); b.style.removeProperty("--dx"); b.style.removeProperty("--dy"); }
     if(hit) return olPreSet(b, w, c);
     setTimeout(()=>{ if(ol.redraw && !ol.dragging) render(); }, 0);
@@ -10396,7 +10416,7 @@ function brWire(){
     const g = brLab.gen;
     setTimeout(()=> brLabStep(g), 0);
   };
-  $$("#app [data-olgame]").forEach(b=> b.onclick = ()=>{ ol.hostGame = b.dataset.olgame; render(); });
+  $$("#app [data-olgame]").forEach(b=> b.onclick = ()=>{ ol.hostGame = b.dataset.olgame; LS.set(OL_GAME_KEY, ol.hostGame); ol.err = ""; render(); });
   const d = $("#brDeal"); if(d) d.onclick = ()=> olAct(async ()=> brStart());
   const a = $("#brAgain"); if(a) a.onclick = ()=> olAct(async ()=> brStart());
   const pt = $("#brPartner"); if(pt) pt.onchange = ()=>{ ol.brPartner = pt.value; };

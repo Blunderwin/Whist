@@ -74,12 +74,14 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
 KEYWORDS: what it is, pub scorekeeper, tabs, GitHub Pages, live URL, deploy,
 service worker, sw.js, offline launch
 ════════════════════════════════════════════════════════════
-A phone-first pub scorekeeper for Contract Whist. Three tabs: Whist, Online
-(Whist played from different places, server-dealt, §16; open to all since
-Dec 2026) and Stats (the Hall of Fame, §10). The Whist tab's Whist / Bridge
-/ Twist switch picks the straight game, a Bridge score card for real cards
-(§19 OTT) or Twist (the same game plus drinks, §6). (Until Dec 2026 Twist
-was its own fourth tab.)
+A phone-first pub scorekeeper for Contract Whist. Three tabs: In person
+(data-view and state.tab "whist"), Online (Whist or Bridge played from
+different places, server-dealt, §16; open to all since Dec 2026) and Stats
+(the Hall of Fame, §10). The In person tab's Whist / Bridge / Twist switch
+picks the straight game, a Bridge score card for real cards (§19 OTT) or
+Twist (the same game plus drinks, §6); the Online tab's Whist / Bridge
+switch (§16 Online Play) picks which game its home page offers. (Until Dec 2026
+Twist was its own fourth tab, and In person was labelled Whist.)
 Up to 13 players (maxPlayersFor); 7 online.
 Live at https://blunderwin.github.io/Whist/ — GitHub Pages serving index.html
 from main. Deploy = push to main; Pages rebuilds in about a minute.
@@ -314,9 +316,10 @@ Bridge games in parallel with the roster and device links (each read times
 out, §3), then favourite drinks and shuffle sets, restores
 the last tab (localStorage cw_tab, a UI preference, not game data), then
 renders; a storage failure starts fresh rather than blocking.
-state.tab is "twist" while the Whist tab shows Twist: setTab lights the
-Whist button for it, and that button returns to Whist or Twist, whichever
-was last picked (localStorage cw_table, set by the §19 switch).
+state.tab is "twist" while the In person tab shows Twist: setTab lights the
+In person button (data-view "whist") for it, and that button returns to
+Whist or Twist, whichever was last picked (localStorage cw_table, set by
+the §19 switch).
 render() is innerHTML-and-rewire: a view* function returns HTML and its
 wire* partner attaches handlers. Stats → viewStats (run inside
 withOnlineGames when hofScope is online, §16); Online → viewOnline; no
@@ -2149,7 +2152,7 @@ level; and a Pimm's name, because no brand names are allowed.)
 ════════════════════════════════════════════════════════════
 §16  Online Play
 KEYWORDS: online, Online tab, viewOnline, wireOnline, ol, Online.rpc, olPoll,
-olApply, olHold, olAnnounce, olAnnEnd, ol.ann, OL_ANN_MS, OL_HAND_MS, trumps overlay, hand done overlay, pre-move, queued card, ghost card, ol.pre, olPreSet, olPreSeat, olPreNo, olGhostHTML, olRefuse, olPreCheck, ol.land, olLand, olLandC, ol.back, ol.moved, ol.dragging, ol.redraw, land animation, fly back, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
+olApply, olHold, olAnnounce, olAnnEnd, ol.ann, OL_ANN_MS, OL_HAND_MS, trumps overlay, hand done overlay, pre-move, queued card, ghost card, ol.pre, olPreSet, olPreSeat, olPreNo, olGhostHTML, olRefuse, olPreCheck, ol.land, olLand, olLandC, ol.back, ol.moved, ol.dragging, ol.redraw, ol.fly, olFlyFrom, olFlyIn, glide, land animation, fly back, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
 olTurnLeft, olPlayHint, olBuzz, olDrag, olPlayCard, olCardsHTML, drag, drop,
 rating cards, shelf, scorepad, scores sheet, ol.sheet, olPips, pips, bid chip, ol.bidAt, olOrd, place,
 table view, ol-on, ledger, Last, peek, bid box, compass, OL_SEATS, suit gap, bridge ready, lobby, host,
@@ -2160,7 +2163,8 @@ cw_ol_leave, cw_ol_lobbies, cw_ol__tick, turn timer, away, auto-play,
 hofScope, withOnlineGames, Over the table, card record, forfeit, forfeits,
 left_at, cw_ol__close, cw_ol__sweep, device, devices, turnMs, awayMs,
 table mode, At the table, board, Be the table, ol.watch, olWatch, olRing,
-olAng, flat, ol.flat, flick, cw_ol_set_table, cw_ol_order, ord
+olAng, flat, ol.flat, flick, cw_ol_set_table, cw_ol_order, ord, Whist /
+Bridge switch, ol.hostGame, cw_ol_game, OL_GAME_KEY
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, first version. Whist only; no Twist online. Open
 to everyone since Dec 2026 (admin only before, §14). Practice against bots (§17) draws on this table view.
@@ -2223,12 +2227,16 @@ bidMs, bidAuto, trumps, trumpsBy, trumpsMs, trumpsAuto, lead, plays
 endedAt, plus bidsLocked and recorded so every existing stat reads it.
 Cards are rank + suit, 23456789TJQKA × SHDC ("TS" is the ten of spades).
 Page:
-- Online tab, between Twist and Hall of Fame. viewOnline picks home,
+- Online tab, between In person and Hall of Fame. viewOnline picks home,
   connecting, lobby (code, share link, seats, host deals), table, done or
-  closed. Home (olHomeHTML), top to bottom: Play online (name, then Host a
-  game / Join a game / With bots, ol.form), Open tables, Practice (§17),
-  Bridge (§18). (Until Dec 2026 Open tables came last and playing
-  bots online sat in a Play the bots panel with Practice.)
+  closed. Home (olHomeHTML), top to bottom: the Whist / Bridge switch
+  (ol.hostGame, localStorage cw_ol_game, like the §19 switch), Play online
+  (name, then Host a game / Join a game, plus With bots at Whist, ol.form),
+  Open tables (the switch's game only), then Practice (§17) at Whist or
+  the Bridge panel (§18) at Bridge. Be the table shows at Whist only.
+  (Until Dec 2026 Open tables came last, playing bots online sat in a Play
+  the bots panel with Practice, and the switch sat in the Host form with
+  both panels always shown.)
 - ol holds client state (not in state). The seat token persists in
   localStorage cw_online {code, token, watch}; the name in cw_ol_name.
 - olPoll runs every OL_POLL_MS while the tab is visible. With no table it
@@ -2321,8 +2329,14 @@ Page:
   a re-render brings it back if the move fails. Tapping the felt drops a
   lifted card. Or drag a legal card (olDrag, pointer events; 10px before it
   counts as a drag): the felt rings gold (.drop) while the card is over it,
-  and letting go there plays it from where it is (olPlayCard, shared with
-  tap); anywhere else it snaps back. A click within 400ms of a drag
+  and letting go there plays it (olPlayCard, shared with tap). So does a
+  flick: letting go anywhere after dragging up more than 70px. The card
+  holds where you let go (.held) until the play comes back, then glides
+  from there to its spot (ol.fly, olFlyFrom, olFlyIn: a Web Animation run
+  after render, found by data-c); the same glide carries a queued card to
+  its ghost and a refused or failed one back to the hand. At a table-mode
+  game a flicked play flies off the top of the phone instead. Anywhere
+  else it snaps back. A click within 400ms of a drag
   (ol.dragAt) is ignored. While a card is held (ol.dragging, pointerdown to
   release; 15s cap), render() waits: a view that lands meanwhile sets
   ol.redraw and is drawn on release, and the drop is judged against the
@@ -2389,8 +2403,8 @@ Page:
   each seat and its trick cards to face its side (olAng) for a screen lying
   flat; off, all upright for a propped screen. Phones at a table-mode game
   (.tbl.tm) hide the seats, shorten the felt and show the scorepad under
-  the hand; a card dragged up more than 70px is played wherever it ends
-  (flick) and flies off the top of the phone. The board shows it about a
+  the hand; a flicked play (§16, drag) flies off the top of the phone
+  rather than gliding to the felt. The board shows it about a
   poll (1s) later. Games save to the online Hall of Fame like any other;
   settings.table rides along in cw_online_games.settings and the done
   screen says "at the table". Bridge has no table mode.
@@ -3043,9 +3057,9 @@ ends by raising "passed" or "failed", so it leaves nothing behind. The
 cw_br__* helpers can't be called by the personal-db MCP (execute revoked),
 so the scoring query runs in the SQL editor only.
 Online page (phase 3, Dec 2026):
-- Hosting: the Host form's Whist / Bridge switch (ol.hostGame) swaps
-  Seats and First hand for Rubber / Chicago (ol.brForm); olHost calls
-  cw_br_create. Open tables lists a Bridge table as "Bridge · Rubber" or
+- Hosting: the Online home's Whist / Bridge switch (ol.hostGame, §16
+  Online Play) at Bridge swaps Seats and First hand for Rubber / Chicago
+  (ol.brForm); olHost calls cw_br_create. Open tables lists a Bridge table as "Bridge · Rubber" or
   "Bridge · Chicago" (cw_ol_lobbies' game and form). Joining is Whist's.
 - Lobby (olLobbyHTML with br): Add a bot as at Whist; the host picks a
   partner from the seated players, bots included, or "Drawn at random"
