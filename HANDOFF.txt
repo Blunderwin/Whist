@@ -1705,7 +1705,9 @@ Gated features:
   that prompts for a roster name (Devices.link → cw_link_device, §3; blank
   unlinks, an unknown name alerts). One person's devices are tied together
   by linking each to the same player. devicesSeq drops a stale load.
-- Bot lab (§17). The Practice panel's Bot lab shows only in admin mode.
+- Bot labs. The Practice panel's Bot lab (§17) and the Bridge panel's Bot
+  lab fold (§18 Bots) show only in admin mode (the Bridge one was open to
+  all until Dec 2026).
   History: until Dec 2026 the whole Online tab and the Hall of Fame's
   Online switch were admin only; then Bridge (§18: the Bridge panel, the
   Host form's Whist / Bridge switch, olHost's bridge tables and the Hall
@@ -2172,7 +2174,7 @@ cw_ol_leave, cw_ol_lobbies, cw_ol__tick, turn timer, away, auto-play,
 hofScope, withOnlineGames, Over the table, card record, forfeit, forfeits,
 left_at, cw_ol__close, cw_ol__sweep, device, devices, turnMs, awayMs,
 table mode, At the table, board, Be the table, ol.watch, olWatch, OL_BOARD,
-olBoardHTML, olTM, plate, trick pile, ol-flash, olGrow, flick, cw_ol_set_table, cw_ol_order, ord, watch,
+olBoardHTML, olTM, plate, trick pile, ol-flash, olGrow, flick, fling, olSweep, olFree, olLinger, ol.linger, linger, OL_BOX_WAIT, ol.boxAt, ol-bsf, bids so far, ol-quit, no scroll, cw_ol_set_table, cw_ol_order, ord, watch,
 spectate, Watch / be the table, screen_seen, Make this device the table, Whist /
 Bridge switch, ol.hostGame, cw_ol_game, OL_GAME_KEY
 ════════════════════════════════════════════════════════════
@@ -2254,31 +2256,57 @@ Page:
 - Online.rpc gives up after 10s (fetchT, §3), so a hung call frees ol.busy
   and ol.polling and shows "Can't reach the server" instead of freezing.
 - olApply keeps the server clock skew and renders on a new version only. A
-  new last_trick starts olHold: the trick stays 1.4s, sweeps to the
-  winner, then the table moves on; a new hand is held back until then.
+  new last_trick starts olHold: the trick stays at least 1.4s (2.8s on the
+  board), then lingers on the felt (ol.linger, olLinger: display only, no
+  banner, no Last) while the table moves on (olFree), until the next card
+  is played; olApply then sweeps it to the winner (olSweep, 450ms, that
+  view's render held back meanwhile) and the card flies in. A hand's or the
+  game's last trick sweeps at once; a new hand is held back until then.
+  (Until Dec 2026 every trick swept after 1.4s.)
 - Table view (olTableHTML), one screen top to bottom: a bar (hand n/N,
   cards, the bid meter — running total, then over/under once all are in —
-  the trumps card and who called it, and Scores), the felt (green baize),
-  your tray, your hand. Below sits Leave. Scores opens a sheet over the
+  the trumps card and who called it, Scores, and × to leave, .ol-quit;
+  under 380px wide Scores drops its word), the felt (green baize), your
+  tray, your hand. (Until Dec 2026 a Leave the game button sat below the
+  table.) Scores opens a sheet over the
   table (ol.sheet; the shade or × closes it; its scroll survives
   re-renders through ol.sheetY): the shelf (§9 Game Screen; each seat's
   drink: its pick at join online, a bot's drink for the game, §17), then
   the scorepad (.ol-ledger: a column per seat from you, a row per finished
   hand as on the Whist scorepad, the hand in play highlighted with its live
-  contracts, totals underneath, the leader gold). The shelf lives only in
-  the sheet: its glasses' clip ids (gc<slot>) must be unique on the page.
+  contracts, totals underneath, the leader gold). The shelf shows in the
+  sheet and the hand-done overlay, never both at once: its glasses' clip
+  ids (gc<slot>) must be unique on the page.
   (Until Dec 2026 the shelf and scorepad sat below the table; before that a
   This hand / Last / Total ledger and no shelf.) While
   it shows, render sets body.ol-on, which hides the page header, tabs,
-  footer and admin devices (Leave is the way out) and scrolls to the top. Body pads left and right by the safe-area insets, so sideways
+  footer and admin devices (× is the way out) and scrolls to the top. On a
+  screen 520px or taller the page doesn't scroll (html and body overflow
+  hidden, unless a lesson card, .br-lesson, sits above the table): .tbl is
+  sized to the screen (100svh less the 10px pads and the bottom inset) and
+  the felt takes what's left, so a page a little taller than the screen
+  can't jitter. Body pads left and right by the safe-area insets, so sideways
   on a notched phone the edge seat chips clear the camera cut-out; table
   mode's hand spacing (.tbl.tm --ov) subtracts the same insets.
 - Bid box (Dec 2026): when it's your bid the Whist box fills the felt
   (inset 8px, over the seats), and in table mode the space down to the hand.
+  It waits OL_BOX_WAIT (1s) after the latest bid before yours was first
+  seen, so that seat's "bids N" chip plays out, then pops in (.pop, olBoxIn,
+  a negative --bx from ol.boxAt so re-renders carry on; the trumps box pops
+  too). Top down: Your bid and the running total (.ol-bhd, .ol-bm), the bids
+  so far as chips in bidding order from the dealer's left (.ol-bsf: yours
+  gold with ?, those still to come dimmed), the hook line when you deal
+  (.ol-hook), then the buttons: tiles in the card-2 fill with ink numbers,
+  gold while pressed, so they follow the dark theme by token.
   Buttons stretch to fill it and the numbers scale with the screen. Columns:
   --cols upright (3, 4 from 9 cards, 2 at 3 cards), --colw sideways (one row
   up to 8 cards, then two). Scoped by :has(.ol-bid[data-olbid]), so Bridge's
-  box and the trumps box keep their size.
+  box and the trumps box keep their size. On a computer (hover:hover and
+  pointer:fine) it's capped at 560 × 380px and centred, always uses --cols,
+  and the numbers stop at 40px. Dark theme: Bridge's .ol-bid buttons take
+  the dark card fill, and its strain tiles (.br-box .ol-suit) the dark fill
+  with red or light suits. The Whist trumps tiles stay white: they are
+  cards (§11).
 - Seats: you are never on the felt. The others sit in fixed slots by the
   number of opponents (OL_SEATS), in play order from your left over the
   top to your right; at four players that is the compass layout (left,
@@ -2307,7 +2335,7 @@ Page:
   tilt; the led card wears a small led tag and the card winning so far is
   ringed (olTop, display only). On your turn a dashed outline marks where
   your card lands. Last sits at the felt's bottom left, hidden while a bid
-  box shows or a trick is held. During
+  box shows or a trick is held or lingers. During
   olHold a banner names the winner and, at the end of a hand, your result.
   Last toggles ol.peek to show the previous trick; any new version clears it.
 - Overlays (olAnnounce, Whist only; ol.ann {kind, r}): a card over the
@@ -2318,9 +2346,11 @@ Page:
   over/under. Everyone sees it, the caller too; not on a fresh load or a
   rejoin mid-hand.
   Hand done: when the last trick's hold ends (olHold), OL_HAND_MS (3.4s) of
-  each seat's tricks/bid, points this hand (blue made, red missed) and
-  running total, from you round. Not after the last hand: the done screen
-  has it.
+  the shelf (§9, each seat's drink filled by its total; compact on the
+  phone, left out while the Scores sheet is open), then each seat's
+  tricks/bid, points this hand (blue made, red missed) and running total,
+  from you round. Not after the last hand: the done screen has it. (Until
+  Dec 2026 no shelf.)
   Neither is drawn while a trick is held (its timer still runs). Bots wait:
   olBotKick skips while ol.ann is set, and olAnnounce re-runs prKick, which
   waits until it clears.
@@ -2353,11 +2383,17 @@ Page:
   lifted card. Or drag a legal card (olDrag, pointer events; 10px before it
   counts as a drag): the felt rings gold (.drop) while the card is over it,
   and letting go there plays it (olPlayCard, shared with tap). So does a
-  flick: letting go anywhere after dragging up more than 70px. The card
-  holds where you let go (.held) until the play comes back, then glides
-  from there to its spot (ol.fly, olFlyFrom, olFlyIn: a Web Animation run
-  after render, found by data-c); the same glide carries a queued card to
-  its ghost and a refused or failed one back to the hand. At a table-mode
+  flick: letting go anywhere after dragging up more than 70px, or a quick
+  upward flick of 25px or more (faster than 0.5px a ms over the drag's
+  last 90ms). A played card doesn't wait for the server: it carries on at
+  once toward the Your card outline (else the felt's middle), shrinking to
+  trick size (.held.fling, --fd, --fs) and easing out from the speed it
+  left your finger (3 × distance ÷ speed, 140–360ms). When the play comes
+  back it glides from wherever that flight has got to into its spot
+  (ol.fly, olFlyFrom, olFlyIn: a Web Animation run after render, found by
+  data-c); the same glide carries a queued card to its ghost and a refused
+  or failed one back to the hand. (Until Dec 2026 a played card froze where
+  you let go until the server answered.) At a table-mode
   game a flicked play flies off the top of the phone instead. Anywhere
   else it snaps back. A click within 400ms of a drag
   (ol.dragAt) is ignored. While a card is held (ol.dragging, pointerdown to
@@ -2384,8 +2420,11 @@ Page:
   tap. Queued after you've played to a trick, it's for the next one:
   queued while your card is winning, it expects to lead, else to follow.
   When your turn comes olApply plays it, but never while the last trick
-  is still on the felt (ol.hold): it waits out the sweep plus OL_PRE_GAP
-  (1750ms, ol.preWait), then olHold's timer runs olPreCheck again. Likewise a card played (tap or drag) while the
+  is held (ol.hold; a lingering trick doesn't stop it). At a table-mode
+  game it also waits OL_PRE_GAP (1750ms, ol.preWait) after the hold, so
+  the table screen shows the trick before the lead lands; online it goes
+  as the hold ends. olFree's timer then runs olPreCheck again. (Until Dec
+  2026 the gap applied everywhere.) Likewise a card played (tap or drag) while the
   trick you just won is still on the felt: it's already your lead, but
   olPreSeat queues it, as a lead, rather than sending it unseen. The ghost holds its spot
   (ol.land, olLandC) until the card shows on the felt, and the card then settles out of it (olLand, land
@@ -2474,10 +2513,10 @@ Page:
   bid box fills the space down to the hand, as in the normal view: see
   Bid box below), and
   cards 100px tall, the index scaling with them, and no tabs at any size
-  (Leave the game sits under the hand); each other player's
+  (× to leave sits at the end of the tray); each other player's
   bid flashes up as "Name bid N" for 2.6s (.ol-flash, ol.bidAt). Sideways
-  on a phone (under 560px tall) it is nearly all hand: no tabs or Leave
-  (turn it upright to leave), cards up to 42% of the screen height (28%
+  on a phone (under 560px tall) it is nearly all hand: no tabs, the × still
+  in the tray (until Dec 2026 no way out sideways), cards up to 42% of the screen height (28%
   while the bid or trumps box shows), a strip above for the flick. No felt,
   scores or overlays: what's been played is on the table. Pre-move works
   as online (§16 Pre-move: tap twice or flick off your turn), but the
@@ -2543,7 +2582,7 @@ second hand low, ba-line, ba-lad, ba-tbl,
 ol.tuBridge, data-tufrom, data-ba, intro screen, tuIntroHTML, tuGo,
 P.seen, tut.intro, cards up, tut.up, cardsUpHTML,
 tuStart, tuNext, tuStep, tuDeck, tuCardHTML, P.tut, P.coach, coach,
-tuttest.mjs, tools/tuttest.mjs
+tuttest.mjs, tools/tuttest.mjs, BOT_GAP, P.moving, pace
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, page bots and cw-bot at V3 (BOT_VERSION 3, final); open to all, Bot lab admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Online games with bots
@@ -2648,8 +2687,12 @@ Referee (pr*): the §16 rules exactly. prDeck shuffles with crypto, dealt
 one at a time from the dealer's left; bids from the dealer's left with the
 dealer hooked (prBan, relaxed on the final hand); highestBidder picks
 trumps; left of the dealer leads; follow suit; highest trump, else highest
-of the suit led; the winner leads; roundScore. prKick schedules the bot to
-move: 2s after a trick ends so the sweep plays, else 0.65–1.3s. prBotMove
+of the suit led; the winner leads; roundScore. prKick paces the bots
+evenly: each move lands BOT_GAP (500ms) after the last, think time
+included (it thinks, then waits out what's left; P.moving holds further
+kicks until the move lands), and a bot leading after a trick waits out the
+1.4s hold first. (Until Dec 2026 0.65–1.3s at random, 2s after a trick.)
+prBotMove
 plays safe on any error (bid 0, or 1 when hooked; no trumps; first legal
 card).
 What a bot knows (prKnow): its own hand plus public facts — bids, trumps
@@ -2933,8 +2976,9 @@ olBotPick gives it a random hidden persona, a botNames name and an everyday
 drink no seat holds. A bot's row reads "bot · level" and the host
 can remove it (×). At the table a bot wears its level's card
 (BOT_ELO, as in Practice) and its turn bar runs over botMs.
-olBotKick: on a bot's turn with no trick hold running (olHold calls it
-when one ends) it waits 0.65–1.3s, as prKick does, then posts {code} to
+olBotKick: on a bot's turn with no trick hold running (olFree calls it
+when one ends) it waits 0.65–1.3s at random (kept: a server round trip
+varies anyway), then posts {code} to
 cw-bot once per table version (ol.botAt, reset by olEnter and olForget, as
 versions restart per table) and polls; a failed ping is left
 to the bot clock. Storage.getGames("online") loads every done game and
@@ -2972,7 +3016,7 @@ BR_COURSE, brCourse, brCourseDeal, brDeckOf, brGo, brSay, coach,
 B.coach, br-lesson, ol.brLearn, cw_br_course, br-auc, br-cs, ol.brBest,
 brIntroHTML, B.seen, brCoGo, course.up, cards up,
 most points, bidding table, stop, snippet, Bridge panel, Mode, Scoring,
-Bot level, Your hand
+Bot level, Your hand, Declarer, Always you, ol.brAlways, B.always
 ════════════════════════════════════════════════════════════
 Status: phases 1–6 of briefs/bridge.md, Dec 2026: the scoring core
 (pure functions at the end of index.html's game logic), a practice
@@ -2981,7 +3025,8 @@ table (Bidding), Easy, Medium and Hard bots in practice with a lab
 (Bots), bots at online tables, standing in for timed-out players
 (Online bots), a Hall of Fame (Hall of Fame) and a beginners' course
 (Course): phases 1–8.
-Open to everyone (admin only until Dec 2026, §14).
+Open to everyone (admin only until Dec 2026, §14), except the Bot lab
+fold, admin only.
 The plan, the family bidding system and the open decisions stay in the
 brief until Bridge ships; this section takes each over as it lands.
 Model: seats N E S W are 0–3 and a side is seat & 1 (0 North-South, 1
@@ -3029,7 +3074,7 @@ after every change to a br* scoring function.
 Practice (phase 2, Dec 2026): a Bridge panel on the Online home
 (brPanelHTML) deals (brStart) from labelled rows of segmented buttons:
 Mode (ol.brMode), Scoring (Rubber or Chicago, ol.brForm), Bot level
-(ol.brLevel) and Your hand (ol.brBest), the last two With bots only. Mode
+(ol.brLevel), Your hand (ol.brBest) and Declarer (ol.brAlways), the last three With bots only. Mode
 and Scoring each carry a one-line hint for the choice made. History:
 until Dec 2026 the rows had no labels and the description line changed
 with the mode. In Hot seat, one phone takes all
@@ -3230,13 +3275,21 @@ tables in Online bots, below.
   and on each deal brDeal swaps South's hand with the one holding the
   most high-card points (brEval; ties go to the first seat). A fixed deck
   (the course, the bot lab) is never swapped.
+- Declarer (ol.brAlways, With bots only, not kept after a reload): As bid /
+  Always you. brStart passes it to brNew as B.always; when an auction ends
+  with North (your bot partner) as declarer, brCall swaps the North and
+  South hands and their dealt copies and makes South declarer, so you play
+  it with North as dummy and West leads. The auction stays as bid. Never
+  online, in the course or in the lab (South is a bot there).
 - brView with bots keeps the table on South (eye 2, seat 2); me is the
   seat you play now (yours, or dummy's when you declare), else null, so
   the bidding box and hand wake only on your turn. When your partner
   declares, the bot plays your hand as dummy. brAct refuses a move for a
   bot's seat.
 - brKick, as prKick (§17): when the seat to act (declarer for dummy) is
-  a bot, brBotMove after 0.7–1.3s (2s after a trick ends); olSend and
+  a bot, its move lands BOT_GAP (500ms) after the last, think time
+  included (B.moving), after the 1.4s hold when it leads to a new trick
+  (until Dec 2026 0.7–1.3s at random, 2s after a trick); olSend and
   brStart kick it. A failed bot move says No bid or plays the first
   legal card, with a console warning.
 - Bidding: brBotCall is brBook for the bot's own hand (§18 Bidding).
@@ -3265,7 +3318,7 @@ tables in Online bots, below.
 - Decided against the brief, Dec 2026: Hard is sampling plus an exact
   ending, not a full double-dummy solve per sample, and runs on the main
   thread, not a Web Worker. A full solver waits for post-deal review.
-- Bot lab (a fold in the Bridge panel; brLab, brLabStep, brLabHTML): two
+- Bot lab (a fold in the Bridge panel, admin only, §14; brLab, brLabStep, brLabHTML): two
   levels, 20, 50 or 200 deals. Each deal (prDeck, dealer cycling, no one
   vulnerable) is played twice through the referee (brLabTable, brDeal
   with a fixed deck), the pairs swapped; the first level's edge is the
