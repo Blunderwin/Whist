@@ -8415,7 +8415,7 @@ function olTableHTML(v, fb){
     return `<span class="olc${olRed(e.c) ? " r" : ""}${e.c[1]===trOf ? " tr" : ""}${land ? " land" : fresh ? " in" : ""}${win ? " win" : e===lead ? " top" : ""}" data-c="${e.c}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${fx};--fy:${fy};--wx:${wx};--wy:${wy}${land}${fresh ? `;--id:-${age}ms` : ""}">${olFace(e.c)}${!held && !i && centre.length>1 ? '<span class="ol-led">led</span>' : ""}</span>`;
   }).join("");
   if(!peek) ol.shown = shown;
-  if(ol.land && !peek && centre.some(e=> e.c===ol.land.c && Date.now() - shown.get(cr + ":" + e.c) >= OL_IN_MS)) ol.land = null;
+  if(ol.land && !peek && centre.some(e=> e.c===ol.land.c)){ ol.landed = { ...ol.land, at:Date.now() }; ol.land = null; }
   const gc = ol.pre ? ol.pre.c : olLandC(me, v.roundIdx, centre), gu = centre.some(e=> e.s===me);
   if(gc && ol.land && ol.land.c===gc) ol.land.u = gu;
   const ghost = gc && !between ? olGhostHTML(gc, me, cardAt(me), gu, v.trumps, seatAt(me)) : "";
@@ -8607,8 +8607,8 @@ function olLandC(h, r, centre){
   return L && L.h===h && L.r===r && !centre.some(e=> e.c===L.c) ? L.c : null;
 }
 function olLand(e, now){
-  const L = ol.land;
-  return now && L && L.c===e.c ? `;--ux:${L.u ? 26 : 0}px;--uy:${L.u ? 18 : 0}px;--ur:${L.u ? 9 : -4}deg` : "";
+  const D = ol.landed, L = ol.land && ol.land.c===e.c ? ol.land : D && D.c===e.c && Date.now() - D.at < OL_IN_MS ? D : null;
+  return now && L ? `;--ux:${L.u ? 26 : 0}px;--uy:${L.u ? 18 : 0}px;--ur:${L.u ? 9 : -4}deg` : "";
 }
 // A queued card on the felt: hatched and see-through, tucked under the hand's card while that is still out.
 function olGhostHTML(c, h, [x, y], under, tr, [fx, fy]){
@@ -10370,7 +10370,7 @@ function brTableHTML(v, fb){
       return `<span class="olc${olRed(e.c) ? " r" : ""}${e.c[1]===trOf ? " tr" : ""}${land ? " land" : fresh ? " in" : ""}${win ? " win" : e===top ? " top" : ""}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${fx};--fy:${fy};--wx:${wx};--wy:${wy}${land}${fresh ? `;--id:-${age}ms` : ""}">${olFace(e.c)}${!held && !i && centre.length>1 ? '<span class="ol-led">led</span>' : ""}</span>`;
     }).join("");
     if(!peek) ol.shown = shown;
-    if(ol.land && !peek && centre.some(e=> e.c===ol.land.c && Date.now() - shown.get(cr + ":" + e.c) >= OL_IN_MS)) ol.land = null;
+    if(ol.land && !peek && centre.some(e=> e.c===ol.land.c)){ ol.landed = { ...ol.land, at:Date.now() }; ol.land = null; }
   const [sx, sy] = v.me!=null ? cardAt(v.me) : ["50%", "50%"];
   const slot = v.phase==="play" && !held && v.me!=null && !(ol.brPre || {})[v.me] && !olLandC(v.me, v.dealNo, centre) ? `<span class="ol-slot" style="left:${sx};top:${sy}">${esc(names[v.me])}</span>` : "";
   const res = fin && fin.c ? `${brContractHTML(fin.c)} by ${esc(names[fin.c.by])} · ${brResultText(fin)}` : "";
