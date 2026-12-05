@@ -723,6 +723,7 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .br-strip .olc.no{filter:brightness(.6) saturate(.4)}
 .br-strip .olc.sel{transform:translateY(-5px);box-shadow:0 0 0 2px var(--gold)}
 .br-strip button.olc{cursor:pointer;touch-action:none}
+.br-strip .olc.drag{z-index:6;transition:none;transform:translate(var(--dx,0px),var(--dy,0px)) scale(1.15);box-shadow:0 0 0 2px var(--gold),0 12px 20px -8px rgba(0,0,0,.7)}
 .br-box{padding:9px 10px 10px}
 .br-box .ol-bids{gap:4px;margin-top:8px}
 .br-box .ol-bid{height:36px;font-size:15px}
@@ -785,6 +786,7 @@ body.ol-on nav.tabs{margin:0 auto 10px}
   .ol-trick .olc.land{animation:olLand .3s cubic-bezier(.2,.7,.3,1)}
   .ol-hand .olc.back{animation:olBack .45s cubic-bezier(.2,.7,.3,1) backwards}
   .br-strip .olc.back{animation:olBackS .4s cubic-bezier(.2,.7,.3,1) backwards}
+  .br-strip .olc.nope{animation:olNope .32s ease-in-out}
   .ol-seat.turn{animation:olGlow 1.4s ease-in-out infinite alternate}
   .ol-act.pulse{animation:olPulse .8s ease-out 2}
   .ol-call{animation:olPop .25s ease-out}
@@ -8217,13 +8219,13 @@ function olTableHTML(v, fb){
   const lead = held || centre.length < 2 ? null : olTop(centre, v.trumps);
   const [wx,wy] = hold ? seatAt(hold.win) : ["50%","50%"], shown = new Set();
   const trick = centre.map((e,i)=>{
-    const [x,y] = cardAt(e.s), [fx,fy] = seatAt(e.s), k = cr + ":" + e.c, fresh = !peek && !ol.shown.has(k), land = olLand(e, fresh && !held);
+    const [x,y] = cardAt(e.s), [fx,fy] = seatAt(e.s), k = cr + ":" + e.c, fresh = !peek && !ol.shown.has(k), land = olLand(e, fresh && !peek);
     shown.add(k);
     const rot = (olRank(e.c)*7 + "SHDC".indexOf(e.c[1])*5) % 13 - 6, win = held && held.win===e.s;
     return `<span class="olc${olRed(e.c) ? " r" : ""}${e.c[1]===trOf ? " tr" : ""}${land ? " land" : fresh ? " in" : ""}${win ? " win" : e===lead ? " top" : ""}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${fx};--fy:${fy};--wx:${wx};--wy:${wy}${land}">${olFace(e.c)}${!held && !i && centre.length>1 ? '<span class="ol-led">led</span>' : ""}</span>`;
   }).join("");
   if(!peek) ol.shown = shown;
-  if(ol.land && !held && centre.some(e=> e.c===ol.land.c)) ol.land = null;
+  if(ol.land && !peek && centre.some(e=> e.c===ol.land.c)) ol.land = null;
   const gc = ol.pre ? ol.pre.c : olLandC(me, v.roundIdx, centre), gu = centre.some(e=> e.s===me);
   if(gc && ol.land && ol.land.c===gc) ol.land.u = gu;
   const ghost = gc && !between ? olGhostHTML(gc, me, cardAt(me), gu, v.trumps) : "";
@@ -10087,13 +10089,13 @@ function brTableHTML(v, fb){
   const top = held || centre.length < 2 ? null : olTop(centre, trOf);
   const [wx, wy] = hold ? seatAt(hold.win) : ["50%", "50%"], shown = new Set();
   const trick = centre.map((e, i)=>{
-    const [x, y] = cardAt(e.s), [fx, fy] = seatAt(e.s), key = cr + ":" + e.c, fresh = !peek && !ol.shown.has(key), land = olLand(e, fresh && !held);
+    const [x, y] = cardAt(e.s), [fx, fy] = seatAt(e.s), key = cr + ":" + e.c, fresh = !peek && !ol.shown.has(key), land = olLand(e, fresh && !peek);
     shown.add(key);
     const rot = (olRank(e.c)*7 + "SHDC".indexOf(e.c[1])*5) % 13 - 6, win = held && held.win===e.s;
     return `<span class="olc${olRed(e.c) ? " r" : ""}${e.c[1]===trOf ? " tr" : ""}${land ? " land" : fresh ? " in" : ""}${win ? " win" : e===top ? " top" : ""}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${fx};--fy:${fy};--wx:${wx};--wy:${wy}${land}">${olFace(e.c)}${!held && !i && centre.length>1 ? '<span class="ol-led">led</span>' : ""}</span>`;
   }).join("");
   if(!peek) ol.shown = shown;
-  if(ol.land && !held && centre.some(e=> e.c===ol.land.c)) ol.land = null;
+  if(ol.land && !peek && centre.some(e=> e.c===ol.land.c)) ol.land = null;
   const [sx, sy] = v.me!=null ? cardAt(v.me) : ["50%", "50%"];
   const slot = v.phase==="play" && !held && v.me!=null && !(ol.brPre || {})[v.me] && !olLandC(v.me, v.dealNo, centre) ? `<span class="ol-slot" style="left:${sx};top:${sy}">${esc(names[v.me])}</span>` : "";
   const res = fin && fin.c ? `${brContractHTML(fin.c)} by ${esc(names[fin.c.by])} · ${brResultText(fin)}` : "";
