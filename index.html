@@ -635,7 +635,7 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .ol-mid .tc.tbd{background:transparent;color:var(--gold-lite);box-shadow:inset 0 0 0 2px rgba(246,214,107,.5);font-family:"Cinzel"}
 .ol-mid b{font-family:"Space Mono";font-size:40px;line-height:1;color:#fff}
 .ol-mid small{font-family:"Cinzel";font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
-.ol-board .ol-trick{--ch:min(24vh,170px)}
+.ol-board .ol-trick{--ch:min(38vmin,200px)}
 .ol-board .ol-trick .olc{width:calc(var(--ch) * .7);height:var(--ch);border-radius:8px}
 .ol-board .ol-trick .olc .ix{top:7px;left:6px;font-size:calc(var(--ch) * .19)}
 .ol-board .ol-trick .olc .pp{font-size:calc(var(--ch) * .34)}
@@ -653,8 +653,9 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .ol-ann-in.wide .pad{width:100%;margin-top:8px;padding:0;box-shadow:none}
 .ol-bchrome{position:absolute;left:28px;bottom:22px;z-index:7;display:flex;align-items:center;gap:10px;color:rgba(246,214,107,.55);font-size:13px;letter-spacing:.2em}
 .ol-bchrome .feedback{margin:0;letter-spacing:0}
-.ol-bchrome .ol-rot{display:none;letter-spacing:0}
-@media (orientation:portrait){ .ol-bchrome .ol-rot{display:inline} }
+@media (orientation:portrait){
+  .tbl.ol-board{inset:auto;top:0;left:100vw;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:rotate(90deg)}
+}
 .ol-bx{width:34px;height:34px;padding:0;border-radius:50%;border:1px solid rgba(246,214,107,.4);background:rgba(8,30,18,.6);color:var(--gold-lite);font-size:20px;line-height:1}
 body:has(.tbl.tm) .wrap{max-width:none}
 .tbl.tm{gap:12px}
@@ -8496,7 +8497,7 @@ function olBoardHTML(v, fb){
   const top = hold || centre.length < 2 ? null : olTop(centre, trOf), shown = new Set();
   const [wx, wy] = hold ? at(hold.win, .9) : ["50%", "50%"];
   const trick = centre.map(e=>{
-    const [x, y] = at(e.s, .4), [fx, fy] = at(e.s, 1), k = cr + ":" + e.c, fresh = !ol.shown.has(k);
+    const [x, y] = at(e.s, .36), [fx, fy] = at(e.s, 1), k = cr + ":" + e.c, fresh = !ol.shown.has(k);
     shown.add(k);
     const rot = (olRank(e.c)*7 + "SHDC".indexOf(e.c[1])*5) % 13 - 6 + L[e.s][2];
     return `<span class="olc${olRed(e.c) ? " r" : ""}${e.c[1]===trOf ? " tr" : ""}${fresh ? " in" : ""}${hold && hold.win===e.s ? " win" : e===top ? " top" : ""}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${fx};--fy:${fy};--wx:${wx};--wy:${wy}">${olFace(e.c)}</span>`;
@@ -8516,7 +8517,7 @@ function olBoardHTML(v, fb){
   const gs = !!annHTML && ann.kind==="trumps";
   const annBox = annHTML ? `<button type="button" class="ol-ann${gs ? " gs" : ann.fresh ? " in" : ""}" id="olAnn"${gs ? ` style="--ad:-${Math.max(0, 6000 - (ann.until - Date.now()))}ms"` : ""}><span class="ol-ann-in${gs ? "" : " wide"}">${annHTML}</span></button>` : "";
   if(annHTML) ann.fresh = false;
-  return `<div class="tbl ol-board${tl && tl.left < tl.len*.27 ? " low" : ""}" style="--t:${tl ? Math.min(1, tl.left/tl.len).toFixed(3) : 1}"><div class="ol-felt" id="olBoard">${plates}<div class="ol-mid">${mid}</div><div class="ol-trick">${trick}</div>${splash}${annBox}</div><div class="ol-bchrome"><button type="button" class="ol-bx" id="olLeave" aria-label="${v.settings.table ? "Stop being the table" : "Stop watching"}">&times;</button><span class="mono">${esc(v.code)}</span><span class="ol-rot">Turn the screen sideways</span>${fb}</div></div>`;
+  return `<div class="tbl ol-board${tl && tl.left < tl.len*.27 ? " low" : ""}" style="--t:${tl ? Math.min(1, tl.left/tl.len).toFixed(3) : 1}"><div class="ol-felt" id="olBoard">${plates}<div class="ol-mid">${mid}</div><div class="ol-trick">${trick}</div>${splash}${annBox}</div><div class="ol-bchrome"><button type="button" class="ol-bx" id="olLeave" aria-label="${v.settings.table ? "Stop being the table" : "Stop watching"}">&times;</button><span class="mono">${esc(v.code)}</span>${fb}</div></div>`;
 }
 function olDoneHTML(v){
   const g = olGame(v), ld = leaders(g), R = g.rounds, order = g.players.map((_,i)=> i).sort((a,b)=> ld.totals[b] - ld.totals[a]);
