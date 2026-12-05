@@ -771,6 +771,15 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .ba-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;margin:14px 0 0}
 .ba-row > small{flex:0 0 100%;font-size:12px;color:var(--ash)}
 .ba-c{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--ash)}
+.ba-dots{display:flex;gap:4px;margin:0 0 12px}
+.ba-dots i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.ba-dots i.on{background:var(--gold)}
+.ba-say{font-size:15px;line-height:1.45}
+.ba-say p{margin:6px 0 0}
+.ba-q{margin:12px 0 0;font-size:15px;font-weight:600}
+.ba-fb{margin:14px 0 0;font-size:14px;line-height:1.45}
+.ba-yes{padding:8px 10px;border-radius:10px;box-shadow:0 0 0 1px var(--gold)}
+.ba-say .r,.ba-q .r,.ba-fb .r,.ba-row > small .r{color:var(--red)}
 .olc.ok{box-shadow:0 0 0 3px var(--gold),0 4px 8px -3px rgba(0,0,0,.55)}
 .olc.miss{filter:brightness(.6) saturate(.4)}
 .ol-say{position:absolute;left:50%;top:calc(100% + 5px);z-index:3;translate:-50% 0;transform-origin:50% 0;display:flex;align-items:baseline;gap:5px;padding:3px 11px 4px;border-radius:999px;
@@ -1631,6 +1640,10 @@ const LocalAdapter = {
 };
 
 /* ---- Supabase adapter (dependency-free REST) ---- */
+function fetchT(url, opts, ms=8000){
+  const c = new AbortController(); setTimeout(()=>c.abort(), ms);
+  return fetch(url, { ...opts, signal:c.signal }).catch(e=>{ throw c.signal.aborted ? new Error("network timeout") : e; });
+}
 const SupabaseAdapter = {
   _h(){
     const k = CONFIG.supabase.anonKey;
@@ -1644,24 +1657,32 @@ const SupabaseAdapter = {
   async getGames(mode){
     const table = tableName(mode);
     try{
-      const res = await fetch(this._url(`${table}?select=*&finished_at=not.is.null${mode==="online" ? "&status=eq.done" : ""}&order=finished_at.asc`), { headers:this._h() });
+      const res = await fetchT(this._url(`${table}?select=*&finished_at=not.is.null${mode==="online" ? "&status=eq.done" : ""}&order=finished_at.asc`), { headers:this._h() });
       if(!res.ok) throw new Error("HTTP "+res.status);
       const games = (await res.json()).map(row=>rowToGame(row,mode));
+      if(mode!=="online"){
+        const have = new Set(games.map(g=>g.id));
+        const unsent = (await LocalAdapter.getGames(mode)).filter(g=> g.finishedAt && !have.has(g.id));
+        unsent.forEach(g=> this._push(mode,g));
+        if(unsent.length){ games.push(...unsent); games.sort((a,b)=> Date.parse(a.finishedAt)-Date.parse(b.finishedAt)); }
+      }
       try{ const m={}; games.forEach(g=>m[g.id]=g); LS.set(gamesKey(mode), JSON.stringify(m)); }catch{} // mirror for offline
       return games;
     }catch(e){ console.warn(`Supabase getGames(${mode}) failed — using local cache:`, e); return LocalAdapter.getGames(mode); }
   },
-  async saveGame(mode,g){
-    LocalAdapter.saveGame(mode,g); // local first, always — never lose a result
-    const table = tableName(mode);
+  async _push(mode,g){
     try{
-      const res = await fetch(this._url(`${table}?on_conflict=id`), {
+      const res = await fetchT(this._url(`${tableName(mode)}?on_conflict=id`), {
         method:"POST",
         headers:{ ...this._h(), Prefer:"resolution=merge-duplicates,return=minimal" },
         body: JSON.stringify(gameToRow(g))
       });
       if(!res.ok) console.warn("Supabase saveGame HTTP", res.status, await res.text());
-    }catch(e){ console.warn(`Supabase saveGame(${mode}) failed (kept locally):`, e); }
+    }catch(e){ console.warn(`Supabase saveGame(${mode}) failed (kept locally, resent on the next read):`, e); }
+  },
+  async saveGame(mode,g){
+    LocalAdapter.saveGame(mode,g); // local first, always — never lose a result
+    await this._push(mode,g);
   },
   label(){ return "Supabase · online"; }
 };
@@ -1685,7 +1706,7 @@ const Storage = CONFIG.backend === "supabase" ? SupabaseAdapter : LocalAdapter;
      async list(){
        if(CONFIG.backend !== "supabase") return null;
        try{
-         const res = await fetch(SupabaseAdapter._url("cw_players?select=*&order=name.asc"), { headers:SupabaseAdapter._h() });
+         const res = await fetchT(SupabaseAdapter._url("cw_players?select=*&order=name.asc"), { headers:SupabaseAdapter._h() });
          if(!res.ok) throw new Error("HTTP "+res.status);
          const rows = await res.json();
          const names = rows.map(r=>r.name);
@@ -1986,8 +2007,10 @@ function brSheet(deals, form){
      games:  { whist:[], twist:[], online:[] },
      hofScope: "table",             // Hall of Fame scope: "table" (over the table) | "online" (§16)
      editing: null,
+     editSnap: null,                // {mode, i, r}: the edited round as it was, put back by endEdit
      admin: false,                  // admin mode (toggleAdmin); memory only, a reload ends it
      setupPlayers: { whist:["","","",""], twist:["","","",""] },
+     setupOpts: { whist:{}, twist:{} }, // {dealer, cards, missMult, makeCount} typed at Setup, kept across redraws
      statFilter: "all",
      statFilterTwist: "all",
      statMode: "whist",             // Hall of Fame page: "whist" | "twist" | "players" | "elo"
@@ -2013,24 +2036,25 @@ function brSheet(deals, form){
      folds: {}                      // Hall of Fame sections the user has opened (foldHTML)
    };
 
-async function boot(){
-  $("#storeBadge").textContent = Storage.label();
-  try{
-    state.active.whist = await Storage.getActive("whist");
-    state.active.twist = await Storage.getActive("twist");
-    ott.g = await Storage.getActive("ott");
-    state.games.whist  = await Storage.getGames("whist");
-    state.games.twist  = await Storage.getGames("twist");
-    const og = await Storage.getGames("online");
-    state.games.online = og.filter(g=> !g.bots);
-    state.games.onlineBots = og.filter(g=> g.bots);
-    state.games.bridge = await brGames();
-  }catch(e){
-    console.warn("Boot storage read failed — starting fresh:", e);
-  }
-  deviceLinks = await Devices.links();
-  relinkGames();
-  try{ state.knownPlayerNames = (await PlayerDirectory.list()) || []; }
+   async function boot(){
+     $("#storeBadge").textContent = Storage.label();
+     const linksP = Devices.links(), namesP = PlayerDirectory.list();
+     try{
+       state.active.whist = await Storage.getActive("whist");
+       state.active.twist = await Storage.getActive("twist");
+       ott.g = await Storage.getActive("ott");
+       const [gw, gt, og, gb] = await Promise.all([Storage.getGames("whist"), Storage.getGames("twist"), Storage.getGames("online"), brGames()]);
+       state.games.whist  = gw;
+       state.games.twist  = gt;
+       state.games.online = og.filter(g=> !g.bots);
+       state.games.onlineBots = og.filter(g=> g.bots);
+       state.games.bridge = gb;
+     }catch(e){
+       console.warn("Boot storage read failed — starting fresh:", e);
+     }
+     deviceLinks = await linksP;
+     relinkGames();
+     try{ state.knownPlayerNames = (await namesP) || []; }
   catch(e){ console.warn("PlayerDirectory boot read failed:", e); state.knownPlayerNames = []; }
   state.drinks = PlayerDirectory.cachedDrinks();
   state.shuffles = PlayerDirectory.cachedShuffles();
@@ -2052,12 +2076,18 @@ function wireTabs(){
   $$("#tabs button").forEach(b=> b.onclick = ()=>{
     const v = b.dataset.view, onTable = state.tab==="whist" || state.tab==="twist";
     state.tab = v!=="whist" ? v : onTable ? state.tab : LS.get(TABLE_KEY)==="twist" ? "twist" : "whist";
-    state.editing=null; LS.set(TAB_KEY, state.tab); render();
+    endEdit(); LS.set(TAB_KEY, state.tab); render();
   });
 }
 function setTab(){
   const t = state.tab==="twist" ? "whist" : state.tab;
   $$("#tabs button").forEach(b=> b.setAttribute("aria-selected", b.dataset.view===t));
+}
+// Fields save into the round as they change, so leaving an edit without Record puts the round back.
+function endEdit(){
+  const s = state.editSnap, g = s && state.active[s.mode];
+  if(g && state.editing===s.i && g.rounds[s.i]){ g.rounds[s.i] = s.r; Storage.setActive(s.mode, g); }
+  state.editing = null; state.editSnap = null;
 }
 
 const ADMIN_HASH = "330822d1027ff694f7ade91732ba32a746480af31211557eec0d0413b06ddd34";
@@ -2074,7 +2104,7 @@ async function toggleAdmin(){
       if(!confirm("Leave admin mode?")) return;
       state.admin = false;
       const g = state.tab!=="stats" ? state.active[state.tab] : null;
-      if(g && g.finishedAt) state.editing = null;
+      if(g && g.finishedAt) endEdit();
     } else {
       if(!window.crypto || !crypto.subtle){ alert("Admin mode needs the live site (https)."); return; }
       const code = prompt("Admin code");
@@ -2132,7 +2162,7 @@ const Devices = {
   async links(){
     if(CONFIG.backend !== "supabase") return {};
     try{
-      const res = await fetch(SupabaseAdapter._url("cw_devices?select=id,player:cw_players(name)&player_id=not.is.null"), { headers:SupabaseAdapter._h() });
+      const res = await fetchT(SupabaseAdapter._url("cw_devices?select=id,player:cw_players(name)&player_id=not.is.null"), { headers:SupabaseAdapter._h() });
       if(!res.ok) throw new Error("HTTP "+res.status);
       const m = {}; (await res.json()).forEach(r=>{ if(r.player && r.player.name) m[r.id] = r.player.name; });
       LS.set(LINKS_CACHE_KEY, JSON.stringify(m));
@@ -2278,6 +2308,7 @@ function viewSetup(mode){
       <button data-rm="${i}" ${p.length<=2?"disabled":""} aria-label="Remove">&times;</button>
     </div>${open(i) ? setupPickHTML(setupName(t), sp.shuf) : ""}`; }).join("");
   const startMax = startCap(p.length);
+  const o = state.setupOpts[mode], dl = Math.min(o.dealer||0, p.length-1);
   const title = mode==="whist" ? "New Game · Contract Whist" : "New Game · Contract Twist";
   const sub = mode==="whist" ? `Add the table. 2–${maxP} players.` : `Add the table. 2–${maxP} players. Bring pints.`;
   return `
@@ -2289,10 +2320,10 @@ function viewSetup(mode){
     <button class="btn ghost sm" id="addP" ${p.length>=maxP?"disabled":""} style="margin-top:4px">+ Add player</button>
 
     <label class="fld">First dealer</label>
-    <select id="dealer">${p.map((nm,i)=>`<option value="${i}">${esc(nm||EXAMPLE_NAMES[i]||("Player "+(i+1)))}</option>`).join("")}</select>
+    <select id="dealer">${p.map((nm,i)=>`<option value="${i}"${i===dl ? " selected" : ""}>${esc(nm||EXAMPLE_NAMES[i]||("Player "+(i+1)))}</option>`).join("")}</select>
 
     <label class="fld">Starting cards (= number of rounds)</label>
-    <input type="number" id="startCards" value="${p.length===2 ? startMax : Math.min(DEFAULTS.startCards,startMax)}" min="1" max="${startMax}"/>
+    <input type="number" id="startCards" value="${esc(o.cards ?? (p.length===2 ? startMax : Math.min(DEFAULTS.startCards,startMax)))}" min="1" max="${startMax}"/>
     <div class="sub" id="roundsHint"></div>
 
     <div style="margin-top:18px">
@@ -2303,9 +2334,9 @@ function viewSetup(mode){
       <summary>Twist settings</summary>
       <div>
         <label class="fld" style="margin-top:0">Drinks per trick missed by</label>
-        <input type="number" id="s_missMult" value="${DEFAULTS.missMult}" min="0" max="10"/>
+        <input type="number" id="s_missMult" value="${esc(o.missMult ?? DEFAULTS.missMult)}" min="0" max="10"/>
         <label class="fld">Drinks awarded per contract made</label>
-        <input type="number" id="s_makeCount" value="${DEFAULTS.makeCount}" min="0" max="10"/>
+        <input type="number" id="s_makeCount" value="${esc(o.makeCount ?? DEFAULTS.makeCount)}" min="0" max="10"/>
         <p class="src">Miss your bid and you're assigned drinks — ${DEFAULTS.missMult} for every trick you're out by. Make your contract and tap another player's row to hand them ${DEFAULTS.makeCount} drink(s). Winner and loser down their pint when the last hand's scored.</p>
       </div>
       </details>` : ''}
@@ -2316,11 +2347,15 @@ function wireSetup(mode){
   $$('#app input[data-pi]').forEach(inp=>{
     inp.oninput = ()=>{ state.setupPlayers[mode][+inp.dataset.pi] = inp.value; updateRoundsHint(mode); refreshDealerOpts(mode); paintSetupGlass(mode, +inp.dataset.pi); };
   });
+  const o = state.setupOpts[mode];
   $$('#app button[data-rm]').forEach(b=>{
-    b.onclick = ()=>{ state.setupPlayers[mode].splice(+b.dataset.rm,1); state.setupDrink = null; render(); };
+    b.onclick = ()=>{ state.setupPlayers[mode].splice(+b.dataset.rm,1); o.cards = null; state.setupDrink = null; render(); };
   });
-  $("#addP") && ($("#addP").onclick = ()=>{ if(state.setupPlayers[mode].length<maxP){ state.setupPlayers[mode].push(""); render(); } });
-  $("#startCards").oninput = ()=>updateRoundsHint(mode);
+  $("#addP") && ($("#addP").onclick = ()=>{ if(state.setupPlayers[mode].length<maxP){ state.setupPlayers[mode].push(""); o.cards = null; render(); } });
+  $("#dealer").onchange = e=>{ o.dealer = +e.target.value; };
+  $("#startCards").oninput = e=>{ o.cards = e.target.value; updateRoundsHint(mode); };
+  $("#s_missMult") && ($("#s_missMult").oninput = e=>{ o.missMult = e.target.value; });
+  $("#s_makeCount") && ($("#s_makeCount").oninput = e=>{ o.makeCount = e.target.value; });
   updateRoundsHint(mode);
   $("#startGame").onclick = ()=>startGame(mode);
   wireReorder(mode);
@@ -2559,7 +2594,7 @@ function startGame(mode){
   names.forEach(n=>{ if(!state.knownPlayerNames.includes(n)) state.knownPlayerNames.push(n); });
   PlayerDirectory.upsert(names);
   rollShuffles(names);
-  state.setupDrink = null;
+  state.setupDrink = null; state.setupOpts[mode] = {};
   render();
 }
 
@@ -4711,7 +4746,11 @@ function winnerPanel(g, ld, t, mode){
 function wireGame(mode){
   ottWireSwitch();
   // scorepad row editing
-  $$('#app tr[data-edit]').forEach(tr=> tr.onclick = ()=>{ state.editing = +tr.dataset.edit; render(); });
+  $$('#app tr[data-edit]').forEach(tr=> tr.onclick = ()=>{
+    const i = +tr.dataset.edit; if(state.editing===i) return;
+    endEdit(); const g = state.active[mode];
+    state.editing = i; state.editSnap = { mode, i, r: JSON.parse(JSON.stringify(g.rounds[i])) }; render();
+  });
 
   $("#abandon") && ($("#abandon").onclick = ()=>{
     if(confirm("Abandon this game? It won't be saved to the Hall of Fame.")){
@@ -4726,7 +4765,7 @@ function wireGame(mode){
     state.setupPlayers[mode] = state.active[mode].players.slice();
     Storage.clearActive(mode); state.active[mode]=null; state.editing=null; render();
   });
-  $("#cancelEdit") && ($("#cancelEdit").onclick = ()=>{ state.editing=null; render(); });
+  $("#cancelEdit") && ($("#cancelEdit").onclick = ()=>{ endEdit(); render(); });
 
   if($("#entry")) wireEntry(mode);
 }
@@ -7853,7 +7892,7 @@ const ol = { code:null, token:null, view:null, err:"", busy:false, polling:false
 
 const Online = {
   async rpc(fn, args){
-    const res = await fetch(SupabaseAdapter._url("rpc/"+fn), { method:"POST", headers:SupabaseAdapter._h(), body:JSON.stringify(args||{}) });
+    const res = await fetchT(SupabaseAdapter._url("rpc/"+fn), { method:"POST", headers:SupabaseAdapter._h(), body:JSON.stringify(args||{}) }, 10000);
     const body = await res.json().catch(()=>null);
     if(!res.ok) throw new Error((body && body.message) || ("HTTP "+res.status));
     return body;
@@ -7940,7 +7979,7 @@ function olName(){
   return v;
 }
 async function olEnter(r){
-  Object.assign(ol, { code:r.code, token:r.token, view:null, err:"", form:"", sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, ann:null, pre:null, brPre:null, land:null, back:null });
+  Object.assign(ol, { code:r.code, token:r.token, view:null, err:"", form:"", sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, botAt:null, ann:null, pre:null, brPre:null, land:null, back:null });
   LS.set(OL_KEY, JSON.stringify({ code:r.code, token:r.token }));
   olApply(await Online.rpc("cw_ol_state", { p_code:r.code, p_token:r.token, p_since:null }));
 }
@@ -7948,7 +7987,7 @@ function olForget(){
   clearTimeout(ol.holdT); clearTimeout(ol.botT); clearTimeout(ol.annT);
   if(ol.local) clearTimeout(ol.local.timer);
   LS.del(OL_KEY);
-  Object.assign(ol, { code:null, token:null, view:null, sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, lobbies:null, local:null, sheet:false, ann:null, pre:null, brPre:null, land:null, back:null, ba:null });
+  Object.assign(ol, { code:null, token:null, view:null, sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, botAt:null, lobbies:null, local:null, sheet:false, ann:null, pre:null, brPre:null, land:null, back:null, ba:null });
 }
 async function olHost(){
   const name = olName();
@@ -8891,46 +8930,44 @@ function prStart(){
 const WH_TUT = [
   { t:"Bid 0 and keep out of it", hands:["5D 3C 4H", "AD 9C KS", "7D QC KH"], bids:[0, 1, 1], trumps:"S",
     plays:["AD","7D","5D", "9C","QC","3C", "KH","4H","KS"],
-    intro:["Three cards each. You're the dealer, so you bid last and carry the hook.",
-      "The lesson: a hand with no winners bids 0, then plays low and lets the others fight over the tricks. These bids will come out under, so one trick is spare and somebody will take one too many. Make sure it isn't you.",
-      "Cards up: in the tutorial both other hands are listed above the table, so you can see why each card wins. At a real table you only ever see your own.",
-      "Reading the table: D marks the dealer. Each seat shows its bid, then its tricks against it (1/1 is made). The bar on top shows the hand, the bids against the cards (over, under or even) and trumps."],
+    intro:["Three cards each. You deal, so you bid last and carry the hook.",
+      "No winners? Bid 0 and play low. These bids come out under, so someone takes a spare trick. Don't let it be you.",
+      "Cards up: the other hands are listed above the table so you can see why each card wins. A real table hides them.",
+      "D marks the dealer. Each seat shows its bid, then its tricks: 1/1 is made. The top bar shows over, under or even, and trumps."],
     you:[
-      { say:"You bid last. The others bid 1 and 1, so the hook bars your 1: 1 + 1 + 1 would make 3, the number of cards. You hold no ace and no king: bid 0.",
-        no:"Nothing in this hand wins a trick: no ace, no king. Bid 0." },
-      { say:"The bids are 2 of 3: 1 under. Left picks trumps, {S}: of the two bids of 1, theirs came first. Diamonds led: follow with your 5{D}. It loses, just what a 0 wants." },
-      { say:"Clubs led: follow with the 3{C}. Still on 0." },
-      { say:"Hearts led: follow with the 4{H}. Check the cards up: left has no hearts but holds the K{S}, a trump. Watch it take the trick." }
+      { say:"The others bid 1 and 1, so the hook bars your 1 (1 + 1 + 1 = 3 cards). No ace, no king: bid 0.",
+        no:"Nothing here wins a trick. Bid 0." },
+      { say:"2 bid of 3: 1 under. Left picks {S}: their 1 came first. Diamonds led: play the 5{D}. It loses, as a 0 wants." },
+      { say:"Clubs led: play the 3{C}. Still on 0." },
+      { say:"Hearts led: play the 4{H}. Left has no hearts but holds the K{S}, a trump. Watch it win." }
     ],
-    after:"Bids of 1, 1 and 0 left a trick spare, and left took it: bid 1, took 2, a miss scoring just 2. You bid 0 and took 0: made, 10. The deal passes to the left, one card fewer." },
+    after:"Left bid 1, took 2: a miss, 2 points. You bid 0, took 0: made, 10. Next hand, one card fewer." },
   { t:"Count your winners, pick trumps", hands:["AH 5H", "KH 9D", "QD 3C"], bids:[2, 1, 0], trumps:"H",
     plays:["QD","5H","9D", "AH","KH","3C"],
-    intro:["Two cards each. Left deals, so right bids first and you bid second.",
-      "The lesson: count the tricks your hand can win and bid that. Bid highest and you pick trumps, so pick the suit that turns your cards into winners.",
-      "Then, out of the suit led, use a trump: even a low one beats every card of another suit."],
+    intro:["Two cards each. Left deals, so right bids first, then you.",
+      "Count your winners and bid that. Bid highest and you pick trumps: pick the suit that makes your cards winners."],
     you:[
-      { say:"The A{H} and 5{H}, and no diamonds. Make {H} trumps and the ace can't be beaten, and the 5 can trump a diamond: bid 2.",
-        no:"Bid 2: with {H} trumps your ace is unbeatable and the 5{H} can trump a diamond." },
-      { say:"The hook stops the dealer bidding 0, so this hand will be over: someone falls short. You bid highest, so you pick: pick {H}, making both your cards trumps.",
-        no:"Pick {H}: it makes both your hearts trumps." },
-      { say:"Diamonds led and you have none, so you may play anything. Trump in cheaply with the 5{H}: any trump beats every diamond. Keep the ace.",
-        no:"Play the 5{H}: it wins this trick just as well. Spend the ace now and the dealer's K{H} beats your 5 later." },
-      { say:"You won the trick, so you lead. The cards up show the dealer's K{H}: lead the A{H}, and the dealer must follow with the king." }
+      { say:"A{H} 5{H}, no diamonds. With {H} trumps the ace is unbeatable and the 5 can trump a diamond: bid 2.",
+        no:"Bid 2: with {H} trumps, both your cards win." },
+      { say:"The hook bars the dealer's 0, so this hand is over: someone falls short. You bid highest: pick {H}.",
+        no:"Pick {H}: both your cards become trumps." },
+      { say:"Diamonds led and you have none. Trump cheaply with the 5{H} and keep the ace.",
+        no:"Play the 5{H}: it wins just as well. Spend the ace and the dealer's K{H} beats your 5 later." },
+      { say:"You won, so you lead. The dealer holds the K{H}: lead the A{H} and it falls." }
     ],
-    after:"Bid 2, took 2: made, 12. The bids were 1 over, and the hook decided who fell short: the dealer, barred from 0, bid 1, took nothing and scored 0." },
+    after:"Bid 2, took 2: made, 12. The dealer, barred from 0, bid 1 and took nothing: 0." },
   { t:"The last hand", hands:["AS", "6D", "8C"], bids:[1, 0, 0], trumps:"S",
     plays:["AS","6D","8C"],
     intro:["One card each. Right deals, so you bid first and lead.",
-      "The lesson: on the last hand the hook is off. The bids may add up, so everyone can make it.",
-      "With one card, ask one question: can it win? If it can, bid 1. If not, bid 0."],
+      "Last hand: the hook is off, so everyone can make it. One card, one question: can it win?"],
     you:[
-      { say:"Your card is the A{S}, and you lead. An ace you lead wins unless it's trumped, and if you bid highest you pick trumps: bid 1.",
+      { say:"The A{S}, and you lead. Bid 1: bid highest and you pick trumps, so nothing can beat it.",
         no:"Your ace leads and nothing ranks higher: bid 1." },
-      { say:"Watch the others bid 0 and 0: 1 of 1, even. On any other hand the hook would bar the dealer's 0. Then pick {S}: with your own suit trumps, nothing beats the ace.",
-        no:"Pick {S}: make your own suit trumps and nothing can beat the ace." },
+      { say:"0 and 0: 1 bid of 1, even. Only the last hand allows that. Pick {S} and nothing beats your ace.",
+        no:"Pick {S}: your own suit as trumps, and the ace can't lose." },
       { say:"Lead your ace." }
     ],
-    after:"That's a whole game in miniature: exact bids, the hook, trumps, following suit, and playing to the over or under. A real game starts with more cards and drops one a hand, down to 1. Next: Practice against Easy bots, then a real table, with real cards and the score kept on the Whist tab." }
+    after:"That's the game in miniature: exact bids, the hook, trumps, following suit, over and under. A real game starts bigger and drops a card a hand. Next: Practice on Easy, then a real table on the Whist tab." }
 ];
 const WH_TUT_KEY = "cw_wh_tut";
 // Three hands as a deck prDeal deals back out from the dealer's left.
@@ -8978,129 +9015,90 @@ function tuIntroHTML(v){
 // The basics (§17 The basics): the rules of play shared by Whist and Bridge. Tap a card or an option (opts): ok moves on, no[pick] or miss coaches a wrong one. A step with no ok is read, then Next.
 const BASICS = [
   { t:"The cards", hand:["AS","AH","AD","AC"], handLbl:"The four suits",
-    say:["A pack has 52 cards in four suits: spades {S}, hearts {H}, diamonds {D} and clubs {C}. Hearts and diamonds are red; spades and clubs are black.",
-      "Each suit runs from the 2 up to the 10, then the jack (J), queen (Q), king (K) and ace (A). The ace is the highest.",
-      "The dealer deals the cards one at a time, starting on their left, until everyone has the same number. Play goes round to the left too, clockwise."] },
-  { t:"A trick", trick:["7H","QH","3H","TH"],
-    say:["Whist and Bridge are played in tricks. One player leads a card, then each of the others plays one, in turn. That's a trick.",
-      "Cards rank from the 2 at the bottom up to 10, jack, queen, king, and the ace at the top. The highest card wins the trick, and its player leads the next one."],
-    ask:"Tap the card that wins this trick.", ok:"QH",
-    yes:"Right: the queen is the highest. Its player takes the trick and leads next.",
-    miss:"Not that one. Look for the highest: ace, king, queen, jack, then 10 down to 2." },
-  { t:"The suit led", trick:["9S","KS","AD","4S"],
-    say:["The first card of a trick sets its suit: the suit led. Only a card of that suit can win, however high a card of another suit is."],
-    ask:"Spades were led. Tap the winner.", ok:"KS",
-    yes:"Right: the K{S} is the highest spade. The A{D} is a higher card, but diamonds weren't led.",
-    no:{ AD:"The A{D} is high, but diamonds weren't led, so it can't win. The highest spade wins." },
-    miss:"Look for the highest spade." },
+    say:["52 cards in four suits: spades {S}, hearts {H}, diamonds {D}, clubs {C}.",
+      "Each suit ranks 2 (low) up to 10, J, Q, K, A (high). Play goes clockwise."] },
+  { t:"Win the trick", trick:["9S","KS","AD","4S"],
+    say:["Each player plays one card in turn: that's a trick.",
+      "The first card sets the suit. The highest card of that suit wins, and its player leads next."],
+    ask:"Spades led. Tap the winner.", ok:"KS",
+    yes:"Right: the highest spade. The A{D} is off-suit, so it can't win.",
+    no:{ AD:"Diamonds weren't led, so the ace can't win. Find the highest spade." },
+    miss:"Find the highest spade." },
   { t:"Follow suit", trick:["8C","JC"], hand:["AH","4C","KS"],
-    say:["One rule is always true, in Whist and in Bridge: follow suit if you can. When a club is led and you hold a club, you must play a club, even a low one that can't win.",
-      "Only when you have none of the suit led may you play something else."],
-    ask:"Clubs were led. Tap the card you must play.", ok:"4C",
-    yes:"Right: you hold a club, so a club it is. Follow suit if you can: always.",
-    miss:"You hold a club, so you must play it. Follow suit if you can: always." },
-  { t:"Can't follow", trumps:"N", trick:["QD","3D"], hand:["7S","2C","KH"],
-    say:["When you have none of the suit led, you may play any card. With no trumps it can't win: you're throwing it away, a discard.",
-      "So throw the card you'll miss least: usually your lowest, from a suit you won't win in."],
-    ask:"Diamonds were led and you have none. Tap the best card to throw away.", ok:"2C",
-    yes:"Right: the 2{C} would never win a trick anyway. Keep the K{H}: it can win a heart trick later.",
-    no:{ KH:"You may, but it's wasted here, and the K{H} could win a heart trick later. Throw the card you'll miss least.", "7S":"You may, but the 2{C} is lower and less use. Throw the card you'll miss least." },
-    miss:"Throw the card you'll miss least: your lowest." },
+    say:["Hold the suit led? You must play it, even if it can't win.",
+      "Out of it? Play anything: throw your least useful card."],
+    ask:"Clubs led. Tap the card you must play.", ok:"4C",
+    yes:"Right: you hold a club, so you play it.",
+    miss:"You hold a club: you must play it." },
   { t:"Trumps", trumps:"S", trick:["KH","AH","5H","3S"],
-    say:["A hand can have a trump suit, and a trump beats every card of the other suits. You still follow suit if you can; when you can't, you may play a trump, and even the lowest one wins unless a higher trump comes.",
-      "Here spades are trumps. Hearts were led, and the last player had no hearts left, so they played the 3{S}.",
-      "Some hands have no trumps at all (NT): then only the suit led can win."],
-    ask:"Tap the winner.", ok:"3S",
-    yes:"Right: the 3{S} is a trump, so it beats every heart. That's trumping in.",
-    no:{ AH:"The A{H} is the highest heart, but a trump beats every card of another suit: the 3{S} wins." },
-    miss:"Spades are trumps: look for the spade." },
-  { t:"Trump on trump", trumps:"S", trick:["KH","4S","9S"],
-    say:["When two players trump the same trick, the higher trump wins. And when a trump is led, everyone must follow with a trump if they can, like any other suit."],
-    ask:"Hearts were led, and the next two had none, so both trumped. Tap the winner.", ok:"9S",
-    yes:"Right: the 9{S} beats the 4{S}. Trump on trump, the higher one wins.",
-    no:{ KH:"The K{H} was led, but both trumps beat it.", "4S":"It's a trump, but the 9{S} is a higher one." },
-    miss:"Look at the two trumps: the higher one wins." }
+    say:["Out of the suit led, you may play a trump. Any trump beats every other suit; a higher trump beats a lower one.",
+      "No trumps (NT): only the suit led can win."],
+    ask:"Hearts led. Tap the winner.", ok:"3S",
+    yes:"Right: even the lowest trump beats the A{H}.",
+    no:{ AH:"The highest heart, but the 3{S} is a trump: it beats every heart." },
+    miss:"Spades are trumps: find the spade." }
 ];
 const WH_BASICS = [
   { t:"A game of Whist",
-    say:["Contract Whist is for three to seven players, each playing for themselves.",
-      "A game is a run of hands. The first deals the most cards, and each hand after has one card fewer, down to a single card. The deal passes to the left each hand.",
-      "Each hand goes: deal, bid, pick trumps, play the tricks, score. The player on the dealer's left bids first and leads the first trick. Most points after the last hand wins."] },
+    say:["Three to seven players, each for themselves. Each hand: deal, bid, pick trumps, play, score.",
+      "Every hand has one card fewer than the last, down to one. Most points wins."] },
   { t:"Your contract", trick:["9D","KD"], hand:["AD","2D","QS"],
-    say:["Whist adds one thing: a bid. Before each hand, everyone says exactly how many tricks they'll win. That's their contract.",
-      "Hit it exactly and score 10, plus a point for each trick. Miss, over or under, and score just a point a trick. Bid 2 and take 2: 12. Bid 2 and take 3: only 3. Bid 0 and take 0: 10.",
-      "So the aim isn't the most tricks, it's exactly your number. Sometimes that means losing a trick on purpose."],
-    ask:"You bid 0 and have no tricks yet. Diamonds were led. Tap the card that keeps your contract.", ok:"2D",
-    yes:"Right: the 2{D} follows suit and loses to the K{D}. Still on 0.",
-    no:{ AD:"The A{D} would win the trick, and a trick you didn't bid breaks your 0. Play low.", QS:"You hold diamonds, so you must follow suit." },
+    say:["Before play, everyone bids how many tricks they'll win: their contract.",
+      "Exactly right: 10 + 1 a trick. Over or under: just 1 a trick. Exact is everything."],
+    ask:"You bid 0. Diamonds led. Tap the card that keeps you on 0.", ok:"2D",
+    yes:"Right: the 2{D} loses to the K{D}. Still on 0.",
+    no:{ AD:"That wins the trick and breaks your 0. Play low.", QS:"You hold diamonds: follow suit." },
     miss:"Follow suit, and play low." },
-  { t:"How many to bid", trick:[], hand:["AS","KH","QC","9D","6S","4C","2H"],
-    say:["To bid, count the cards likely to win a trick. An ace nearly always does, unless it's trumped. A king often does: only the ace beats it. A queen sometimes. Low cards rarely.",
-      "After the bidding, the highest bidder picks trumps (a tie goes to whoever bid first). So a big bid wins you trumps, and with trumps your own, even a low one can win when someone else can't follow suit."],
-    ask:"Seven cards. Tap the card surest to win a trick.", ok:"AS",
-    yes:"Right: the A{S}. The K{H} likely wins too, the Q{C} maybe, and the 9, 6, 4 and 2 probably lose. That's a bid of about 2.",
-    no:{ KH:"The K{H} is good, but the A{H} could beat it. Which card can nothing in its suit beat?", QC:"The Q{C} can lose to the ace or king. Look higher." },
-    miss:"Low cards rarely win. Look for the highest card there is." },
-  { t:"Picking trumps", hand:["AH","KH","8H","4H","QC","6D","3S"],
+  { t:"Bid and pick trumps", hand:["AH","KH","8H","4H","QC","6D","3S"],
     opts:[["S","{S}"],["H","{H}"],["D","{D}"],["C","{C}"],["N","NT"]],
-    say:["After the bidding, the highest bidder picks trumps, or no trumps (a tie goes to whoever bid first).",
-      "Pick your longest suit. As trumps even its low cards can win: once you're out of a suit, a low trump takes the trick."],
-    ask:"You bid highest, so you pick. Tap your trump suit.", ok:"H",
-    yes:"Right: four hearts, with the ace and king. As trumps the 8 and 4 can win too, once you're out of another suit.",
-    no:{ S:"One low spade: as trumps it would mostly help the others. Pick your long suit.", D:"One low diamond: pick your long suit, where your strength is.", C:"One club: pick your long suit instead.", N:"With no trumps your 8{H} and 4{H} would rarely win. Make your long suit trumps." },
+    say:["Bid the tricks you expect: aces and kings usually win, low cards rarely.",
+      "The highest bidder picks trumps. Pick your longest suit."],
+    ask:"You bid highest. Tap your trump suit.", ok:"H",
+    yes:"Right: four hearts. As trumps, even the 8 and 4 can win.",
+    no:{ S:"One spade: pick your longest suit.", D:"One diamond: pick your longest suit.", C:"One club: pick your longest suit.", N:"Your low hearts only win as trumps. Pick hearts." },
     miss:"Pick your longest suit." },
   { t:"The hook", opts:[["0","0"],["1","1"],["2","2"],["3","3"]],
-    say:["The dealer bids last and carries the hook: the dealer's bid can't make the bids add up to the number of cards in the hand.",
-      "So the bids never add up exactly, and every hand at least one player misses. On the last hand, one card each, the hook is off."],
-    ask:"Three cards each. The others bid 1 and 1. You're the dealer: tap the bid the hook bars.", ok:"1",
-    yes:"Right: 1 + 1 + 1 makes 3, the number of cards, so 1 is barred. 0, 2 or 3 are all allowed.",
-    no:{ "0":"1 + 1 + 0 makes 2, not 3: allowed. Which bid makes exactly 3?", "2":"1 + 1 + 2 makes 4: allowed. Which bid makes exactly 3?", "3":"1 + 1 + 3 makes 5: allowed. Which bid makes exactly 3?" },
-    miss:"Find the bid that makes the total exactly 3." },
-  { t:"Over and under", opts:[["over","Over"],["even","Even"],["under","Under"]],
-    say:["Once everyone has bid, add up the bids and compare them with the cards. The bar above the table does it for you.",
-      "Over: more bid than there are tricks, so someone will fall short. Take your tricks when you can.",
-      "Under: fewer bid than there are tricks, so a spare trick is loose and someone will take one too many. Bid low? Play low and dodge it."],
-    ask:"Four cards each, and the bids are 2, 1 and 0. Tap what the hand is.", ok:"under",
-    yes:"Right: 3 bid of 4 is 1 under. One trick nobody wants is out there. If you bid 0, play low all hand.",
-    no:{ over:"2 + 1 + 0 is 3, and there are 4 tricks: fewer bid than there are. That's under.", even:"3 bid of 4 isn't even. The hook stops even on every hand but the last." },
-    miss:"Add the bids and compare with the cards." }
+    say:["The dealer bids last, and can't make the bids add up to the cards in the hand. So someone always misses.",
+      "The top bar shows which way: over (someone falls short) or under (someone takes one too many). On the last hand the hook is off."],
+    ask:"Three cards each. The others bid 1 and 1. You deal: tap the barred bid.", ok:"1",
+    yes:"Right: 1 + 1 + 1 = 3, the number of cards.",
+    no:{ "0":"1 + 1 + 0 = 2: allowed.", "2":"1 + 1 + 2 = 4: allowed.", "3":"1 + 1 + 3 = 5: allowed." },
+    miss:"Which bid makes exactly 3?" }
 ];
 const BR_BASICS = [
   { t:"Partners", trick:["5H","AH","9H"], who:["West · led","North","East"], hand:["KH","3H","QC"],
-    say:["Bridge is four players in two pairs. You sit South; your partner North sits opposite. East and West are the other pair. Everyone is dealt 13 cards, and play goes round clockwise: North, East, South, West.",
-      "Tricks belong to the pair: when North wins one, it's yours too. So don't waste a high card beating your partner."],
-    ask:"Hearts led, and North's A{H} is winning. Tap the card to play.", ok:"3H",
-    yes:"Right: North's ace already wins the trick for your pair. Keep your K{H} for a trick it can win on its own.",
-    no:{ KH:"The trick is already your pair's: North's ace is winning. Save the K{H} and play low.", QC:"You hold hearts, so you must follow suit." },
+    say:["Four players in two pairs, 13 cards each. You're South; your partner North sits opposite.",
+      "Your pair shares its tricks, so don't beat your partner's winner."],
+    ask:"North's A{H} is winning. Tap your card.", ok:"3H",
+    yes:"Right: the trick's already yours. Save the K{H}.",
+    no:{ KH:"North's ace already wins it. Play low and save the king.", QC:"You hold hearts: follow suit." },
     miss:"Follow suit, and play low." },
   { t:"The auction", opts:[["1C","1{C}"],["1D","1{D}"],["1S","1{S}"],["2C","2{C}"]],
-    say:["Before the play, the four players bid for the contract, in turn round the table. A bid is a number, 1 to 7, and a suit or NT, no trumps.",
-      "Each bid must beat the one before: a higher number, or the same number in a higher suit. Lowest to highest: {C}, {D}, {H}, {S}, then NT.",
-      "You can always pass (the No bid button). Three passes in a row end the auction, and the last bid is the contract."],
-    ask:"East opened 1{H}. Tap the lowest bid you can make.", ok:"1S",
-    yes:"Right: spades rank above hearts, so 1{S} beats 1{H}. After it come 1NT, then 2{C}.",
-    no:{ "1C":"Clubs rank lowest, so 1{C} is below 1{H}.", "1D":"Diamonds rank below hearts, so 1{D} is below 1{H}.", "2C":"That beats 1{H}, but there's a lower bid: at the 1 level, {S} outranks {H}." },
-    miss:"Same number, higher suit: which suit outranks {H}?" },
+    say:["Players bid in turn: a number 1–7 and a suit or NT. Each bid must beat the last.",
+      "Suits rank {C} {D} {H} {S}, then NT. Pass with No bid; three passes end it."],
+    ask:"East opened 1{H}. Tap the lowest bid that beats it.", ok:"1S",
+    yes:"Right: {S} outranks {H}, so 1{S} beats 1{H}.",
+    no:{ "1C":"Clubs rank below hearts.", "1D":"Diamonds rank below hearts.", "2C":"It beats 1{H}, but 1{S} is lower." },
+    miss:"Same number, higher suit." },
   { t:"The contract", trumps:"H", trick:["KS"], who:["East · led"], hand:["2H","9D","QC"],
-    say:["Before the play, the four players bid in an auction for the contract: how many tricks a pair promises, and which suit is trumps, or no trumps.",
-      "A contract counts tricks over six: 1{S} promises 7 of the 13 tricks with spades trumps, 3NT promises 9 with no trumps, 4{H} promises 10 with hearts trumps. Make it and your pair scores; fall short and the other pair does."],
-    ask:"You're playing 4{H}. Spades were led and you have none. Tap the card that wins.", ok:"2H",
-    yes:"Right: hearts are trumps, so even the 2{H} beats the K{S}.",
-    miss:"Neither a spade nor a trump: it can't win. Look for a heart." },
+    say:["The last bid is the contract. Add six for the tricks: 1{S} needs 7, 3NT needs 9, 4{H} needs 10.",
+      "Make it and your pair scores; fall short and theirs does."],
+    ask:"You're in 4{H}. Spades led, you have none. Tap the winner.", ok:"2H",
+    yes:"Right: hearts are trumps, so even the 2{H} wins.",
+    miss:"Only a trump can win here." },
   { t:"Declarer and dummy", trick:["KD"], who:["West · led"], hand:["AD","5D","7C"], handLbl:"Dummy's hand (North)",
-    say:["The player of the winning pair who first named the contract's suit is declarer. Their partner is dummy.",
-      "The player on declarer's left leads the first card. Then dummy lays all 13 cards face up and sits out. Declarer plays both hands, their own and dummy's, and everyone can see dummy."],
-    ask:"You're declarer and North is dummy. West led the K{D}, and it's dummy's turn. Tap the card you play from dummy.", ok:"AD",
-    yes:"Right: you choose dummy's card too. The A{D} takes West's king.",
-    no:{ "5D":"Dummy can beat the king: play the A{D}.", "7C":"Dummy holds diamonds, so it must follow suit too." },
-    miss:"Dummy can beat the king: play the A{D}." },
+    say:["Whoever first named the contract's suit is declarer; their partner is dummy.",
+      "Declarer's left leads, then dummy's cards go face up and declarer plays both hands."],
+    ask:"You're declarer, North is dummy. West led the K{D}. Tap dummy's card.", ok:"AD",
+    yes:"Right: you play dummy's cards too. The A{D} wins.",
+    no:{ "5D":"Dummy can beat the king: play the ace.", "7C":"Dummy holds diamonds: follow suit." },
+    miss:"Dummy can beat the king." },
   { t:"The score", opts:[["made","Made it"],["1","One down"],["3","Three down"]],
-    say:["Make your contract and your pair scores for it, plus a little for each extra trick (an overtrick).",
-      "Fall short and the other pair scores for every trick you're short. Each one is a trick down.",
-      "Game is a contract worth 100 or more: 3NT, 4{H}, 4{S}, 5{C} or 5{D}. Bid a game and make it for a big bonus. Anything lower is a partscore."],
-    ask:"You're playing 4{S} and take 9 tricks. Tap what happened.", ok:"1",
-    yes:"Right: 4{S} needs 6 + 4 = 10 tricks, and 9 is one short. One down: East and West score.",
-    no:{ made:"4{S} promises 6 + 4 = 10 tricks. Nine is one short.", "3":"Count from six: 4{S} needs 10, and you took 9. Just one down." },
+    say:["Make it: you score, plus a little per extra trick. Fall short: they score for each trick down.",
+      "Game is 100+: 3NT, 4{H}, 4{S}, 5{C}, 5{D}. Bid and make one for a big bonus."],
+    ask:"You're in 4{S} and take 9 tricks. Tap the result.", ok:"1",
+    yes:"Right: 4{S} needs 10. One down: they score.",
+    no:{ made:"4{S} needs 6 + 4 = 10. Nine is short.", "3":"4{S} needs 10, you took 9: one down." },
     miss:"4{S} needs 6 + 4 tricks." }
 ];
 const baSteps = then=> BASICS.concat(then==="bridge" ? BR_BASICS : WH_BASICS);
@@ -9114,19 +9112,23 @@ function baHTML(){
   const B = ol.ba, steps = baSteps(B.then), S = steps[B.i], br = B.then==="bridge";
   if(!S) return `<section class="panel">
     <h2>That's the basics</h2>
-    <div class="sub">${br ? "Tricks, following suit and trumps, then partners, the auction, the contract, dummy and the score. The course puts them at a real table, one idea a part: parts 1–3 play the cards, the rest teach the bidding." : "Tricks, following suit and trumps, then bidding, picking trumps, the hook and over or under. Three short hands put it all together, with everyone's cards face up so you can see why each card wins."}</div>
+    <div class="sub">${br ? "Tricks, trumps, partners, the auction, the contract, dummy and the score. Next, the course: parts 1–3 play the cards, the rest teach the bidding." : "Tricks, trumps, bidding and the hook. Now three short hands put it together, with every card face up."}</div>
     ${br ? `<button type="button" class="btn" data-brcourse="0" style="margin-top:14px">Next: part 1 · ${esc(BR_COURSE[0].t)}</button>
     <button type="button" class="btn ghost" data-tufrom="bridge" style="margin-top:10px">Warm up with the Whist tutorial first</button>` : `<button type="button" class="btn" data-tufrom="whist" style="margin-top:14px">Deal the first hand</button>`}
     <button type="button" class="btn ghost" id="baBack" style="margin-top:10px">Back</button>
   </section>`;
-  const right = !S.ok || B.pick===S.ok, tr = S.trick || [], fb = !B.pick ? "" : right ? `<p>&#10003; ${brSay(S.yes)}</p>` : `<p class="br-coach">${brSay((S.no || {})[B.pick] || S.miss)}</p>`;
+  const right = !S.ok || B.pick===S.ok, tr = S.trick || [];
+  const tg = !S.trumps ? "" : ` · ${S.trumps==="N" ? "No trumps" : `Trumps ${brStrainHTML(S.trumps)}`}`;
+  const fb = !B.pick ? "" : right ? `<p class="ba-fb ba-yes">&#10003; ${brSay(S.yes)}</p>` : `<p class="ba-fb br-coach">${brSay((S.no || {})[B.pick] || S.miss)}</p>`;
   return `<section class="panel">
-  <h2>The basics · ${B.i + 1} of ${steps.length}</h2>
-  <div class="br-lesson"><b>${esc(S.t)}</b>${S.say.map(p=> `<p>${brSay(p)}</p>`).join("")}${S.ask ? `<p class="br-goal">${brSay(S.ask)}</p>` : ""}${fb}</div>
-  ${S.trumps ? `<div class="picker-hint">${S.trumps==="N" ? "No trumps" : `Trumps: ${brStrainHTML(S.trumps)}`}</div>` : ""}
-  ${tr.length ? `<div class="ba-row"><small>${S.hand ? "Played so far" : "The trick"}</small>${tr.map((c, i)=> `<span class="ba-c">${baCard(c, !S.hand && !right, S, B.pick)}<small>${S.who ? esc(S.who[i]) : i ? "&nbsp;" : "led"}</small></span>`).join("")}</div>` : ""}
-  ${S.hand ? `<div class="ba-row"><small>${S.handLbl || "Your hand"}</small>${S.hand.map(c=> baCard(c, !right && !S.opts, S, B.pick)).join("")}</div>` : ""}
+  <div class="ba-dots" role="img" aria-label="Step ${B.i + 1} of ${steps.length}">${steps.map((_, i)=> `<i${i <= B.i ? ' class="on"' : ""}></i>`).join("")}</div>
+  <h2>${esc(S.t)}</h2>
+  <div class="ba-say">${S.say.map(p=> `<p>${brSay(p)}</p>`).join("")}</div>
+  ${S.ask ? `<p class="ba-q">${brSay(S.ask)}</p>` : ""}
+  ${tr.length ? `<div class="ba-row"><small>${S.hand ? "Played so far" : "The trick"}${tg}</small>${tr.map((c, i)=> `<span class="ba-c">${baCard(c, !S.hand && !right, S, B.pick)}<small>${S.who ? esc(S.who[i]) : i ? "&nbsp;" : "led"}</small></span>`).join("")}</div>` : ""}
+  ${S.hand ? `<div class="ba-row"><small>${S.handLbl || "Your hand"}${tr.length ? "" : tg}</small>${S.hand.map(c=> baCard(c, !right && !S.opts, S, B.pick)).join("")}</div>` : ""}
   ${S.opts ? `<div class="seg ott" style="--n:${S.opts.length};margin-top:14px">${S.opts.map(([k, l])=> `<button type="button" class="btn sm ghost segbtn"${right ? " disabled" : ` data-bacard="${k}"`} aria-pressed="${B.pick===k}">${brSay(l)}</button>`).join("")}</div>` : ""}
+  ${fb}
     ${right ? `<button type="button" class="btn" id="baNext" style="margin-top:14px">Next</button>` : ""}
     <button type="button" class="btn ghost" ${br ? 'id="baBack"' : 'data-tufrom="whist"'} style="margin-top:10px">${br ? "Back" : "Skip to the hands"}</button>
   </section>`;
@@ -10200,7 +10202,7 @@ const BR_HOF_MIN = 3, BR_ELO_K = 24, BR_GAMES_KEY = "cw_games_bridge";
 async function brGames(){
   if(CONFIG.backend!=="supabase") return [];
   try{
-    const res = await fetch(SupabaseAdapter._url("cw_bridge_games?select=*&status=eq.done&bots=is.null&order=finished_at.asc"), { headers:SupabaseAdapter._h() });
+    const res = await fetchT(SupabaseAdapter._url("cw_bridge_games?select=*&status=eq.done&bots=is.null&order=finished_at.asc"), { headers:SupabaseAdapter._h() });
     if(!res.ok) throw new Error("HTTP " + res.status);
     const gs = await res.json();
     try{ LS.set(BR_GAMES_KEY, JSON.stringify(gs)); }catch{}
@@ -10359,7 +10361,7 @@ function ottViewHTML(){
 function ottWireSwitch(){
   $$("#app [data-ottgame]").forEach(b=> b.onclick = ()=>{
     const k = b.dataset.ottgame;
-    state.tab = k==="twist" ? "twist" : "whist"; state.editing = null;
+    state.tab = k==="twist" ? "twist" : "whist"; endEdit();
     if(k!=="twist"){ ott.on = k==="bridge"; LS.set(OTT_ON_KEY, ott.on ? "1" : "0"); }
     LS.set(TAB_KEY, state.tab); LS.set(TABLE_KEY, state.tab); render();
   });

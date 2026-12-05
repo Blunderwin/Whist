@@ -109,7 +109,7 @@ deleted once its work lands.
 §3  STORAGE ADAPTER & SUPABASE
 KEYWORDS: Storage, LocalAdapter, SupabaseAdapter, CONFIG.backend, cw_games,
 cw_twist_games, cw_players, cw_devices, cw_touch_device, cw_label_device, RLS,
-offline cache, shared project
+offline cache, shared project, fetchT, timeout, _push, resend
 ════════════════════════════════════════════════════════════
 CONFIG.backend picks the adapter: "supabase" (live) or "local". Both expose
 getActive / setActive / clearActive / getGames / saveGame / label.
@@ -118,9 +118,16 @@ SupabaseAdapter is dependency-free REST against project iyojwrkfqcxpwdoigmuz,
 shared with pl-predictions (§0):
 - active game: delegated to LocalAdapter.
 - getGames: finished games only, oldest first. Each successful read is
-  mirrored into localStorage; a failed read falls back to that mirror.
-- saveGame: local first, then an upsert (on_conflict=id, merge-duplicates).
-  A failure only warns — the local copy stands.
+  mirrored into localStorage; a failed read falls back to that mirror. A
+  Whist or Twist game in the mirror that the server lacks (saved offline)
+  stays in the list and is sent again (_push), so the mirror never drops it.
+- saveGame: local first, then an upsert (_push: on_conflict=id,
+  merge-duplicates). A failure only warns; the next successful getGames
+  sends it again. (Until Dec 2026 that read overwrote the mirror, so a game
+  finished offline was lost.)
+- Boot reads and upserts go through fetchT, which gives up after 8s
+  (Online.rpc after 10s, §16), so a hung request on pub wifi falls back
+  like a failed one.
 - gameToRow / rowToGame map camelCase to snake_case.
 storeBadge in the header shows which adapter is live.
 
@@ -275,7 +282,8 @@ roundDrinks is per round; drinkTotals sums the game. Entry shows one combined
 ════════════════════════════════════════════════════════════
 §7  APP STATE & RENDER LOOP
 KEYWORDS: state, boot, render, view/wire pattern, editing, finishIfDone,
-cw_tab, cw_table, TABLE_KEY, wake lock, syncWakeLock
+cw_tab, cw_table, TABLE_KEY, wake lock, syncWakeLock, endEdit, editSnap,
+Cancel edit
 ════════════════════════════════════════════════════════════
 A single `state` object: tab, active{whist,twist}, games{whist,twist,online},
 hofScope (Hall of Fame scope, table or online, §16),
@@ -290,8 +298,9 @@ open, §8), recentShown and histShown (§10), and the drill-down fields
 (playerDetail, playerY, gameDetail, awardDetail, h2hPair, compareOn,
 compareSel, compareSearch), folds (which Hall of Fame sections are open,
 §10), and admin (§14).
-boot loads both modes' active and finished games, then the roster and
-favourite drinks and shuffle sets, restores
+boot loads the active games, then the finished Whist, Twist, online and
+Bridge games in parallel with the roster and device links (each read times
+out, §3), then favourite drinks and shuffle sets, restores
 the last tab (localStorage cw_tab, a UI preference, not game data), then
 renders; a storage failure starts fresh rather than blocking.
 state.tab is "twist" while the Whist tab shows Twist: setTab lights the
@@ -307,8 +316,12 @@ render.
 Every render runs syncWakeLock: the Screen Wake Lock is held while the open
 tab has a game with hands left to play, and released otherwise (and on
 visibilitychange). Unsupported browsers skip it silently.
-Editing: tapping a scorepad row sets state.editing to that round (a finished
-game's rows are locked outside admin mode, §14). Recording
+Editing: tapping a scorepad row sets state.editing to that round and keeps a
+copy in state.editSnap (a finished game's rows are locked outside admin
+mode, §14). Fields save into the round as they change, so leaving without
+Recording (Cancel edit, another row, a tab or game switch, leaving admin)
+runs endEdit, which puts the copy back; a reload mid-edit keeps the
+changes. (Until Dec 2026 Cancel edit kept them.) Recording
 clears it and runs finishIfDone, which finishes an unfinished game — or, for
 one already finished, recomputes the winner, re-saves it and replaces it in
 state.games (or adds it, if the loaded list never had it). (Until Nov 2026 a
@@ -322,7 +335,7 @@ setup drinks, shuffle set, shuffleSet, rollShuffles, setupPickHTML,
 paintSetupGlass, setupName, wireSetupDrinks, setShuffle, cw_shuffle_cache,
 toggleShuffle, hofPickHTML, drinkShuf, Hall of Fame shuffle, shuffleRec,
 shuffleKeys, shuffleDraft, shufDraft, saveShuffle, shuffleOff, glassFace,
-Save shuffle set, shuffle icon
+Save shuffle set, shuffle icon, setupOpts
 ════════════════════════════════════════════════════════════
 Setup collects names (reorder via wireReorder/move/up), the starting dealer
 (refreshDealerOpts) and starting cards, then startGame. Scoring can't be
@@ -334,7 +347,10 @@ EXAMPLE_NAMES. startGame snaps each name to the casing already on the roster
 name appears twice at the table — cross-game identity is the name string (§0).
 Starting cards prefill to DEFAULTS.startCards capped at startCap (§4 Game
 Data Model), or to 13 at 2 players, and reset whenever a player is added or
-removed; updateRoundsHint snaps a typed value over the cap back down. An
+removed; updateRoundsHint snaps a typed value over the cap back down. The
+first dealer, starting cards and Twist settings live in state.setupOpts per
+mode, so a redraw (a drink picker, a drag) keeps them; startGame clears
+them. (Until Dec 2026 every redraw reset them.) An
 empty field falls back to the same default. The rounds hint says when a Whist
 table is a Championship game (§5): 3 players, 10 cards, and when it is a
 duel (§5). At 2 players the rows carry no rating cards.
@@ -2201,6 +2217,8 @@ Page:
   localStorage cw_online {code, token}; the name in cw_ol_name.
 - olPoll runs every OL_POLL_MS while the tab is visible. With no table it
   refreshes Open tables every 5s, into #olLobbies only, so typing survives.
+- Online.rpc gives up after 10s (fetchT, §3), so a hung call frees ol.busy
+  and ol.polling and shows "Can't reach the server" instead of freezing.
 - olApply keeps the server clock skew and renders on a new version only. A
   new last_trick starts olHold: the trick stays 1.4s, sweeps to the
   winner, then the table moves on; a new hand is held back until then.
@@ -2433,20 +2451,23 @@ Never saved. tools/tuttest.mjs plays the script on the page's own
 referee: the deal, the bids, the hook, the tricks, the scores, and that
 each wrong move is coached. It doesn't see the intros or cards up.
 The basics (BASICS, WH_BASICS, BR_BASICS, baSteps, baStart, baHTML;
-ol.ba = { then, i, pick }): everything a beginner needs before the
-tables. Seven shared steps: the cards (suits, ranks, dealing, play to
-the left), a trick, the suit led, follow suit, can't follow (discard the
-card you'll miss least), trumps (and no trumps), and trump on trump.
-Then the game's own, chosen by baSteps. Whist, six: a game of Whist
-(hands shrinking by one, the deal passing left, the order of a hand),
-your contract and scoring, how many to bid, picking trumps, the hook,
-and over and under. Bridge, five: partners, the auction (the ladder of
-bids, suit rank, three passes), the contract, declarer and dummy (the
-lead from declarer's left), and the score (made, down, game). Drawn in
-place of the Online page while ol.ba is set. A step shows a trick (who
-labels its seats, else "led"), a hand (handLbl, else "Your hand"), a row
-of options (opts, [value, label] pairs: bids, suits, calls), or only
-text (a step with no ok is read, then Next). A tap on a card or option
+ol.ba = { then, i, pick }): the least a beginner needs before the
+tables, one idea a step in two short lines. Four shared steps: the
+cards (suits, rank), win the trick (the suit led), follow suit (and
+throw your least useful card when you can't), and trumps (trump on
+trump, no trumps). Then the game's own, chosen by baSteps. Whist, four:
+a game of Whist (the order of a hand, hands shrinking by one), your
+contract and scoring, bid and pick trumps (count winners, longest suit),
+and the hook (with over and under). Bridge, five: partners, the auction
+(the ladder of bids, suit rank, three passes), the contract (tricks
+over six), declarer and dummy (the lead from declarer's left), and the
+score (made, down, game). Drawn in place of the Online page while ol.ba
+is set. Layout, top down: progress dots (ba-dots), the step's title,
+its lines (ba-say), the question (ask, ba-q), the board, then the
+feedback (ba-fb) and Next. The board is a trick (who labels its seats,
+else "led"; trumps or No trumps on its label), a hand (handLbl, else
+"Your hand"), a row of options (opts, [value, label] pairs: bids,
+suits, calls), or nothing (a step with no ok is read, then Next). A tap on a card or option
 sets pick: the right one shows its yes line and Next, a wrong one its no
 line (keyed by pick; a key starting with a digit must be quoted) or
 miss. The end sends Whist to the tutorial, and Bridge to course part 1
@@ -2459,7 +2480,9 @@ refused the ace though either heart won; the hook was told only in hand
 1's five-second summary; the basics had no contract, scoring, bidding,
 partners or dummy; and after that no hook, discards, auction or score,
 no intro screens and no cards up, and BR_BASICS had unquoted 5D and 7C
-keys, a syntax error.
+keys, a syntax error. Until Dec 2026's trim the basics ran 13 Whist
+steps (12 Bridge) of long paragraphs in a lesson box, and the tutorial
+intros ran three or four paragraphs a hand.
 Referee (pr*): the §16 rules exactly. prDeck shuffles with crypto, dealt
 one at a time from the dealer's left; bids from the dealer's left with the
 dealer hooked (prBan, relaxed on the final hand); highestBidder picks
@@ -2751,7 +2774,8 @@ can remove it (×). At the table a bot wears its level's card
 (BOT_ELO, as in Practice) and its turn bar runs over botMs.
 olBotKick: on a bot's turn with no trick hold running (olHold calls it
 when one ends) it waits 0.65–1.3s, as prKick does, then posts {code} to
-cw-bot once per table version (ol.botAt) and polls; a failed ping is left
+cw-bot once per table version (ol.botAt, reset by olEnter and olForget, as
+versions restart per table) and polls; a failed ping is left
 to the bot clock. Storage.getGames("online") loads every done game and
 boot / olApply split those with bots into state.games.onlineBots, so they
 reach online Elo (people only, §10) but no stat, award or Bot lab people
