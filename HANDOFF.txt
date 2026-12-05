@@ -2122,9 +2122,9 @@ level; and a Pimm's name, because no brand names are allowed.)
 ════════════════════════════════════════════════════════════
 §16  Online Play
 KEYWORDS: online, Online tab, viewOnline, wireOnline, ol, Online.rpc, olPoll,
-olApply, olHold, olAnnounce, olAnnEnd, ol.ann, OL_ANN_MS, OL_HAND_MS, trumps overlay, hand done overlay, pre-move, queued card, ghost card, ol.pre, olPreSet, olPreSeat, olPreNo, olGhostHTML, olRefuse, olPreCheck, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
+olApply, olHold, olAnnounce, olAnnEnd, ol.ann, OL_ANN_MS, OL_HAND_MS, trumps overlay, hand done overlay, pre-move, queued card, ghost card, ol.pre, olPreSet, olPreSeat, olPreNo, olGhostHTML, olRefuse, olPreCheck, ol.land, olLand, olLandC, ol.back, land animation, fly back, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
 olTurnLeft, olPlayHint, olBuzz, olDrag, olPlayCard, olCardsHTML, drag, drop,
-rating cards, shelf, scorepad, scores sheet, ol.sheet, olPips, pips, olOrd, place,
+rating cards, shelf, scorepad, scores sheet, ol.sheet, olPips, pips, bid chip, ol.bidAt, olOrd, place,
 table view, ol-on, ledger, Last, peek, bid box, compass, OL_SEATS, suit gap, bridge ready, lobby, host,
 join, public, private, table code, ?t= link, seat token, cw_online,
 cw_ol_tables, cw_ol_seats, cw_ol_events, cw_online_games, cw_ol_state,
@@ -2270,6 +2270,14 @@ Page:
   a new hand deals in (.deal, staggered), an illegal tap shakes (.nope), the
   banner pops. ol.shown and ol.dealt stop re-renders replaying them; a peek
   never touches ol.shown. Reduced motion skips them all.
+- Bid chip (Whist only): when an opponent's bid first shows, a gold
+  "bids N" chip grows out under their seat, holds and shrinks away over
+  1.8s, and their pips pop in (.bidnow, .ol-say). ol.bidAt {r, t} records
+  when each seat's bid this hand was first seen; that age goes in as a
+  negative --bd delay, so a re-render carries on mid-animation instead of
+  replaying it. Not on a fresh load or rejoin (bids already in are seeded
+  as old), not while a trick is held. Reduced motion hides the chip; the
+  seat's "bid N" text stays.
 - Play: your hand is sorted trumps first, then the other suits so red and
   black alternate (olSortHand), with a gap between suits (.sg, --sg). It
   fans (--r, --y) and squeezes to fit any width (--gaps, --ov); cards are
@@ -2298,10 +2306,14 @@ Page:
   names it. A card that can't follow the suit already led is refused on
   the first tap. Queued after you've played to a trick, it's for the next
   one: queued while your card is winning, it expects to lead, else to
-  follow. When your turn comes olApply plays it at once (the ghost stays
-  until it's sent), or drops it back into your hand with the reason in the
-  tray: you lost the lead (beaten or trumped), you're unexpectedly on lead,
-  or it can't follow suit. A new hand, leaving or the card being gone
+  follow. When your turn comes olApply plays it at once: the ghost holds
+  its spot (ol.land, olLandC) until the card shows in the trick, even
+  through the sweep of the last one, then the card settles out of it
+  (olLand, land animation) instead of flying in from the seat; a failed
+  send puts it back in the hand. Or olApply drops it, and it flies back
+  into your hand with a red edge (ol.back, back animation) and the reason
+  in the tray: you lost the lead (beaten or trumped), you're unexpectedly
+  on lead, or it can't follow suit. A new hand, leaving or the card being gone
   clears it silently. The same olPreSet serves Bridge (§18 Bridge,
   Pre-move). History: until Dec 2026 one tap queued and the card stayed in
   the hand with a dashed ring; no drag.
@@ -2360,8 +2372,9 @@ resampling, exact endings, local lab, botlab.mjs, tools/botlab.mjs,
 VARIANTS, ms a move, engine errors, V3, Bots V3, bCfg, v3, calibration,
 level ladder, tutorial, Whist tutorial, WH_TUT, WH_TUT_KEY, cw_wh_tut,
 basics, The basics, BASICS, WH_BASICS, BR_BASICS, baSteps, BA_KEY,
-cw_basics, baStart, baHTML, ol.ba, who, handLbl,
-ol.tuBridge, data-tufrom, data-ba,
+cw_basics, baStart, baHTML, ol.ba, who, handLbl, opts, discard,
+ol.tuBridge, data-tufrom, data-ba, intro screen, tuIntroHTML, tuGo,
+P.seen, tut.intro, cards up, tut.up, cardsUpHTML,
 tuStart, tuNext, tuStep, tuDeck, tuCardHTML, P.tut, P.coach, coach,
 tuttest.mjs, tools/tuttest.mjs
 ════════════════════════════════════════════════════════════
@@ -2388,48 +2401,62 @@ Tutorial: open to all. The Practice panel's tutorial button (data-ba
 tutorial (data-tufrom), and Play it again (tuStart) deals it directly.
 tuStart seats you with two Medium bots and deals WH_TUT, three scripted
 hands of 3, 2 and 1 cards from fixed decks (tuDeck through prNew's fix),
-you dealing the first; about a minute. Hand 1 (Bidding): you deal and
-bid last; the bid tip explains the hook, which bars your 1, while the
-struck-through bid is on screen. You bid 0 with no ace or king, follow
-suit three times (the tip names the first lead, left of the dealer, and
-the tie rule for trumps), a bot trumps in and another takes more than it
-bid (a miss). Hand 2: you hold A♥ 5♥, bid 2, pick hearts, trump a
-diamond with the 5 (the ace is coached: spent first, the dealer's K♥
-beats your 5) and lead the ace to catch the king; the dealer is hooked
-off 0 and misses. Hand 3:
-one card; you bid 1 and pick spades; the dealer evens the bids, the hook
-being off on the last hand. Final scores
-33, 12, 31. Bots play the script (tuNext, in prBotMove). A legal move of
-yours off the script is refused with a coach line (prAct sets P.coach)
-and changes nothing; an illegal one the table stops as always.
-tuCardHTML draws the lesson card above the felt: the tip for your next
-move (tuStep), then the hand's summary while its last trick sweeps and
-its result shows. olDoneHTML adds the wrap-up and Play it again. prKick
+you dealing the first. Each hand teaches one thing. Hand 1 (Bid 0 and
+keep out of it): you deal, the hook bars your 1, you bid 0 with no ace
+or king and follow suit three times; the bids are 1 under and a bot
+trumps in and takes the spare trick (a miss). Hand 2 (Count your
+winners, pick trumps): you hold A♥ 5♥, bid 2, pick hearts, trump a
+diamond with the 5 (the ace is coached) and lead the ace to catch the
+dealer's K♥; the bids are 1 over and the dealer, hooked off 0, misses.
+Hand 3 (The last hand): one card; you bid 1 and pick spades; the hook is
+off and the bids come out even. Final scores 33, 12, 31. Bots play the
+script (tuNext, in prBotMove). A legal move of yours off the script is
+refused with a coach line (prAct sets P.coach) and changes nothing; an
+illegal one the table stops as always.
+Intro screens: before each hand viewOnline draws tuIntroHTML in place
+of the table: the hand's lesson (intro) and, from hand 2, how the last
+hand went (its after); hand 1's also explains cards up and how to read
+the table. P.seen is the last hand started; prView sends tut.intro while
+it is behind roundIdx, and prKick holds the bots until Deal (tuGo)
+catches it up. Between hands the intro waits for the trick sweep and
+the hand-done overlay.
+Lesson card: tuCardHTML draws it above the felt: the tip for your next
+move (tuStep), any coach line, and cards up, both bots' remaining cards
+(tut.up, cardsUpHTML); then the hand's summary while its last trick
+sweeps and its result shows. olDoneHTML adds the wrap-up (on to Practice
+on Easy, then a real table on the Whist tab) and Play it again. prKick
 sets cw_wh_tut in localStorage when it ends, which ticks the button.
 Never saved. tools/tuttest.mjs plays the script on the page's own
 referee: the deal, the bids, the hook, the tricks, the scores, and that
-each wrong move is coached.
+each wrong move is coached. It doesn't see the intros or cards up.
 The basics (BASICS, WH_BASICS, BR_BASICS, baSteps, baStart, baHTML;
-ol.ba = { then, i, pick }): four steps of the rules of play shared by
-Whist and Bridge (a trick and card rank, the suit led, follow suit, the
-one rule that's always true, and trumps), then the game's own, chosen by
-baSteps. Whist: your contract and scoring (bid 0, play low to keep it)
-and how many to bid (a 7-card hand; tap the surest trick, then count to
-about 2). Bridge: partners (don't beat partner's winner), the contract
-(tricks over six, trumps or no trumps) and declarer and dummy (you pick
-dummy's card). Drawn in place of the Online page while ol.ba is set.
-Each shows a trick (who labels its seats, else "led"; an empty trick is
-not drawn), a hand (handLbl, else "Your hand"), or both, and you tap a
-card: the right one shows its yes line and Next, a wrong one its no line
-or miss. The end sends Whist to the tutorial, and Bridge to course part
-1 or the Whist tutorial as an optional warm-up (ol.tuBridge, whose done
+ol.ba = { then, i, pick }): everything a beginner needs before the
+tables. Seven shared steps: the cards (suits, ranks, dealing, play to
+the left), a trick, the suit led, follow suit, can't follow (discard the
+card you'll miss least), trumps (and no trumps), and trump on trump.
+Then the game's own, chosen by baSteps. Whist, six: a game of Whist
+(hands shrinking by one, the deal passing left, the order of a hand),
+your contract and scoring, how many to bid, picking trumps, the hook,
+and over and under. Bridge, five: partners, the auction (the ladder of
+bids, suit rank, three passes), the contract, declarer and dummy (the
+lead from declarer's left), and the score (made, down, game). Drawn in
+place of the Online page while ol.ba is set. A step shows a trick (who
+labels its seats, else "led"), a hand (handLbl, else "Your hand"), a row
+of options (opts, [value, label] pairs: bids, suits, calls), or only
+text (a step with no ok is read, then Next). A tap on a card or option
+sets pick: the right one shows its yes line and Next, a wrong one its no
+line (keyed by pick; a key starting with a digit must be quoted) or
+miss. The end sends Whist to the tutorial, and Bridge to course part 1
+or the Whist tutorial as an optional warm-up (ol.tuBridge, whose done
 screen then offers part 1). Finishing either sets cw_basics (BA_KEY) for
 the tick. prBegin, brGo and olForget clear ol.ba. No tool checks it.
 History: until Dec 2026 there were no basics, hand 1 opened on the hook
 and hand 2 bid 2 on A♣ 4♥. Later that month hand 2 held A♥ K♥ and
 refused the ace though either heart won; the hook was told only in hand
-1's five-second summary; and the basics had no contract, scoring,
-bidding, partners or dummy.
+1's five-second summary; the basics had no contract, scoring, bidding,
+partners or dummy; and after that no hook, discards, auction or score,
+no intro screens and no cards up, and BR_BASICS had unquoted 5D and 7C
+keys, a syntax error.
 Referee (pr*): the §16 rules exactly. prDeck shuffles with crypto, dealt
 one at a time from the dealer's left; bids from the dealer's left with the
 dealer hooked (prBan, relaxed on the final hand); highestBidder picks
@@ -2755,6 +2782,7 @@ viewStatsBridge, BR_HOF_MIN, BR_ELO_K, partner-adjusted Elo,
 partnerships, cw_bridge_games.bots, course, beginners' course,
 BR_COURSE, brCourse, brCourseDeal, brDeckOf, brGo, brSay, coach,
 B.coach, br-lesson, ol.brLearn, cw_br_course, br-auc, br-cs, ol.brBest,
+brIntroHTML, B.seen, brCoGo, course.up, cards up,
 most points, bidding table, stop, snippet
 ════════════════════════════════════════════════════════════
 Status: phases 1–6 of briefs/bridge.md, Dec 2026: the scoring core
@@ -2855,7 +2883,8 @@ dummy's too when you declare (once dummy is face up), so both can wait at
 once, each as a ghost in its own seat's spot on the felt. A hand's cards
 stay playable (tap twice or drag) off its turn, including while you play
 the other hand; the tray lists each queue. Lead/follow expectation and drops
-as Whist, worded for dummy ("dummy lost the lead"). Off for dummy's owner,
+as Whist, landing and fly-back too (a dropped dummy card flies back up
+into the dummy strip), worded for dummy ("dummy lost the lead"). Off for dummy's owner,
 hot-seat practice (no seat) and during a claim; a new deal (dealNo) clears
 it. Kept apart from ol.pre because olPlayCard clears ol.pre on every play.
 Scores opens brSheetHTML: each deal's contract with declarer's initial,
@@ -3128,12 +3157,18 @@ Professor bots elsewhere, nobody vulnerable.
 - Coach: in a course brAct refuses any call of yours that isn't the
   book's and shows the book's call and its meaning (B.coach) in the
   lesson card. Hint works as in practice; card play is free.
+- Intro: brCourse sets B.seen false and viewOnline draws brIntroHTML in
+  place of the table: the part's learn text, its goal, and what kind of
+  part it is (cards played with cards up, or bidding with Hint). brKick
+  holds the bots until Deal (brCoGo) sets B.seen. History: until Dec
+  2026 there was no intro; the learn fold opened over the table instead.
 - Table: the lesson card (.br-lesson) above the table, with its learn
-  text in a fold open on a part not yet ticked (ol.brLearn), the goal
-  and any coaching. Done: the contract (with the tricks taken so far in
-  parts 1–3), the wrap-up, all four hands, then Next, Play it again or
-  Back. Above part 1 the course fold lists The basics (§17 Tutorial)
-  and the Whist tutorial as an optional warm-up.
+  text in a closed fold (ol.brLearn), the goal, any coaching and, in
+  parts 1–3, East's and West's remaining cards (course.up, cardsUpHTML).
+  Done: the contract (with the tricks taken so far in parts 1–3), the
+  wrap-up, all four hands, then Next, Play it again or Back. Above part
+  1 the course fold lists The basics (§17 Bots & Practice) and the Whist
+  tutorial as an optional warm-up.
 - Parts: partners and dummy (3NT, 4 tricks); trumps (4♠, 4 tricks, West
   leads top hearts and you ruff); dummy and declarer (4♥, 6 tricks,
   draw trumps); counting points (open 1♥); opening (1NT, partner 3NT);

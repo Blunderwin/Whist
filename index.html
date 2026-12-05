@@ -762,6 +762,9 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .br-coach{padding:8px 10px;border-radius:10px;background:rgba(232,181,44,.16)}
 .br-lesson .r,.br-after .r{color:var(--red)}
 .br-after{margin:12px 0 0;line-height:1.45}
+.br-up{margin:10px 0 0;padding:8px 10px;border-radius:10px;box-shadow:0 0 0 1px var(--line);font-size:13px;line-height:1.5}
+.br-up small{display:block;font-size:11px;color:var(--ash)}
+.br-up .r{color:var(--red)}
 .br-course{display:grid;gap:8px}
 .br-course .btn{text-align:left}
 .ba-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;margin:14px 0 0}
@@ -769,24 +772,40 @@ body.ol-on nav.tabs{margin:0 auto 10px}
 .ba-c{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--ash)}
 .olc.ok{box-shadow:0 0 0 3px var(--gold),0 4px 8px -3px rgba(0,0,0,.55)}
 .olc.miss{filter:brightness(.6) saturate(.4)}
+.ol-say{position:absolute;left:50%;top:calc(100% + 5px);z-index:3;translate:-50% 0;transform-origin:50% 0;display:flex;align-items:baseline;gap:5px;padding:3px 11px 4px;border-radius:999px;
+  background:var(--gold);color:#3d2a00;white-space:nowrap;pointer-events:none;box-shadow:0 0 0 2px rgba(255,255,255,.75),0 8px 18px -6px rgba(0,0,0,.75)}
+.ol-say small{font-family:"Cinzel";font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.ol-say b{font-family:"Space Mono";font-size:21px;line-height:1}
+.ol-seat.bidnow .ol-pr{transform-origin:0 50%}
+@media (prefers-reduced-motion:reduce){ .ol-say{display:none} }
 @media (prefers-reduced-motion:no-preference){
   .ol-trick .olc.in{animation:olIn .34s cubic-bezier(.2,.7,.3,1)}
   .ol-hand .olc.deal{animation:olDeal .42s cubic-bezier(.2,.7,.3,1) backwards}
   .ol-hand .olc.nope{animation:olNope .32s ease-in-out}
+  .ol-trick .olc.land{animation:olLand .3s cubic-bezier(.2,.7,.3,1)}
+  .ol-hand .olc.back{animation:olBack .45s cubic-bezier(.2,.7,.3,1) backwards}
+  .br-strip .olc.back{animation:olBackS .4s cubic-bezier(.2,.7,.3,1) backwards}
   .ol-seat.turn{animation:olGlow 1.4s ease-in-out infinite alternate}
   .ol-act.pulse{animation:olPulse .8s ease-out 2}
   .ol-call{animation:olPop .25s ease-out}
   .ol-ann.in{animation:olFade .2s ease-out}
   .ol-ann.in .ol-ann-in{animation:olAnnIn .4s cubic-bezier(.2,.7,.3,1.25)}
+  .ol-say{animation:olSay 1.8s ease-out var(--bd,0s) both}
+  .ol-seat.bidnow .ol-pr{animation:olBidPop .45s cubic-bezier(.2,.7,.3,1.5) var(--bd,0s) both}
 }
 @keyframes olIn{from{left:var(--fx);top:var(--fy);opacity:.2;transform:translate(-50%,-50%) scale(.6) rotate(calc(var(--rot,0deg) - 18deg))}}
 @keyframes olDeal{from{opacity:0;transform:translateY(-180px) rotate(-14deg) scale(.8)}}
 @keyframes olNope{25%{translate:-6px 0}75%{translate:6px 0}}
+@keyframes olLand{from{opacity:.72;transform:translate(calc(-50% + var(--ux,0px)),calc(-50% + var(--uy,0px))) rotate(var(--ur,-4deg)) scale(1.04);box-shadow:0 0 0 1px rgba(21,22,27,.25),0 0 16px rgba(232,181,44,.5)}}
+@keyframes olBack{from{opacity:.45;transform:translateY(-130px) rotate(0deg) scale(.88);box-shadow:0 0 0 2px var(--red)}}
+@keyframes olBackS{from{opacity:.45;transform:translateY(40px) scale(.9);box-shadow:0 0 0 2px var(--red)}}
 @keyframes olGlow{from{box-shadow:0 0 0 2px var(--gold),0 0 6px rgba(232,181,44,.4)}to{box-shadow:0 0 0 2px var(--gold),0 0 20px rgba(232,181,44,.85)}}
 @keyframes olPulse{from{box-shadow:0 0 0 2px var(--gold),0 0 0 0 rgba(232,181,44,.8)}to{box-shadow:0 0 0 2px var(--gold),0 0 0 14px rgba(232,181,44,0)}}
 @keyframes olPop{from{opacity:0;transform:translateX(-50%) translateY(6px) scale(.94)}}
 @keyframes olFade{from{opacity:0}}
 @keyframes olAnnIn{from{opacity:0;transform:scale(.8)}}
+@keyframes olSay{0%{opacity:0;scale:.2}14%{opacity:1;scale:1.3}26%{scale:.95}34%{scale:1}82%{opacity:1;scale:1}100%{opacity:0;scale:.6}}
+@keyframes olBidPop{from{opacity:0;scale:.3}}
 .seg.modes.ol3{grid-template-columns:repeat(3,minmax(0,1fr))}
 
 @media (max-width:420px){ nav.tabs button{padding:9px 7px;font-size:10.5px;letter-spacing:.03em;gap:5px} .entry{grid-template-columns:1fr 56px 56px} .pint{width:66px} .awards,.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
@@ -7820,7 +7839,7 @@ function wireStats(){
 const OL_SUIT = { S:"\u2660\uFE0E", H:"\u2665\uFE0E", D:"\u2666\uFE0E", C:"\u2663\uFE0E" };
 const OL_RANKS = "23456789TJQKA";
 const ol = { code:null, token:null, view:null, err:"", busy:false, polling:false, form:"", joinCode:"", seats:4, cards:10, pub:false,
-  lobbies:null, lobbyTick:0, skew:0, sel:null, hold:null, holdT:null, seenTrick:null, shown:new Set(), dealt:null, peek:false, turnKey:null, warned:null,
+  lobbies:null, lobbyTick:0, skew:0, sel:null, hold:null, holdT:null, seenTrick:null, shown:new Set(), dealt:null, peek:false, turnKey:null, bidAt:null, warned:null,
   local:null, prSeats:4, prCards:10, prLevel:"hard", botLevel:"hard", botT:null, botAt:null, sheet:false, sheetY:0, brForm:"rubber", brLv:null,
   hostGame:"whist", brPartner:"", brWhy:null, brHint:false, brMode:"bots", brLevel:"medium", brBest:false, ann:null, annT:null, pre:null, brPre:null };
 
@@ -7913,7 +7932,7 @@ function olName(){
   return v;
 }
 async function olEnter(r){
-  Object.assign(ol, { code:r.code, token:r.token, view:null, err:"", form:"", sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, ann:null, pre:null, brPre:null });
+  Object.assign(ol, { code:r.code, token:r.token, view:null, err:"", form:"", sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, ann:null, pre:null, brPre:null, land:null, back:null });
   LS.set(OL_KEY, JSON.stringify({ code:r.code, token:r.token }));
   olApply(await Online.rpc("cw_ol_state", { p_code:r.code, p_token:r.token, p_since:null }));
 }
@@ -7921,7 +7940,7 @@ function olForget(){
   clearTimeout(ol.holdT); clearTimeout(ol.botT); clearTimeout(ol.annT);
   if(ol.local) clearTimeout(ol.local.timer);
   LS.del(OL_KEY);
-  Object.assign(ol, { code:null, token:null, view:null, sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, lobbies:null, local:null, sheet:false, ann:null, pre:null, brPre:null, ba:null });
+  Object.assign(ol, { code:null, token:null, view:null, sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, lobbies:null, local:null, sheet:false, ann:null, pre:null, brPre:null, land:null, back:null, ba:null });
 }
 async function olHost(){
   const name = olName();
@@ -8063,6 +8082,7 @@ function viewOnline(){
   if(CONFIG.backend!=="supabase") return `<section class="panel"><h2>Play online</h2><div class="sub">Online play needs the Supabase backend.</div></section>`;
   const v = ol.view, fb = `<div class="feedback" id="olErr">${ol.err ? `<span class="tag warn">${esc(ol.err)}</span>` : ""}</div>`;
   if(ol.ba) return baHTML();
+  if(ol.local && v && v.status==="play" && (v.bridge ? v.course && v.course.intro : v.tut && v.tut.intro!=null && !ol.hold && !ol.ann)) return v.bridge ? brIntroHTML(v) : tuIntroHTML(v);
   if(v && v.bridge && (ol.local || v.status==="play" || v.status==="done")) return v.status==="done" ? brDoneHTML(v) : brTableHTML(v, fb);
   if(ol.local && v) return v.status==="done" ? olDoneHTML(v) : olTableHTML(v, fb);
   if(!ol.code) return olHomeHTML(fb);
@@ -8183,21 +8203,30 @@ function olTableHTML(v, fb){
   const totHTML = s=> `<span class="ol-tot">${tot[s]}<small>${hands ? olOrd(pos(s)) : ""}</small></span>`;
   const timed = v.status==="play" && !!v.deadline, tl = timed ? olTurnLeft(v) : null;
   const between = !!hold && hold.r!==v.roundIdx, mine = v.me!=null && v.turn===v.me && !between;
+  if(!ol.bidAt || ol.bidAt.r!==v.roundIdx){ const t = {}; if(!ol.bidAt) bids.forEach((b,s)=>{ if(b!=null) t[s] = 0; }); ol.bidAt = { r:v.roundIdx, t }; }
+  const bidAge = s=>{
+    if(between || bids[s]==null) return null;
+    const t = ol.bidAt.t[s] ??= Date.now(), age = Date.now() - t;
+    return age < 1800 ? age : null;
+  };
   const seats = v.players.map((p,s)=>{
     if(s===me) return "";
-    const [x,y] = seatAt(s), turn = v.turn===s;
-    return `<div class="ol-seat${turn ? " turn" : ""}${p.away ? " away" : ""}${ahead(s) ? " lead" : ""}" style="left:${x};top:${y}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top">${rk[s]}<span class="nm">${esc(p.name)}</span></span>${kHTML(ct(s), s, turn ? "…" : p.away ? "away" : "")}${turn && timed ? '<i class="ol-tm"></i>' : ""}</div>`;
+    const [x,y] = seatAt(s), turn = v.turn===s, bd = bidAge(s);
+    return `<div class="ol-seat${turn ? " turn" : ""}${p.away ? " away" : ""}${ahead(s) ? " lead" : ""}${bd!=null ? " bidnow" : ""}" style="left:${x};top:${y}${bd!=null ? `;--bd:-${bd}ms` : ""}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top">${rk[s]}<span class="nm">${esc(p.name)}</span></span>${kHTML(ct(s), s, turn ? "…" : p.away ? "away" : "")}${turn && timed ? '<i class="ol-tm"></i>' : ""}${bd!=null ? `<span class="ol-say" aria-hidden="true"><small>bids</small><b>${bids[s]}</b></span>` : ""}</div>`;
   }).join("");
   const lead = held || centre.length < 2 ? null : olTop(centre, v.trumps);
   const [wx,wy] = hold ? seatAt(hold.win) : ["50%","50%"], shown = new Set();
   const trick = centre.map((e,i)=>{
-    const [x,y] = cardAt(e.s), [fx,fy] = seatAt(e.s), k = cr + ":" + e.c, fresh = !peek && !ol.shown.has(k);
+    const [x,y] = cardAt(e.s), [fx,fy] = seatAt(e.s), k = cr + ":" + e.c, fresh = !peek && !ol.shown.has(k), land = olLand(e, fresh && !held);
     shown.add(k);
     const rot = (olRank(e.c)*7 + "SHDC".indexOf(e.c[1])*5) % 13 - 6, win = held && held.win===e.s;
-    return `<span class="olc${olRed(e.c) ? " r" : ""}${e.c[1]===trOf ? " tr" : ""}${fresh ? " in" : ""}${win ? " win" : e===lead ? " top" : ""}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${fx};--fy:${fy};--wx:${wx};--wy:${wy}">${olFace(e.c)}${!held && !i && centre.length>1 ? '<span class="ol-led">led</span>' : ""}</span>`;
+    return `<span class="olc${olRed(e.c) ? " r" : ""}${e.c[1]===trOf ? " tr" : ""}${land ? " land" : fresh ? " in" : ""}${win ? " win" : e===lead ? " top" : ""}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${fx};--fy:${fy};--wx:${wx};--wy:${wy}${land}">${olFace(e.c)}${!held && !i && centre.length>1 ? '<span class="ol-led">led</span>' : ""}</span>`;
   }).join("");
   if(!peek) ol.shown = shown;
-  const ghost = ol.pre && !between ? olGhostHTML(ol.pre.c, me, cardAt(me), centre.some(e=> e.s===me), v.trumps) : "";
+  if(ol.land && !held && centre.some(e=> e.c===ol.land.c)) ol.land = null;
+  const gc = ol.pre ? ol.pre.c : olLandC(me, v.roundIdx, centre), gu = centre.some(e=> e.s===me);
+  if(gc && ol.land && ol.land.c===gc) ol.land.u = gu;
+  const ghost = gc && !between ? olGhostHTML(gc, me, cardAt(me), gu, v.trumps) : "";
   const [sx,sy] = cardAt(me), slot = mine && v.phase==="play" && !held && !ghost ? `<span class="ol-slot" style="left:${sx};top:${sy}">Your card</span>` : "";
   const fin = between && v.me!=null ? (v.rounds || []).at(-1) : null;
   const res = fin ? `${fin.bids[v.me]===fin.tricks[v.me] ? `You made ${fin.bids[v.me]}` : `You took ${fin.tricks[v.me]} of ${fin.bids[v.me]}`} · +${roundScore(fin.bids[v.me], fin.tricks[v.me], v.settings)}` : "";
@@ -8205,7 +8234,7 @@ function olTableHTML(v, fb){
   if(hold) call = `<b>${nameOf(hold.win)}</b> ${hold.win===v.me ? "take" : "takes"} the trick${res ? `<br>${res}` : ""}`;
   else if(peek) call = `Last trick · <b>${nameOf(peek.win)}</b> took it`;
   const legal = olLegal(v), myPlay = legal.size>0, canPre = !mine && !between && v.phase==="play" && v.me!=null;
-  const hand = between ? [] : olSortHand(v.hand, v.trumps).filter(c=> !ol.pre || c!==ol.pre.c);
+  const hand = between ? [] : olSortHand(v.hand, v.trumps).filter(c=> c!==gc);
   const deal = !between && ol.dealt!==v.roundIdx;
   if(!between) ol.dealt = v.roundIdx;
   const mid = (hand.length - 1) / 2, step = hand.length>1 ? Math.min(3.2, 26/(hand.length - 1)) : 0;
@@ -8213,8 +8242,9 @@ function olTableHTML(v, fb){
   const handHTML = hand.map((c,i)=>{
     const k = i - mid, sn = (SUITS.find(x=> x[0]===c[1]) || [])[2] || "", brk = i>0 && c[1]!==hand[i-1][1];
     if(brk) sg++;
-    return `<button type="button" class="olc${olRed(c) ? " r" : ""}${c[1]===v.trumps ? " tr" : ""}${brk ? " sg" : ""}${myPlay && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${deal ? " deal" : ""}" data-olcard="${c}" aria-label="${c[0]==="T" ? "10" : c[0]} of ${sn}" style="--r:${(k*step).toFixed(1)}deg;--y:${(k*k*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}">${olFace(c)}</button>`;
+    return `<button type="button" class="olc${olRed(c) ? " r" : ""}${c[1]===v.trumps ? " tr" : ""}${brk ? " sg" : ""}${myPlay && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${ol.back===c ? " back" : ""}${deal ? " deal" : ""}" data-olcard="${c}" aria-label="${c[0]==="T" ? "10" : c[0]} of ${sn}" style="--r:${(k*step).toFixed(1)}deg;--y:${(k*k*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}">${olFace(c)}</button>`;
   }).join("");
+  ol.back = null;
   const who = esc(names[v.turn] || "");
   const tk = [v.roundIdx, v.phase, v.trickNo, (v.trick || []).length].join("."), pulse = mine && ol.turnKey!==tk;
   ol.turnKey = mine ? tk : null;
@@ -8291,7 +8321,7 @@ function olWireJoins(root){
 }
 function olPlayCard(b, c){
   ol.sel = null; ol.pre = null; if(b) b.classList.add("going"); olBuzz(12);
-  olAct(async ()=>{ try{ await olSend("cw_ol_play", { p_card:c }); }catch(e){ render(); throw e; } });
+  olAct(async ()=>{ try{ await olSend("cw_ol_play", { p_card:c }); }catch(e){ ol.land = null; render(); throw e; } });
 }
 // Pre-move (§16, §18): off a hand's turn, play one of its cards as usual (tap twice, or drag to the felt) and it waits on the felt as a ghost until that hand's turn. One per hand; tap the ghost to take it back.
 function olPreSet(b, v, c){
@@ -8325,6 +8355,15 @@ function olRefuse(b, msg){
   if(b){ b.classList.remove("nope"); void b.offsetWidth; b.classList.add("nope"); }
   olBuzz([30,40,30]); olFlash(msg);
 }
+// A card sent from the queue (ol.land: card, hand, round or deal) keeps its ghost until it shows in the trick, then settles out of it there instead of flying in from the seat.
+function olLandC(h, r, centre){
+  const L = ol.land;
+  return L && L.h===h && L.r===r && !centre.some(e=> e.c===L.c) ? L.c : null;
+}
+function olLand(e, now){
+  const L = ol.land;
+  return now && L && L.c===e.c ? `;--ux:${L.u ? 26 : 0}px;--uy:${L.u ? 18 : 0}px;--ur:${L.u ? 9 : -4}deg` : "";
+}
 // A queued card on the felt: hatched and see-through, tucked under the hand's card while that is still out.
 function olGhostHTML(c, h, [x, y], under, tr){
   return `<button type="button" class="olc queued${olRed(c) ? " r" : ""}${c[1]===tr ? " tr" : ""}${under ? " under" : ""}" data-olpre="${h}" aria-label="Queued card: tap to take it back" style="left:${x};top:${y}">${olFace(c)}</button>`;
@@ -8334,7 +8373,7 @@ function olPreCheck(v){
   if(v.bridge) return brPreCheck(v);
   const p = ol.pre;
   if(!p) return;
-  const drop = why=>{ ol.pre = null; if(why){ ol.err = `Queued card dropped: ${why}.`; olBuzz([30,40,30]); } };
+  const drop = why=>{ ol.pre = null; if(why){ ol.back = p.c; ol.err = `Queued card dropped: ${why}.`; olBuzz([30,40,30]); } };
   if(v.status!=="play" || v.roundIdx!==p.r || !(v.hand || []).includes(p.c)) return drop("");
   const lt = v.lastTrick;
   if(p.lead && (v.trickNo || 0)!==p.t && !(lt && lt.win===v.me)) return drop("you lost the lead");
@@ -8344,7 +8383,7 @@ function olPreCheck(v){
   if(!p.lead && !t.length) return drop("you're on lead");
   if(!olLegal(v).has(p.c)) return drop(`follow suit, you have ${OL_SUIT[t[0].c[1]]}`);
   const c = p.c;
-  setTimeout(()=>{ if(ol.view===v) olPlayCard(null, c); }, 0);
+  setTimeout(()=>{ if(ol.view===v && !ol.busy){ ol.land = { c, h:v.me, r:v.roundIdx }; olPlayCard(null, c); } }, 0);
 }
 // Drag a card onto the felt to play it, or off its hand's turn to queue it (§16 Pre-move); under 10px it stays a tap.
 function olDrag(e, b){
@@ -8774,7 +8813,8 @@ function prView(P, me){
     me, meName:P.players[me].name, isHost:true, hand:c.hands[me].slice(), roundIdx:P.roundIdx, startDealer:P.startDealer,
     rounds:P.rounds.map(r=> ({ ...r })), cards:c.cards, dealer:c.dealerIndex, bids:c.bids.slice(), tricks:c.tricks.slice(),
     trumps:c.trumps, trumpsBy:c.trumpsBy, lead:c.lead, phase:P.phase, turn:P.turn, deadline:null,
-    trick:P.trick.slice(), trickNo:P.trickNo, lastTrick:P.lastTrick, gameId:null, tut:P.tut ? { coach:P.coach || null } : null };
+    trick:P.trick.slice(), trickNo:P.trickNo, lastTrick:P.lastTrick, gameId:null,
+    tut:P.tut ? { coach:P.coach || null, intro:P.seen < P.roundIdx ? P.roundIdx : null, up:P.players.slice(1).map((p, i)=> [`${p.name} · ${i ? "right" : "left"}`, c.hands[i + 1].slice()]) } : null };
 }
 // Everything seat s may know: its own hand and public facts, never another hand.
 function prKnow(P, s){
@@ -8811,6 +8851,7 @@ function prKick(){
   if(!P) return;
   clearTimeout(P.timer);
   if(P.status!=="play"){ if(P.tut) LS.set(WH_TUT_KEY, "1"); return; }
+  if(P.tut && P.seen < P.roundIdx) return;
   if(!P.players[P.turn].bot) return;
   const wait = Math.max(P.lastTrick && P.lastTrick!==P.kicked ? 2000 : 650 + Math.random()*650, ol.ann ? ol.ann.until - Date.now() + 500 : 0);
   P.kicked = P.lastTrick;
@@ -8826,7 +8867,7 @@ function prSeat(name){
 function prBegin(P){
   if(ol.local) clearTimeout(ol.local.timer);
   clearTimeout(ol.holdT);
-  Object.assign(ol, { local:P, view:null, err:"", sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, sheet:false, ann:null, pre:null, ba:null });
+  Object.assign(ol, { local:P, view:null, err:"", sel:null, hold:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, sheet:false, ann:null, pre:null, ba:null });
   olApply(prView(P, 0));
   prKick();
 }
@@ -8837,40 +8878,50 @@ function prStart(){
 }
 
 // Whist tutorial (§17 Tutorial): scripted hands of 3, 2 and 1 cards, you dealing the first. hands and bids are [you, left, right]; plays in table order.
-// you: your moves in order (bid, trumps when you pick, each card), each a tip (say) and a coach line (no) for a legal move off the script. Suits in the text are {S} {H} {D} {C}.
+// you: your moves in order (bid, trumps when you pick, each card), each a tip (say) and a coach line (no) for a legal move off the script. intro: the hand's lesson, on its intro screen. Suits in the text are {S} {H} {D} {C}.
 const WH_TUT = [
-  { t:"Bidding", hands:["5D 3C 4H", "AD 9C KS", "7D QC KH"], bids:[0, 1, 1], trumps:"S",
+  { t:"Bid 0 and keep out of it", hands:["5D 3C 4H", "AD 9C KS", "7D QC KH"], bids:[0, 1, 1], trumps:"S",
     plays:["AD","7D","5D", "9C","QC","3C", "KH","4H","KS"],
+    intro:["Three cards each. You're the dealer, so you bid last and carry the hook.",
+      "The lesson: a hand with no winners bids 0, then plays low and lets the others fight over the tricks. These bids will come out under, so one trick is spare and somebody will take one too many. Make sure it isn't you.",
+      "Cards up: in the tutorial both other hands are listed above the table, so you can see why each card wins. At a real table you only ever see your own.",
+      "Reading the table: D marks the dealer. Each seat shows its bid, then its tricks against it (1/1 is made). The bar on top shows the hand, the bids against the cards (over, under or even) and trumps."],
     you:[
-      { say:"You dealt, so you bid last, and the dealer carries the hook: the dealer's bid can't make the bids add up to the cards in the hand. The others are bidding 1 and 1 with 3 cards each, so 1 is barred for you. The hook means someone misses every hand. Your hand has no ace or king, so bid 0.",
+      { say:"You bid last. The others bid 1 and 1, so the hook bars your 1: 1 + 1 + 1 would make 3, the number of cards. You hold no ace and no king: bid 0.",
         no:"Nothing in this hand wins a trick: no ace, no king. Bid 0." },
-      { say:"The highest bidder picks trumps (a tie goes to whoever bid first), and they picked {S}. The player on the dealer's left leads first. Diamonds were led and you have one, so you must follow suit: play your diamond." },
-      { say:"Clubs led: follow suit again with your club." },
-      { say:"Hearts led: follow with your 4{H}. Watch the next player: no hearts, so they can trump in, and any trump beats every other suit." }
+      { say:"The bids are 2 of 3: 1 under. Left picks trumps, {S}: of the two bids of 1, theirs came first. Diamonds led: follow with your 5{D}. It loses, just what a 0 wants." },
+      { say:"Clubs led: follow with the 3{C}. Still on 0." },
+      { say:"Hearts led: follow with the 4{H}. Check the cards up: left has no hearts but holds the K{S}, a trump. Watch it take the trick." }
     ],
-    after:"You bid 0 and took 0: made, 10. One player bid 1 and took 2: a miss, just 2. The deal passes on, one card fewer each hand." },
-  { t:"Picking trumps", hands:["AH 5H", "KH 9D", "QD 3C"], bids:[2, 1, 0], trumps:"H",
+    after:"Bids of 1, 1 and 0 left a trick spare, and left took it: bid 1, took 2, a miss scoring just 2. You bid 0 and took 0: made, 10. The deal passes to the left, one card fewer." },
+  { t:"Count your winners, pick trumps", hands:["AH 5H", "KH 9D", "QD 3C"], bids:[2, 1, 0], trumps:"H",
     plays:["QD","5H","9D", "AH","KH","3C"],
+    intro:["Two cards each. Left deals, so right bids first and you bid second.",
+      "The lesson: count the tricks your hand can win and bid that. Bid highest and you pick trumps, so pick the suit that turns your cards into winners.",
+      "Then, out of the suit led, use a trump: even a low one beats every card of another suit."],
     you:[
-      { say:"The A{H} and 5{H}, and no diamonds. Bid 2: you'll pick {H}, the ace can't be beaten, and the 5 can trump a diamond.",
+      { say:"The A{H} and 5{H}, and no diamonds. Make {H} trumps and the ace can't be beaten, and the 5 can trump a diamond: bid 2.",
         no:"Bid 2: with {H} trumps your ace is unbeatable and the 5{H} can trump a diamond." },
-      { say:"The highest bid picks trumps, and that's you. Pick {H}.",
+      { say:"The hook stops the dealer bidding 0, so this hand will be over: someone falls short. You bid highest, so you pick: pick {H}, making both your cards trumps.",
         no:"Pick {H}: it makes both your hearts trumps." },
       { say:"Diamonds led and you have none, so you may play anything. Trump in cheaply with the 5{H}: any trump beats every diamond. Keep the ace.",
-        no:"Play the 5{H}: it wins this trick just as well. Spend the ace now and the K{H} is still out there to beat your 5." },
-      { say:"You won the trick, so you lead. Lead the A{H}: anyone holding a heart must follow, and the ace beats it." }
+        no:"Play the 5{H}: it wins this trick just as well. Spend the ace now and the dealer's K{H} beats your 5 later." },
+      { say:"You won the trick, so you lead. The cards up show the dealer's K{H}: lead the A{H}, and the dealer must follow with the king." }
     ],
-    after:"Bid 2, took 2: made, 12. The 5{H} took the diamond and your ace caught the dealer's K{H}. Hooked off 0, the dealer bid 1, took nothing and scored 0." },
+    after:"Bid 2, took 2: made, 12. The bids were 1 over, and the hook decided who fell short: the dealer, barred from 0, bid 1, took nothing and scored 0." },
   { t:"The last hand", hands:["AS", "6D", "8C"], bids:[1, 0, 0], trumps:"S",
     plays:["AS","6D","8C"],
+    intro:["One card each. Right deals, so you bid first and lead.",
+      "The lesson: on the last hand the hook is off. The bids may add up, so everyone can make it.",
+      "With one card, ask one question: can it win? If it can, bid 1. If not, bid 0."],
     you:[
-      { say:"One card each, and you lead. An ace you lead wins unless it's trumped: bid 1.",
+      { say:"Your card is the A{S}, and you lead. An ace you lead wins unless it's trumped, and if you bid highest you pick trumps: bid 1.",
         no:"Your ace leads and nothing ranks higher: bid 1." },
-      { say:"Watch the dealer: bids adding up to the cards are barred by the hook, but not on the last hand, so everyone can make it. Then pick {S}.",
+      { say:"Watch the others bid 0 and 0: 1 of 1, even. On any other hand the hook would bar the dealer's 0. Then pick {S}: with your own suit trumps, nothing beats the ace.",
         no:"Pick {S}: make your own suit trumps and nothing can beat the ace." },
       { say:"Lead your ace." }
     ],
-    after:"That's every rule: exact bids, the hook, trumps and following suit. A full game is the same, starting with more cards and one fewer each hand down to 1. Most points wins. Try Practice with bots next." }
+    after:"That's a whole game in miniature: exact bids, the hook, trumps, following suit, and playing to the over or under. A real game starts with more cards and drops one a hand, down to 1. Next: Practice against Easy bots, then a real table, with real cards and the score kept on the Whist tab." }
 ];
 const WH_TUT_KEY = "cw_wh_tut";
 // Three hands as a deck prDeal deals back out from the dealer's left.
@@ -8891,18 +8942,36 @@ function tuStart(){
   const me = olName() || "You", per = BOT_PERSONAS.find(p=> p.key==="professor");
   const P = prNew([{ name:me, bot:null }, ...botNames(2, [me]).map(name=> ({ name, bot:{ persona:per, level:"medium", v:BOT_VERSION } }))], WH_TUT.length,
     { dealer:0, decks:WH_TUT.map((S, r)=> tuDeck(S.hands, r % 3)) });
-  Object.assign(P, { tut:true, coach:null });
+  Object.assign(P, { tut:true, coach:null, seen:-1 });
   prBegin(P);
 }
 function tuCardHTML(v, done){
   const r = done ?? v.roundIdx, S = WH_TUT[r];
   if(!S) return "";
   const p = done!=null ? S.after : tuStep(r, v.bids[0], v.trumpsBy, v.cards - v.hand.length).say;
-  return `<div class="br-lesson"><b>Hand ${r + 1} of ${WH_TUT.length} · ${esc(S.t)}</b><p class="br-goal">${brSay(p)}</p>${done==null && v.tut.coach ? `<p class="br-coach">${brSay(v.tut.coach)}</p>` : ""}</div>`;
+  return `<div class="br-lesson"><b>Hand ${r + 1} of ${WH_TUT.length} · ${esc(S.t)}</b><p class="br-goal">${brSay(p)}</p>${done==null && v.tut.coach ? `<p class="br-coach">${brSay(v.tut.coach)}</p>` : ""}${done==null && v.tut.up ? cardsUpHTML(v.tut.up) : ""}</div>`;
+}
+// Cards up (§17 Tutorial, §18 Course): the other hands listed in a lesson card. rows are [label, cards].
+function cardsUpHTML(rows){
+  return `<div class="br-up"><small>Cards up · a lesson only, hidden at a real table</small>${rows.map(([nm, cs])=> `<div><b>${esc(nm)}</b> ${["S","H","D","C"].map(st=>{ const r = cs.filter(c=> c[1]===st).sort((a, b)=> olRank(b) - olRank(a)).map(c=> c[0]==="T" ? "10" : c[0]).join(" "); return r ? `${brStrainHTML(st)} ${r}` : ""; }).filter(Boolean).join(" · ") || "no cards left"}</div>`).join("")}</div>`;
+}
+function tuIntroHTML(v){
+  const r = v.roundIdx, S = WH_TUT[r], prev = WH_TUT[r - 1];
+  return `<section class="panel">
+  <h2>Hand ${r + 1} of ${WH_TUT.length} · ${esc(S.t)}</h2>
+  ${prev ? `<div class="br-lesson"><b>Hand ${r}: how it went</b><p>${brSay(prev.after)}</p></div>` : ""}
+  <div class="br-lesson"><b>This hand</b>${S.intro.map(p=> `<p>${brSay(p)}</p>`).join("")}</div>
+  <button type="button" class="btn" id="tuGo" style="margin-top:14px">Deal hand ${r + 1}</button>
+  <button type="button" class="btn ghost" id="olLeave" style="margin-top:10px">Leave the tutorial</button>
+  </section>`;
 }
 
-// The basics (§17 The basics): the rules of play shared by Whist and Bridge. Tap a card: ok moves on, no[card] or miss coaches a wrong one.
+// The basics (§17 The basics): the rules of play shared by Whist and Bridge. Tap a card or an option (opts): ok moves on, no[pick] or miss coaches a wrong one. A step with no ok is read, then Next.
 const BASICS = [
+  { t:"The cards", hand:["AS","AH","AD","AC"], handLbl:"The four suits",
+    say:["A pack has 52 cards in four suits: spades {S}, hearts {H}, diamonds {D} and clubs {C}. Hearts and diamonds are red; spades and clubs are black.",
+      "Each suit runs from the 2 up to the 10, then the jack (J), queen (Q), king (K) and ace (A). The ace is the highest.",
+      "The dealer deals the cards one at a time, starting on their left, until everyone has the same number. Play goes round to the left too, clockwise."] },
   { t:"A trick", trick:["7H","QH","3H","TH"],
     say:["Whist and Bridge are played in tricks. One player leads a card, then each of the others plays one, in turn. That's a trick.",
       "Cards rank from the 2 at the bottom up to 10, jack, queen, king, and the ace at the top. The highest card wins the trick, and its player leads the next one."],
@@ -8921,15 +8990,33 @@ const BASICS = [
     ask:"Clubs were led. Tap the card you must play.", ok:"4C",
     yes:"Right: you hold a club, so a club it is. Follow suit if you can: always.",
     miss:"You hold a club, so you must play it. Follow suit if you can: always." },
+  { t:"Can't follow", trumps:"N", trick:["QD","3D"], hand:["7S","2C","KH"],
+    say:["When you have none of the suit led, you may play any card. With no trumps it can't win: you're throwing it away, a discard.",
+      "So throw the card you'll miss least: usually your lowest, from a suit you won't win in."],
+    ask:"Diamonds were led and you have none. Tap the best card to throw away.", ok:"2C",
+    yes:"Right: the 2{C} would never win a trick anyway. Keep the K{H}: it can win a heart trick later.",
+    no:{ KH:"You may, but it's wasted here, and the K{H} could win a heart trick later. Throw the card you'll miss least.", "7S":"You may, but the 2{C} is lower and less use. Throw the card you'll miss least." },
+    miss:"Throw the card you'll miss least: your lowest." },
   { t:"Trumps", trumps:"S", trick:["KH","AH","5H","3S"],
     say:["A hand can have a trump suit, and a trump beats every card of the other suits. You still follow suit if you can; when you can't, you may play a trump, and even the lowest one wins unless a higher trump comes.",
-      "Here spades are trumps. Hearts were led, and the last player had no hearts left, so they played the 3{S}."],
+      "Here spades are trumps. Hearts were led, and the last player had no hearts left, so they played the 3{S}.",
+      "Some hands have no trumps at all (NT): then only the suit led can win."],
     ask:"Tap the winner.", ok:"3S",
     yes:"Right: the 3{S} is a trump, so it beats every heart. That's trumping in.",
     no:{ AH:"The A{H} is the highest heart, but a trump beats every card of another suit: the 3{S} wins." },
-    miss:"Spades are trumps: look for the spade." }
+    miss:"Spades are trumps: look for the spade." },
+  { t:"Trump on trump", trumps:"S", trick:["KH","4S","9S"],
+    say:["When two players trump the same trick, the higher trump wins. And when a trump is led, everyone must follow with a trump if they can, like any other suit."],
+    ask:"Hearts were led, and the next two had none, so both trumped. Tap the winner.", ok:"9S",
+    yes:"Right: the 9{S} beats the 4{S}. Trump on trump, the higher one wins.",
+    no:{ KH:"The K{H} was led, but both trumps beat it.", "4S":"It's a trump, but the 9{S} is a higher one." },
+    miss:"Look at the two trumps: the higher one wins." }
 ];
 const WH_BASICS = [
+  { t:"A game of Whist",
+    say:["Contract Whist is for three to seven players, each playing for themselves.",
+      "A game is a run of hands. The first deals the most cards, and each hand after has one card fewer, down to a single card. The deal passes to the left each hand.",
+      "Each hand goes: deal, bid, pick trumps, play the tricks, score. The player on the dealer's left bids first and leads the first trick. Most points after the last hand wins."] },
   { t:"Your contract", trick:["9D","KD"], hand:["AD","2D","QS"],
     say:["Whist adds one thing: a bid. Before each hand, everyone says exactly how many tricks they'll win. That's their contract.",
       "Hit it exactly and score 10, plus a point for each trick. Miss, over or under, and score just a point a trick. Bid 2 and take 2: 12. Bid 2 and take 3: only 3. Bid 0 and take 0: 10.",
@@ -8944,16 +9031,47 @@ const WH_BASICS = [
     ask:"Seven cards. Tap the card surest to win a trick.", ok:"AS",
     yes:"Right: the A{S}. The K{H} likely wins too, the Q{C} maybe, and the 9, 6, 4 and 2 probably lose. That's a bid of about 2.",
     no:{ KH:"The K{H} is good, but the A{H} could beat it. Which card can nothing in its suit beat?", QC:"The Q{C} can lose to the ace or king. Look higher." },
-    miss:"Low cards rarely win. Look for the highest card there is." }
+    miss:"Low cards rarely win. Look for the highest card there is." },
+  { t:"Picking trumps", hand:["AH","KH","8H","4H","QC","6D","3S"],
+    opts:[["S","{S}"],["H","{H}"],["D","{D}"],["C","{C}"],["N","NT"]],
+    say:["After the bidding, the highest bidder picks trumps, or no trumps (a tie goes to whoever bid first).",
+      "Pick your longest suit. As trumps even its low cards can win: once you're out of a suit, a low trump takes the trick."],
+    ask:"You bid highest, so you pick. Tap your trump suit.", ok:"H",
+    yes:"Right: four hearts, with the ace and king. As trumps the 8 and 4 can win too, once you're out of another suit.",
+    no:{ S:"One low spade: as trumps it would mostly help the others. Pick your long suit.", D:"One low diamond: pick your long suit, where your strength is.", C:"One club: pick your long suit instead.", N:"With no trumps your 8{H} and 4{H} would rarely win. Make your long suit trumps." },
+    miss:"Pick your longest suit." },
+  { t:"The hook", opts:[["0","0"],["1","1"],["2","2"],["3","3"]],
+    say:["The dealer bids last and carries the hook: the dealer's bid can't make the bids add up to the number of cards in the hand.",
+      "So the bids never add up exactly, and every hand at least one player misses. On the last hand, one card each, the hook is off."],
+    ask:"Three cards each. The others bid 1 and 1. You're the dealer: tap the bid the hook bars.", ok:"1",
+    yes:"Right: 1 + 1 + 1 makes 3, the number of cards, so 1 is barred. 0, 2 or 3 are all allowed.",
+    no:{ "0":"1 + 1 + 0 makes 2, not 3: allowed. Which bid makes exactly 3?", "2":"1 + 1 + 2 makes 4: allowed. Which bid makes exactly 3?", "3":"1 + 1 + 3 makes 5: allowed. Which bid makes exactly 3?" },
+    miss:"Find the bid that makes the total exactly 3." },
+  { t:"Over and under", opts:[["over","Over"],["even","Even"],["under","Under"]],
+    say:["Once everyone has bid, add up the bids and compare them with the cards. The bar above the table does it for you.",
+      "Over: more bid than there are tricks, so someone will fall short. Take your tricks when you can.",
+      "Under: fewer bid than there are tricks, so a spare trick is loose and someone will take one too many. Bid low? Play low and dodge it."],
+    ask:"Four cards each, and the bids are 2, 1 and 0. Tap what the hand is.", ok:"under",
+    yes:"Right: 3 bid of 4 is 1 under. One trick nobody wants is out there. If you bid 0, play low all hand.",
+    no:{ over:"2 + 1 + 0 is 3, and there are 4 tricks: fewer bid than there are. That's under.", even:"3 bid of 4 isn't even. The hook stops even on every hand but the last." },
+    miss:"Add the bids and compare with the cards." }
 ];
 const BR_BASICS = [
   { t:"Partners", trick:["5H","AH","9H"], who:["West · led","North","East"], hand:["KH","3H","QC"],
-    say:["Bridge is four players in two pairs. You sit South; your partner North sits opposite. East and West are the other pair.",
+    say:["Bridge is four players in two pairs. You sit South; your partner North sits opposite. East and West are the other pair. Everyone is dealt 13 cards, and play goes round clockwise: North, East, South, West.",
       "Tricks belong to the pair: when North wins one, it's yours too. So don't waste a high card beating your partner."],
     ask:"Hearts led, and North's A{H} is winning. Tap the card to play.", ok:"3H",
     yes:"Right: North's ace already wins the trick for your pair. Keep your K{H} for a trick it can win on its own.",
     no:{ KH:"The trick is already your pair's: North's ace is winning. Save the K{H} and play low.", QC:"You hold hearts, so you must follow suit." },
     miss:"Follow suit, and play low." },
+  { t:"The auction", opts:[["1C","1{C}"],["1D","1{D}"],["1S","1{S}"],["2C","2{C}"]],
+    say:["Before the play, the four players bid for the contract, in turn round the table. A bid is a number, 1 to 7, and a suit or NT, no trumps.",
+      "Each bid must beat the one before: a higher number, or the same number in a higher suit. Lowest to highest: {C}, {D}, {H}, {S}, then NT.",
+      "You can always pass (the No bid button). Three passes in a row end the auction, and the last bid is the contract."],
+    ask:"East opened 1{H}. Tap the lowest bid you can make.", ok:"1S",
+    yes:"Right: spades rank above hearts, so 1{S} beats 1{H}. After it come 1NT, then 2{C}.",
+    no:{ "1C":"Clubs rank lowest, so 1{C} is below 1{H}.", "1D":"Diamonds rank below hearts, so 1{D} is below 1{H}.", "2C":"That beats 1{H}, but there's a lower bid: at the 1 level, {S} outranks {H}." },
+    miss:"Same number, higher suit: which suit outranks {H}?" },
   { t:"The contract", trumps:"H", trick:["KS"], who:["East · led"], hand:["2H","9D","QC"],
     say:["Before the play, the four players bid in an auction for the contract: how many tricks a pair promises, and which suit is trumps, or no trumps.",
       "A contract counts tricks over six: 1{S} promises 7 of the 13 tricks with spades trumps, 3NT promises 9 with no trumps, 4{H} promises 10 with hearts trumps. Make it and your pair scores; fall short and the other pair does."],
@@ -8962,11 +9080,19 @@ const BR_BASICS = [
     miss:"Neither a spade nor a trump: it can't win. Look for a heart." },
   { t:"Declarer and dummy", trick:["KD"], who:["West · led"], hand:["AD","5D","7C"], handLbl:"Dummy's hand (North)",
     say:["The player of the winning pair who first named the contract's suit is declarer. Their partner is dummy.",
-      "After the first card is led, dummy lays all 13 cards face up and sits out. Declarer plays both hands, their own and dummy's, and everyone can see dummy."],
+      "The player on declarer's left leads the first card. Then dummy lays all 13 cards face up and sits out. Declarer plays both hands, their own and dummy's, and everyone can see dummy."],
     ask:"You're declarer and North is dummy. West led the K{D}, and it's dummy's turn. Tap the card you play from dummy.", ok:"AD",
     yes:"Right: you choose dummy's card too. The A{D} takes West's king.",
-    no:{ 5D:"Dummy can beat the king: play the A{D}.", 7C:"Dummy holds diamonds, so it must follow suit too." },
-    miss:"Dummy can beat the king: play the A{D}." }
+    no:{ "5D":"Dummy can beat the king: play the A{D}.", "7C":"Dummy holds diamonds, so it must follow suit too." },
+    miss:"Dummy can beat the king: play the A{D}." },
+  { t:"The score", opts:[["made","Made it"],["1","One down"],["3","Three down"]],
+    say:["Make your contract and your pair scores for it, plus a little for each extra trick (an overtrick).",
+      "Fall short and the other pair scores for every trick you're short. Each one is a trick down.",
+      "Game is a contract worth 100 or more: 3NT, 4{H}, 4{S}, 5{C} or 5{D}. Bid a game and make it for a big bonus. Anything lower is a partscore."],
+    ask:"You're playing 4{S} and take 9 tricks. Tap what happened.", ok:"1",
+    yes:"Right: 4{S} needs 6 + 4 = 10 tricks, and 9 is one short. One down: East and West score.",
+    no:{ made:"4{S} promises 6 + 4 = 10 tricks. Nine is one short.", "3":"Count from six: 4{S} needs 10, and you took 9. Just one down." },
+    miss:"4{S} needs 6 + 4 tricks." }
 ];
 const baSteps = then=> BASICS.concat(then==="bridge" ? BR_BASICS : WH_BASICS);
 const BA_KEY = "cw_basics";
@@ -8979,18 +9105,19 @@ function baHTML(){
   const B = ol.ba, steps = baSteps(B.then), S = steps[B.i], br = B.then==="bridge";
   if(!S) return `<section class="panel">
     <h2>That's the basics</h2>
-    <div class="sub">${br ? "Tricks, the suit led, following suit and trumps, then partners, the contract and dummy. Part 1 puts them at a real table." : "Tricks, the suit led, following suit, trumps and your bid. One rule is left, the hook, and the first hand shows it."}</div>
+    <div class="sub">${br ? "Tricks, following suit and trumps, then partners, the auction, the contract, dummy and the score. The course puts them at a real table, one idea a part: parts 1–3 play the cards, the rest teach the bidding." : "Tricks, following suit and trumps, then bidding, picking trumps, the hook and over or under. Three short hands put it all together, with everyone's cards face up so you can see why each card wins."}</div>
     ${br ? `<button type="button" class="btn" data-brcourse="0" style="margin-top:14px">Next: part 1 · ${esc(BR_COURSE[0].t)}</button>
     <button type="button" class="btn ghost" data-tufrom="bridge" style="margin-top:10px">Warm up with the Whist tutorial first</button>` : `<button type="button" class="btn" data-tufrom="whist" style="margin-top:14px">Deal the first hand</button>`}
     <button type="button" class="btn ghost" id="baBack" style="margin-top:10px">Back</button>
   </section>`;
-  const right = B.pick===S.ok, fb = !B.pick ? "" : right ? `<p>&#10003; ${brSay(S.yes)}</p>` : `<p class="br-coach">${brSay((S.no || {})[B.pick] || S.miss)}</p>`;
+  const right = !S.ok || B.pick===S.ok, tr = S.trick || [], fb = !B.pick ? "" : right ? `<p>&#10003; ${brSay(S.yes)}</p>` : `<p class="br-coach">${brSay((S.no || {})[B.pick] || S.miss)}</p>`;
   return `<section class="panel">
   <h2>The basics · ${B.i + 1} of ${steps.length}</h2>
-  <div class="br-lesson"><b>${esc(S.t)}</b>${S.say.map(p=> `<p>${brSay(p)}</p>`).join("")}<p class="br-goal">${brSay(S.ask)}</p>${fb}</div>
-  ${S.trumps ? `<div class="picker-hint">Trumps: ${brStrainHTML(S.trumps)}</div>` : ""}
-  ${S.trick.length ? `<div class="ba-row"><small>${S.hand ? "Played so far" : "The trick"}</small>${S.trick.map((c, i)=> `<span class="ba-c">${baCard(c, !S.hand && !right, S, B.pick)}<small>${S.who ? esc(S.who[i]) : i ? "&nbsp;" : "led"}</small></span>`).join("")}</div>` : ""}
-  ${S.hand ? `<div class="ba-row"><small>${S.handLbl || "Your hand"}</small>${S.hand.map(c=> baCard(c, !right, S, B.pick)).join("")}</div>` : ""}
+  <div class="br-lesson"><b>${esc(S.t)}</b>${S.say.map(p=> `<p>${brSay(p)}</p>`).join("")}${S.ask ? `<p class="br-goal">${brSay(S.ask)}</p>` : ""}${fb}</div>
+  ${S.trumps ? `<div class="picker-hint">${S.trumps==="N" ? "No trumps" : `Trumps: ${brStrainHTML(S.trumps)}`}</div>` : ""}
+  ${tr.length ? `<div class="ba-row"><small>${S.hand ? "Played so far" : "The trick"}</small>${tr.map((c, i)=> `<span class="ba-c">${baCard(c, !S.hand && !right, S, B.pick)}<small>${S.who ? esc(S.who[i]) : i ? "&nbsp;" : "led"}</small></span>`).join("")}</div>` : ""}
+  ${S.hand ? `<div class="ba-row"><small>${S.handLbl || "Your hand"}</small>${S.hand.map(c=> baCard(c, !right && !S.opts, S, B.pick)).join("")}</div>` : ""}
+  ${S.opts ? `<div class="seg ott" style="--n:${S.opts.length};margin-top:14px">${S.opts.map(([k, l])=> `<button type="button" class="btn sm ghost segbtn"${right ? " disabled" : ` data-bacard="${k}"`} aria-pressed="${B.pick===k}">${brSay(l)}</button>`).join("")}</div>` : ""}
     ${right ? `<button type="button" class="btn" id="baNext" style="margin-top:14px">Next</button>` : ""}
     <button type="button" class="btn ghost" ${br ? 'id="baBack"' : 'data-tufrom="whist"'} style="margin-top:10px">${br ? "Back" : "Skip to the hands"}</button>
   </section>`;
@@ -9220,7 +9347,7 @@ function prPanelHTML(){
     </div>
     <div class="seg modes ol3">${BOT_LEVELS.map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-prlevel="${k}" aria-pressed="${ol.prLevel===k}">${l}</button>`).join("")}</div>
     <button type="button" class="btn" id="prDeal">Deal</button>
-    <button type="button" class="btn ghost" data-ba="whist" style="margin-top:10px">${LS.get(WH_TUT_KEY) ? "&#10003; The tutorial again" : "New to Whist? The basics and a one-minute tutorial"}</button>
+    <button type="button" class="btn ghost" data-ba="whist" style="margin-top:10px">${LS.get(WH_TUT_KEY) ? "&#10003; The basics and tutorial again" : "New to Whist? Learn the basics, then three practice hands"}</button>
     ${state.admin ? `<details class="devices" id="labBox" style="margin:16px 0 0"${lab.open ? " open" : ""}><summary>Bot lab</summary>
     <div class="picker-hint">Bots play each other at the size and first hand above, each seat a random style, and a random level unless you pick one. Against an older version, every deal is played twice with the versions swapped seat for seat.</div>
     <div class="row">
@@ -9241,6 +9368,7 @@ function prWire(){
   const d = $("#prDeal"); if(d) d.onclick = ()=> olAct(async ()=> prStart());
   const a = $("#prAgain"); if(a) a.onclick = ()=> olAct(async ()=> prStart());
   const tu = $("#tuStart"); if(tu) tu.onclick = ()=> olAct(async ()=> tuStart());
+  const tg = $("#tuGo"); if(tg) tg.onclick = ()=>{ const P = ol.local; if(!P || !P.tut) return; P.seen = P.roundIdx; olApply(prView(P, 0)); prKick(); };
   $$("#app [data-ba]").forEach(b=> b.onclick = ()=> baStart(b.dataset.ba));
   $$("#app [data-bacard]").forEach(b=> b.onclick = ()=>{ ol.ba.pick = b.dataset.bacard; render(); });
   const bn = $("#baNext"); if(bn) bn.onclick = ()=>{ Object.assign(ol.ba, { i:ol.ba.i + 1, pick:null }); if(ol.ba.i >= baSteps(ol.ba.then).length) LS.set(BA_KEY, "1"); render(); };
@@ -9630,6 +9758,7 @@ function brKick(){
   if(!B || !B.bridge) return;
   clearTimeout(B.timer);
   if(B.status!=="play"){ if(B.course!=null) brCourseMark(B.course); return; }
+  if(B.course!=null && !B.seen) return;
   const c = B.cur, act = B.phase==="play" && B.turn===c.dummy ? c.declarer : B.turn;
   if(!B.players[act].bot) return;
   const wait = B.lastTrick && B.lastTrick!==B.kicked ? 2000 : B.phase==="auction" ? 700 + Math.random()*600 : 650 + Math.random()*650;
@@ -9758,7 +9887,7 @@ function brPreCheck(v){
   if(!q) return;
   for(const h of Object.keys(q).map(Number)){
     const p = q[h], dm = h!==v.seat, hand = dm ? v.dummyHand : v.eyeHand, t = v.trick || [], lt = v.lastTrick;
-    const drop = why=>{ delete q[h]; if(why){ ol.err = `Queued ${dm ? "dummy " : ""}card dropped: ${why}.`; olBuzz([30,40,30]); } };
+    const drop = why=>{ delete q[h]; if(why){ ol.back = p.c; ol.err = `Queued ${dm ? "dummy " : ""}card dropped: ${why}.`; olBuzz([30,40,30]); } };
     const lost = dm ? "dummy lost the lead" : "you lost the lead";
     if(v.status!=="play" || v.phase!=="play" || v.dealNo!==p.d || !(hand || []).includes(p.c)){ drop(""); continue; }
     if(p.lead && (v.trickNo || 0)!==p.t && !(lt && lt.win===h)){ drop(lost); continue; }
@@ -9767,7 +9896,7 @@ function brPreCheck(v){
     if(!p.lead && !t.length){ drop(dm ? "dummy is on lead" : "you're on lead"); continue; }
     if(!olLegal(v).has(p.c)){ drop(`follow suit, ${dm ? "dummy has" : "you have"} ${OL_SUIT[t[0].c[1]]}`); continue; }
     const c = p.c;
-    setTimeout(()=>{ if(ol.view===v){ delete q[h]; olPlayCard(null, c); } }, 0);
+    setTimeout(()=>{ if(ol.view===v && !ol.busy){ delete q[h]; ol.land = { c, h, r:v.dealNo }; olPlayCard(null, c); } }, 0);
   }
 }
 function brAct(B, fn, a){
@@ -9791,7 +9920,7 @@ function brView(B){
     dealNo:B.deals.length, dealer:c.dealer, vul:c.vul.slice(), auction:c.auction.slice(), contract:c.contract, declarer:c.declarer, dummy:c.dummy,
     dummyHand:play && (B.trick.length || B.trickNo) ? c.hands[c.dummy].slice() : null, tricks:c.tricks.slice(), phase:B.phase, turn:B.turn,
     trick:B.trick.slice(), trickNo:B.trickNo, lastTrick:B.lastTrick, deals:B.deals.slice(), note:B.note,
-    course:B.course==null ? null : { i:B.course, coach:B.coach || null } };
+    course:B.course==null ? null : { i:B.course, coach:B.coach || null, intro:!B.seen, up:BR_COURSE[B.course].k ? [1, 3].map(s=> [`${B.players[s].name} · ${BR_NAMES[s]}`, c.hands[s].slice()]) : null } };
 }
 function brStart(){ const bots = ol.brMode==="bots"; brGo(brNew(ol.brForm, bots ? brSeats() : null, bots && ol.brBest)); }
 // Beginners' course (§18 Course): ten parts, one scripted deal each on the practice table. Suits in the text are {S} {H} {D} {C}.
@@ -9879,10 +10008,20 @@ function brCourseMark(i){ const d = brCourseDone(); if(!d.has(i)){ d.add(i); LS.
 function brCourse(i){
   const me = olName() || "You", names = botNames(3, [me]);
   const B = brNew("chicago", [0, 1, 2, 3].map(s=> s===2 ? { name:me, bot:null } : { name:names[s < 2 ? s : 2], bot:{ level:"medium", persona:"professor" } }));
-  Object.assign(B, { course:i, coach:null });
+  Object.assign(B, { course:i, coach:null, seen:false });
   brCourseDeal(B, BR_COURSE[i]);
-  ol.brLearn = !brCourseDone().has(i);
+  ol.brLearn = false;
   brGo(B);
+}
+function brIntroHTML(v){
+  const i = v.course.i, L = BR_COURSE[i];
+  return `<section class="panel">
+  <h2>Part ${i + 1} of ${BR_COURSE.length} · ${esc(L.t)}</h2>
+  <div class="br-lesson"><b>The lesson</b>${L.learn.map(p=> `<p>${brSay(p)}</p>`).join("")}</div>
+  <div class="br-lesson"><b>Your job</b><p class="br-goal">${brSay(L.goal)}</p><p>${L.k ? `The bidding is done, and the deal stops after ${L.stop} tricks. Cards up: East's and West's cards are listed above the table, so you can see why each card wins. At a real table you only see your own hand and dummy.` : "The deal stops when the auction ends: this part is about the bidding. Tap Hint on your turn to see what the book says and why. A call off the book is stopped and explained."}</p></div>
+  <button type="button" class="btn" id="brCoGo" style="margin-top:14px">Deal</button>
+  <button type="button" class="btn ghost" id="olBack" style="margin-top:10px">Back</button>
+  </section>`;
 }
 function brGo(B){
   if(ol.local) clearTimeout(ol.local.timer);
@@ -9948,14 +10087,15 @@ function brTableHTML(v, fb){
   const top = held || centre.length < 2 ? null : olTop(centre, trOf);
   const [wx, wy] = hold ? seatAt(hold.win) : ["50%", "50%"], shown = new Set();
   const trick = centre.map((e, i)=>{
-    const [x, y] = cardAt(e.s), [fx, fy] = seatAt(e.s), key = cr + ":" + e.c, fresh = !peek && !ol.shown.has(key);
+    const [x, y] = cardAt(e.s), [fx, fy] = seatAt(e.s), key = cr + ":" + e.c, fresh = !peek && !ol.shown.has(key), land = olLand(e, fresh && !held);
     shown.add(key);
     const rot = (olRank(e.c)*7 + "SHDC".indexOf(e.c[1])*5) % 13 - 6, win = held && held.win===e.s;
-    return `<span class="olc${olRed(e.c) ? " r" : ""}${e.c[1]===trOf ? " tr" : ""}${fresh ? " in" : ""}${win ? " win" : e===top ? " top" : ""}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${fx};--fy:${fy};--wx:${wx};--wy:${wy}">${olFace(e.c)}${!held && !i && centre.length>1 ? '<span class="ol-led">led</span>' : ""}</span>`;
+    return `<span class="olc${olRed(e.c) ? " r" : ""}${e.c[1]===trOf ? " tr" : ""}${land ? " land" : fresh ? " in" : ""}${win ? " win" : e===top ? " top" : ""}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${fx};--fy:${fy};--wx:${wx};--wy:${wy}${land}">${olFace(e.c)}${!held && !i && centre.length>1 ? '<span class="ol-led">led</span>' : ""}</span>`;
   }).join("");
   if(!peek) ol.shown = shown;
+  if(ol.land && !held && centre.some(e=> e.c===ol.land.c)) ol.land = null;
   const [sx, sy] = v.me!=null ? cardAt(v.me) : ["50%", "50%"];
-  const slot = v.phase==="play" && !held && v.me!=null && !(ol.brPre || {})[v.me] ? `<span class="ol-slot" style="left:${sx};top:${sy}">${esc(names[v.me])}</span>` : "";
+  const slot = v.phase==="play" && !held && v.me!=null && !(ol.brPre || {})[v.me] && !olLandC(v.me, v.dealNo, centre) ? `<span class="ol-slot" style="left:${sx};top:${sy}">${esc(names[v.me])}</span>` : "";
   const res = fin && fin.c ? `${brContractHTML(fin.c)} by ${esc(names[fin.c.by])} · ${brResultText(fin)}` : "";
   let call = "";
   if(hold) call = `<b>${esc(names[hold.win])}</b> takes the trick${res ? `<br>${res}` : ""}`;
@@ -9964,8 +10104,9 @@ function brTableHTML(v, fb){
   const bq = ol.brPre || {}, pq = v.phase==="play" && seat!=null && seat!==v.dummy && !between && !cl, preOwn = pq && !mine, preDum = pq && seat===v.declarer && !fromDummy, qc = h=> pq && bq[h] ? bq[h].c : null;
   const qs = pq ? [seat, v.dummy].filter(h=> bq[h]).map(h=> `${olCardName(bq[h].c)} queued${h===seat ? "" : " from dummy"}${bq[h].lead ? " to lead" : ""}`) : [];
   const qLine = pq && ol.sel && v.me==null ? `<br><span class="q">${olPlayHint(v)}</span>` : qs.length ? `<br><span class="q">${qs.join(" · ")} · tap on the table to take back</span>` : "";
-  const ghosts = pq ? [seat, v.dummy].filter(h=> bq[h]).map(h=> olGhostHTML(bq[h].c, h, cardAt(h), centre.some(e=> e.s===h), trOf)).join("") : "";
-  const hand = between ? [] : olSortHand(v.eyeHand, trOf).filter(c=> c!==qc(seat));
+  const gcOf = h=> qc(h) || (pq ? olLandC(h, v.dealNo, centre) : null);
+  const ghosts = pq ? [seat, v.dummy].map(h=>{ const c = gcOf(h), u = centre.some(e=> e.s===h); if(c && ol.land && ol.land.c===c) ol.land.u = u; return c ? olGhostHTML(c, h, cardAt(h), u, trOf) : ""; }).join("") : "";
+  const hand = between ? [] : olSortHand(v.eyeHand, trOf).filter(c=> c!==gcOf(seat));
   const deal = !between && ol.dealt!==v.dealNo;
   if(!between) ol.dealt = v.dealNo;
   const mid = (hand.length - 1) / 2, step = hand.length>1 ? Math.min(3.2, 26/(hand.length - 1)) : 0;
@@ -9973,19 +10114,20 @@ function brTableHTML(v, fb){
   const handHTML = hand.map((c, i)=>{
     const d = i - mid, brk = i>0 && c[1]!==hand[i-1][1], sn = (SUITS.find(x=> x[0]===c[1]) || [])[2] || "";
     if(brk) sg++;
-    const cls = `olc${olRed(c) ? " r" : ""}${c[1]===trOf ? " tr" : ""}${brk ? " sg" : ""}${mine && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${deal ? " deal" : ""}`;
+    const cls = `olc${olRed(c) ? " r" : ""}${c[1]===trOf ? " tr" : ""}${brk ? " sg" : ""}${mine && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${ol.back===c ? " back" : ""}${deal ? " deal" : ""}`;
     const st = `--r:${(d*step).toFixed(1)}deg;--y:${(d*d*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}`;
     return mine || preOwn ? `<button type="button" class="${cls}" data-olcard="${c}" aria-label="${c[0]==="T" ? "10" : c[0]} of ${sn}" style="${st}">${olFace(c)}</button>` : `<span class="${cls}" style="${st}">${olFace(c)}</span>`;
   }).join("");
   let dm = "";
   if(v.dummyHand && !between && v.dummy!==eye){
-    const dh = olSortHand(v.dummyHand, trOf).filter(c=> c!==qc(v.dummy));
+    const dh = olSortHand(v.dummyHand, trOf).filter(c=> c!==gcOf(v.dummy));
     const cards = dh.map((c, i)=>{
-      const cls = `olc${olRed(c) ? " r" : ""}${c[1]===trOf ? " tr" : ""}${i>0 && c[1]!==dh[i-1][1] ? " sg" : ""}${fromDummy && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}`;
+      const cls = `olc${olRed(c) ? " r" : ""}${c[1]===trOf ? " tr" : ""}${i>0 && c[1]!==dh[i-1][1] ? " sg" : ""}${fromDummy && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${ol.back===c ? " back" : ""}`;
       return fromDummy || preDum ? `<button type="button" class="${cls}" data-olcard="${c}">${olFace(c)}</button>` : `<span class="${cls}">${olFace(c)}</span>`;
     }).join("");
     dm = `<div class="br-dummy${fromDummy ? " mine" : ""}"><small>Dummy<b>${esc(names[v.dummy])}</b></small><div class="br-strip">${cards}</div></div>`;
   }
+  ol.back = null;
   let ctl = "";
   if(auc && v.me!=null){
     const ok = brCalls(v.auction, v.turn), minLv = Math.floor(ok.min / 5) + 1, lv = Math.max(ol.brLv || minLv, minLv);
@@ -10018,7 +10160,7 @@ function brTableHTML(v, fb){
   const bar = `<div class="ol-bar"><div class="hd"><b>Deal ${no}${chi ? '<span class="of">/4</span>' : ""}</b><small>${chi ? "Chicago" : "Rubber"}</small></div>${meter}<div class="ol-tr">${tc}</div><button type="button" class="ol-scores" id="olScores" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 10h17M9.5 4.5v15M15 4.5v15"/></svg>Scores</button></div>`;
   const sheet = ol.sheet ? `<button type="button" class="ol-shade" data-olsheet aria-label="Close scores"></button><div class="ol-sheet" role="dialog" aria-modal="true" aria-label="Scores"><div class="sh-hd"><div><h3>Scores</h3><small>${chi ? "Chicago" : "Rubber"} · deal ${no}</small></div><button type="button" class="ol-x" data-olsheet aria-label="Close scores">&times;</button></div>${brSheetHTML(v)}</div>` : "";
   const L = v.course ? BR_COURSE[v.course.i] : null, co = v.course && v.course.coach;
-  const lesson = L ? `<div class="br-lesson"><details id="brLearn"${ol.brLearn ? " open" : ""}><summary>Part ${v.course.i + 1} · ${esc(L.t)}</summary>${L.learn.map(p=> `<p>${brSay(p)}</p>`).join("")}</details><p class="br-goal">${brSay(L.goal)}</p>${co ? `<p class="br-coach">Not quite: the book says <b>${brCallHTML(co.call)}</b> here. ${brWhyHTML(co)}</p>` : ""}</div>` : "";
+  const lesson = L ? `<div class="br-lesson"><details id="brLearn"${ol.brLearn ? " open" : ""}><summary>Part ${v.course.i + 1} · ${esc(L.t)}</summary>${L.learn.map(p=> `<p>${brSay(p)}</p>`).join("")}</details><p class="br-goal">${brSay(L.goal)}</p>${co ? `<p class="br-coach">Not quite: the book says <b>${brCallHTML(co.call)}</b> here. ${brWhyHTML(co)}</p>` : ""}${v.course.up && !between ? cardsUpHTML(v.course.up) : ""}</div>` : "";
   return `${lesson}<div class="tbl${tl && tl.left < tl.len*.27 ? " low" : ""}" style="--t:${tl ? Math.min(1, tl.left/tl.len).toFixed(3) : 1}">${bar}${dm}${felt}${tray}${eye!==pos && !between ? `<div class="br-who">${esc(names[eye])}'s hand</div>` : ""}<div class="ol-hand${mine ? " mine" : preOwn ? " pre" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div></div>
   <button type="button" class="btn ghost" id="olLeave" style="margin-top:14px">Leave the game</button>${sheet}`;
 }
@@ -10118,6 +10260,7 @@ function brWire(){
   $$("#app [data-brform]").forEach(b=> b.onclick = ()=>{ ol.brForm = b.dataset.brform; render(); });
   $$("#app [data-brcourse]").forEach(b=> b.onclick = ()=> olAct(async ()=> brCourse(+b.dataset.brcourse)));
   const lrn = $("#brLearn"); if(lrn) lrn.ontoggle = ()=>{ ol.brLearn = lrn.open; };
+  const cg = $("#brCoGo"); if(cg) cg.onclick = ()=>{ const B = ol.local; if(!B || !B.bridge || B.course==null) return; B.seen = true; olApply(brView(B)); brKick(); };
   $$("#app [data-brmode]").forEach(b=> b.onclick = ()=>{ ol.brMode = b.dataset.brmode; render(); });
   $$("#app [data-brlevel]").forEach(b=> b.onclick = ()=>{ ol.brLevel = b.dataset.brlevel; render(); });
   $$("#app [data-brbest]").forEach(b=> b.onclick = ()=>{ ol.brBest = !!b.dataset.brbest; render(); });
