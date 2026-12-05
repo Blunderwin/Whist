@@ -8186,6 +8186,8 @@ function olApply(v){
   if(state.tab==="online") render();
   olBotKick();
 }
+// After a trick's sweep, a queued card waits this much longer before it goes (ol.preWait), so it doesn't land on the sweep's heels.
+const OL_PRE_GAP = 250;
 // A finished trick stays on the felt, sweeps to its winner, then the table moves on.
 function olHold(lt){
   clearTimeout(ol.holdT);
@@ -8196,7 +8198,8 @@ function olHold(lt){
       const v = ol.view;
       ol.hold = null;
       if(v && !v.bridge && v.status==="play" && lt.r!==v.roundIdx) olAnnounce("hand", lt.r, v.me==null ? 10000 : OL_HAND_MS);
-      if(v) olPreCheck(v);
+      ol.preWait = Date.now() + OL_PRE_GAP;
+      setTimeout(()=>{ if(ol.view && !ol.hold) olPreCheck(ol.view); }, OL_PRE_GAP);
       if(state.tab==="online") render();
       olBotKick();
     }, 450);
@@ -8637,7 +8640,7 @@ function olPreCheck(v){
   if(p.lead && t.length) return drop("you lost the lead");
   if(!p.lead && !t.length) return drop("you're on lead");
   if(!olLegal(v).has(p.c)) return drop(`follow suit, you have ${OL_SUIT[t[0].c[1]]}`);
-  if(ol.hold) return;
+  if(ol.hold || Date.now() < (ol.preWait || 0)) return;
   const c = p.c;
   setTimeout(()=>{ if(ol.view===v && !ol.busy){ ol.sent = ol.land = { c, h:v.me, r:v.roundIdx, at:Date.now() }; olPlayCard(null, c); } }, 0);
 }
@@ -10180,7 +10183,7 @@ function brPreCheck(v){
     if(p.lead && t.length){ drop(lost); continue; }
     if(!p.lead && !t.length){ drop(dm ? "dummy is on lead" : "you're on lead"); continue; }
     if(!olLegal(v).has(p.c)){ drop(`follow suit, ${dm ? "dummy has" : "you have"} ${OL_SUIT[t[0].c[1]]}`); continue; }
-    if(ol.hold) continue;
+    if(ol.hold || Date.now() < (ol.preWait || 0)) continue;
     const c = p.c;
     setTimeout(()=>{ if(ol.view===v && !ol.busy){ delete q[h]; ol.land = { c, h, r:v.dealNo }; olPlayCard(null, c); } }, 0);
   }
