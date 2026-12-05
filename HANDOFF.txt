@@ -202,6 +202,13 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   Added Dec 2026. cw_ol_tables.screen_seen (timestamptz): the last
   seatless cw_ol_state poll at a table-mode table, at most every 5s; the
   view's screen is true within 20s (§16 Table mode). Added Dec 2026.
+  cw_ol_seats.idle (int, default 0): a person's timeouts in a row, counted
+  by cw_ol__tick and cw_br__tick (once per turn at Bridge); the BEFORE
+  UPDATE trigger cw_ol_seat_idle (cw_ol__seat_idle) zeroes it whenever away
+  goes false, i.e. they act. Settings idleMs (8000 at the table, 3000
+  online; older tables fall back the same) and wasTable (true once a game
+  that began at the table is switched mid-game) are stamped by
+  cw_ol_set_table (§16 Online Play, Turn timer and Table mode). Added Dec 2026.
 - cw_bridge_games — closed Bridge games: id, created_at, started_at,
   finished_at, code, players (jsonb by seat N E S W), drinks, settings
   (form, bidMs, playMs, awayMs), start_dealer, deals (each deal's full
@@ -213,6 +220,11 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   granted); written by cw_br__close, never the page. Bridge functions:
   cw_br_create, cw_br_start, cw_br_call, cw_br_claim granted to anon; the
   cw_br__* helpers internal, cw_br__know included. Added Dec 2026 (§18).
+  cw_br_start takes p_best and p_always (default false) and stores them as
+  cw_ol_tables.settings best and always, false unless one person sits with
+  three bots; cw_br__deal and cw_br__call read them (§18 Online bots).
+  Added Dec 2026 with Bridge With bots; before that it took (code, token,
+  partner).
   cw_ol_bot_know and cw_ol_bot_move serve Bridge tables too, and a Bridge
   table's cur may carry sub, the seat a stand-in bot plays for (§18
   Online bots, Dec 2026).
@@ -2174,7 +2186,7 @@ cw_ol_leave, cw_ol_lobbies, cw_ol__tick, turn timer, away, auto-play,
 hofScope, withOnlineGames, Over the table, card record, forfeit, forfeits,
 left_at, cw_ol__close, cw_ol__sweep, device, devices, turnMs, awayMs,
 table mode, At the table, board, Be the table, ol.watch, olWatch, OL_BOARD,
-olBoardHTML, olTM, plate, trick pile, ol-flash, olGrow, flick, fling, olSweep, olFree, olLinger, ol.linger, linger, OL_BOX_WAIT, ol.boxAt, ol-bsf, bids so far, ol-quit, no scroll, cw_ol_set_table, cw_ol_order, ord, watch,
+olBoardHTML, olTM, plate, trick pile, ol-flash, olGrow, flick, fling, olSweep, olFree, olLinger, ol.linger, linger, OL_BOX_WAIT, ol.boxAt, ol-bsf, bids so far, ol-quit, no scroll, ol-lock, game menu, olMenuHTML, ol.menu, ol-menu, pause, ol.paused, olPause, idle, idleMs, wasTable, olOff, cqw, cw_ol_set_table, cw_ol_order, ord, watch,
 spectate, Watch / be the table, screen_seen, Make this device the table, Whist /
 Bridge switch, ol.hostGame, cw_ol_game, OL_GAME_KEY
 ════════════════════════════════════════════════════════════
@@ -2223,7 +2235,11 @@ tables) and olTurnLeft scales the bar by them (OL_TURN_MS the fallback). No
 cron: cw_ol_state runs cw_ol__tick, which moves for a seat past its
 deadline: bid 0 (1 if 0 breaks the hook), trumps its longest suit, its
 lowest legal card (lowest non-trump when it can't follow). The seat turns
-away and gets 8s turns until it acts. Someone must be polling for the clock
+away and gets 8s turns until it acts; after 3 timeouts in a row
+(cw_ol_seats.idle, §3) it gets idleMs, 3s (8s at the table), until it
+acts, which zeroes idle. olTurnLeft can't see idle, so for an away seat
+whose first sight of a deadline is under 70% of awayMs it sizes the bar
+by that first sight (ol.dlSeen, ol.dlFirst). Someone must be polling for the clock
 to run. Leaving mid-game marks the seat away and sets left_at; it
 auto-plays to the end.
 Forfeit: cw_ol__close flags a seat in cw_online_games.forfeits if it left
@@ -2243,9 +2259,13 @@ Page:
   connecting, lobby (code, share link, seats, host deals), table, done or
   closed. Home (olHomeHTML), top to bottom: the Whist / Bridge switch
   (ol.hostGame, localStorage cw_ol_game, like the §19 switch), Play online
-  (name, then Host a game / Join a game, plus With bots at Whist, ol.form),
-  Open tables (the switch's game only), then Practice (§17) at Whist or
-  the Bridge panel (§18) at Bridge. Be the table shows at Whist only.
+  (name, then Host a game / Join a game / With bots, ol.form; each form's
+  options are labelled rows of segmented buttons, segGrp, as in the Bridge
+  panel), Open tables (the switch's game only), then Practice (§17) at
+  Whist or the Bridge panel (§18) at Bridge, each led by the Practice fold
+  (prFold, §17). Be the table shows at Whist only. History: until Dec 2026
+  With bots was Whist only, Host's Scoring and Private / Public rows had no
+  labels, and Practice was always open.
   (Until Dec 2026 Open tables came last, playing bots online sat in a Play
   the bots panel with Practice, and the switch sat in the Host form with
   both panels always shown.)
@@ -2262,13 +2282,25 @@ Page:
   is played; olApply then sweeps it to the winner (olSweep, 450ms, that
   view's render held back meanwhile) and the card flies in. A hand's or the
   game's last trick sweeps at once; a new hand is held back until then.
-  (Until Dec 2026 every trick swept after 1.4s.)
+  (Until Dec 2026 every trick swept after 1.4s.) Trick cards carry their
+  fly-in and sweep offsets as plain numbers (olOff: % of the felt from their
+  spot) and animate translate in cqw/cqh, .ol-trick being a size container;
+  timer bars scaleX by --t. All motion stays on the compositor (until Dec
+  2026 left/top and width, which stuttered). A flung card tilts with its
+  sideways speed (--fr, up to 28°), casts a lifted shadow, and lands with a
+  1.12 overshoot and a buzz (olFlyIn).
 - Table view (olTableHTML), one screen top to bottom: a bar (hand n/N,
   cards, the bid meter — running total, then over/under once all are in —
-  the trumps card and who called it, Scores, and × to leave, .ol-quit;
-  under 380px wide Scores drops its word), the felt (green baize), your
-  tray, your hand. (Until Dec 2026 a Leave the game button sat below the
-  table.) Scores opens a sheet over the
+  the trumps card and who called it, Scores, and the menu button (≡,
+  #olMenu, .ol-quit, olMenuHTML; in table mode it sits in the tray and the
+  menu opens upwards). The menu (ol.menu, .ol-menu over a clear
+  .ol-mshade) holds Leave the game and, for the host of a game that began
+  at the table, Switch to online play / Back to table mode (Table mode). A
+  local game adds pause beside it (#olPause, ol.paused: prKick and brKick
+  hold, the felt says Paused, play restarts them). Under 430px wide Scores
+  drops its word), the felt (green baize), your tray, your hand. (Until Dec
+  2026 a Leave the game button sat below the table, then a × in the bar.)
+  Scores opens a sheet over the
   table (ol.sheet; the shade or × closes it; its scroll survives
   re-renders through ol.sheetY): the shelf (§9 Game Screen; each seat's
   drink: its pick at join online, a bot's drink for the game, §17), then
@@ -2280,9 +2312,12 @@ Page:
   (Until Dec 2026 the shelf and scorepad sat below the table; before that a
   This hand / Last / Total ledger and no shelf.) While
   it shows, render sets body.ol-on, which hides the page header, tabs,
-  footer and admin devices (× is the way out) and scrolls to the top. On a
-  screen 520px or taller the page doesn't scroll (html and body overflow
-  hidden, unless a lesson card, .br-lesson, sits above the table): .tbl is
+  footer and admin devices (the menu's Leave is the way out) and scrolls
+  to the top. On a screen 520px or taller the page doesn't scroll: render
+  also sets html.ol-lock, unless a lesson card (.br-lesson) sits above the
+  table, which hides overflow on html and body and fixes body in place
+  (iOS scrolls past overflow alone; until Dec 2026 a nested :has() rule,
+  which browsers drop, so phones still scrolled): .tbl is
   sized to the screen (100svh less the 10px pads and the bottom inset) and
   the felt takes what's left, so a page a little taller than the screen
   can't jitter. Body pads left and right by the safe-area insets, so sideways
@@ -2290,7 +2325,7 @@ Page:
   mode's hand spacing (.tbl.tm --ov) subtracts the same insets.
 - Bid box (Dec 2026): when it's your bid the Whist box fills the felt
   (inset 8px, over the seats), and in table mode the space down to the hand.
-  It waits OL_BOX_WAIT (1s) after the latest bid before yours was first
+  It waits OL_BOX_WAIT (1.6s; 1s until Dec 2026) after the latest bid before yours was first
   seen, so that seat's "bids N" chip plays out, then pops in (.pop, olBoxIn,
   a negative --bx from ol.boxAt so re-renders carry on; the trumps box pops
   too). Top down: Your bid and the running total (.ol-bhd, .ol-bm), the bids
@@ -2453,8 +2488,12 @@ Page:
   query (olBoot). The wake lock is held while an online game is in play.
 - Table mode (Dec 2026; settings.table): an in-person game with no cards.
   The host switches a Whist lobby between Online and At the table
-  (cw_ol_set_table, which also stamps turnMs 90000 and awayMs 30000; back
-  to 30000 / 8000 when off) and, at the table, orders the seats with the
+  (cw_ol_set_table, which also stamps turnMs 90000, awayMs 30000 and idleMs
+  8000; back to 30000 / 8000 / 3000 when off). Once a game that began at the
+  table is in play, the host can switch it to online play and back from the
+  game menu (settings.wasTable keeps the option; until Dec 2026 lobby only).
+  The turn in hand keeps its clock, and phones go hand-only only while a
+  screen is the table (olTM). At the table, the host orders the seats with the
   lobby's arrows (cw_ol_order sets cw_ol_seats.ord); cw_ol_start then seats
   by ord, clockwise, instead of at random. A spare screen (ideally an iPad)
   joins with Watch / be the table (olWatch: any Whist table, no name, no
@@ -2513,9 +2552,9 @@ Page:
   bid box fills the space down to the hand, as in the normal view: see
   Bid box below), and
   cards 100px tall, the index scaling with them, and no tabs at any size
-  (× to leave sits at the end of the tray); each other player's
+  (the game menu, ≡, sits at the end of the tray and opens upwards); each other player's
   bid flashes up as "Name bid N" for 2.6s (.ol-flash, ol.bidAt). Sideways
-  on a phone (under 560px tall) it is nearly all hand: no tabs, the × still
+  on a phone (under 560px tall) it is nearly all hand: no tabs, the menu still
   in the tray (until Dec 2026 no way out sideways), cards up to 42% of the screen height (28%
   while the bid or trumps box shows), a strip above for the flick. No felt,
   scores or overlays: what's been played is on the table. Pre-move works
@@ -2582,14 +2621,17 @@ second hand low, ba-line, ba-lad, ba-tbl,
 ol.tuBridge, data-tufrom, data-ba, intro screen, tuIntroHTML, tuGo,
 P.seen, tut.intro, cards up, tut.up, cardsUpHTML,
 tuStart, tuNext, tuStep, tuDeck, tuCardHTML, P.tut, P.coach, coach,
-tuttest.mjs, tools/tuttest.mjs, BOT_GAP, P.moving, pace
+tuttest.mjs, tools/tuttest.mjs, BOT_GAP, P.moving, pace, prFold, ol.prOpen,
+Practice fold, pr-fold
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, page bots and cw-bot at V3 (BOT_VERSION 3, final); open to all, Bot lab admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Online games with bots
 (Server bots, below) are saved; online Elo rates the people at them
 against each other, ignoring bot seats (§10), and nothing else reads
 them: no Elo over the table, stats, awards or unlocks.
-Practice: the Online home's Practice panel picks players (2–7, you
+Practice: a fold on the Online home (prFold, shared with the Bridge
+panel; open by default only while offline, netUp; a tap on its summary
+sets ol.prOpen until a reload) picks players (2–7, you
 plus bots), first hand (capped by startCap) and one level for the table
 (ol.prLevel, Hard by default), then Deal. prSeat seats you at slot 0 and gives each bot a
 name from botNames, a different hidden persona while they last and a random
@@ -2691,7 +2733,12 @@ of the suit led; the winner leads; roundScore. prKick paces the bots
 evenly: each move lands BOT_GAP (500ms) after the last, think time
 included (it thinks, then waits out what's left; P.moving holds further
 kicks until the move lands), and a bot leading after a trick waits out the
-1.4s hold first. (Until Dec 2026 0.65–1.3s at random, 2s after a trick.)
+1.4s hold first. A bot picking trumps waits OL_BOX_WAIT less BOT_GAP more,
+so the last bid chip plays out. The kick's timer gives up if the game is
+paused (ol.paused, §16), an overlay is up, or the last hand's trick is
+still held, so a hand's first bid never lands under the hand-done
+overlay; olAnnounce re-kicks for after it. (Until Dec 2026 0.65–1.3s at
+random, 2s after a trick.)
 prBotMove
 plays safe on any error (bid 0, or 1 when hooked; no trumps; first legal
 card).
@@ -2820,7 +2867,8 @@ For checking Hard > Medium > Easy, tuning BOT_CFG and BOT_PERSONAS, and
 testing the Elo factors (§10 Hall of Fame — Stats): if the size, length
 and deal-share factors are right, the Hard − Easy gap holds across table
 sizes and first hands.
-With bots (Play online's third form, ol.form "bots"; prOnline): opens a
+With bots (Play online's third form, ol.form "bots"; prOnline at Whist,
+brOnline at Bridge, §18 Online bots): opens a
 private table (cw_ol_create at ol.seats and ol.cards, shared with Host),
 adds a bot for every other seat at ol.botLevel (Hard by default, shared
 with the lobby's Add a bot) (cw_ol_add_bot; name, persona and drink by
@@ -3016,7 +3064,8 @@ BR_COURSE, brCourse, brCourseDeal, brDeckOf, brGo, brSay, coach,
 B.coach, br-lesson, ol.brLearn, cw_br_course, br-auc, br-cs, ol.brBest,
 brIntroHTML, B.seen, brCoGo, course.up, cards up,
 most points, bidding table, stop, snippet, Bridge panel, Mode, Scoring,
-Bot level, Your hand, Declarer, Always you, ol.brAlways, B.always
+Bot level, Your hand, Declarer, Always you, ol.brAlways, B.always,
+brOnline, segGrp, p_best, p_always, settings.best, settings.always
 ════════════════════════════════════════════════════════════
 Status: phases 1–6 of briefs/bridge.md, Dec 2026: the scoring core
 (pure functions at the end of index.html's game logic), a practice
@@ -3071,8 +3120,9 @@ by name, as the local lab (§17) does, and runs hand-checked deals
 (well-known scores such as 470, 690, 760, 1480 and 2220), honours, a
 rubber and a Chicago. It prints each miss and exits 1 on any. Run it
 after every change to a br* scoring function.
-Practice (phase 2, Dec 2026): a Bridge panel on the Online home
-(brPanelHTML) deals (brStart) from labelled rows of segmented buttons:
+Practice (phase 2, Dec 2026): the Practice fold (prFold, §17) of the
+Bridge panel on the Online home (brPanelHTML) deals (brStart) from
+labelled rows of segmented buttons (segGrp):
 Mode (ol.brMode), Scoring (Rubber or Chicago, ol.brForm), Bot level
 (ol.brLevel), Your hand (ol.brBest) and Declarer (ol.brAlways), the last three With bots only. Mode
 and Scoring each carry a one-line hint for the choice made. History:
@@ -3139,12 +3189,16 @@ the deal in play, cw_ol_seats.hand each live hand. Schema in §3.
   settings {form rubber | chicago, bidMs 30000, playMs 60000, awayMs
   8000, botMs 10000}. Players join with cw_ol_join and leave with
   cw_ol_leave.
-- cw_br_start(code, token, partner): host only, exactly four seated,
-  bots counting (until phase 6 it refused a bot). The host names a
-  partner (blank: one at random); the pair sit opposite, compass seats
-  and first dealer random.
+- cw_br_start(code, token, partner, best, always): host only, exactly
+  four seated, bots counting (until phase 6 it refused a bot). The host
+  names a partner (blank: one at random); the pair sit opposite, compass
+  seats and first dealer random. best and always land in settings, false
+  unless the host is the only person (§18 Online bots).
 - cw_br__deal: 13 each from the dealer's left, vulnerability from
-  cw_br__vul over the deals so far; the dealer calls first.
+  cw_br__vul over the deals so far; the dealer calls first. With
+  settings best, the person's seat swaps hands with the seat holding the
+  most high-card points (ties to the lowest seat), in seats and cur.hands;
+  cur.deck stays as dealt, as brDeal.
 - cw_br_call(code, token, call): calls are P (No bid), X, XX or a bid
   ("1C" … "7N"). cw_br__call checks them as the page's brCalls does,
   ends the auction after a bid and three passes (contract, declarer
@@ -3288,7 +3342,8 @@ tables in Online bots, below.
   bot's seat.
 - brKick, as prKick (§17): when the seat to act (declarer for dummy) is
   a bot, its move lands BOT_GAP (500ms) after the last, think time
-  included (B.moving), after the 1.4s hold when it leads to a new trick
+  included (B.moving), after the 1.4s hold when it leads to a new trick,
+  and holds while paused (ol.paused, §16)
   (until Dec 2026 0.7–1.3s at random, 2s after a trick); olSend and
   brStart kick it. A failed bot move says No bid or plays the first
   legal card, with a console warning.
@@ -3335,6 +3390,14 @@ stand in for people who time out.
 - Seating: the host adds bots in the Bridge lobby with Whist's Add a bot
   (olBotPick, cw_ol_add_bot) and may pick one as partner; cw_br_start
   deals at four seated, bots counting.
+- With bots (brOnline, Play online's third form at Bridge): a private
+  cw_br_create at ol.brForm, three bots at ol.brLevel (olBotPick,
+  cw_ol_add_bot), cw_br_start with a random partner and p_best / p_always
+  from Your hand and Declarer (ol.brBest, ol.brAlways, shared with
+  Practice), entered in a finally as Whist's prOnline. Saved with bots, so
+  the Bridge Hall of Fame skips it. With settings always, when the
+  person's bot partner would declare, cw_br__call swaps their hands in
+  seats and cur.hands and the person declares, as brCall.
 - Engine: cw-bot (§17 Server bots) runs Bridge too. tools/cwbot.mjs
   copies the Bridge functions out of index.html by name (bridgetest's
   list) into cw-bot/index.ts between its "bridge engine" markers, wrapped
@@ -3360,7 +3423,9 @@ stand in for people who time out.
   away and starts a stand-in: cur.sub is the actor's seat and the clock
   restarts at awayMs. If cw-bot hasn't moved by then the tick makes the
   dumb move. The person can still move first; acting clears away. An
-  away person gets awayMs on each turn, then a stand-in.
+  away person gets awayMs on each turn, then a stand-in. After 3 timeouts
+  in a row (cw_ol_seats.idle, counted once per turn, §3) both clocks drop
+  to idleMs (3s) until they act.
 - Page: olBotKick times the actor (v.act ?? v.turn) and, at Bridge, also
   pings for an away actor; the view doesn't carry sub, so a ping before
   the stand-in starts comes back idle. No ping while a claim is up.
