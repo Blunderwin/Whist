@@ -526,7 +526,8 @@ dialog.how::backdrop{background:rgba(11,11,13,.55)}
 body.ol-on header.top,body.ol-on .foot,body.ol-on #adminDevices,
 body.game-on header.top,body.game-on .foot,body.game-on #adminDevices{display:none}
 body.ol-on .wrap,body.game-on .wrap{padding-top:10px;padding-bottom:28px}
-body.ol-on nav.tabs,body.game-on nav.tabs{margin:0 auto 10px}
+body.ol-on nav.tabs{display:none}
+body.game-on nav.tabs{margin:0 auto 10px}
 .tbl{--t:1;display:flex;flex-direction:column;gap:10px;min-height:calc(100vh - 80px);min-height:calc(100svh - 80px)}
 .ol-bar{display:flex;align-items:center;gap:8px;min-height:60px;padding:6px 8px 6px 14px;background:var(--card);border-radius:16px;box-shadow:0 0 0 1px var(--line),var(--shadow)}
 .ol-bar .hd{display:flex;flex-direction:column;line-height:1.15;min-width:0}
@@ -659,7 +660,7 @@ body.ol-on nav.tabs,body.game-on nav.tabs{margin:0 auto 10px}
 @media (orientation:portrait){
   .tbl.ol-board{inset:auto;top:0;left:100vw;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:rotate(90deg)}
 }
-.ol-bx{width:34px;height:34px;padding:0;border-radius:50%;border:1px solid rgba(246,214,107,.4);background:rgba(8,30,18,.6);color:var(--gold-lite);font-size:20px;line-height:1}
+.ol-bx{width:44px;height:44px;padding:0;border-radius:50%;border:1px solid rgba(246,214,107,.4);background:rgba(8,30,18,.6);color:var(--gold-lite);font-size:24px;line-height:1}
 body:has(.tbl.tm) .wrap{max-width:none}
 .tbl.tm{gap:12px}
 .tbl.tm .ol-tot{display:none}
@@ -668,7 +669,7 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .tbl.tm .ol-hand .olc .ix{font-size:calc(var(--ch) * .19)}
 .tbl.tm .ol-hand .olc .pp{font-size:calc(var(--ch) * .34)}
 @media (orientation:landscape) and (max-height:560px){
-  body:has(.tbl.tm) nav.tabs,body:has(.tbl.tm) #olLeave{display:none}
+  body:has(.tbl.tm) #olLeave{display:none}
   body:has(.tbl.tm) .wrap{padding:6px 12px}
   .tbl.tm{min-height:calc(100vh - 12px);min-height:calc(100svh - 12px);gap:6px}
   .tbl.tm .ol-act{min-height:0;padding:5px 12px}
@@ -685,6 +686,8 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-qrow .olc.queued{cursor:pointer;opacity:.8;transform:rotate(-4deg);outline:2px dashed var(--gold);outline-offset:3px;
   background:repeating-linear-gradient(135deg,rgba(21,22,27,.14) 0 2px,transparent 2px 7px) #fff;box-shadow:0 0 0 1px rgba(21,22,27,.25),0 0 16px rgba(232,181,44,.5)}
 .ol-hand .olc.drag.going.flick{opacity:1;transition:transform .32s cubic-bezier(.5,0,.9,.4);transform:translate(var(--dx,0px),-115vh) rotate(-10deg) scale(.9)!important}
+.tbl.tm .ol-qrow .olc.queued.send{opacity:1;outline:none;background:#fff;pointer-events:none;animation:olSendOff .45s cubic-bezier(.5,0,.9,.4) both}
+@keyframes olSendOff{from{transform:rotate(-4deg)}to{transform:translateY(-115vh) rotate(-10deg) scale(.9)}}
 .ol-call{position:absolute;left:50%;bottom:5%;z-index:3;transform:translateX(-50%);max-width:calc(100% - 150px);padding:5px 14px;border-radius:14px;
   background:rgba(11,11,13,.74);color:#fff;font-size:13px;line-height:1.35;text-align:center;box-shadow:0 0 0 1px rgba(246,214,107,.45);pointer-events:none}
 .ol-call b{font-family:"Cinzel";color:var(--gold-lite);letter-spacing:.03em}
@@ -8476,7 +8479,7 @@ function olTableHTML(v, fb){
   const sheet = ol.sheet ? `<button type="button" class="ol-shade" data-olsheet aria-label="Close scores"></button><div class="ol-sheet" role="dialog" aria-modal="true" aria-label="Scores"><div class="sh-hd"><div><h3>Scores</h3><small>Hand ${v.roundIdx+1} of ${v.settings.startCards} · ${v.cards} card${v.cards===1 ? "" : "s"}</small></div><button type="button" class="ol-x" data-olsheet aria-label="Close scores">&times;</button></div>${shelf(g, tot, ld, null, ol.local ? null : "online", v.players.map(p=> p.drink))}${pad}</div>` : "";
   const tcls = tl && tl.left < tl.len*.27 ? " low" : "", tsty = `--t:${tl ? Math.min(1, tl.left/tl.len).toFixed(3) : 1}`;
   const fl = tm && !between ? v.players.map((_, s)=> s===me || bids[s]==null ? null : { s, a:Date.now() - (ol.bidAt.t[s] ??= Date.now()) }).filter(x=> x && x.a < 2600).sort((a, b)=> a.a - b.a)[0] : null;
-  if(tm) return `<div class="tbl tm${ctl ? " ctl" : ""}${tcls}" style="${tsty}">${fl ? `<div class="ol-flash" style="--bd:-${fl.a}ms"><b>${esc(names[fl.s])}</b> bid ${bids[fl.s]}</div>` : ""}${tray}${ctl ? `<div class="ol-box">${ctl}</div>` : ""}${gc && !between ? `<div class="ol-qrow"><button type="button" class="olc queued${olRed(gc) ? " r" : ""}${gc[1]===v.trumps ? " tr" : ""}" data-olpre="${me}" data-c="${gc}" aria-label="Queued card: tap to take it back">${olFace(gc)}</button><small>Queued${ol.pre && ol.pre.lead ? " to lead" : ""}</small></div>` : ""}<div class="ol-hand${myPlay ? " mine" : canPre ? " pre" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div></div>
+  if(tm) return `<div class="tbl tm${ctl ? " ctl" : ""}${tcls}" style="${tsty}">${fl ? `<div class="ol-flash" style="--bd:-${fl.a}ms"><b>${esc(names[fl.s])}</b> bid ${bids[fl.s]}</div>` : ""}${tray}${ctl ? `<div class="ol-box">${ctl}</div>` : ""}${gc && !between ? `<div class="ol-qrow"><button type="button" class="olc queued${olRed(gc) ? " r" : ""}${gc[1]===v.trumps ? " tr" : ""}${!ol.pre && ol.land && ol.land.at ? " send" : ""}"${!ol.pre && ol.land && ol.land.at ? ` style="animation-delay:-${Date.now() - ol.land.at}ms"` : ""} data-olpre="${me}" data-c="${gc}" aria-label="Queued card: tap to take it back">${olFace(gc)}</button><small>Queued${ol.pre && ol.pre.lead ? " to lead" : ""}</small></div>` : ""}<div class="ol-hand${myPlay ? " mine" : canPre ? " pre" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div></div>
   <button type="button" class="btn ghost" id="olLeave" style="margin-top:14px">Leave the game</button>`;
   return `${v.tut ? tuCardHTML(v, between ? hold.r : annR ? ann.r : null) : ""}<div class="tbl${tcls}" style="${tsty}">${bar}${felt}${tray}<div class="ol-hand${myPlay ? " mine" : canPre ? " pre" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div></div>
   <button type="button" class="btn ghost" id="olLeave" style="margin-top:14px">Leave the game</button>${sheet}`;
@@ -8619,7 +8622,7 @@ function olPreCheck(v){
   if(!p.lead && !t.length) return drop("you're on lead");
   if(!olLegal(v).has(p.c)) return drop(`follow suit, you have ${OL_SUIT[t[0].c[1]]}`);
   const c = p.c;
-  setTimeout(()=>{ if(ol.view===v && !ol.busy){ ol.land = { c, h:v.me, r:v.roundIdx }; olPlayCard(null, c); } }, 0);
+  setTimeout(()=>{ if(ol.view===v && !ol.busy){ ol.land = { c, h:v.me, r:v.roundIdx, at:Date.now() }; olPlayCard(null, c); } }, 0);
 }
 // A dropped card glides from where it was let go to wherever the next render puts it: its trick spot (play), its ghost (queued) or back in the hand (refused, failed). A play only lands in the trick.
 function olFlyFrom(b, c, play){
@@ -8749,7 +8752,7 @@ function wireOnline(){
   });
   const peek = $("#olPeek"); if(peek) peek.onclick = ()=>{ ol.peek = !ol.peek; render(); };
   const scores = $("#olScores"); if(scores) scores.onclick = ()=>{ ol.sheet = true; ol.sheetY = 0; render(); };
-  const board = $("#olBoard"); if(board) board.onclick = e=>{ if(e.target.closest("#olAnn") || !ol.view || ol.view.status!=="play") return; olAnnounce("pad", ol.view.roundIdx, 8000); render(); };
+  const board = $("#olBoard"); if(board) board.onclick = e=>{ if(e.target.closest("#olAnn, .ol-bchrome") || !ol.view || ol.view.status!=="play") return; olAnnounce("pad", ol.view.roundIdx, 8000); render(); };
   $$("#app [data-olsheet]").forEach(b=> b.onclick = ()=>{ ol.sheet = false; render(); });
   const sheet = $("#app .ol-sheet"); if(sheet){ sheet.scrollTop = ol.sheetY || 0; sheet.onscroll = ()=>{ ol.sheetY = sheet.scrollTop; }; }
   if(!ol.code && !ol.local && ol.lobbies===null) olLoadLobbies();
