@@ -50,7 +50,8 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
    share), tools/botlab.mjs (the local lab, §17), tools/enginecheck.mjs
    (§17, Local lab), tools/tuttest.mjs (§17), tools/bridgetest.mjs (the
    Bridge scoring check, §18) and tools/cwbot.mjs (§18 Online bots).
-   .github/workflows/botlab.yml runs the local lab on GitHub's runners.
+   .github/workflows/botlab.yml runs the local lab on GitHub's runners;
+   lab/run.txt is its request and lab/reports holds every lab report.
 2. All game persistence goes through `Storage`. Views never call fetch or
    localStorage for games. The roster has its own adapter, PlayerDirectory.
 3. Whist and Twist never share storage. tableName, gamesKey and activeKey
@@ -2941,6 +2942,7 @@ resampling, exact endings, local lab, botlab.mjs, tools/botlab.mjs,
 VARIANTS, ms a move, engine errors, --vs, --look, --min, --search, --crn,
 early stop, shared randoms, --out, --merge, shards, botlab.yml, GitHub
 Actions, labengine.mjs, enginecheck.mjs, engine check, bPick, engine speed,
+lab/run.txt, run.txt, lab/reports, reports, --save,
 V3, Bots V3, bCfg, v3, calibration, EXP, IMP,
 V4, V4.1, spread, later bidders spread, stochastic rounding, trick timing,
 V4.2, V4.3, V4.4, solo candidates, bSolo, max^n, solo exact, exact.solo, exact.nodes, reply, best reply, read, reading the play, k.seq,
@@ -3395,7 +3397,9 @@ pooled against V1, V2 +3.2 ±0.9 points a game, CHEAP +3.1 ±0.9, HOLD
 (1866 games) put all three within ±1 of V2. None beats V2 and patient
 leans worse: trick timing in the forecast isn't where Hard loses points,
 as with every bPolicy rule in Bots V1's history. Code kept, gated; left
-out of further runs.
+out of further runs. Confirmed at full strength (Dec 2026, GitHub
+Actions, 15000 games, 7500 pairs): PAT −0.4 ±0.2 points a game, −0.7
+±0.7 win share against V2, a clear loss.
 Bid-reading candidates (Dec 2026, lab only), BOT_CFG flags gated by
 k.v >= 4, none in BOT_CFG.hard:
 - plain: botBid reads its persona as bias 0 and grab 0, as a team level
@@ -3414,8 +3418,11 @@ Result, not adopted (Dec 2026, 4 players, first hand 10, Hard only,
 points a game, LOOSE −0.7 ±0.7, TIGHT −1.0 ±0.8 (clearly worse). wd stays
 4 and personas stay at Hard: the search optimises its own model, so the
 persona nudges aren't free to remove. Every v 4 candidate so far has read
-slightly below V2, though no v 4 gate changes play without its flag; lab
-variant AA (V2's settings at v 4) is the A/A check on that.
+slightly below V2, though no v 4 gate changes play without its flag. The
+A/A check, lab variant AA (V2's settings at v 4), read exactly +0.0 ±0.0
+over 495 pairs with shared randoms: identical games, so the v 4 path is
+clean and the pattern is the candidates' own. Kept as a regression check
+after engine changes; leave it out of ordinary runs.
 Winners here and among the Solo candidates go into Hard together only
 after one variant holding all of them beats V2 in one run, then one
 BOT_VERSION bump and a cw-bot re-copy.
@@ -3476,22 +3483,38 @@ stream is still random. --crn 0 turns it off.
 Search scale (--search F): every searching variant's samples and
 bidSamples times F (not exact.samples; Impossible's 1 is left alone),
 shown in the header. A filter, not a verdict: fewer samples make noisier
-decisions, which can hide or inflate an edge. Check it first (V1,V2 at
-the reduced setting should reproduce V2's +2.5 ±0.5), drop only clear
-losers, and confirm any adoption at --search 1.
+decisions, which can hide or inflate an edge. Calibrated Dec 2026: V1,V2
+at --search 0.25 read +2.0 ±0.5 points, +4.0 ±1.7 win share (full
+strength +2.5 ±0.5), so it keeps the sign and reads a little low. Drop
+only clear losers at 0.25, never reject a flat one there, and confirm
+any adoption at --search 1. Routine: every candidate against V2 at 0.25
+on the Mac (minutes), then the survivors at 1 on GitHub Actions.
+Speed, Dec 2026 (after Engine speed, below): the M5 Mac about 3,160
+games a minute at 0.25; an Actions shard 90–130 a minute at 1.
 It prints each rating (±95% by bootstrap over each match-up's pairs), ms
 a move per variant, any early stop, for a variant with exact endings how
 often one fell back to rollout (B_STATS), engine errors (moves where
 prBotMove played safe; any is a bug), and in a round robin head to head
 grids in points and win share. Ctrl-C stops and prints what's done.
-GitHub Actions (.github/workflows/botlab.yml, Dec 2026): Actions, Bot
-lab, Run workflow, on the branch picked there, with the variants, games,
-shards (runners), players, first hand and search scale. Each shard is a
-4-vCPU runner playing games ÷ shards with --look 0 and writing its pairs
-(--out); the last job merges them (--merge DIR, which refuses shards of
-different setups) onto the run's summary page. Free while the repo is
-public; a free account runs 20 jobs at once and a job at most 6 hours.
-The Run button appears once the file is on main.
+Every report is saved to lab/reports (--save 0 to skip), named by date,
+time and where it ran (mac or actions), headed by the command or the
+Actions run, branch and commit, so past runs stay in the repo to compare.
+GitHub Actions (.github/workflows/botlab.yml, Dec 2026): started from the
+terminal by committing a change to lab/run.txt and pushing it on any
+branch but main, so a candidate is tested on its branch before it
+deploys; pushes to main never start one. Actions, Bot lab, Run workflow
+repeats a branch's run.txt. run.txt is key=value lines: only (required,
+the reference first), games (15000, in all), shards (20), players (4),
+first (10), search (1). Each shard is a 4-vCPU runner playing games ÷
+shards with --look 0 and writing its pairs (--out); the last job merges
+them (--merge DIR, which refuses shards of different setups), shows the
+report on the run's summary page and commits it to lab/reports on that
+branch, so pull before the next push. Free while the repo is public; a
+free account runs 20 jobs at once across all its runs and a job at most
+6 hours, so more than 20 shards, or a second run, queue rather than
+speed up. 20 shards at full strength measured about 1,700 games a minute
+(15000 in 9 min). History: until Dec 2026 it started only from the Run
+workflow form and reports stayed on the summary page.
 Engine check (tools/enginecheck.mjs, Dec 2026): plays the same seeded
 games on two copies of the engine (--base: a file, or a git ref, HEAD by
 default, against the working index.html), cycling Easy to Impossible and

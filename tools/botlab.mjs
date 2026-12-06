@@ -2,7 +2,8 @@
 // node tools/botlab.mjs --only V2,PAT,HOLD             each against the first; a match-up stops once it's clear or flat
 // node tools/botlab.mjs --only V1,V2 --search 0.25     a quick filter at a quarter of the samples
 // node tools/botlab.mjs --merge shards                 one report from a folder of --out files (GitHub Actions: .github/workflows/botlab.yml)
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+// Every report is saved to lab/reports (--save 0 to skip).
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { cpus } from "node:os";
@@ -35,15 +36,15 @@ const mean = a=> a.reduce((x,y)=> x+y, 0) / a.length;
 const sdev = a=>{ const m = mean(a); return Math.sqrt(a.reduce((x,y)=> x + (y-m)**2, 0) / (a.length-1)); };
 
 function opts(){
-  const o = { games:15000, players:4, first:10, threads:Math.max(1, cpus().length - 1), only:VARIANTS.map(x=> x.key).join(","), vs:"first", look:1000, min:0.5, search:1, crn:1, out:"", merge:"" };
+  const o = { games:15000, players:4, first:10, threads:Math.max(1, cpus().length - 1), only:VARIANTS.map(x=> x.key).join(","), vs:"first", look:1000, min:0.5, search:1, crn:1, save:1, out:"", merge:"" };
   const a = process.argv.slice(2), text = ["only", "vs", "out", "merge"];
   for(let i=0;i<a.length;i+=2){
     const k = a[i].replace(/^--/, "");
-    if(!(k in o) || a[i+1]==null) throw new Error(`Options: --games N --players 2-7 --first N --threads N --only KEYS --vs first|all|KEY --look N --min X --search F --crn 1|0 --out FILE --merge DIR (keys: ${VARIANTS.map(x=> x.key).join(", ")})`);
+    if(!(k in o) || a[i+1]==null) throw new Error(`Options: --games N --players 2-7 --first N --threads N --only KEYS --vs first|all|KEY --look N --min X --search F --crn 1|0 --save 1|0 --out FILE --merge DIR (keys: ${VARIANTS.map(x=> x.key).join(", ")})`);
     o[k] = text.includes(k) ? a[i+1] : Number(a[i+1]);
   }
-  if(!(o.players >= 2 && o.players <= 7) || !(o.first >= 1) || !(o.games >= 2) || !(o.threads >= 1) || !(o.search > 0) || !(o.look >= 0) || !(o.min >= 0) || ![0, 1].includes(o.crn))
-    throw new Error("--players takes 2 to 7; --first, --games, --threads and --search take positive numbers; --look and --min zero or more; --crn 1 or 0.");
+  if(!(o.players >= 2 && o.players <= 7) || !(o.first >= 1) || !(o.games >= 2) || !(o.threads >= 1) || !(o.search > 0) || !(o.look >= 0) || !(o.min >= 0) || ![0, 1].includes(o.crn) || ![0, 1].includes(o.save))
+    throw new Error("--players takes 2 to 7; --first, --games, --threads and --search take positive numbers; --look and --min zero or more; --crn and --save 1 or 0.");
   return o;
 }
 
@@ -69,7 +70,9 @@ function main(){
     pool.forEach(w=> w.terminate());
     const run = { o, vs, ref, star, ups, res, cost, cards, ms:Date.now() - t0, planned:ups.length * per };
     if(o.out) writeFileSync(o.out, JSON.stringify(run));
-    console.log("\n" + report(run));
+    const text = report(run);
+    console.log("\n" + text);
+    if(o.save) console.log(`\nSaved to ${save(text, "mac")}`);
     process.exit(0);
   };
   const send = w=>{
@@ -119,7 +122,19 @@ function merge(o){
     const n = runs.filter(r=> r.ups.find(x=> x.a===u.a && x.b===u.b).stop).length;
     return { a:u.a, b:u.b, stop:n ? `stopped early in ${n} of ${runs.length} shards` : null };
   });
-  console.log(report({ ...A, ups, cost, res:runs.flatMap(r=> r.res), ms:Math.max(...runs.map(r=> r.ms)), planned:runs.reduce((a,r)=> a + r.planned, 0), shards:runs.length }));
+  const text = report({ ...A, ups, cost, res:runs.flatMap(r=> r.res), ms:Math.max(...runs.map(r=> r.ms)), planned:runs.reduce((a,r)=> a + r.planned, 0), shards:runs.length });
+  console.log(text);
+  if(o.save) console.log(`\nSaved to ${save(text, "actions")}`);
+}
+
+// Saves a report to lab/reports (§17, Local lab), headed by the command or the Actions run, so past runs stay in the repo.
+function save(text, where){
+  const d = new Date(), p = x=> String(x).padStart(2, "0"), dir = new URL("../lab/reports/", import.meta.url), e = process.env;
+  const file = new URL(`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}-${where}.txt`, dir);
+  const head = e.GITHUB_SHA ? `GitHub Actions run ${e.GITHUB_RUN_NUMBER} · branch ${e.GITHUB_REF_NAME} · commit ${e.GITHUB_SHA.slice(0, 7)}` : `node tools/botlab.mjs ${process.argv.slice(2).join(" ")}`;
+  mkdirSync(dir, { recursive:true });
+  writeFileSync(file, `${head}\n\n${text}\n`);
+  return fileURLToPath(file);
 }
 
 function report({ o, vs, ref, star, ups, res, cost, cards, ms, planned, shards }){
