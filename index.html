@@ -2122,6 +2122,13 @@ function losers(g){
   const t = totals(g); const min = Math.min(...t);
   return { totals:t, min, losers:t.map((v,i)=>v===min?i:-1).filter(i=>i>=0) };
 }
+function shortNames(ps){
+  const full = ps.map(nm=> String(nm).trim()), words = full.map(s=> s.split(/\s+/));
+  const first = full.map((s,i)=> s.includes('+') ? s : words[i][0]);
+  const init = full.map((s,i)=> s.includes('+') || words[i].length<2 ? s : `${words[i][0]} ${words[i].at(-1)[0].toUpperCase()}`);
+  const clash = (a, i)=> a.some((x,j)=> j!==i && x.toLowerCase()===a[i].toLowerCase());
+  return full.map((s,i)=> !clash(first, i) ? first[i] : !clash(init, i) ? init[i] : s);
+}
 
 /* ---- Difficulty: table size and game length ----
    The hook means at least one contract fails nearly every hand, so small
@@ -4963,7 +4970,7 @@ function liveStreaks(mode){
 function shelf(g,t,ld,dr,mode,dk){
   const lo = Math.min(0, ...t);
   const range = Math.max(1, Math.max(1, ld.max) - lo);
-  const streak = liveStreaks(mode);
+  const streak = liveStreaks(mode), sn = shortNames(g.players);
   const pints = g.players.map((nm,i)=>{
     const pct = Math.max(0, Math.round(((t[i]-lo)/range)*100));
     const lead = ld.winners.includes(i) && ld.max>0;
@@ -4973,7 +4980,7 @@ function shelf(g,t,ld,dr,mode,dk){
     return `<div class="pint${lead?' lead':''}">
     <div class="glass">${drinkSVG(dkey, pct, 'gc'+i)}</div>
     <div class="dname">${esc(drinkName(dkey))}</div>
-    <div class="name" title="${esc(nm)}">${esc(nm)}</div>
+    <div class="name" title="${esc(nm)}">${esc(sn[i])}</div>
       <div class="score">${t[i]}${skTxt?` <span class="streak">${skTxt}</span>`:''}</div>
       ${mode==="twist" ? `<div class="drinks">${dr[i]>0?`&#127866; ${dr[i]}`:''}</div>` : ''}
     </div>`;
@@ -4986,7 +4993,7 @@ function shelf(g,t,ld,dr,mode,dk){
 function roundRecapHTML(g, ri){
   const r = g.rounds[ri];
   const d = roundDrinks(r, g.settings);
-  const parts = g.players.map((nm,i)=> d[i]>0 ? `<span class="recap-chip">${esc(nm)} <b>+${d[i]}</b></span>` : '').filter(Boolean);
+  const sn = shortNames(g.players), parts = g.players.map((nm,i)=> d[i]>0 ? `<span class="recap-chip">${esc(sn[i])} <b>+${d[i]}</b></span>` : '').filter(Boolean);
   const body = parts.length ? parts.join(' ') : `<span class="recap-empty">— a dry hand, nobody drinks.</span>`;
   return `<div class="recap"><span class="recap-lbl">Round ${ri+1} drinks</span>${body}</div>`;
 }
@@ -4994,7 +5001,7 @@ function roundRecapHTML(g, ri){
 function entryPanel(g, mode){
   const idx = state.editing!==null ? state.editing : currentRoundIndex(g);
   const r = g.rounds[idx];
-  const n = g.players.length;
+  const n = g.players.length, sn = shortNames(g.players);
   const order = bidOrder(r, n);
   const isLast = idx === g.rounds.length-1;
   const firstBidder = order[0];
@@ -5007,7 +5014,7 @@ function entryPanel(g, mode){
     const isDealer = pi===r.dealerIndex, isFirst = pi===firstBidder;
     return `<div class="entry bidphase" data-row="${pi}">
       <div class="pl">
-        ${card(pi)}<span class="nm">${esc(g.players[pi])}</span>
+        ${card(pi)}<span class="nm">${esc(sn[pi])}</span>
         ${isDealer?'<span class="badge deal">Dealer</span>':''}
         ${isFirst?'<span class="badge first">Bids 1st</span>':''}
         ${isDealer?'<span class="hint" data-hint></span>':''}
@@ -5028,7 +5035,7 @@ function entryPanel(g, mode){
     const rowsPlay = order.map(pi=>{
       const isDealer = pi===r.dealerIndex;
       return `<div class="entry playphase" data-row="${pi}">
-        <div class="pl">${card(pi)}<span class="nm">${esc(g.players[pi])}</span>${isDealer?'<span class="badge deal">Dealer</span>':''}</div>
+        <div class="pl">${card(pi)}<span class="nm">${esc(sn[pi])}</span>${isDealer?'<span class="badge deal">Dealer</span>':''}</div>
         <div class="lockchip" title="bid">${r.bids[pi]??0}</div>
         <input class="trk" inputmode="numeric" type="number" min="0" max="${r.cards}" data-trk="${pi}" value="${r.tricks[pi]??''}" placeholder="–"/>
       </div>`;
@@ -5037,7 +5044,7 @@ function entryPanel(g, mode){
     const hb = highestBidder(g, r);
     const trumpsPicker = `
       <div class="trumps">
-        <span class="lab">Trumps (optional)${hb!=null?` · <b>${esc(g.players[hb])}</b> picks`:''}</span>
+        <span class="lab">Trumps (optional)${hb!=null?` · <b>${esc(sn[hb])}</b> picks`:''}</span>
         ${SUITS.map(([code,sym])=>`<button type="button" class="suitbtn" data-suit="${code}" aria-pressed="${r.trumps===code}">${sym}</button>`).join("")}
       </div>`;
 
@@ -5059,18 +5066,18 @@ function entryPanel(g, mode){
       const isDealer = pi===r.dealerIndex;
       const made = tr[pi]!=null && tr[pi]===r.bids[pi];
       let tag = '';
-      if(made && gv[pi]!=null) tag = `<span class="badge give" data-undo="1">&rarr; ${esc(g.players[gv[pi]])} &#127866;</span>`;
+      if(made && gv[pi]!=null) tag = `<span class="badge give" data-undo="1">&rarr; ${esc(sn[gv[pi]])} &#127866;</span>`;
       else if(made && activeGiver===pi) tag = `<span class="badge made">Made &#127866;</span>`;
       const isPickable = activeGiver!=null && pi!==activeGiver;
       return `<div class="entry playphase${isPickable?' pickable':''}" data-row="${pi}">
-        <div class="pl"><span class="nm">${esc(g.players[pi])}</span>${isDealer?'<span class="badge deal">Dealer</span>':''}<span data-tag>${tag}</span></div>
+        <div class="pl"><span class="nm">${esc(sn[pi])}</span>${isDealer?'<span class="badge deal">Dealer</span>':''}<span data-tag>${tag}</span></div>
         <div class="lockchip" title="bid">${r.bids[pi]??0}</div>
         <input class="trk" inputmode="numeric" type="number" min="0" max="${r.cards}" data-trk="${pi}" value="${r.tricks[pi]??''}" placeholder="–"/>
       </div>`;
     }).join("");
 
     const givePrompt = `<div class="give-prompt" id="givePrompt" style="display:${activeGiver!=null?'':'none'}">${
-      activeGiver!=null ? `&#127866; <b>${esc(g.players[activeGiver])}</b> made it — tap who gets the drink` : ''
+      activeGiver!=null ? `&#127866; <b>${esc(sn[activeGiver])}</b> made it — tap who gets the drink` : ''
     }</div>`;
 
     playBody = `
@@ -5092,7 +5099,7 @@ function entryPanel(g, mode){
       <div class="rno">Round ${idx+1}<span style="color:var(--ash);font-size:14px"> / ${g.rounds.length}</span>${isChampionship(g)?` <span class="champ-tag">Championship ${CHAMP_ICON}</span>`:''}${state.editing!==null?' <span class="tag warn">Editing a played hand</span>':''}</div>
       <div class="cards">${r.cards} card${r.cards>1?'s':''} · ${r.cards} trick${r.cards>1?'s':''}</div>
     </div>
-    <div class="deal-note"><b>${esc(g.players[r.dealerIndex])}</b> deals · <b>${esc(g.players[firstBidder])}</b> bids first · <span class="phasetag">${phase==="bid"?"Bidding":"Recording tricks"}</span>${isLast?'<span style="color:var(--gold-dk)"> · final hand, hook relaxed</span>':''}</div>
+    <div class="deal-note"><b>${esc(sn[r.dealerIndex])}</b> deals · <b>${esc(sn[firstBidder])}</b> bids first · <span class="phasetag">${phase==="bid"?"Bidding":"Recording tricks"}</span>${isLast?'<span style="color:var(--gold-dk)"> · final hand, hook relaxed</span>':''}</div>
 
     ${phase==="bid" ? bidBody : playBody}
     ${state.editing!==null?'<button class="btn ghost sm" id="cancelEdit" style="margin-top:10px">Cancel edit</button>':''}
@@ -5102,7 +5109,7 @@ function entryPanel(g, mode){
 function scorepad(g,t,mode){
   const n = g.players.length;
   const canEdit = !g.finishedAt || state.admin || Date.now() - Date.parse(g.finishedAt) < EDIT_GRACE_MS;
-  const head = `<tr><th>Cards</th>${g.players.map(p=>`<th>${esc(p)}</th>`).join("")}</tr>`;
+  const head = `<tr><th>Cards</th>${shortNames(g.players).map(p=>`<th>${esc(p)}</th>`).join("")}</tr>`;
   const body = g.rounds.map((r,ri)=>{
     if(!r.recorded && ri!==state.editing) return ""; // only show played (or being-edited) rounds
     const rd = mode==="twist" && r.recorded ? roundDrinks(r, g.settings) : null;
@@ -5125,10 +5132,11 @@ function scorepad(g,t,mode){
 }
 
 function winnerPanel(g, ld, t, mode){
-  const order = g.players.map((nm,i)=>({nm,i,pts:t[i]})).sort((a,b)=>b.pts-a.pts);
-  const champs = ld.winners.map(i=>g.players[i]).join(" & ");
+  const sn = shortNames(g.players);
+  const order = g.players.map((nm,i)=>({nm:sn[i],i,pts:t[i]})).sort((a,b)=>b.pts-a.pts);
+  const champs = ld.winners.map(i=>sn[i]).join(" & ");
   const club = g.rounds.length===HUNDRED_CLUB_ROUNDS
-    ? g.players.filter((nm,i)=> t[i]>=HUNDRED_CLUB_SCORE && !nm.includes('+')) : [];
+    ? sn.filter((nm,i)=> t[i]>=HUNDRED_CLUB_SCORE && !g.players[i].includes('+')) : [];
   let eloCh = null;
   if(mode==="whist" && g.finishedAt && !isDuel(g)){
     const prior = (state.games.whist||[]).filter(x=>x.id!==g.id && x.finishedAt && new Date(x.finishedAt) <= new Date(g.finishedAt));
@@ -5145,7 +5153,7 @@ function winnerPanel(g, ld, t, mode){
   if(mode==="twist"){
     dr = drinkTotals(g);
     const lo = losers(g);
-    downers = [...new Set([...ld.winners, ...lo.losers])].map(i=>g.players[i]).join(" & ");
+    downers = [...new Set([...ld.winners, ...lo.losers])].map(i=>sn[i]).join(" & ");
   }
 
   const li = order.map((row,pos)=>{
@@ -5325,6 +5333,7 @@ function wireEntry(mode){
 
   } else { // ---- Twist play phase: tap-to-assign drinks, no dropdown ----
     if(!r.giveTo) r.giveTo = Array(n).fill(null);
+    const sn = shortNames(g.players);
 
     const readTr = ()=>{ const t=r.tricks.slice();
       $$('#entry input.trk').forEach(inp=>{ const pi=+inp.dataset.trk; t[pi]= inp.value===''? null : clampInt(inp.value,0,r.cards); });
@@ -5359,14 +5368,14 @@ function wireEntry(mode){
         row.classList.toggle('pickable', activeGiver!=null && pi!==activeGiver);
         const tagEl = row.querySelector('[data-tag]');
         if(tagEl){
-          if(made && gv[pi]!=null) tagEl.innerHTML = `<span class="badge give" data-undo="1">&rarr; ${esc(g.players[gv[pi]])} &#127866;</span>`;
+          if(made && gv[pi]!=null) tagEl.innerHTML = `<span class="badge give" data-undo="1">&rarr; ${esc(sn[gv[pi]])} &#127866;</span>`;
           else if(made && activeGiver===pi) tagEl.innerHTML = `<span class="badge made">Made &#127866;</span>`;
           else tagEl.innerHTML = '';
         }
       });
 
       if(promptEl){
-        if(activeGiver!=null){ promptEl.style.display=''; promptEl.innerHTML = `&#127866; <b>${esc(g.players[activeGiver])}</b> made it — tap who gets the drink`; }
+        if(activeGiver!=null){ promptEl.style.display=''; promptEl.innerHTML = `&#127866; <b>${esc(sn[activeGiver])}</b> made it — tap who gets the drink`; }
         else promptEl.style.display='none';
       }
 
@@ -7277,7 +7286,8 @@ function pmSegHTML(){
    function unlockCalloutHTML(g){
      const list = (drinkUnlocks().byGame[g.id] || []).filter(e=> DRINKS.some(d=> d.key===e.key));
      if(!list.length) return '';
-     return `<div class="unl"><div class="unl-h">Unlocked</div><ul class="dlist">${list.map((e,j)=>{ const u = UNLOCKS.find(x=> x.key===e.key); return `<li><span class="pl-glass">${drinkSVG(e.key, 80, 'un'+j)}</span><span><b>${esc(e.name)}</b> &middot; ${esc(drinkName(e.key))}<br><i>${esc(u.tag)}</i><br><small>${esc(howText(u))}</small></span></li>`; }).join('')}</ul></div>`;
+     const sn = shortNames(g.players), short = nm=> sn[g.players.findIndex(p=> String(p).trim()===nm)] ?? nm;
+     return `<div class="unl"><div class="unl-h">Unlocked</div><ul class="dlist">${list.map((e,j)=>{ const u = UNLOCKS.find(x=> x.key===e.key); return `<li><span class="pl-glass">${drinkSVG(e.key, 80, 'un'+j)}</span><span><b>${esc(short(e.name))}</b> &middot; ${esc(drinkName(e.key))}<br><i>${esc(u.tag)}</i><br><small>${esc(howText(u))}</small></span></li>`; }).join('')}</ul></div>`;
    }
    function unlockBody(name){
      const un = unlockedFor(name), rows = unlockRows(), shut = rows.filter(u=> !un.has(u.key)), secret = shut.filter(u=> u.lock==='X').length;
