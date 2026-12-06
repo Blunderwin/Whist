@@ -613,10 +613,10 @@ html[data-felt="purple"]{--felt-a:#5d3b8e;--felt-b:#281545}
 .ol-felt.drop{box-shadow:inset 0 0 0 4px var(--gold),inset 0 0 0 5px rgba(0,0,0,.4),inset 0 14px 40px rgba(0,0,0,.55),0 0 0 1px var(--line),0 0 24px rgba(232,181,44,.5)}
 .ol-felt.drop::before{border:2px dashed rgba(246,214,107,.7)}
 .ol-trick{position:absolute;inset:0;pointer-events:none;container-type:size}
-.ol-seat{position:absolute;z-index:2;transform:translate(-50%,-50%);width:112px;padding:6px 9px 7px;border-radius:13px;
+.ol-seat{position:absolute;z-index:2;transform:translate(-50%,-50%);width:100px;padding:5px 8px 6px;border-radius:13px;
   background:var(--card);color:var(--ink);font-size:12.5px;line-height:1.2;box-shadow:0 0 0 1px var(--line-2),0 10px 20px -10px rgba(0,0,0,.85)}
-.ol-felt.n5 .ol-seat{width:100px}
-.ol-felt.many .ol-seat{width:84px;padding:5px 7px 6px}
+.ol-felt.n5 .ol-seat{width:92px}
+.ol-felt.many .ol-seat{width:78px;padding:5px 7px 6px}
 .ol-top{display:flex;align-items:center;gap:6px;min-width:0}
 .ol-top .elo-card.sm{margin:0;vertical-align:0}
 .ol-seat .nm{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -650,6 +650,7 @@ html[data-felt="purple"]{--felt-a:#5d3b8e;--felt-b:#281545}
 .ol-felt.many .ol-bb b{font-size:22px}
 .ol-felt.many .ol-bb small{font-size:10px}
 .ol-seat .ol-tot{font-size:12px}
+.ol-seat .ol-bb b{font-size:26px}
 .ol-seat.lead .ol-tot,.ol-me.lead .ol-tot{color:var(--gold-dk)}
 .ol-seat.turn{box-shadow:0 0 0 2.5px var(--gold),0 0 20px rgba(232,181,44,.7)}
 .ol-seat.away{opacity:.55}
@@ -790,6 +791,10 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-box:has(.ol-bid[data-olbid]) .ol-bid{height:auto;min-height:44px;border-radius:12px;border:1px solid var(--line-2);background:var(--card-2);color:var(--ink);font-size:clamp(26px,8.5vmin,64px);box-shadow:0 1px 0 var(--line-2),0 8px 16px -12px rgba(0,0,0,.55)}
 .ol-box:has(.ol-bid[data-olbid]) .ol-bid:active{background:var(--gold);border-color:var(--gold);color:#3d2a00;transform:scale(.94)}
 .ol-box:has(.ol-bid[data-olbid]) .ol-bid[disabled]{background:transparent;box-shadow:none;color:var(--ash);border:1px dashed var(--line-2);text-decoration:line-through}
+.ol-bids.fl .ol-bid{touch-action:none}
+.ol-bid.sel{background:var(--gold)!important;border-color:var(--gold)!important;color:#3d2a00!important;box-shadow:0 0 0 3px rgba(232,181,44,.45)!important}
+.ol-bid.drag{position:relative;z-index:3;transition:none;background:var(--gold)!important;border-color:var(--gold)!important;color:#3d2a00!important;transform:translate(var(--dx,0px),var(--dy,0px)) scale(1.06)!important}
+.ol-bid.drag.flick{transition:transform .32s cubic-bezier(.5,0,.9,.4),opacity .32s;transform:translate(var(--dx,0px),-60vh) scale(.9)!important;opacity:0}
 .ol-bhd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;text-align:left}
 .ol-bm{font-family:"Space Mono";font-size:13.5px;color:var(--ash);white-space:nowrap}
 .ol-bm b{font-size:17px;color:var(--ink)}
@@ -2578,6 +2583,7 @@ function prefsFoldHTML(nm){
       + segGrp("Suit order", "pfsuits", SUIT_ORDERS.map(o=> [o, [...o].map(s=> OL_SUIT[s]).join("")]), SUIT_ORDERS.includes(p.suits) ? p.suits : "SHCD")
       + segGrp("Trumps", "pftr", [["on","On the left"],["off","In suit order"]], p.trumpsLeft===false ? "off" : "on")
       + segGrp("Hook warning", "pfhook", [["on","Show"],["off","Hide"]], p.hook===false ? "off" : "on", "The line in your bid box when you deal. The barred bid stays greyed out either way.")
+      + segGrp("Bidding", "pfbid", [["tap","Tap"],["double","Tap twice"],["flick","Flick up"]], p.bidTap || "tap", "Tap twice picks a bid, then the same bid again makes it. Flick up works like flicking a card. Whist only.")
       + segGrp("Auto-play", "pfauto", [["off","Off"],["on","On"]], p.autoPlay ? "on" : "off", "Plays your card for you when it's the only one you can play. Whist only.")
     : `<div class="picker-hint">Theme, felt, bot level, hand order and play aids for ${esc(nm)}.</div><div class="row"><button type="button" class="btn ghost sm" data-prefsunlock>Unlock to change settings</button></div>`;
   return foldHTML("pprefs", "Settings", body, n ? `${n} changed` : "defaults");
@@ -8376,7 +8382,7 @@ function wireStats(){
   $$('#app [data-lock]').forEach(b=> b.onclick = ()=> lockAction(b.dataset.lock, state.playerDetail));
   $$('#app [data-lockedit]').forEach(b=> b.onclick = async ()=>{ const nm = state.playerDetail; if(nm && await unlockPlayer(nm, `${nm} has a PIN. Enter it to change their drink.`, false, true)) render(); });
   $$('#app [data-prefsunlock]').forEach(b=> b.onclick = async ()=>{ const nm = state.playerDetail; if(nm && await unlockPlayer(nm, `${nm} has a PIN. Enter it to change their settings.`, false, true)) render(); });
-  [["pftheme","theme"],["pffelt","felt"],["pfbot","bot"],["pfsuits","suits"],["pftr","trumpsLeft"],["pfhook","hook"],["pfauto","autoPlay"]].forEach(([a, key])=> $$(`#app [data-${a}]`).forEach(b=> b.onclick = ()=>{ const v = b.dataset[a]; setPref(key, v==="on" ? true : v==="off" ? false : v); }));
+  [["pftheme","theme"],["pffelt","felt"],["pfbot","bot"],["pfsuits","suits"],["pftr","trumpsLeft"],["pfhook","hook"],["pfbid","bidTap"],["pfauto","autoPlay"]].forEach(([a, key])=> $$(`#app [data-${a}]`).forEach(b=> b.onclick = ()=>{ const v = b.dataset[a]; setPref(key, v==="on" ? true : v==="off" ? false : v); }));
   const closeDetail = $('#app #closeDetail');
   if(closeDetail) closeDetail.onclick = ()=>{ const y = state.playerY || 0; state.playerDetail=null; render(); window.scrollTo(0, y); };
   const closeGameDetail = $('#app #closeGameDetail');
@@ -8624,8 +8630,8 @@ function olApply(v){
     clearTimeout(ol.endT);
     ol.endT = setTimeout(()=>{ ol.endHold = null; if(state.tab==="online") render(); }, (ol.watch ? 2800 : 2400) + 450 + OL_END_MS);
   }
-  const lt = v.lastTrick, key = lt ? lt.r + "." + lt.no : null;
-  if(prev && key && key!==ol.seenTrick){ olHold(lt); if(v.me!=null && lt.win===v.me) olBuzz([15,50,20]); }
+  const lt = v.lastTrick, key = lt ? lt.r + "." + lt.no + (lt.undo ? "u" : "") : null;
+  if(prev && key && key!==ol.seenTrick && !lt.undo){ olHold(lt); if(v.me!=null && lt.win===v.me) olBuzz([15,50,20]); }
   ol.seenTrick = key;
   if(prev && prev.code===v.code && !v.bridge && v.status==="play" && v.trumps!=null && !(prev.roundIdx===v.roundIdx && prev.trumps!=null)) olAnnounce("trumps", v.roundIdx, v.me==null ? 6000 : OL_ANN_MS);
   olPreCheck(v);
@@ -8707,6 +8713,33 @@ function olAnnEnd(){
 function olBidAt(x, y){
   const top = document.elementsFromPoint(x, y).find(el=> !el.closest("#olAnn")), b = top && top.closest("[data-olbid]");
   return b && !b.disabled ? b : null;
+}
+// Flick to bid (§21 Bid method): drag a bid up past 70px, or flick it up 25px or more (0.5px a ms over the last 90ms), as a card is flicked (olDrag).
+function olBidDrag(e, b){
+  if(ol.busy || b.disabled) return;
+  const x0 = e.clientX, y0 = e.clientY, trail = [[performance.now(), x0, y0]];
+  let on = false;
+  const move = ev=>{
+    trail.push([performance.now(), ev.clientX, ev.clientY]); if(trail.length > 8) trail.shift();
+    if(!on){ if(Math.hypot(ev.clientX - x0, ev.clientY - y0) < 10) return; on = true; b.classList.add("drag"); olBuzz(8); }
+    b.style.setProperty("--dx", (ev.clientX - x0) + "px"); b.style.setProperty("--dy", (ev.clientY - y0) + "px");
+  };
+  const end = ev=>{
+    ["pointermove","pointerup","pointercancel","lostpointercapture"].forEach((t,k)=> b.removeEventListener(t, k ? end : move));
+    if(!on) return;
+    ol.bidUp = Date.now();
+    const t1 = performance.now(), s0 = trail.find(p=> t1 - p[0] <= 90) || trail.at(-1), dt = Math.max(16, t1 - s0[0]);
+    const vy = (ev.clientY - s0[2]) / dt, up = ev.clientY - y0;
+    if(ev.type==="pointerup" && b.isConnected && (up < -70 || (up < -25 && vy < -0.5))){
+      b.classList.add("flick"); olAnnEnd();
+      olAct(async ()=>{ try{ await olSend("cw_ol_bid", { p_bid:+b.dataset.olbid }); }catch(x){ render(); throw x; } });
+      return;
+    }
+    b.classList.remove("drag"); b.style.removeProperty("--dx"); b.style.removeProperty("--dy");
+  };
+  try{ b.setPointerCapture(e.pointerId); }catch{}
+  b.addEventListener("pointermove", move);
+  ["pointerup","pointercancel","lostpointercapture"].forEach(t=> b.addEventListener(t, end));
 }
 // A bot's turn at an online table (§17), or at Bridge an away actor's, whom a stand-in bot may play for (§18 Online bots): after any trick hold or
 // felt overlay, wait as prKick does, then ask cw-bot to move, once per version.
@@ -8887,7 +8920,7 @@ function olCardsHTML(v){
   return v.players.map(p=> p.bot ? eloCardHTML(eloCard(BOT_ELO[p.bot] ?? ELO_START), 'sm') : eloChipHTML(elo, p.name));
 }
 // Opponents' seats on the felt (§16), x/y % in play order from your left over the top to your right, indexed by the number of opponents; four players is the compass layout bridge uses.
-const OL_SEATS = [null, [[50,11]], [[20,24],[80,24]], [[17,34],[50,11],[83,34]], [[16,50],[30,13],[70,13],[84,50]], [[14,54],[16,25],[50,10],[84,25],[86,54]], [[13,54],[14,27],[34,10],[66,10],[86,27],[87,54]]];
+const OL_SEATS = [null, [[50,11]], [[18,22],[82,22]], [[15,31],[50,10],[85,31]], [[15,47],[29,12],[71,12],[85,47]], [[14,54],[16,25],[50,10],[84,25],[86,54]], [[13,54],[14,27],[34,10],[66,10],[86,27],[87,54]]];
 // The board's seats (§16 Table mode) by player count: [x%, y%, angle] on the landscape felt, in play order clockwise from seat 0 at the left end (two: the ends; three: an end and the far corners; four: the corners); the angle turns a plate and its cards to face that side.
 const OL_BOARD = [null, null,
   [[5,50,90],[95,50,270]],
@@ -8902,15 +8935,15 @@ const olCanVote = v=> !ol.local && v.status==="play" && !!v.meName;
 const olVoteOpen = v=> v.pauseReq || null;
 const olOut = v=> (v.out || []).includes(v.meName);
 const OL_VOTE = { pause:"pause the game", resume:"carry on", draw:"end the game in a draw" };
-// What of yours an undo would take back (§16 Votes, Undo): "bid", "trumps" or "card" while it was the table's last move, else null. Online Whist only; the server checks again.
+// Your latest move this deal, which an agreed undo rewinds the table to just before (§16 Votes, Undo): "card", "trumps" or "bid", else null. Online Whist with another person live to agree, never bots alone; the server checks again.
 function olUndoWhat(v){
-  if(ol.local || v.bridge || v.paused || v.status!=="play" || v.me==null || ol.hold) return null;
-  const n = v.players.length, me = v.me, t = v.trick || [];
-  if(v.phase==="bid") return v.turn!=null && (v.turn - 1 + n) % n===me && (v.bids || [])[me]!=null ? "bid" : null;
-  if(v.phase==="trumps") return me===v.dealer ? "bid" : null;
+  if(ol.local || v.bridge || v.paused || v.status!=="play" || v.me==null) return null;
+  if(!v.players.some(p=> !p.bot && p.name!==v.meName && p.live && !(v.out || []).includes(p.name))) return null;
+  const me = v.me, t = v.trick || [];
+  if(v.phase==="bid") return (v.bids || [])[me]!=null ? "bid" : null;
+  if(v.phase==="trumps") return "bid";
   if(v.phase!=="play") return null;
-  if(t.length) return t.at(-1).s===me ? "card" : null;
-  return !v.trickNo && v.trumpsBy===me ? "trumps" : null;
+  return v.trickNo || t.some(e=> e.s===me) ? "card" : v.trumpsBy===me ? "trumps" : "bid";
 }
 // The open vote's card at the top of the screen (§16 Votes): Agree or No until you answer, then who is still to answer and Cancel. Not for the timed out.
 function olVoteHTML(v){
@@ -8918,7 +8951,7 @@ function olVoteHTML(v){
   if(!q) return "";
   const me = v.meName, yes = q.yes || [], wait = (q.need || []).filter(nm=> !yes.includes(nm)), said = yes.includes(me);
   const what = q.kind==="undo" ? `undo ${q.by===me ? "your" : "their"} ${q.what==="card" && q.c ? olCardName(q.c) : q.what || "move"}` : OL_VOTE[q.kind] || "";
-  return `<div class="ol-pz" role="alertdialog" aria-labelledby="olPzH"><div class="ol-pz-in"><h3 id="olPzH">${q.by===me ? `You asked to ${what}` : `${esc(q.by)} asks to ${what}`}</h3><p>${said ? `Waiting for ${wait.length ? wait.map(esc).join(", ") : "the table"}.` : "Everyone at the table has to agree."}${q.kind==="draw" ? " Nobody loses Elo, except anyone timed out." : q.kind==="undo" ? " Play waits until it's decided." : ""}</p><div class="ol-pz-b">${said ? `<button type="button" class="btn sm ghost" data-olpz="0">Cancel</button>` : `<button type="button" class="btn sm" data-olpz="1">Agree</button><button type="button" class="btn sm ghost" data-olpz="0">No</button>`}</div></div></div>`;
+  return `<div class="ol-pz" role="alertdialog" aria-labelledby="olPzH"><div class="ol-pz-in"><h3 id="olPzH">${q.by===me ? `You asked to ${what}` : `${esc(q.by)} asks to ${what}`}</h3><p>${said ? `Waiting for ${wait.length ? wait.map(esc).join(", ") : "the table"}.` : "Everyone at the table has to agree."}${q.kind==="draw" ? " Nobody loses Elo, except anyone timed out." : q.kind==="undo" ? " Play waits. Agreed, the table goes back to just before that move." : ""}</p><div class="ol-pz-b">${said ? `<button type="button" class="btn sm ghost" data-olpz="0">Cancel</button>` : `<button type="button" class="btn sm" data-olpz="1">Agree</button><button type="button" class="btn sm ghost" data-olpz="0">No</button>`}</div></div></div>`;
 }
 // The game menu (§16): undo your last move, pause (the bots in a local game; online, a vote, §16 Votes), a draw (a vote), the host's switch to and from table mode once a game that began at the table is in play, and Leave.
 function olMenuHTML(v){
@@ -8926,7 +8959,7 @@ function olMenuHTML(v){
   if(fresh) ol.menu = "open";
   const ask = v.players.some(p=> !p.bot && p.name!==v.meName && p.live), vb = v.voteBlock || {};
   const vote = (id, k, label)=> vb[k]===v.meName ? `<button type="button" role="menuitem" disabled title="Someone else has to ask next">${label} · someone else next</button>` : `<button type="button" role="menuitem" id="${id}">${label}</button>`;
-  const uw = olUndoWhat(v), undo = uw ? vote("olUndo", "undo", `${ask ? "Ask to undo" : "Undo"} my ${uw}`) : "";
+  const uw = olUndoWhat(v), undo = uw ? vote("olUndo", "undo", `Ask to undo my ${uw}`) : "";
   const pause = ol.local && v.status==="play" ? `<button type="button" role="menuitem" id="olPause">${ol.paused ? "Carry on" : "Pause the bots"}</button>`
     : olCanVote(v) && !olVoteOpen(v) && !olOut(v) ? undo + vote("olPause", v.paused ? "resume" : "pause", v.paused ? (ask ? "Ask to carry on" : "Carry on") : ask ? "Ask to pause" : "Pause the game") + vote("olDraw", "draw", ask ? "Offer a draw" : "End in a draw") : "";
   const items = `${pause}${sw ? `<button type="button" role="menuitem" data-oltm="${s.table ? 0 : 1}">${s.table ? "Switch to online play" : "Back to table mode"}</button>` : ""}<button type="button" role="menuitem" id="olLeave">Leave the game</button>`;
@@ -9046,8 +9079,8 @@ function olTableHTML(v, fb){
       clearTimeout(ol.boxT);
       if(wait > 0) ol.boxT = setTimeout(()=>{ if(state.tab==="online") render(); }, wait);
       else {
-        const order = Array.from({length:n}, (_,k)=> (v.dealer + 1 + k) % n);
-        ctl = `<div class="ol-bhd"><h3>Your bid</h3><span class="ol-bm"><b>${bidSum}</b> of ${v.cards} bid · ${bidSum<v.cards ? `${v.cards - bidSum} left` : bidSum===v.cards ? "none left" : `${bidSum - v.cards} over`}</span></div><div class="ol-bsf" style="--n:${n}">${order.map(s=> `<span${s===me ? ' class="me"' : bids[s]==null ? ' class="wait"' : ""}>${s===v.dealer ? "<em>D</em>" : ""}<i>${nameOf(s)}</i><b>${s===me ? "?" : bids[s] ?? "–"}</b></span>`).join("")}</div>${ban!=null && myPrefs().hook!==false ? `<p class="ol-hook">You deal, so the hook bars ${ban}</p>` : ""}<div class="ol-bids" style="--cols:${m<=3 ? m : m===4 ? 2 : m<=9 ? 3 : 4};--colw:${m<=9 ? m : Math.ceil(m/2)}">${Array.from({length:m}, (_,k)=>`<button type="button" class="ol-bid" data-olbid="${k}"${k===ban ? ' disabled title="Barred by the hook"' : ""}>${k}</button>`).join("")}</div>`;
+        const order = Array.from({length:n}, (_,k)=> (v.dealer + 1 + k) % n), bm = myPrefs().bidTap || "tap", bs = bm==="double" && ol.bidSel && ol.bidSel.code===v.code && ol.bidSel.r===v.roundIdx ? ol.bidSel.k : null;
+        ctl = `<div class="ol-bhd"><h3>${bs!=null ? `Bid ${bs}? Tap it again` : bm==="flick" ? "Flick up your bid" : "Your bid"}</h3><span class="ol-bm"><b>${bidSum}</b> of ${v.cards} bid · ${bidSum<v.cards ? `${v.cards - bidSum} left` : bidSum===v.cards ? "none left" : `${bidSum - v.cards} over`}</span></div><div class="ol-bsf" style="--n:${n}">${order.map(s=> `<span${s===me ? ' class="me"' : bids[s]==null ? ' class="wait"' : ""}>${s===v.dealer ? "<em>D</em>" : ""}<i>${nameOf(s)}</i><b>${s===me ? "?" : bids[s] ?? "–"}</b></span>`).join("")}</div>${ban!=null && myPrefs().hook!==false ? `<p class="ol-hook">You deal, so the hook bars ${ban}</p>` : ""}<div class="ol-bids${bm==="flick" ? " fl" : ""}" style="--cols:${m<=3 ? m : m===4 ? 2 : m<=9 ? 3 : 4};--colw:${m<=9 ? m : Math.ceil(m/2)}">${Array.from({length:m}, (_,k)=>`<button type="button" class="ol-bid${String(k)===bs ? " sel" : ""}" data-olbid="${k}"${k===ban ? ' disabled title="Barred by the hook"' : ""}>${k}</button>`).join("")}</div>`;
       }
     } else say = `${who} is bidding…`;
   } else if(v.phase==="trumps"){
@@ -9067,7 +9100,7 @@ function olTableHTML(v, fb){
   const quit = olMenuHTML(v);
   const tray = `<div class="ol-act${mine ? " mine" : ""}${pulse ? " pulse" : ""}">${mine && timed ? '<i class="ol-tm"></i>' : ""}${meCol}<div class="say">${say}${fb}</div>${mine && timed ? '<span class="ol-secs" id="olSecs"></span>' : ""}${tm ? quit : ""}</div>`;
   const bc = (lab, val, sub, cls)=> `<div class="ol-bc${cls ? " " + cls : ""}"><small>${lab}</small><b>${val}</b><em>${sub}</em></div>`;
-  const meter = allIn ? bc("Bids", diff>0 ? "+" + diff : diff<0 ? "&minus;" + -diff : "0", diff>0 ? "over" : diff<0 ? "under" : "even", diff>0 ? "over" : diff<0 ? "under" : "") : bc("Bids", bidSum, `of ${v.cards}`, "");
+  const meter = allIn ? bc("Bids", Math.abs(diff), diff>0 ? "over" : diff<0 ? "under" : "even", diff>0 ? "over" : diff<0 ? "under" : "") : bc("Bids", bidSum, `of ${v.cards}`, "");
   const myB = bids[me], you = v.me==null ? "" : bc("You", myB==null ? "&ndash;" : v.phase==="play" ? `${won[me] || 0}<span class="of">/${myB}</span>` : myB, myB==null ? (v.phase==="bid" ? "to bid" : "") : v.phase==="play" ? (mk.c==="made" ? "made" : mk.c==="bust" ? "bust" : "won/bid") : "your bid", mk.c);
   const tr = v.trumps, trCls = tr==null ? " tbd" : tr==="N" ? " nt" : tr==="H" || tr==="D" ? " r" : "";
   const bar = `<div class="ol-bar wh">${bc("Hand", `${v.roundIdx+1}<span class="of">/${v.settings.startCards}</span>`, `${v.cards} card${v.cards===1 ? "" : "s"}`, "")}${meter}${you}<div class="ol-tr ol-bc"><small>Trumps</small><span class="tc${trCls}" aria-label="Trumps">${tr==null ? "?" : tr==="N" ? "NT" : OL_SUIT[tr]}</span><em>${tr==null ? "not yet" : v.trumpsBy===v.me ? "your call" : "by " + esc(names[v.trumpsBy] || "")}</em></div><button type="button" class="ol-scores" id="olScores" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 10h17M9.5 4.5v15M15 4.5v15"/></svg><span class="lb">Scores</span></button>${quit}</div>`;
@@ -9412,17 +9445,27 @@ function wireOnline(){
     olAct(async ()=>{ try{ await Online.rpc("cw_ol_leave", { p_code:ol.code, p_token:ol.token }); }catch(e){} olForget(); render(); });
   };
   const back = $("#olBack"); if(back) back.onclick = ()=>{ olForget(); ol.err = ""; render(); };
-  const appEl = $("#app"), bidNow = b=> olAct(()=> olSend("cw_ol_bid", { p_bid:+b.dataset.olbid }));
-  appEl.onpointerdown = e=>{ ol.bidDown = !e.button && olBidAt(e.clientX, e.clientY) ? { x:e.clientX, y:e.clientY } : null; };
+  const appEl = $("#app"), bidMode = myPrefs().bidTap || "tap", bidNow = b=> olAct(()=> olSend("cw_ol_bid", { p_bid:+b.dataset.olbid }));
+  const bidTap = b=>{
+    const v = ol.view || {};
+    if(bidMode==="flick"){ olBuzz(8); return olFlash("Flick the bid up to make it", "info"); }
+    if(bidMode==="double" && !(ol.bidSel && ol.bidSel.k===b.dataset.olbid && ol.bidSel.code===v.code && ol.bidSel.r===v.roundIdx)){ ol.bidSel = { k:b.dataset.olbid, code:v.code, r:v.roundIdx }; olBuzz(8); return render(); }
+    ol.bidSel = null; bidNow(b);
+  };
+  appEl.onpointerdown = e=>{
+    const b = !e.button ? olBidAt(e.clientX, e.clientY) : null;
+    ol.bidDown = b ? { x:e.clientX, y:e.clientY } : null;
+    if(b && bidMode==="flick") olBidDrag(e, b);
+  };
   appEl.onpointerup = e=>{
     const d = ol.bidDown, b = d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 24 ? olBidAt(e.clientX, e.clientY) : null;
     ol.bidDown = null;
     if(!b) return;
     ol.bidUp = Date.now();
     olAnnEnd();
-    bidNow(b);
+    bidTap(b);
   };
-  $$("#app [data-olbid]").forEach(b=> b.onclick = ()=>{ if(Date.now() - (ol.bidUp || 0) > 600) bidNow(b); });
+  $$("#app [data-olbid]").forEach(b=> b.onclick = ()=>{ if(Date.now() - (ol.bidUp || 0) > 600) bidTap(b); });
   $$("#app [data-olsuit]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_trumps", { p_suit:b.dataset.olsuit })));
   const annB = $("#olAnn"); if(annB) annB.onclick = olAnnEnd;
   $$("#app [data-olcard]").forEach(b=> b.onpointerdown = e=>{ ol.ptr = e.pointerType; olDrag(e, b); });
@@ -9481,8 +9524,8 @@ const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,   bidSamples:0,   voids:false, weigh:false, temp:0 },
   medium: { eps:0,   bidNoise:0, samples:12,  bidSamples:12,  voids:true,  weigh:false, temp:1, v3:{ samples:30, bidSamples:30, weigh:true, temp:0.5 } },
   hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true },
-  expert:     { eps:0, bidNoise:0, samples:240, bidSamples:216, voids:true, weigh:true,  temp:0, own:true, team:true },
-  impossible: { eps:0, bidNoise:0, samples:1,   bidSamples:1,   voids:true, weigh:false, temp:0, own:true, team:true, peek:true }
+  expert:     { eps:0, bidNoise:0, samples:240, bidSamples:216, voids:true, weigh:true,  temp:0, own:true, team:true, exact:{ cards:16, samples:40 } },
+  impossible: { eps:0, bidNoise:0, samples:1,   bidSamples:1,   voids:true, weigh:false, temp:0, own:true, team:true, peek:true, exact:{ cards:28, samples:1 } }
 };
 const BOT_PERSONAS = [
   { key:"banker",    name:"Banker",    bias:-0.15, grab:0    },
@@ -9566,24 +9609,32 @@ function bFoil(foes, bids, won, hands){
   for(const s of foes){ const d = bids[s] - won[s]; if(d > 0 && d <= hands[s].length) return 1; if(d===0) duck = true; }
   return duck ? 0 : 1;
 }
-// Impossible's exact play-out (§17): team seats maximise bUtil, the rest minimise it, alpha-beta over every card left, touching cards searched once.
-// Returns the tricks won on the best line, or null with B.dead set when B's node budget runs out or it doesn't apply.
-const B_EXACT = 120000, B_EXACT_CARDS = 20;
+// Exact play-out of one deal (§17; Expert's sampled deals late in a hand, Impossible's real ones): team seats maximise bUtil, the rest minimise
+// it, alpha-beta over every card left, touching cards searched once, bPolicy's card tried first, positions at a trick's start remembered (memo)
+// with their bound. Returns the tricks won on the best line, or null with B.dead set when B's node budget runs out or it doesn't apply.
+const B_EXACT = 120000;
 function bExact(k, B, hs, bids, won, trick, turn, t, first){
   const n = k.n, team = k.team;
-  if(!team || !team.includes(false) || hs.reduce((a,h)=> a + h.length, 0) > B_EXACT_CARDS){ B.dead = true; return null; }
+  if(!team || !team.includes(false) || hs.reduce((a,h)=> a + h.length, 0) > B.cards){ B.dead = true; return null; }
   hs = hs.map(h=> h.slice()); won = won.slice();
   let tk = trick.slice();
+  const foes = team.flatMap((x,q)=> x ? [] : [q]), memo = new Map();
   const live = c=> tk.some(e=> e.c===c) || hs.some(h=> h.includes(c));
   const go = (s, f, a, b)=>{
     if(--B.n < 0) throw B;
     const h = hs[s];
     if(!h.length) return [bUtil(k, bids, won), won.slice()];
-    const max = team[s];
+    const key = f==null && !tk.length ? s + "|" + won.join() + "|" + hs.map(x=> x.join()).join("/") : null, hit = key && memo.get(key);
+    if(hit && (hit.f===0 || (hit.f > 0 ? hit.r[0] >= b : hit.r[0] <= a))) return hit.r;
+    const max = team[s], a0 = a, b0 = b;
     let moves = [f];
     if(f==null){
       const m = bLegal(h, tk.length ? bSuit(tk[0].c) : -1).slice().sort((x,y)=> x - y);
       moves = m.filter((c,i)=>{ if(!i || bSuit(m[i-1])!==bSuit(c)) return true; for(let x=m[i-1]+1; x<c; x++) if(live(x)) return true; return false; });
+      const need = bids[s] - won[s], p = bPolicy(h, tk, t, need < 0 || need > h.length ? (max ? bFoil(foes, bids, won, hs) : 1) : need, n);
+      let j = -1;
+      moves.forEach((c,i)=>{ if(bSuit(c)===bSuit(p) && c <= p) j = i; });
+      if(j > 0) moves.unshift(moves.splice(j, 1)[0]);
     }
     let best = null;
     for(const c of moves){
@@ -9598,17 +9649,25 @@ function bExact(k, B, hs, bids, won, trick, turn, t, first){
       if(max) a = Math.max(a, r[0]); else b = Math.min(b, r[0]);
       if(a >= b) break;
     }
+    if(key) memo.set(key, { r:best, f:best[0] <= a0 ? -1 : best[0] >= b0 ? 1 : 0 });
     return best;
   };
   try{ return go(turn, first ?? null, -Infinity, Infinity)[1]; }
   catch(e){ if(e!==B) throw e; B.dead = true; return null; }
 }
-// Plays the hand out from here: exactly (bExact) while Impossible's budget B lasts, else by rollout.
+// Plays the hand out from here: exactly (bExact) while the budget B lasts, else by rollout.
 function bOut(k, B, hs, bids, won, trick, turn, t, first){
   return (B && !B.dead && bExact(k, B, hs, bids, won, trick, turn, t, first)) || bRollout(hs, bids, won, trick, turn, t, k.n, first, k.team);
 }
-// Scores a decision's options (run, given a budget): exact for Impossible, all again by rollout if the budget ran out, so the two never mix.
-function bTry(k, run){ const B = k.all ? { n:B_EXACT } : null, S = run(B); return B && B.dead ? run(null) : S; }
+// Scores a decision's options (run, given a budget and a sample count): exact with X.samples while the level's X (C.exact) applies, else, or
+// if the budget ran out, all by rollout with the full N samples, so the two never mix.
+function bTry(k, X, N, run){
+  if(X && k.team && k.team.includes(false) && k.counts.reduce((a,x)=> a + x, 0) <= X.cards){
+    const B = { n:B_EXACT, cards:X.cards }, S = run(B, X.samples);
+    if(!B.dead) return S;
+  }
+  return run(null, N);
+}
 // Rough tricks a hand takes. t: trump suit, -1 no trumps, null not known yet.
 function bEst(hand, t, n){
   const len = [0,0,0,0]; for(const c of hand) len[bSuit(c)]++;
@@ -9704,10 +9763,10 @@ function botBid(k){
   const later = order.slice(order.indexOf(k.me)+1);
   const hookOn = k.settings.hook && !(k.lastHand && k.settings.relaxLast);
   const zero = Array(n).fill(0), own = k.v >= 2 && C.own;
-  const S = bTry(k, B=>{
+  const S = bTry(k, C.exact, C.bidSamples, (B, N)=>{
     const U = opts.map(()=> 0), UT = opts.map(()=> [0,0,0,0,0]);
     let W = 0;
-    for(let i=0; i<C.bidSamples; i++){
+    for(let i=0; i<N; i++){
       const hs = bSample(k, false), w = C.weigh ? bWeight(k, hs) : 1, est = hs.map(h=> bEst(h, null, n)), tr = hs.map(h=> bBestTrump(h, n));
       W += w;
       opts.forEach((b,j)=>{
@@ -9737,10 +9796,10 @@ function botTrumps(k){
   const C = bCfg(k), codes = ["N","S","H","D","C"], ts = [-1,0,1,2,3];
   if(!C.samples) return codes[ts.indexOf(bBestTrump(k.hand, k.n))];
   const zero = Array(k.n).fill(0);
-  const S = bTry(k, B=>{
+  const S = bTry(k, C.exact, C.samples, (B, N)=>{
     const U = [0,0,0,0,0];
     let W = 0;
-    for(let i=0; i<C.samples; i++){
+    for(let i=0; i<N; i++){
       const hs = bSample(k, false), w = C.weigh ? bWeight(k, hs) : 1;
       W += w;
       ts.forEach((t,j)=>{ U[j] += w * bUtil(k, k.bids, bOut(k, B, hs, k.bids, zero, [], k.lead, t)); });
@@ -9757,10 +9816,10 @@ function botPlay(k){
     if(Math.random() < C.eps) return legal[Math.floor(Math.random()*legal.length)];
     return bPolicy(k.hand, k.trick, t, need < 0 || need > k.hand.length ? 1 : need, k.n);
   }
-  const S = bTry(k, B=>{
+  const S = bTry(k, C.exact, C.samples, (B, N)=>{
     const U = legal.map(()=> 0);
     let W = 0;
-    for(let i=0; i<C.samples; i++){
+    for(let i=0; i<N; i++){
       const hs = bSample(k, C.voids), w = C.weigh ? bWeight(k, hs) : 1;
       W += w;
       legal.forEach((c,j)=>{ U[j] += w * bUtil(k, k.bids, bOut(k, B, hs, k.bids, k.won, k.trick, k.me, t, c)); });

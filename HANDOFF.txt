@@ -33,6 +33,7 @@ SECTION INDEX
 §18  Bridge
 §19  OTT — Bridge Over the Table
 §20  Player PINs
+§21  Player Settings
 
 ════════════════════════════════════════════════════════════
 §0  GLOBAL INVARIANTS
@@ -240,18 +241,25 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   table's cur may carry sub, the seat a stand-in bot plays for (§18
   Online bots, Dec 2026).
   Votes (§16 Votes), Dec 2026. cw_ol_tables.pause_req (jsonb {kind
-  'pause' | 'resume' | 'draw', by, yes [names], at}) holds the one open
+  'pause' | 'resume' | 'draw' | 'undo', by, yes [names], at; an undo adds
+  what 'bid' | 'trumps' | 'card', seat, and c for a card}) holds the one open
   vote of any kind (named before draws existed); vote_block (jsonb, kind →
   name) holds who may not ask that kind next; paused_at (timestamptz) and
   pause_left_ms (int) hold a pause, whose turn_deadline is null so neither
   tick runs (cw_ol__resume restores it, at least 5s); drawn (boolean,
   default false) marks a table closed by a draw, its status 'done'.
-  cw_ol_vote (code, token, kind 'pause' | 'draw' or null to answer, yes)
-  works at any online table (until Dec 2026 only one with a bot) and
-  is granted to anon and authenticated; cw_ol__voters, cw_ol__pz,
-  cw_ol__resume, cw_ol__unpaused and cw_ol__draw are internal. cw_ol__view
-  and cw_br__view append cw_ol__pz (paused, drawn, out, voteBlock,
-  pauseReq with need and until). cw_ol__close and cw_br__close take
+  cw_ol_vote (code, token, kind 'pause' | 'draw' | 'undo' or null to
+  answer, yes) works at any online table (until Dec 2026 only one with a
+  bot) and is granted to anon and authenticated; cw_ol__voters, cw_ol__pz,
+  cw_ol__resume, cw_ol__unpaused, cw_ol__draw, cw_ol__undo_what (what of a
+  seat's latest move in the deal, Whist only) and cw_ol__undo (rewinds the
+  deal to just before it, event 'undo', fresh turn) are internal. An undo
+  request sets
+  paused_at like a pause; No or Cancel resumes. An undo is never asked or
+  carried without another person's Agree (refused with only bots, and yes
+  must hold two names). cw_ol__view and cw_br__view
+  append cw_ol__pz (paused, drawn, out, voteBlock, pauseReq with need).
+  cw_ol__close and cw_br__close take
   'drawn': saved with that status, forfeits flag the left and the timed
   out (away, idle >= 3), event 'draw'; any close clears the pause.
   cw_ol_bid, cw_ol_trumps, cw_ol_play, cw_br_call and cw_br_claim raise
@@ -2731,16 +2739,23 @@ Page:
   first). No spamming: when a vote fails (No or Cancel), its asker may not
   ask that kind (pause, carry on, draw and undo apart) until someone else
   has (vote_block).
-  Undo (Dec 2026; olUndoWhat, cw_ol__undo_what, cw_ol__undo): Undo my bid,
-  my trumps or my card (Ask to … while another person is live) shows while
-  the last move at the table was yours: your bid while the next seat bids
-  (the dealer's while trumps are picked), your trumps call before the
-  first card, your card while its trick is still open. Asking holds the
-  game as a pause does, keeping the turn's time; agreed, the move is taken
-  back (a card returns to your hand), the turn comes back to you with a
-  fresh clock and the event log gets undo. No or Cancel carries on with
-  the time left, at least 5s. A finished trick can't be undone. Not in
-  Practice or Bridge.
+  Undo (Dec 2026; olUndoWhat, cw_ol__undo_what, cw_ol__undo): for a
+  misclick. Ask to undo my card, my trumps or my bid is always in the game
+  menu once you have moved in the current deal, while another seated
+  person is live and not timed out. It names your latest move of the deal
+  (a card once you have played one, else your trumps call, else your bid).
+  Asking holds the game as a pause does; agreed, the table goes back to
+  just before that move: every move after it (others' bids, trumps, cards,
+  a finished trick) is taken back too, hands are rebuilt from the deal
+  (cur.hands less cur.plays and the open trick), trick counts recounted,
+  the turn comes back to you with a fresh clock and the event log gets
+  undo (rewound events stay in the log). A restored last trick carries
+  undo: true so the page doesn't replay its hold. No or Cancel carries on
+  with the time left, at least 5s. Current deal only: once a deal is
+  scored it can't be undone. Not in Practice, Bridge or a game with only
+  bots: an undo always needs another person's Agree (the server refuses to
+  ask one without another live voter and won't carry one on the asker's
+  yes alone). Until Dec 2026 only the table's last move could be undone.
   Pause: once agreed, turn_deadline is cleared and its time left kept, so
   no clock, auto-move or bot move runs; every move is refused on the
   server, and the page hides the bid, trumps and claim controls, holds
@@ -2906,7 +2921,7 @@ tuStart, tuNext, tuStep, tuDeck, tuCardHTML, P.tut, P.coach, coach,
 tuttest.mjs, tools/tuttest.mjs, BOT_GAP, P.moving, pace, prFold, ol.prOpen,
 Practice fold, pr-fold, Expert, Impossible, PR_LEVELS, PR_HINT, team, peek,
 k.team, k.all, collusion, cheating, ol.prMore, more levels, g4, bExact,
-bOut, bTry, bFoil, B_MADE, B_EXACT, B_EXACT_CARDS, endgame search, hive mind
+bOut, bTry, bFoil, B_MADE, B_EXACT, BOT_CFG exact, endgame search, double dummy, hive mind
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, page bots and cw-bot at V3 (BOT_VERSION 3, final); open to all, Bot lab admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Online games with bots
@@ -3075,15 +3090,27 @@ Add a bot, Bridge and the Bot lab keep BOT_LEVELS (Easy to Hard).
   while one of them still needs some, else ducks while one sits on its
   bid. Every bot runs the same score and rollouts, so they cooperate
   without seeing each other's cards. A table with no seat off the team
-  falls back to the plain score and plain rollouts.
+  falls back to the plain score and plain rollouts. Late in a hand
+  (BOT_CFG.expert.exact: 16 or fewer cards left in all hands) each sampled
+  deal is solved exactly (bExact, below) in place of a rollout, on 40
+  samples in place of 240. (Until Dec 2026 Expert always rolled out.)
 - Impossible: Expert that sees every hand (peek). prKnow passes k.all,
   the hands as they stand, and bSample returns them in place of a random
-  deal. With B_EXACT_CARDS (20) or fewer cards left in all hands, each
-  option is solved exactly (bExact): team seats maximise the team score,
-  the rest minimise it, alpha-beta over every card, touching cards
-  searched once. bTry gives each decision a B_EXACT (120,000) node
-  budget; if any option runs it out, every option is scored again by one
-  team rollout (bOut), so exact and rolled-out values are never compared.
+  deal. With BOT_CFG.impossible.exact.cards (28) or fewer cards left in
+  all hands, each option is solved exactly (bExact): team seats maximise
+  the team score, the rest minimise it, alpha-beta over every card,
+  touching cards searched once. Move order: bPolicy's card (its touching
+  run) first, the rest by card. A position at a trick's start (seat to
+  lead, tricks won, hands left) is remembered for that call with its
+  alpha-beta bound and reused. (Until Dec 2026: 20 cards, card order, no
+  memory.)
+Exact solving (bTry, both levels): a level's exact applies when the table
+has a seat off the team and the cards left in all hands are within
+exact.cards; the decision then gets a B_EXACT (120,000) node budget and
+exact.samples deals. If any option runs the budget out, every option is
+scored again by team rollout (bOut) with the level's full samples, so exact
+and rolled-out values are never compared. Unmeasured: if late tricks think
+too slowly on a phone, lower that level's exact.cards first.
   Bids and trumps use the same search.
 No BOT_VERSION bump: Easy to Hard play exactly as before (no team, no
 budget), and the new branches run only when k.team or k.all is set,
@@ -3881,8 +3908,7 @@ cards. The phone deals nothing and only keeps the score.
 - Check: tools/bridgetest.mjs checks typed honours.
 
 ════════════════════════════════════════════════════════════
-§20  Player PINs
-§21  Player Settings
+§20  PLAYER PINS
 KEYWORDS: PIN, password, keypad, lock, locked player, remember me, signed
 in, This is me, Forget this device, cw_me, ME_KEY, isMe, PIN_LEN,
 pin-pad, pin-row, data-rem, cw_player_locks, cw_lock_names,
@@ -3958,7 +3984,8 @@ KEYWORDS: settings, prefs, player settings, cw_players.prefs, PREFS_CACHE_KEY,
 cw_prefs_cache, state.prefs, prefsWho, myPrefs, applyPrefs, setPref,
 prefsFoldHTML, pprefs, data-prefsunlock, pftheme, pffelt, pfbot, pfsuits,
 pftr, pfhook, pfauto, FELTS, SUIT_ORDERS, olSuitSeq, olAuto, theme, felt,
-bot level, suit order, trumps on the left, hook warning, auto-play
+bot level, suit order, trumps on the left, hook warning, auto-play,
+pfbid, bidTap, bid method, tap twice, flick to bid, ol.bidSel, olBidDrag
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. Per-player settings, only for a player with a PIN (§20
 Player PINs).
@@ -3977,7 +4004,7 @@ Player PINs).
 - Keys (missing = default): theme system|light|dark (system); felt
   green|blue|claret|charcoal|purple (green, FELTS); bot easy|medium|hard;
   suits one of SUIT_ORDERS (SHCD); trumpsLeft (true); hook (true);
-  autoPlay (false).
+  bidTap tap|double|flick (tap); autoPlay (false).
 - Theme and felt: applyPrefs toggles th-dark (§11) and sets
   html[data-felt], whose --felt-a/--felt-b feed every .ol-felt gradient.
   A <head> script does the same from the caches before first paint, so
@@ -3992,6 +4019,16 @@ Player PINs).
   front. No trumps or trumps off: the base order.
 - Hook warning: off hides only the "hook bars N" line in your bid box;
   the barred bid stays disabled (the server refuses it anyway).
+- Bid method (Bidding): how a Whist bid box takes a bid (§16 Bid box),
+  Practice and table mode included; Bridge calls keep a single tap.
+  Tap bids at once. Tap twice: the first tap primes the bid (ol.bidSel,
+  that table's code and hand only), drawn gold with "Bid N? Tap it
+  again"; the same bid again sends it, another re-primes. Flick up:
+  olBidDrag, started from the #app pointerdown, uses olDrag's thresholds
+  (up 70px, or 25px at 0.5px a ms); the bid flies off and sends, a send
+  error redraws it. A plain tap only says to flick, and .ol-bids.fl turns
+  off touch scrolling on the bids. A redraw mid-drag drops the drag
+  (no olDragPaint for bids).
 - Auto-play: olAuto runs from olPreCheck when nothing is queued: Whist
   only (Bridge goes to brPreCheck), not tutorials, not while a trick is
   held. With exactly one legal card it plays it after 300ms, the same way
