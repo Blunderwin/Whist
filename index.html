@@ -9762,7 +9762,7 @@ function botBid(k){
   const order = []; for(let i=1;i<=n;i++) order.push((k.dealer+i) % n);
   const later = order.slice(order.indexOf(k.me)+1);
   const hookOn = k.settings.hook && !(k.lastHand && k.settings.relaxLast);
-  const zero = Array(n).fill(0), own = k.v >= 2 && C.own;
+  const zero = Array(n).fill(0), own = k.v >= 2 && C.own, mates = !!(k.all && k.team);
   const S = bTry(k, C.exact, C.bidSamples, (B, N)=>{
     const U = opts.map(()=> 0), UT = opts.map(()=> [0,0,0,0,0]);
     let W = 0;
@@ -9771,17 +9771,33 @@ function botBid(k){
       W += w;
       opts.forEach((b,j)=>{
         const bids = k.bids.slice(); bids[k.me] = b;
-        for(const s of later){
+        const guess = s=>{
           let x = Math.max(0, Math.min(k.cards, Math.round(est[s])));
           if(s===k.dealer && hookOn){
             const ban = k.cards - bids.reduce((a,v,q)=> a + (q===s ? 0 : (v||0)), 0);
             if(x===ban) x = (est[s] >= x && x < k.cards) || x===0 ? x+1 : x-1;
           }
-          bids[s] = x;
-        }
+          return x;
+        };
+        later.forEach((s,li)=>{
+          bids[s] = guess(s);
+          if(!mates || !k.team[s]) return;
+          const ban = s===k.dealer && hookOn ? k.cards - bids.reduce((a,v,q)=> a + (q===s ? 0 : (v||0)), 0) : -1;
+          let bu = -Infinity, bx = bids[s];
+          for(let x=0; x<=k.cards; x++){
+            if(x===ban) continue;
+            bids[s] = x;
+            for(const q of later.slice(li+1)) bids[q] = guess(q);
+            let p = order[0]; for(const q of order) if(bids[q] > bids[p]) p = q;
+            const ts = k.team[p] ? [-1,0,1,2,3] : [tr[p]];
+            const u = Math.max(...ts.map(t=> bUtil(k, bids, bRollout(hs, bids, zero, [], order[0], t, n, null, k.team))));
+            if(u > bu){ bu = u; bx = x; }
+          }
+          bids[s] = bx;
+        });
         let pk = order[0]; for(const s of order) if(bids[s] > bids[pk]) pk = s;
-        if(own && pk===k.me){
-          for(let q=0;q<5;q++) UT[j][q] += w * (bUtil(k, bids, bOut(k, B, hs, bids, zero, [], order[0], q-1)) + P.grab);
+        if(own && (pk===k.me || (mates && k.team[pk]))){
+          for(let q=0;q<5;q++) UT[j][q] += w * (bUtil(k, bids, bOut(k, B, hs, bids, zero, [], order[0], q-1)) + (pk===k.me ? P.grab : 0));
           return;
         }
         const won = bOut(k, B, hs, bids, zero, [], order[0], tr[pk]);
