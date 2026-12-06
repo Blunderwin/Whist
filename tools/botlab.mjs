@@ -9,7 +9,8 @@ import { webcrypto } from "node:crypto";
 // Every variant is a Hard bot: v picks the engine's version gates, cfg overrides BOT_CFG.hard as index.html has it.
 const VARIANTS = [
   { key:"V1", v:1, cfg:{}, what:"Bots V1" },
-  { key:"V2", v:2, cfg:{}, what:"own trump call" }
+  { key:"V2", v:2, cfg:{}, what:"own trump call" },
+  { key:"V4", v:4, cfg:{ spread:true }, what:"later bidders spread" }
 ];
 
 const shuffle = a=>{ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
@@ -37,7 +38,7 @@ function engineSource(){
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const m = html.match(/function labWorkerURL\(\)[\s\S]*?const fns = \[([^\]]*)\]/);
   if(!m) throw new Error("labWorkerURL's list of functions isn't in index.html");
-  const names = ["OL_RANKS", "olRank", "BS", "bcInt", "bcStr", "bSuit", "bRank", "BOT_VERSION", "BOT_CFG", "BOT_PERSONAS", "DEFAULTS", "MAX_START_CARDS", "startCap", "prNew",
+  const names = ["OL_RANKS", "olRank", "BS", "bcInt", "bcStr", "bSuit", "bRank", "BOT_VERSION", "BOT_CFG", "BOT_PERSONAS", "DEFAULTS", "MAX_START_CARDS", "startCap", "B_EXACT", "B_MADE", "prNew",
     ...m[1].split(",").map(s=> s.trim()).filter(Boolean)];
   return names.map(x=> grab(html, x)).join("\n");
 }

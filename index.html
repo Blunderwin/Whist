@@ -9762,17 +9762,18 @@ function botBid(k){
   const order = []; for(let i=1;i<=n;i++) order.push((k.dealer+i) % n);
   const later = order.slice(order.indexOf(k.me)+1);
   const hookOn = k.settings.hook && !(k.lastHand && k.settings.relaxLast);
-  const zero = Array(n).fill(0), own = k.v >= 2 && C.own, mates = !!(k.all && k.team);
+  const zero = Array(n).fill(0), own = k.v >= 2 && C.own, mates = !!(k.all && k.team), fan = k.v >= 4 && C.spread;
   const S = bTry(k, C.exact, C.bidSamples, (B, N)=>{
     const U = opts.map(()=> 0), UT = opts.map(()=> [0,0,0,0,0]);
     let W = 0;
     for(let i=0; i<N; i++){
       const hs = bSample(k, false), w = C.weigh ? bWeight(k, hs) : 1, est = hs.map(h=> bEst(h, null, n)), tr = hs.map(h=> bBestTrump(h, n));
+      const fr = fan ? hs.map(()=> Math.random()) : null;
       W += w;
       opts.forEach((b,j)=>{
         const bids = k.bids.slice(); bids[k.me] = b;
         const guess = s=>{
-          let x = Math.max(0, Math.min(k.cards, Math.round(est[s])));
+          let x = Math.max(0, Math.min(k.cards, fr ? Math.floor(est[s]) + (fr[s] < est[s] % 1 ? 1 : 0) : Math.round(est[s])));
           if(s===k.dealer && hookOn){
             const ban = k.cards - bids.reduce((a,v,q)=> a + (q===s ? 0 : (v||0)), 0);
             if(x===ban) x = (est[s] >= x && x < k.cards) || x===0 ? x+1 : x-1;
@@ -10368,10 +10369,11 @@ function labStop(){
 // The workers' script: this page's own engine and referee, so it can't drift from what Practice plays.
 function labWorkerURL(){
   if(lab.url) return lab.url;
-  const fns = [bidOrder, highestBidder, roundScore, totals, bShuffle, bBeats, bLegal, bPolicy, bRollout, bEst, bBestTrump, bChoose, bUtil, bDeal, bSample, bWeight, bCfg, botBid, botTrumps, botPlay,
+  const fns = [bidOrder, highestBidder, roundScore, totals, bShuffle, bBeats, bLegal, bPolicy, bRollout, bFoil, bExact, bOut, bTry, bEst, bBestTrump, bChoose, bUtil, bDeal, bSample, bWeight, bCfg, botBid, botTrumps, botPlay,
     prDeck, prDeal, prMs, prBan, prBid, prTrumps, prPlay, prGame, prKnow, prBotMove, labDeal, labMove];
   const src = [
     `const OL_RANKS = ${JSON.stringify(OL_RANKS)};`, `const BS = ${JSON.stringify(BS)};`, `const BOT_VERSION = ${BOT_VERSION};`, `const BOT_CFG = ${JSON.stringify(BOT_CFG)};`,
+    `const B_EXACT = ${B_EXACT};`, `const B_MADE = ${B_MADE};`,
     `const olRank = ${olRank};`, `const bcInt = ${bcInt};`, `const bcStr = ${bcStr};`, `const bSuit = ${bSuit};`, `const bRank = ${bRank};`,
     ...fns.map(String),
     `onmessage = e=> postMessage({ gen:e.data.gen, Ps:e.data.Ps.map(P=>{ while(P.status==="play") labMove(P); return P; }) });`

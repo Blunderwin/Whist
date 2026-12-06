@@ -2910,6 +2910,7 @@ labWorkerURL, labPool, labSend, labDone, labStop, labFail, labMove, at once,
 V1, Bots V1, Bots V2, own trump call, own, play fit, weighted
 resampling, exact endings, local lab, botlab.mjs, tools/botlab.mjs,
 VARIANTS, ms a move, engine errors, V3, Bots V3, bCfg, v3, calibration,
+V4, spread, later bidders spread, stochastic rounding,
 level ladder, tutorial, Whist tutorial, WH_TUT, WH_TUT_KEY, cw_wh_tut,
 basics, The basics, BASICS, WH_BASICS, BR_BASICS, baSteps, BA_KEY,
 cw_basics, baStart, baHTML, ol.ba, who, handLbl, opts, discard,
@@ -3308,13 +3309,23 @@ settings, merged over BOT_CFG.medium by bCfg (every bot function reads
 its settings through it) for a seat at k.v >= 3. Temperature is the dial
 (up for weaker), samples the cost. cw-bot runs V3 since Dec 2026 (before
 that, online Medium bots played V2's Medium).
+V4 candidate (Dec 2026, lab only): later bidders spread (BOT_CFG flag
+spread, gated by k.v >= 4). In the bid search a later bidder's guess is
+bEst rounded at random, up with chance equal to its fraction, not to the
+nearest: the same mean, with spread, so the bot stops treating the
+room left as certain. One draw per seat per sample, shared by every bid
+option, so options still compare on the same futures. Aimed at Hard's
+3+ overbidding (below). Not in BOT_CFG.hard, so the page and cw-bot play
+V3 unchanged and BOT_VERSION stays 3; only the local lab's V4 sets it.
+Untested. Adopt (set spread on BOT_CFG.hard, bump BOT_VERSION, re-copy
+cw-bot) only if V4 against V2 misses 0 in points.
 Local lab (tools/botlab.mjs, Dec 2026): a same-deals tournament on the
 Mac under Node, for comparisons too big for the page lab. It reads the
 engine out of index.html (labWorkerURL's list plus prNew and the
 constants it needs, each by name), so it can't drift; a renamed or
 duplicated top-level name stops it with an error. Variants are its own
 labels (VARIANTS), not BOT_VERSIONs: each is a Hard seat at a version
-whose BOT_CFG.hard gets its cfg overrides before its move. Now V1 and V2;
+whose BOT_CFG.hard gets its cfg overrides before its move. Now V1, V2 and V4;
 a candidate is a new entry with its flag, gated in the engine by k.v.
 Every match-up gets the same number of jobs; a job is one
 seating and one deck per hand, played twice with the two variants on
@@ -3346,7 +3357,12 @@ returns and sends the next. labDeal writes aces per hand to P.labAces
 out of order, which only reorders lab Elo. Stop (labStop) terminates the
 workers and drops their jobs in flight. If workers can't start or one
 breaks (labFail), the run carries on in 40ms slices on the page (labStep).
-Every core busy means a warm phone.
+Every core busy means a warm phone. labWorkerURL's list must hold every
+engine function and constant a bot move reaches (the local lab reads the
+same list): from Expert's arrival until Dec 2026 it lacked bFoil, bExact,
+bOut, bTry, B_EXACT and B_MADE, so every Medium and Hard move in both labs
+threw and played safe (engine errors on every move, 0.0 ms a move). Lab
+readings from that span are void; Easy was unaffected.
 Server bots (Dec 2026): bots sit at online tables and think on Supabase,
 in the cw-bot Edge Function (supabase/functions/cw-bot/index.ts, deployed
 from the dashboard's Edge Functions editor, Verify JWT on). Decisions:
