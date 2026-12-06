@@ -34,7 +34,7 @@ async function page(e){
   const saved = await cache.match("./");
   if(!saved) return net;
   const wait = new Promise(r=> setTimeout(r, WAIT_MS, null));
-  return (await Promise.race([net.catch(()=> null), wait])) || saved;
+  return (await Promise.race([net.then(r=> r.ok ? r : null, ()=> null), wait])) || saved;
 }
 
 function fresh(e, name){

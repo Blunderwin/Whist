@@ -42,12 +42,15 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
 1. One file. All code ships in index.html: no build, no framework, no
    charting library (charts are hand-rolled SVG). A dependency is a decision.
    The only other served files are the icons (§11 Look & Feel) and sw.js,
-   the offline service worker (§1 Product & Deploy). Three other
-   code files: the cw-bot Edge Function (supabase/functions/cw-bot/
-   index.ts, §17), which runs on Supabase, not Pages, and holds no secret;
-   tools/botlab.mjs, the local lab (§17), which runs under Node on the
-   Mac, reads its engine out of index.html and is never loaded by the page;
-   and tools/bridgetest.mjs, the Bridge scoring check (§18), the same way.
+   the offline service worker (§1 Product & Deploy). Other code: the
+   cw-bot Edge Function (supabase/functions/cw-bot/index.ts, §17), which
+   runs on Supabase, not Pages, and holds no secret; and the tools under
+   Node, which read what they need out of index.html and are never loaded
+   by the page: tools/labengine.mjs (the engine loader the lab tools
+   share), tools/botlab.mjs (the local lab, §17), tools/enginecheck.mjs
+   (§17, Local lab), tools/tuttest.mjs (§17), tools/bridgetest.mjs (the
+   Bridge scoring check, §18) and tools/cwbot.mjs (§18 Online bots).
+   .github/workflows/botlab.yml runs the local lab on GitHub's runners.
 2. All game persistence goes through `Storage`. Views never call fetch or
    localStorage for games. The roster has its own adapter, PlayerDirectory.
 3. Whist and Twist never share storage. tableName, gamesKey and activeKey
@@ -76,15 +79,16 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
 KEYWORDS: what it is, pub scorekeeper, tabs, GitHub Pages, live URL, deploy,
 service worker, sw.js, offline launch
 ════════════════════════════════════════════════════════════
-A phone-first pub scorekeeper for Contract Whist. Three tabs: In person
-(data-view and state.tab "whist"), Online (labelled On screen since Dec
-2026, as it holds Practice with bots too; Whist or Bridge played from
-different places, server-dealt, §16; open to all since Dec 2026) and Stats
-(the Hall of Fame, §10). The In person tab's Whist / Bridge / Twist switch
+A phone-first pub scorekeeper for Contract Whist. Three tabs: Real cards
+(data-view and state.tab "whist"), Online (labelled On phones; it holds
+Practice with bots and table mode too; Whist or Bridge server-dealt, §16;
+open to all since Dec 2026) and Stats (the Hall of Fame, §10). The Real
+cards tab's Whist / Bridge / Twist switch
 picks the straight game, a Bridge score card for real cards (§19 OTT) or
 Twist (the same game plus drinks, §6); the Online tab's Whist / Bridge
 switch (§16 Online Play) picks which game its home page offers. (Until Dec 2026
-Twist was its own fourth tab, and In person was labelled Whist.)
+Twist was its own fourth tab, and Real cards was labelled Whist; then In
+person / On screen until Dec 2026.)
 Up to 13 players (maxPlayersFor); 7 online.
 Live at https://blunderwin.github.io/Whist/ — GitHub Pages serving index.html
 from main. Deploy = push to main; Pages rebuilds in about a minute.
@@ -127,10 +131,13 @@ shared with pl-predictions (§0):
   mirrored into localStorage; a failed read falls back to that mirror. A
   Whist or Twist game in the mirror that the server lacks (saved offline)
   stays in the list and is sent again (_push), so the mirror never drops it.
-- saveGame: local first, then an upsert (_push: on_conflict=id,
-  merge-duplicates). A failure only warns; the next successful getGames
-  sends it again. (Until Dec 2026 that read overwrote the mirror, so a game
-  finished offline was lost.)
+- saveGame: local first, flagged unsent, then an upsert (_push:
+  on_conflict=id, merge-duplicates); a successful push clears the flag
+  (LocalAdapter.markSent). A failure only warns; the next successful
+  getGames sends it again, and an unsent local copy beats the server's
+  row, so an offline re-edit of a finished game survives. (Until Dec 2026
+  that read overwrote the mirror, so a game finished offline was lost; until
+  the Dec 2026 audit a failed re-edit lost to the server's older row.)
 - Boot reads and upserts go through fetchT, which gives up after 8s
   (Online.rpc after 10s, §16), so a hung request on pub wifi falls back
   like a failed one.
@@ -247,7 +254,10 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   name) holds who may not ask that kind next; paused_at (timestamptz) and
   pause_left_ms (int) hold a pause, whose turn_deadline is null so neither
   tick runs (cw_ol__resume restores it, at least 5s); drawn (boolean,
-  default false) marks a table closed by a draw, its status 'done'.
+  default false) marks a table closed by a draw, its status 'done';
+  resume_no (jsonb array of names, default '[]', Dec 2026) holds who said
+  No to someone else's carry on during the current pause, emptied when a
+  pause or an undo request starts (§16 Votes, Stale pause).
   cw_ol_vote (code, token, kind 'pause' | 'draw' | 'undo' or null to
   answer, yes) works at any online table (until Dec 2026 only one with a
   bot) and is granted to anon and authenticated; cw_ol__voters, cw_ol__pz,
@@ -258,14 +268,19 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   paused_at like a pause; No or Cancel resumes. An undo is never asked or
   carried without another person's Agree (refused with only bots, and yes
   must hold two names). cw_ol__view and cw_br__view
-  append cw_ol__pz (paused, drawn, out, voteBlock, pauseReq with need).
+  append cw_ol__pz (paused, pausedAt (ms, null unless paused), resumeNo
+  (resume_no while paused, else []), drawn, out, voteBlock, pauseReq with
+  need).
   cw_ol__close and cw_br__close take
   'drawn': saved with that status, forfeits flag the left and the timed
   out (away, idle >= 3), event 'draw'; any close clears the pause.
   cw_ol_bid, cw_ol_trumps, cw_ol_play, cw_br_call and cw_br_claim raise
   "The game is paused"; cw_ol_bot_move returns false. cw_ol_leave draws a
-  bots table its last person leaves, else resumes a paused table its
-  leaver was the last voter of. History: cw_ol_pause (code, token, yes)
+  table paused 29 minutes or more unless the leaver is in resume_no,
+  first clearing the leaver's away and idle and leaving left_at unset so
+  they are no forfeiter (§16 Votes, Stale
+  pause, Dec 2026); else it draws a bots table its last person leaves, else
+  resumes a paused table its leaver was the last voter of. History: cw_ol_pause (code, token, yes)
   served pause alone before draws; dropped.
   Games in progress (§16), Dec 2026. cw_ol_live (seats jsonb [{c, t}],
   at most 20 read) returns up to 30 play tables: those where a given code
@@ -404,8 +419,8 @@ Bridge games in parallel with the roster and device links (each read times
 out, §3), then favourite drinks and shuffle sets, restores
 the last tab (localStorage cw_tab, a UI preference, not game data), then
 renders; a storage failure starts fresh rather than blocking.
-state.tab is "twist" while the In person tab shows Twist: setTab lights the
-In person button (data-view "whist") for it, and that button returns to
+state.tab is "twist" while the Real cards tab shows Twist: setTab lights the
+Real cards button (data-view "whist") for it, and that button returns to
 Whist or Twist, whichever was last picked (localStorage cw_table, set by
 the §19 switch).
 render() is innerHTML-and-rewire: a view* function returns HTML and its
@@ -2327,7 +2342,7 @@ join, public, private, table code, ?t= link, seat token, cw_online,
 cw_ol_tables, cw_ol_seats, cw_ol_events, cw_online_games, cw_ol_state,
 cw_ol_create, cw_ol_join, cw_ol_start, cw_ol_bid, cw_ol_trumps, cw_ol_play,
 cw_ol_leave, cw_ol_lobbies, cw_ol__tick, turn timer, away, auto-play,
-hofScope, withOnlineGames, In person, On screen, card record, forfeit, forfeits,
+hofScope, withOnlineGames, Real cards, On phones, card record, forfeit, forfeits,
 left_at, cw_ol__close, cw_ol__sweep, device, devices, turnMs, awayMs,
 table mode, At the table, board, Be the table, ol.watch, olWatch, OL_BOARD,
 olBoardHTML, olTM, plate, trick pile, ol-flash, olGrow, flick, fling, olSweep, olFree, olLinger, ol.linger, linger, OL_BOX_WAIT, ol.boxAt, ol-bsf, bids so far, ol-quit, no scroll, ol-lock, game menu, olMenuHTML, ol.menu, ol-menu, pause, ol.paused, olPause, votes, vote, cw_ol_vote, pauseReq, pause_req, paused_at, vote_block, voteBlock, olVoteHTML, olCanVote, olVoteOpen, olOut, OL_VOTE, ol-pz, ask to pause, carry on, draw, drawn, offer a draw, olDraw, cw_ol__draw, timed out, out, someone else next, idle, idleMs, wasTable, olOff, cqw, cw_ol_set_table, cw_ol_order, ord, watch,
@@ -2400,7 +2415,8 @@ Forfeit: cw_ol__close flags a seat in cw_online_games.forfeits if it left
 live). A player who comes back and polls, or acts, before the end is not
 flagged. eloRatings rates a forfeiter last (§10 Hall of Fame — Stats). A
 phone locked through the end of a game it timed out of counts as a
-forfeit. The Leave confirm says so.
+forfeit. The Leave confirm says so. Leaving a table paused 30 minutes is
+no forfeit (Votes, Stale pause, below).
 Card record (each round in cw_online_games.rounds): cards, dealerIndex,
 deck (the full shuffled order), hands (each seat's dealt hand), bids,
 bidMs, bidAuto, trumps, trumpsBy, trumpsMs, trumpsAuto, lead, plays
@@ -2408,7 +2424,7 @@ bidMs, bidAuto, trumps, trumpsBy, trumpsMs, trumpsAuto, lead, plays
 endedAt, plus bidsLocked and recorded so every existing stat reads it.
 Cards are rank + suit, 23456789TJQKA × SHDC ("TS" is the ten of spades).
 Page:
-- Online tab, between In person and Hall of Fame. viewOnline picks home,
+- Online tab (On phones), between Real cards and Hall of Fame. viewOnline picks home,
   connecting, lobby (code, share link, seats, host deals), table, done or
   closed. Home (olHomeHTML), top to bottom: the Whist / Bridge switch
   (ol.hostGame, localStorage cw_ol_game, like the §19 switch), Play online
@@ -2426,7 +2442,7 @@ Page:
   both panels always shown.)
 - ol holds client state (not in state). The seat token persists in
   localStorage cw_online {code, token, watch}; the name in cw_ol_name.
-  Your name has the In person autocomplete (wireSuggest over allKnownNames,
+  Your name has the Real cards autocomplete (wireSuggest over allKnownNames,
   §8 Setup & Player Directory); a pick saves to cw_ol_name too. (Until Dec
   2026 it was a native datalist of the cw_players roster alone.)
   Your name asks the new player and password prompts as it is put in
@@ -2763,6 +2779,18 @@ Page:
   felt, tray and board say Game paused. Carry on gives back the turn's
   time left, at least 5s. The last voter leaving a paused table resumes
   it. A table paused 6h is swept as abandoned (Judgement calls, below).
+  Stale pause (Dec 2026; olStale, OL_STALE_MS): once a pause has run 30
+  minutes, Leave ends the game as a draw under the Draw rules below, and
+  the leaver loses no Elo even if timed out before the pause. The menu
+  reads Leave the game · no Elo lost and the confirm says why. The page
+  times it by the server clock (pausedAt, ol.skew) and the server accepts
+  29 minutes, so the prompt never promises a free leave the server
+  refuses. Anyone who says No to someone else's Carry on during the pause
+  (resume_no, resumeNo; olStaleAge without olStale) loses the free leave
+  for that pause: their Leave stays a forfeit and the confirm says why, so
+  a losing player can't stall the pause out. Cancelling your own ask
+  doesn't count, and ignoring the card doesn't stall it: carry on needs
+  only voters seen in the last 5 minutes.
   Draw: once agreed, cw_ol__draw closes the table at once with the hands
   finished so far, saved as 'drawn' (§3); no one loses Elo except anyone
   timed out or gone, who loses as a forfeiter (§10 Hall of Fame — Stats).
@@ -2867,9 +2895,10 @@ Page:
   cut (Dec 2026) drew the board inside olTableHTML with a side ledger and a
   Flat toggle, and kept the felt and scorepad on the phones; the second had
   larger plates, smaller played cards and a trumps card in the middle.
-Hall of Fame: an In person / On screen switch (state.hofScope, "table" /
-"online"), named to match the tabs; "At the table" means only table mode.
-(Until Dec 2026 it read Over the table / Online.) Online
+Hall of Fame: a Real cards / On phones switch (state.hofScope, "table" /
+"online"), named to match the tabs; "At the table" means only table mode,
+which counts under On phones. (Until Dec 2026 it read Over the table /
+Online, then In person / On screen.) Online
 runs the same viewStats / wireStats inside withOnlineGames, which swaps
 state.games to {whist: the online games, twist: [], table: the real games}
 for that render. Online has its own Elo, awards, records, Championship and
@@ -2909,8 +2938,14 @@ card, 1 after a 1, snipe, trumps off best suit, audit, ×12, lab workers,
 labWorkerURL, labPool, labSend, labDone, labStop, labFail, labMove, at once,
 V1, Bots V1, Bots V2, own trump call, own, play fit, weighted
 resampling, exact endings, local lab, botlab.mjs, tools/botlab.mjs,
-VARIANTS, ms a move, engine errors, V3, Bots V3, bCfg, v3, calibration,
-V4, spread, later bidders spread, stochastic rounding,
+VARIANTS, ms a move, engine errors, --vs, --look, --min, --search, --crn,
+early stop, shared randoms, --out, --merge, shards, botlab.yml, GitHub
+Actions, labengine.mjs, enginecheck.mjs, engine check, bPick, engine speed,
+V3, Bots V3, bCfg, v3, calibration, EXP, IMP,
+V4, V4.1, spread, later bidders spread, stochastic rounding, trick timing,
+V4.2, V4.3, V4.4, solo candidates, bSolo, max^n, solo exact, exact.solo, exact.nodes, reply, best reply, read, reading the play, k.seq,
+patient, hold, cheap, PAT, HOLD, P+H, CHEAP, sure trumps, second hand low, f,
+plain, wd, PLAIN, TIGHT, LOOSE, bid weighting width,
 level ladder, tutorial, Whist tutorial, WH_TUT, WH_TUT_KEY, cw_wh_tut,
 basics, The basics, BASICS, WH_BASICS, BR_BASICS, baSteps, BA_KEY,
 cw_basics, baStart, baHTML, ol.ba, who, handLbl, opts, discard,
@@ -2922,7 +2957,7 @@ tuStart, tuNext, tuStep, tuDeck, tuCardHTML, P.tut, P.coach, coach,
 tuttest.mjs, tools/tuttest.mjs, BOT_GAP, P.moving, pace, prFold, ol.prOpen,
 Practice fold, pr-fold, Expert, Impossible, PR_LEVELS, PR_HINT, team, peek,
 k.team, k.all, collusion, cheating, ol.prMore, more levels, g4, bExact,
-bOut, bTry, bFoil, B_MADE, B_EXACT, BOT_CFG exact, endgame search, double dummy, hive mind
+bOut, bTry, bFoil, B_MADE, B_EXACT, BOT_CFG exact, endgame search, double dummy, hive mind, B_STATS, team win chance
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, page bots and cw-bot at V3 (BOT_VERSION 3, final); open to all, Bot lab admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Online games with bots
@@ -3082,11 +3117,15 @@ with PR_HINT under it; online With bots, the lobby's
 Add a bot, Bridge and the Bot lab keep BOT_LEVELS (Easy to Hard).
 - Expert: Hard's search with the team score (BOT_CFG.expert.team).
   prKnow sets k.team, true for every seat at the bot's own level, and
-  bUtil scores the team's hand points less everyone else's, plus B_MADE
-  (3) for each team contract made. A bust costs the same 10 whoever takes
-  it, so no bot busts itself just to bust you, and the bonus breaks the
-  tie towards every bot making. No chance-of-winning term: the team grinds
-  points to the last hand. In rollouts (bRollout's team) a team seat whose
+  bUtil scores as Hard does, three quarters on the chance of finishing
+  first: here one logistic on the team's best total after the hand against
+  the best total off the team, spread by the hands left. The other quarter
+  is the team's hand points less everyone else's, plus B_MADE (3) for each
+  team contract made: a bust costs the same 10 whoever takes it, so no bot
+  busts itself just to bust you, and the bonus breaks the tie towards
+  every bot making. (Until Dec 2026 points only; the local lab showed a
+  clear points edge but no clear win share.) Personas don't play at team
+  levels: botBid drops their bias and grab. In rollouts (bRollout's team) a team seat whose
   own contract is gone plays against the rest (bFoil): it chases tricks
   while one of them still needs some, else ducks while one sits on its
   bid. Every bot runs the same score and rollouts, so they cooperate
@@ -3110,8 +3149,8 @@ Add a bot, Bridge and the Bot lab keep BOT_LEVELS (Easy to Hard).
   never exact) with the bids so far and the seats after it guessed, and
   the most team score kept, lowest bid on a tie. Whenever the highest
   bidder in a play-out is on the team, its trump is the best of all five
-  for the team score, as the bot's own already was, not bBestTrump; the
-  persona grab counts only for the bot's own. Cost: up to (cards+1) x 5
+  for the team score, as the bot's own already was, not bBestTrump.
+  Cost: up to (cards+1) x 5
   extra rollouts per team bidder per option, on one sample. (Until Dec
   2026 a bot bid assuming its teammate would bid its rough estimate, and
   the teammate scored bids under a different trump, so 8 + 4 could come
@@ -3121,15 +3160,19 @@ has a seat off the team and the cards left in all hands are within
 exact.cards; the decision then gets a B_EXACT (120,000) node budget and
 exact.samples deals. If any option runs the budget out, every option is
 scored again by team rollout (bOut) with the level's full samples, so exact
-and rolled-out values are never compared. Unmeasured: if late tricks think
-too slowly on a phone, lower that level's exact.cards first.
+and rolled-out values are never compared. B_STATS counts exact decisions
+and the ones that ran out of budget; the local lab prints that fall-back
+rate per team variant. If late tricks think too slowly on a phone, lower
+that level's exact.cards first.
   Bids and trumps use the same search.
 No BOT_VERSION bump: Easy to Hard play exactly as before (no team, no
 budget), and the new branches run only when k.team or k.all is set,
 which neither cw-bot nor the lab does. Online would need cw-bot's engine
 re-copied and, for Impossible, cw_ol__know returning every hand. BOT_ELO
 expert 1700 and impossible 1850 are unmeasured guesses for the rating
-card. The lab can't seat a team, so none of this is lab-tested. (Until
+card. The page lab can't seat a team; the local lab can (EXP, IMP; Dec 2026,
+198 games against V2, 4 players, first hand 10): Expert +5.0 ±2.1 points
+a game, +6.1 ±7.8 win share; Impossible +33.5 ±2.2, +49.2 ±4.9. (Until
 Dec 2026 the team score was three quarters the chance that you don't
 finish first and a quarter its own hand score less yours, so a bot gave
 up its contract to bust yours and eased off once you were out of it;
@@ -3316,26 +3359,144 @@ nearest: the same mean, with spread, so the bot stops treating the
 room left as certain. One draw per seat per sample, shared by every bid
 option, so options still compare on the same futures. Aimed at Hard's
 3+ overbidding (below). Not in BOT_CFG.hard, so the page and cw-bot play
-V3 unchanged and BOT_VERSION stays 3; only the local lab's V4 sets it.
-Untested. Adopt (set spread on BOT_CFG.hard, bump BOT_VERSION, re-copy
-cw-bot) only if V4 against V2 misses 0 in points.
-Local lab (tools/botlab.mjs, Dec 2026): a same-deals tournament on the
-Mac under Node, for comparisons too big for the page lab. It reads the
-engine out of index.html (labWorkerURL's list plus prNew and the
-constants it needs, each by name), so it can't drift; a renamed or
-duplicated top-level name stops it with an error. Variants are its own
-labels (VARIANTS), not BOT_VERSIONs: each is a Hard seat at a version
-whose BOT_CFG.hard gets its cfg overrides before its move. Now V1, V2 and V4;
-a candidate is a new entry with its flag, gated in the engine by k.v.
-Every match-up gets the same number of jobs; a job is one
-seating and one deck per hand, played twice with the two variants on
-alternate seats and then swapped, as the page lab's A/B. It prints
-ratings against V1 from all match-ups pooled (least squares, ±95% by
-bootstrap over each match-up's pairs), ms a move per variant, engine
-errors (moves where prBotMove played safe; any is a bug), and head to
-head grids in points and win share. Ctrl-C stops and prints what's done.
+V3 unchanged and BOT_VERSION stays 3; only the local lab's V4.1 (V4 until
+Dec 2026) sets it. Not adopted: 1968 of 15000 games (984 same-deals pairs,
+4 players, first hand 10, Hard only), −0.3 ±0.6 points a game, +0.4 ±2.0
+win share against V2, stopped early and flat. That run may fall in the
+void window (Local lab, below): retest. Code and lab variant kept.
+Trick timing candidates (Dec 2026, lab only, not adopted): three rules in
+bPolicy, the rollout policy, so they change how the search forecasts every
+seat's play, its own later moves included, not the card it picks. BOT_CFG
+flags patient, hold and cheap reach bPolicy as f: bCfg for a seat at
+k.v >= 4, else null, from
+bOut, bExact and the bid search's team rollouts, and only for a contract
+still live (a busted seat chases as before). Easy's direct bPolicy never
+gets f.
+- patient: a seat that still needs tricks, has cards to spare, and holds
+  at least that many trumps in an unbroken run from the ace (each wins
+  whenever played) ducks everything else: lowest lead, highest loser, and
+  when forced to win, a sure trump if it can play one (so a spare card can
+  still lose), else its highest winner. The ace of trumps on a 1 waits for
+  the last trick. Counts the run in its own hand only, never played
+  cards, so late in a hand it undercounts.
+- hold: second hand low. Following in the suit led, not last, wanting
+  tricks with cards to spare, and its best winner isn't an ace, it plays
+  its lowest card rather than a king into a trick an ace can still take.
+  Trumping and last to play are unchanged (lowest winner).
+- cheap: following in the suit led, not last, wanting tricks, it plays
+  its lowest winner, not its highest: the 9 from A 9 2 over a 7, keeping
+  the ace. Under hold, hold goes first (no ace: play low).
+Lab variants PAT, HOLD, CHEAP and P+H (patient and hold) at v 4. Not in
+BOT_CFG.hard, so the page and cw-bot play V3 unchanged; cw-bot's older
+copy has no f and needs none. Result (Dec 2026, 4 players, first hand 10,
+Hard only): in a nine-variant run, 5110 games and 2555 same-deals pairs
+pooled against V1, V2 +3.2 ±0.9 points a game, CHEAP +3.1 ±0.9, HOLD
++2.6 ±0.9, PAT +2.1 ±1.0, P+H +2.1 ±1.0; an earlier four-variant run
+(1866 games) put all three within ±1 of V2. None beats V2 and patient
+leans worse: trick timing in the forecast isn't where Hard loses points,
+as with every bPolicy rule in Bots V1's history. Code kept, gated; left
+out of further runs.
+Bid-reading candidates (Dec 2026, lab only), BOT_CFG flags gated by
+k.v >= 4, none in BOT_CFG.hard:
+- plain: botBid reads its persona as bias 0 and grab 0, as a team level
+  already does, so it bids its best-scoring bid. Personas already win
+  fair share (Personas, above), so expect near 0; adopting it ends
+  persona style at Hard, which players never see anyway.
+- wd: bWeight's width. A sampled deal's log weight falls by d²/wd per
+  opponent, d being that seat's bid less bEst of its hand; wd 4 (about
+  ±1.4 tricks) was never tuned. bWeight weighs Hard's trumps and play
+  samples too, so wd changes those as well; read (V4.4) adds to the same
+  log weight unscaled. Lab variants PLAIN, TIGHT (wd 2, ±1) and LOOSE
+  (wd 8, ±2). A better bEst (short suits) would move the right width, so
+  tune wd first.
+Winners here and among the Solo candidates go into Hard together only
+after one variant holding all of them beats V2 in one run, then one
+BOT_VERSION bump and a cw-bot re-copy.
+Solo candidates (Dec 2026, lab only): Hard made stronger without a team,
+each a BOT_CFG flag gated by k.v >= 4, none in BOT_CFG.hard.
+- V4.2, exact.solo: in play, with exact.cards or fewer left in all hands,
+  each sampled deal is solved exactly, as Expert's are, but alone: bSolo
+  is max^n, every seat picking the card best for its own Hard score
+  (bUtil's at), touching cards searched once, trick-start positions
+  remembered, no pruning. bOut sends a team to bExact, a loner to bSolo;
+  exact.nodes overrides B_EXACT. Lab variant: 12 cards, 24 samples,
+  300,000 nodes; tune by its fall-back rate and ms a move.
+- V4.3, reply: in the bid search each later bidder gets its best reply for
+  its own score, rolled out over its guess and one either side, not the
+  guess alone. Impossible's teammates keep their full 0 to cards search.
+  About 3 rollouts per later bidder per option per sample.
+- V4.4, read (0.25): bWeight also reads the play. prKnow's k.seq logs every
+  card this hand with its place in its trick and its seat's tricks won by
+  then; each opponent card bPolicy wouldn't have played from that seat's
+  hand at the time (its cards in the deal plus those played since) costs
+  the deal read in log weight. Play only; bids and trumps weigh as before.
+Adopt the best only if it against V2 misses 0 in points, as above.
+Local lab (tools/botlab.mjs, Dec 2026): same-deals match-ups under Node,
+on the Mac or GitHub's runners (below), for comparisons too big for the
+page lab. tools/labengine.mjs reads the engine out of index.html
+(labWorkerURL's list plus prNew and the constants it needs, each by
+name), so it can't drift; a renamed or duplicated top-level name stops it
+with an error. Variants are its own labels (VARIANTS), not BOT_VERSIONs:
+each is a seat at its own level and version, whose BOT_CFG[level] gets
+its cfg overrides before its move. Now
+V1, V2, V4.1 to V4.4, PAT, HOLD, CHEAP, P+H, PLAIN, TIGHT, LOOSE (Hard), EXP (Expert, v3) and IMP (Impossible, v3); a candidate
+is a new entry with its flag, gated in the engine by k.v. A team level
+teams with every seat at that level, so a run takes at most one variant
+per team level (it refuses two). History: labWorkerURL's list lacked
+bTry, bOut, bExact, bFoil, B_EXACT and B_MADE from when they landed until
+Dec 2026, so every lab move threw and played safe; lab results from that
+window are void.
+A job is one seating and one deck per hand, played twice with the two
+variants on alternate seats and then swapped, as the page lab's A/B.
+Match-ups (--vs): by default each variant plays only the first in --only,
+the reference, and is rated on that match-up alone; --vs KEY picks
+another reference; --vs all plays the full round robin, rated against
+the first by least squares over every match-up. Jobs go to the open
+match-up with fewest sent, up to --games in all.
+Early stop (--look, --min): every --look games (1000) of a match-up it
+checks the points edge. Beyond 3.29 standard errors it stops as clear
+(Haybittle–Peto, so repeated looks don't inflate false wins); with its
+whole ±95% range inside ±--min points (0.5) it stops as flat. --look 0
+plays every game. A clear stop's edge reads a little high: re-run a close
+one with --look 0 before adopting it.
+Shared randoms (--crn, on by default): each job draws a seed per seat,
+and that seat's bot takes its random numbers (sampled deals, shuffles,
+noise) from its own seeded stream (sfc32, handed to the engine as its
+Math), replayed when the variants swap. Where two variants would decide
+alike they draw the same samples, so a pair differs only where the
+variants do, which narrows the range for the same games. Unbiased: each
+stream is still random. --crn 0 turns it off.
+Search scale (--search F): every searching variant's samples and
+bidSamples times F (not exact.samples; Impossible's 1 is left alone),
+shown in the header. A filter, not a verdict: fewer samples make noisier
+decisions, which can hide or inflate an edge. Check it first (V1,V2 at
+the reduced setting should reproduce V2's +2.5 ±0.5), drop only clear
+losers, and confirm any adoption at --search 1.
+It prints each rating (±95% by bootstrap over each match-up's pairs), ms
+a move per variant, any early stop, for a variant with exact endings how
+often one fell back to rollout (B_STATS), engine errors (moves where
+prBotMove played safe; any is a bug), and in a round robin head to head
+grids in points and win share. Ctrl-C stops and prints what's done.
+GitHub Actions (.github/workflows/botlab.yml, Dec 2026): Actions, Bot
+lab, Run workflow, on the branch picked there, with the variants, games,
+shards (runners), players, first hand and search scale. Each shard is a
+4-vCPU runner playing games ÷ shards with --look 0 and writing its pairs
+(--out); the last job merges them (--merge DIR, which refuses shards of
+different setups) onto the run's summary page. Free while the repo is
+public; a free account runs 20 jobs at once and a job at most 6 hours.
+The Run button appears once the file is on main.
+Engine check (tools/enginecheck.mjs, Dec 2026): plays the same seeded
+games on two copies of the engine (--base: a file, or a git ref, HEAD by
+default, against the working index.html), cycling Easy to Impossible and
+V4's flags, stops at the first move that differs, and prints both think
+times. Run it on any change meant to play identically.
+Engine speed (Dec 2026): bRollout keeps the trick as led suit, top card,
+its seat and a count, not objects, and calls bPick, bPolicy's body taking
+those; bPolicy builds them for its other callers. Play-identical by the
+engine check, so no BOT_VERSION bump and cw-bot needn't be re-copied; its
+next re-copy takes bPick with the rest.
 Lab readings that still hold: read only the final same-deals ranges, never
-a lead partway through a run; per-level, per-persona and per-seat margins
+a lead partway through a run (the early stop's own rule aside); per-level, per-persona and per-seat margins
 in an A/B run are too narrow (the twin replays the deals) and noisy at a
 few hundred seats; seat win share showed no reliable pattern. Hard against
 people at 4 players: zeros made 76–79% (people 78%); bids of 3+ on 25% of
@@ -3985,10 +4146,10 @@ an admin reset.
   prompt for the rest of the session.
 - Where: first as a name is put in (nameEntered, §8): a Setup name field
   or Your name, on change or a suggestion pick; Cancel clears the field.
-  Then as a backstop for names not cleared there: startGame (In person,
+  Then as a backstop for names not cleared there: startGame (Real cards,
   Whist and Twist) for each name before the game is made, startBusy
   dropping a second tap; olHost, olJoin, prOnline
-  and brOnline (On screen tables, Whist and Bridge) for Your name; the
+  and brOnline (On phones tables, Whist and Bridge) for Your name; the
   player page's drink picker, which a locked page swaps for an Unlock to
   change drink button (data-lockedit) until lockOpen; the Players page
   glass's drink picker. Change and Remove in the Password fold take the
@@ -3999,7 +4160,7 @@ an admin reset.
   start if the check fails offline, so a pub with no signal still plays.
   The entry check skips offline too (so Practice still starts), but a
   locked name skipped that way stays out of nameOk, so Host and Join
-  still ask; On screen tables need the server anyway.
+  still ask; On phones tables need the server anyway.
 - Lock list: PlayerDirectory.locks reads cw_lock_names at boot (cached in
   cw_locks_cache) into state.locks, lower-cased like
   cw_players.normalized_name. If the read fails with no cache, nothing is

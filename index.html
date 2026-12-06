@@ -1721,8 +1721,8 @@ body:has(.tbl.tm) .wrap{max-width:none}
   </header>
 
   <nav class="tabs" id="tabs">
-      <button data-view="whist" aria-selected="true">In person</button>
-      <button data-view="online">On screen</button>
+      <button data-view="whist" aria-selected="true">Real cards</button>
+      <button data-view="online">On phones</button>
     <button data-view="stats">Hall of Fame</button>
   </nav>
 
@@ -1848,9 +1848,9 @@ function tableName(mode){ return mode==="twist" ? "cw_twist_games" : mode==="onl
 /* ---- Local adapter: localStorage with in-memory fallback ---- */
 const mem = new Map();
 const LS = {
-  get(k){ try { return localStorage.getItem(k); } catch { return mem.get(k) ?? null; } },
-  set(k,v){ try { localStorage.setItem(k,v); } catch { mem.set(k,v); } },
-  del(k){ try { localStorage.removeItem(k); } catch { mem.delete(k); } }
+  get(k){ if(mem.has(k)) return mem.get(k); try { return localStorage.getItem(k); } catch { return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); mem.delete(k); } catch { mem.set(k,v); } },
+  del(k){ mem.delete(k); try { localStorage.removeItem(k); } catch {} }
 };
 const LocalAdapter = {
   async getActive(mode){
@@ -1868,6 +1868,7 @@ const LocalAdapter = {
     return Object.values(m);
   },
   async saveGame(mode,g){ const r = LS.get(gamesKey(mode)); const m = r ? JSON.parse(r) : {}; m[g.id] = g; LS.set(gamesKey(mode), JSON.stringify(m)); },
+  markSent(mode,id){ try{ const r = LS.get(gamesKey(mode)); const m = r ? JSON.parse(r) : {}; if(m[id] && m[id].unsent){ delete m[id].unsent; LS.set(gamesKey(mode), JSON.stringify(m)); } }catch{} },
   label(){ return "Local table"; }
 };
 
@@ -1904,10 +1905,10 @@ const SupabaseAdapter = {
       if(!res.ok) throw new Error("HTTP "+res.status);
       const games = (await res.json()).map(row=>rowToGame(row,mode));
       if(mode!=="online"){
-        const have = new Set(games.map(g=>g.id));
-        const unsent = (await LocalAdapter.getGames(mode)).filter(g=> g.finishedAt && !have.has(g.id));
-        unsent.forEach(g=> this._push(mode,g));
-        if(unsent.length){ games.push(...unsent); games.sort((a,b)=> Date.parse(a.finishedAt)-Date.parse(b.finishedAt)); }
+        const at = new Map(games.map((g,i)=> [g.id,i]));
+        const unsent = (await LocalAdapter.getGames(mode)).filter(g=> g.finishedAt && (!at.has(g.id) || g.unsent));
+        unsent.forEach(g=>{ this._push(mode,g); if(at.has(g.id)) games[at.get(g.id)] = g; else games.push(g); });
+        if(unsent.length) games.sort((a,b)=> Date.parse(a.finishedAt)-Date.parse(b.finishedAt));
       }
       try{ const m={}; games.forEach(g=>m[g.id]=g); LS.set(gamesKey(mode), JSON.stringify(m)); }catch{} // mirror for offline
       return games;
@@ -1921,10 +1922,11 @@ const SupabaseAdapter = {
         body: JSON.stringify(gameToRow(g))
       });
       if(!res.ok) console.warn("Supabase saveGame HTTP", res.status, await res.text());
+      else LocalAdapter.markSent(mode,g.id);
     }catch(e){ console.warn(`Supabase saveGame(${mode}) failed (kept locally, resent on the next read):`, e); }
   },
   async saveGame(mode,g){
-    LocalAdapter.saveGame(mode,g); // local first, always — never lose a result
+    LocalAdapter.saveGame(mode,{ ...g, unsent:true }); // local first, always — never lose a result
     await this._push(mode,g);
   },
   label(){ return "Supabase · online"; }
@@ -2280,7 +2282,7 @@ function brSheet(deals, form){
     if(s.done) break;
     if(!d.c){ s.rows.push({ dealer:d.dealer, passed:true }); continue; }
     const side = d.c.by & 1, opp = 1 - side, vul = brVul(s, d.dealer), last = form==="chicago" && s.played===3;
-    const p = brParts(d.c, d.tricks, vul[side]), hon = d.hands ? brHonours(d.hands, d.c.strain) : d.hon || [0, 0];
+    const p = brParts(d.c, d.tricks, vul[side]), hon = d.hands ? brHonours(d.hands, d.c.strain) : (d.hon || [0, 0]).map(x=> d.c.strain==="N" && x!==150 ? 0 : x);
     const row = { dealer:d.dealer, side, vul, made:p.made, game:false, below:[0, 0], above:hon.slice() };
     if(p.made){
       row.below[side] = p.below;
@@ -2827,7 +2829,7 @@ function wireSetup(mode){
   });
   const o = state.setupOpts[mode];
   $$('#app button[data-rm]').forEach(b=>{
-    b.onclick = ()=>{ state.setupPlayers[mode].splice(+b.dataset.rm,1); o.cards = null; state.setupDrink = null; render(); };
+    b.onclick = ()=>{ const j = +b.dataset.rm; state.setupPlayers[mode].splice(j,1); if(o.dealer!=null && o.dealer>j) o.dealer--; o.cards = null; state.setupDrink = null; render(); };
   });
   $("#addP") && ($("#addP").onclick = ()=>{ if(state.setupPlayers[mode].length<maxP){ state.setupPlayers[mode].push(""); o.cards = null; render(); } });
   $("#dealer").onchange = e=>{ o.dealer = +e.target.value; };
@@ -3049,7 +3051,9 @@ function wireReorder(mode){
         document.removeEventListener('pointerup', up);
         row.classList.remove('dragging');
         row.style.transform = '';
+        const order = $$('.nameinput', list).map(inp=> +inp.dataset.pi), o = state.setupOpts[mode];
         state.setupPlayers[mode] = $$('.nameinput', list).map(inp=>inp.value);
+        if(o.dealer!=null) o.dealer = Math.max(0, order.indexOf(o.dealer));
         render();
       }
       document.addEventListener('pointermove', move);
@@ -5207,10 +5211,11 @@ function winnerPanel(g, ld, t, mode){
   const sn = shortNames(g.players);
   const order = g.players.map((nm,i)=>({nm:sn[i],i,pts:t[i]})).sort((a,b)=>b.pts-a.pts);
   const champs = ld.winners.map(i=>sn[i]).join(" & ");
-  const club = g.rounds.length===HUNDRED_CLUB_ROUNDS
-    ? sn.filter((nm,i)=> t[i]>=HUNDRED_CLUB_SCORE && !g.players[i].includes('+')) : [];
+  const team = g.players.some(p=>(p||"").includes('+'));
+  const club = g.rounds.length===HUNDRED_CLUB_ROUNDS && !isDuel(g) && !team
+    ? sn.filter((nm,i)=> t[i]>=HUNDRED_CLUB_SCORE) : [];
   let eloCh = null;
-  if(mode==="whist" && g.finishedAt && !isDuel(g)){
+  if(mode==="whist" && g.finishedAt && !isDuel(g) && !team){
     const prior = (state.games.whist||[]).filter(x=>x.id!==g.id && x.finishedAt && new Date(x.finishedAt) <= new Date(g.finishedAt));
     const pick = (r, nm)=> [...r.ranked, ...r.ranking].find(e=>e.name===nm);
     const b = eloRatings(prior), a = eloRatings([...prior, g]);
@@ -6875,8 +6880,8 @@ function playerAwardsHTML(defs, name){
 function viewStats(){
   const online = state.hofScope==="online", br = online, sm = state.statMode==="bridge" && !br ? "whist" : state.statMode || "whist";
   const scopeSeg = `<div class="seg sp-mode">
-    <button class="btn sm ghost segbtn" data-hof="table" aria-pressed="${!online}">In person</button>
-    <button class="btn sm ghost segbtn" data-hof="online" aria-pressed="${online}">On screen</button>
+    <button class="btn sm ghost segbtn" data-hof="table" aria-pressed="${!online}">Real cards</button>
+    <button class="btn sm ghost segbtn" data-hof="online" aria-pressed="${online}">On phones</button>
   </div>`;
   const modeSeg = `${scopeSeg}<div class="seg modes">
     <button class="btn sm ghost segbtn" data-sm="whist" aria-pressed="${sm==='whist'}">Whist</button>
@@ -7089,7 +7094,7 @@ function pmSegHTML(){
        .sort((a,b)=> o.asc ? a.v-b.v : b.v-a.v)
        .map(x=>({ name:x.e.name, player:x.e.name, val:fmt(x.v, x.e), lead: o.lead ? o.lead(x.v) : true }));
      const G = (list, fn, row, asc)=> list.map(x=>({x, v:fn(x)})).sort((a,b)=> asc ? a.v-b.v : b.v-a.v)
-       .slice(0, RECORD_ROWS).map(({x,v})=>({ ...row(x, v), game:x.g.id, lead:true }));
+       .slice(0, RECORD_ROWS).map(({x,v})=>({ ...row(x, v), game:(x.g.bots||[]).some(Boolean) ? null : x.g.id, lead:true }));
      const who = x=> x.g.players[x.win];
      const swings = elo.log.flatMap(x=> x.d.map((d,i)=>({ g:x.g, d, nm:x.g.players[i], rk:x.gn[i]>=ELO_RANKING_GAMES }))).filter(s=> s.rk);
      const rl = elo.log.filter(x=> x.gn.every(v=> v>=ELO_RANKING_GAMES));
@@ -7374,7 +7379,7 @@ function pmSegHTML(){
    function favDrinkBody(name){
      const k = String(name||"").trim().toLowerCase(), n = {}; let of = 0;
      [...state.games.whist, ...state.games.twist].forEach(g=>{
-       if(!g.finishedAt || !Array.isArray(g.drinks)) return;
+       if(!g.finishedAt || isDuel(g) || !Array.isArray(g.drinks)) return;
        const i = g.players.findIndex(p=> String(p).trim().toLowerCase()===k);
        const d = i<0 ? null : g.drinks[i]; if(!d) return;
        n[d] = (n[d]||0)+1; of++;
@@ -8310,7 +8315,7 @@ function wireStats(){
   const resetDrill = ()=>{ state.playerDetail=null; state.compareOn=false; state.compareSel=[]; state.gameDetail=null; state.awardDetail=null; state.drinkEdit=null; state.recentShown=RECENT_PAGE; };
   $$('#app select[data-size]').forEach(s=> s.onchange = ()=>{ if(s.dataset.size==='twist') state.statFilterTwist = s.value; else state.statFilter = s.value; if(state.playerDetail) state.drinkEdit=null; else resetDrill(); render(); });
   $$('#app [data-sm]').forEach(b=> b.onclick = ()=>{ if(b.dataset.sm==='players' && state.statMode!=='players') state.playerMode = statDataset(); state.statMode = b.dataset.sm; resetDrill(); render(); });
-  $$('#app [data-hof]').forEach(b=> b.onclick = ()=>{ state.hofScope = b.dataset.hof; if(state.hofScope==='online'){ if(state.statMode==='twist') state.statMode = 'whist'; state.playerMode = 'whist'; } else if(state.statMode==='bridge') state.statMode = 'whist'; resetDrill(); render(); });
+  $$('#app [data-hof]').forEach(b=> b.onclick = ()=>{ state.hofScope = b.dataset.hof; state.statFilter = 'all'; if(state.hofScope==='online'){ if(state.statMode==='twist') state.statMode = 'whist'; state.playerMode = 'whist'; } else if(state.statMode==='bridge') state.statMode = 'whist'; resetDrill(); render(); });
   $$('#app [data-pm]').forEach(b=> b.onclick = ()=>{ state.playerMode = b.dataset.pm; state.drinkEdit=null; render(); });
   $$('#app select[data-psort]').forEach(s=> s.onchange = ()=>{ state.playerSort = s.value; render(); });
   $$('#app details[data-fold]').forEach(d=> d.addEventListener('toggle', ()=>{ state.folds[d.dataset.fold] = d.open; }));
@@ -8609,11 +8614,12 @@ async function olPoll(){
   if(!ol.code){ if(ol.lobbyTick++ % 5 === 0) olLoadLobbies(); return; }
   if(ol.polling) return;
   ol.polling = true;
+  const code = ol.code;
   try{
-    const v = await Online.rpc("cw_ol_state", { p_code:ol.code, p_token:ol.token, p_since: ol.view ? ol.view.version : null });
-    olApply(v);
+    const v = await Online.rpc("cw_ol_state", { p_code:code, p_token:ol.token, p_since: ol.view ? ol.view.version : null });
+    if(ol.code===code) olApply(v);
   }catch(e){
-    if(/^No table/.test(e.message || "")){ olForget(); ol.err = e.message; render(); }
+    if(ol.code===code && /^No table/.test(e.message || "")){ olForget(); ol.err = e.message; render(); }
   }finally{ ol.polling = false; }
 }
 function olApply(v){
@@ -8934,6 +8940,10 @@ const olOff = (a, b)=> (parseFloat(a) - parseFloat(b)).toFixed(1);
 const olCanVote = v=> !ol.local && v.status==="play" && !!v.meName;
 const olVoteOpen = v=> v.pauseReq || null;
 const olOut = v=> (v.out || []).includes(v.meName);
+// A pause this old makes Leave a free draw (§16 Votes, Stale pause), unless you said No to someone's Carry on in it; the server allows it a minute sooner.
+const OL_STALE_MS = 30 * 60000;
+const olStaleAge = v=> olCanVote(v) && !!v.paused && typeof v.pausedAt==="number" && Date.now() + ol.skew - v.pausedAt >= OL_STALE_MS;
+const olStale = v=> olStaleAge(v) && !(v.resumeNo || []).includes(v.meName);
 const OL_VOTE = { pause:"pause the game", resume:"carry on", draw:"end the game in a draw" };
 // Your latest move this deal, which an agreed undo rewinds the table to just before (§16 Votes, Undo): "card", "trumps" or "bid", else null. Online Whist with another person live to agree, never bots alone; the server checks again.
 function olUndoWhat(v){
@@ -8962,7 +8972,7 @@ function olMenuHTML(v){
   const uw = olUndoWhat(v), undo = uw ? vote("olUndo", "undo", `Ask to undo my ${uw}`) : "";
   const pause = ol.local && v.status==="play" ? `<button type="button" role="menuitem" id="olPause">${ol.paused ? "Carry on" : "Pause the bots"}</button>`
     : olCanVote(v) && !olVoteOpen(v) && !olOut(v) ? undo + vote("olPause", v.paused ? "resume" : "pause", v.paused ? (ask ? "Ask to carry on" : "Carry on") : ask ? "Ask to pause" : "Pause the game") + vote("olDraw", "draw", ask ? "Offer a draw" : "End in a draw") : "";
-  const items = `${pause}${sw ? `<button type="button" role="menuitem" data-oltm="${s.table ? 0 : 1}">${s.table ? "Switch to online play" : "Back to table mode"}</button>` : ""}<button type="button" role="menuitem" id="olLeave">Leave the game</button>`;
+  const items = `${pause}${sw ? `<button type="button" role="menuitem" data-oltm="${s.table ? 0 : 1}">${s.table ? "Switch to online play" : "Back to table mode"}</button>` : ""}<button type="button" role="menuitem" id="olLeave">${olStale(v) ? "Leave the game · no Elo lost" : "Leave the game"}</button>`;
   return `<button type="button" class="ol-x ol-quit" id="olMenu" aria-label="Game menu" aria-haspopup="menu" aria-expanded="${!!ol.menu}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>${ol.menu ? `<button type="button" class="ol-mshade" data-olmenu aria-label="Close menu"></button><div class="ol-menu${fresh ? " in" : ""}" role="menu">${items}</div>` : ""}`;
 }
 // A phone as a hand (§16 Table mode): a seat at a table-mode game whose table screen was seen in the last 20s; otherwise the normal online view.
@@ -9439,8 +9449,8 @@ function wireOnline(){
     const v = ol.view;
     if(ol.watch){ olForget(); render(); return; }
     if(ol.local){ if(v && v.status==="play" && !confirm("Leave this practice game?")) return; olForget(); render(); return; }
-    const solo = !!v && olCanVote(v) && !v.players.some(p=> !p.bot && p.name!==v.meName);
-    if(v && v.status==="play" && !confirm(solo ? "Leave the game? With nobody else at the table it ends here as a draw." : "Leave the game? Your hands will be played for you, and it counts as a forfeit: rated last.")) return;
+    const solo = !!v && olCanVote(v) && !v.players.some(p=> !p.bot && p.name!==v.meName), stale = !!v && !solo && olStale(v), refused = !!v && !solo && !stale && olStaleAge(v);
+    if(v && v.status==="play" && !confirm(solo ? "Leave the game? With nobody else at the table it ends here as a draw." : stale ? "Leave the game? It has been paused over 30 minutes, so it ends here as a draw and you lose no Elo." : refused ? "Leave the game? You said No to carrying on, so it still counts as a forfeit: rated last." : "Leave the game? Your hands will be played for you, and it counts as a forfeit: rated last.")) return;
     if(v && v.status==="lobby" && v.isHost && !confirm("Close the table for everyone?")) return;
     olAct(async ()=>{ try{ await Online.rpc("cw_ol_leave", { p_code:ol.code, p_token:ol.token }); }catch(e){} olForget(); render(); });
   };
@@ -9564,41 +9574,74 @@ function bLegal(hand, led){ if(led < 0) return hand; const f = hand.filter(c=> b
 
 // Fast contract-aware play, two rules (§17, Bots V1): need > 0 wants tricks, need <= 0 wants none. Leading: its highest-ranked card when
 // it wants tricks, else its lowest by power. Following: wanting tricks, its lowest winner when last or trumping, else its highest; else its highest loser.
-function bPolicy(hand, trick, t, need, n){
-  const led = trick.length ? bSuit(trick[0].c) : -1, legal = bLegal(hand, led);
-  if(legal.length===1) return legal[0];
-  const pw = c=> bRank(c) + (bSuit(c)===t ? 13 : 0);
-  let lo = legal[0];
-  for(const c of legal) if(pw(c) < pw(lo)) lo = c;
-  if(led < 0){
-    if(need <= 0) return lo;
-    const lv = c=> bRank(c)*2 + (bSuit(c)===t ? 1 : 0);
-    return legal.reduce((a,c)=> lv(c) > lv(a) ? c : a);
-  }
+// f: a seat's BOT_CFG for a contract still live (§17, Trick timing candidates): patient, hold and cheap.
+function bPolicy(hand, trick, t, need, n, f){
+  if(!trick.length) return bPick(hand, -1, -1, 0, t, need, n, f);
   let best = trick[0].c;
   for(const e of trick) if(bBeats(e.c, best, t)) best = e.c;
-  let wLo = -1, wHi = -1, lHi = -1;
-  for(const c of legal){
-    if(bBeats(c, best, t)){ if(wLo < 0 || pw(c) < pw(wLo)) wLo = c; if(wHi < 0 || pw(c) > pw(wHi)) wHi = c; }
-    else if(lHi < 0 || pw(c) > pw(lHi)) lHi = c;
+  return bPick(hand, bSuit(trick[0].c), best, trick.length, t, need, n, f);
+}
+// bPolicy given the trick as its led suit, top card and cards played (tl), so bRollout needn't build tricks (§17, Engine speed).
+function bPick(hand, led, best, tl, t, need, n, f){
+  let legal = hand;
+  if(led >= 0){
+    let m = 0;
+    for(const c of hand) if(bSuit(c)===led) m++;
+    if(m && m < hand.length){ legal = []; for(const c of hand) if(bSuit(c)===led) legal.push(c); }
   }
-  if(need > 0) return wLo < 0 ? lo : (trick.length===n-1 || bSuit(wHi)!==led) ? wLo : wHi;
+  if(legal.length===1) return legal[0];
+  let lo = legal[0], plo = bRank(lo) + (bSuit(lo)===t ? 13 : 0);
+  for(const c of legal){ const p = bRank(c) + (bSuit(c)===t ? 13 : 0); if(p < plo){ lo = c; plo = p; } }
+  if(f && f.patient && t >= 0 && need > 0 && need < hand.length){
+    const pw = c=> bRank(c) + (bSuit(c)===t ? 13 : 0);
+    let sure = 0;
+    while(sure < 13 && hand.includes(t*13 + 12 - sure)) sure++;
+    if(sure >= need){
+      const keep = legal.filter(c=> bSuit(c)!==t || bRank(c) < 13 - sure);
+      if(!keep.length) return lo;
+      if(led < 0) return keep.reduce((a,c)=> pw(c) < pw(a) ? c : a);
+      const lose = keep.filter(c=> !bBeats(c, best, t));
+      if(lose.length) return lose.reduce((a,c)=> pw(c) > pw(a) ? c : a);
+      return keep.length < legal.length ? t*13 + 13 - sure : keep.reduce((a,c)=> pw(c) > pw(a) ? c : a);
+    }
+  }
+  if(led < 0){
+    if(need <= 0) return lo;
+    let hi = legal[0], vh = bRank(hi)*2 + (bSuit(hi)===t ? 1 : 0);
+    for(const c of legal){ const v = bRank(c)*2 + (bSuit(c)===t ? 1 : 0); if(v > vh){ hi = c; vh = v; } }
+    return hi;
+  }
+  let wLo = -1, wHi = -1, lHi = -1, pLo = 0, pHi = 0, pL = 0;
+  for(const c of legal){
+    const p = bRank(c) + (bSuit(c)===t ? 13 : 0);
+    if(bBeats(c, best, t)){ if(wLo < 0 || p < pLo){ wLo = c; pLo = p; } if(wHi < 0 || p > pHi){ wHi = c; pHi = p; } }
+    else if(lHi < 0 || p > pL){ lHi = c; pL = p; }
+  }
+  if(need > 0){
+    if(wLo < 0) return lo;
+    if(tl===n-1 || bSuit(wHi)!==led) return wLo;
+    return f && f.hold && need < hand.length && bRank(wHi) < 12 ? lo : f && f.cheap ? wLo : wHi;
+  }
   return lHi >= 0 ? lHi : wHi;
 }
 // Plays the round out with bPolicy for every seat; first forces the opening card. A broken contract chases every trick, except on a team
-// (Expert, Impossible: team), where it plays against the seats off the team (bFoil).
-function bRollout(hands, bids, won, trick, turn, t, n, first, team){
-  hands = hands.map(h=> h.slice()); won = won.slice(); trick = trick.slice();
+// (Expert, Impossible: team), where it plays against the seats off the team (bFoil). f goes to bPolicy only for a contract still live.
+// The trick is kept as led suit, top card, its seat and cards played (tl), not as objects (§17, Engine speed).
+function bRollout(hands, bids, won, trick, turn, t, n, first, team, f){
+  hands = hands.map(h=> h.slice()); won = won.slice();
   const foes = team && team.includes(false) ? team.flatMap((m,s)=> m ? [] : [s]) : null;
+  let tl = trick.length, led = tl ? bSuit(trick[0].c) : -1, top = tl ? trick[0].c : -1, ws = tl ? trick[0].s : -1;
+  for(const e of trick) if(bBeats(e.c, top, t)){ top = e.c; ws = e.s; }
   while(hands[turn].length){
     const h = hands[turn];
-    let need = bids[turn] - won[turn];
-    if(need < 0 || need > h.length) need = foes && team[turn] ? bFoil(foes, bids, won, hands) : 1;
-    const c = first!=null ? first : bPolicy(h, trick, t, need, n);
+    let need = bids[turn] - won[turn], g = f;
+    if(need < 0 || need > h.length){ need = foes && team[turn] ? bFoil(foes, bids, won, hands) : 1; g = null; }
+    const c = first!=null ? first : bPick(h, led, top, tl, t, need, n, g);
     first = null;
     h.splice(h.indexOf(c), 1);
-    trick.push({ s:turn, c });
-    if(trick.length===n){ let w = trick[0]; for(const e of trick) if(bBeats(e.c, w.c, t)) w = e; won[w.s]++; trick = []; turn = w.s; }
+    if(!tl){ led = bSuit(c); top = c; ws = turn; }
+    else if(bBeats(c, top, t)){ top = c; ws = turn; }
+    if(++tl===n){ won[ws]++; tl = 0; turn = ws; }
     else turn = (turn+1) % n;
   }
   return won;
@@ -9613,6 +9656,8 @@ function bFoil(foes, bids, won, hands){
 // it, alpha-beta over every card left, touching cards searched once, bPolicy's card tried first, positions at a trick's start remembered (memo)
 // with their bound. Returns the tricks won on the best line, or null with B.dead set when B's node budget runs out or it doesn't apply.
 const B_EXACT = 120000;
+// Exact decisions tried, and those that ran out of budget: read by the labs (§17, Local lab).
+const B_STATS = { exact:0, dead:0 };
 function bExact(k, B, hs, bids, won, trick, turn, t, first){
   const n = k.n, team = k.team;
   if(!team || !team.includes(false) || hs.reduce((a,h)=> a + h.length, 0) > B.cards){ B.dead = true; return null; }
@@ -9631,7 +9676,7 @@ function bExact(k, B, hs, bids, won, trick, turn, t, first){
     if(f==null){
       const m = bLegal(h, tk.length ? bSuit(tk[0].c) : -1).slice().sort((x,y)=> x - y);
       moves = m.filter((c,i)=>{ if(!i || bSuit(m[i-1])!==bSuit(c)) return true; for(let x=m[i-1]+1; x<c; x++) if(live(x)) return true; return false; });
-      const need = bids[s] - won[s], p = bPolicy(h, tk, t, need < 0 || need > h.length ? (max ? bFoil(foes, bids, won, hs) : 1) : need, n);
+      const need = bids[s] - won[s], dead = need < 0 || need > h.length, p = bPolicy(h, tk, t, dead ? (max ? bFoil(foes, bids, won, hs) : 1) : need, n, dead || k.v < 4 ? null : bCfg(k));
       let j = -1;
       moves.forEach((c,i)=>{ if(bSuit(c)===bSuit(p) && c <= p) j = i; });
       if(j > 0) moves.unshift(moves.splice(j, 1)[0]);
@@ -9655,16 +9700,57 @@ function bExact(k, B, hs, bids, won, trick, turn, t, first){
   try{ return go(turn, first ?? null, -Infinity, Infinity)[1]; }
   catch(e){ if(e!==B) throw e; B.dead = true; return null; }
 }
-// Plays the hand out from here: exactly (bExact) while the budget B lasts, else by rollout.
+// Exact play-out of one deal for a bot alone (§17, V4.2): max^n, every seat playing for its own Hard score (bUtil at that seat), over every
+// card left, touching cards searched once, positions at a trick's start remembered. No pruning, so only for the last few cards. Returns the
+// tricks won on the line every seat picks, or null with B.dead set when B's node budget runs out.
+function bSolo(k, B, hs, bids, won, trick, turn, t, first){
+  const n = k.n;
+  if(hs.reduce((a,h)=> a + h.length, 0) > B.cards){ B.dead = true; return null; }
+  hs = hs.map(h=> h.slice()); won = won.slice();
+  let tk = trick.slice();
+  const memo = new Map();
+  const live = c=> tk.some(e=> e.c===c) || hs.some(h=> h.includes(c));
+  const go = (s, f)=>{
+    if(--B.n < 0) throw B;
+    const h = hs[s];
+    if(!h.length) return [bids.map((_,q)=> bUtil(k, bids, won, q)), won.slice()];
+    const key = f==null && !tk.length ? s + "|" + won.join() + "|" + hs.map(x=> x.join()).join("/") : null;
+    if(key && memo.has(key)) return memo.get(key);
+    let moves = [f];
+    if(f==null){
+      const m = bLegal(h, tk.length ? bSuit(tk[0].c) : -1).slice().sort((x,y)=> x - y);
+      moves = m.filter((c,i)=>{ if(!i || bSuit(m[i-1])!==bSuit(c)) return true; for(let x=m[i-1]+1; x<c; x++) if(live(x)) return true; return false; });
+    }
+    let best = null;
+    for(const c of moves){
+      const i = h.indexOf(c);
+      h.splice(i, 1); tk.push({ s, c });
+      let prev = null, w = -1, next = (s+1) % n;
+      if(tk.length===n){ let e0 = tk[0]; for(const e of tk) if(bBeats(e.c, e0.c, t)) e0 = e; w = e0.s; won[w]++; prev = tk; tk = []; next = w; }
+      const r = go(next, null);
+      if(prev){ tk = prev; won[w]--; }
+      tk.pop(); h.splice(i, 0, c);
+      if(!best || r[0][s] > best[0][s]) best = r;
+    }
+    if(key) memo.set(key, best);
+    return best;
+  };
+  try{ return go(turn, first ?? null)[1]; }
+  catch(e){ if(e!==B) throw e; B.dead = true; return null; }
+}
+// Plays the hand out from here: exactly (bExact for a team, bSolo alone) while the budget B lasts, else by rollout.
 function bOut(k, B, hs, bids, won, trick, turn, t, first){
-  return (B && !B.dead && bExact(k, B, hs, bids, won, trick, turn, t, first)) || bRollout(hs, bids, won, trick, turn, t, k.n, first, k.team);
+  return (B && !B.dead && (k.team ? bExact : bSolo)(k, B, hs, bids, won, trick, turn, t, first)) || bRollout(hs, bids, won, trick, turn, t, k.n, first, k.team, k.v >= 4 ? bCfg(k) : null);
 }
 // Scores a decision's options (run, given a budget and a sample count): exact with X.samples while the level's X (C.exact) applies, else, or
-// if the budget ran out, all by rollout with the full N samples, so the two never mix.
+// if the budget ran out, all by rollout with the full N samples, so the two never mix. A team needs a seat off it; alone (X.solo, V4.2)
+// it applies in play only. X.nodes overrides B_EXACT.
 function bTry(k, X, N, run){
-  if(X && k.team && k.team.includes(false) && k.counts.reduce((a,x)=> a + x, 0) <= X.cards){
-    const B = { n:B_EXACT, cards:X.cards }, S = run(B, X.samples);
+  if(X && (k.team ? k.team.includes(false) : X.solo && k.v >= 4 && k.trumps!=null) && k.counts.reduce((a,x)=> a + x, 0) <= X.cards){
+    const B = { n:X.nodes || B_EXACT, cards:X.cards }, S = run(B, X.samples);
+    B_STATS.exact++;
     if(!B.dead) return S;
+    B_STATS.dead++;
   }
   return run(null, N);
 }
@@ -9695,18 +9781,24 @@ function bChoose(U, temp){
   return m;
 }
 // Alone (Easy to Hard): the chance of finishing first, a logistic per rival on the totals after this hand, spread by the hands left (k.left),
-// scaled to read as points near level, plus a quarter of the hand's own score. On a team (Expert, Impossible): the team's hand points less
-// everyone else's, plus B_MADE a team contract made, so no bot busts itself just to bust you.
+// scaled to read as points near level, plus a quarter of the hand's own score. On a team (Expert, Impossible): the chance the team's best
+// total beats the best total off it, the same way, plus a quarter of the team's hand points less everyone else's, with B_MADE for each team
+// contract made, so no bot busts itself just to bust you. at: the seat scored alone, the bot's own unless a search (bSolo, V4.3) asks for another.
 const B_MADE = 3;
-function bUtil(k, bids, won){
+function bUtil(k, bids, won, at = k.me){
+  const sc = 7*Math.sqrt(k.left) + 2;
   if(k.team && k.team.includes(false)){
-    let v = 0;
-    for(let s=0;s<k.n;s++){ const x = roundScore(bids[s], won[s], k.settings); v += k.team[s] ? x + (bids[s]===won[s] ? B_MADE : 0) : -x; }
-    return v;
+    let v = 0, mine = -Infinity, foe = -Infinity;
+    for(let s=0;s<k.n;s++){
+      const x = roundScore(bids[s], won[s], k.settings), y = k.tot[s] + x;
+      if(k.team[s]){ v += x + (bids[s]===won[s] ? B_MADE : 0); mine = Math.max(mine, y); }
+      else { v -= x; foe = Math.max(foe, y); }
+    }
+    return 0.75 * 4 * sc / (1 + Math.exp((foe - mine)/sc)) + 0.25 * v;
   }
-  const u = roundScore(bids[k.me], won[k.me], k.settings), sc = 7*Math.sqrt(k.left) + 2, me = k.tot[k.me] + u;
+  const u = roundScore(bids[at], won[at], k.settings), me = k.tot[at] + u;
   let p = 1;
-  for(let s=0;s<k.n;s++) if(s!==k.me) p /= 1 + Math.exp((k.tot[s] + roundScore(bids[s], won[s], k.settings) - me)/sc);
+  for(let s=0;s<k.n;s++) if(s!==at) p /= 1 + Math.exp((k.tot[s] + roundScore(bids[s], won[s], k.settings) - me)/sc);
   return 0.75 * p * sc * 2**k.n / (k.n - 1) + 0.25 * u;
 }
 // Deals the pool to seats by capacity (the last slot is the undealt rest), honouring void bitmasks.
@@ -9738,13 +9830,24 @@ function bSample(k, voids){
   out[k.me] = k.hand.slice(); out.length = k.n;
   return out;
 }
-// How well a sampled deal fits what each opponent bid.
-function bWeight(k, hs){
+// How well a sampled deal fits what each opponent bid and, with read (V4.4), what each played: every card in k.seq that bPolicy wouldn't
+// have played from that seat's hand then (its cards in the deal plus those it has played since) costs read.
+function bWeight(k, hs, read){
+  const wd = (k.v >= 4 && bCfg(k).wd) || 4;
   let lw = 0;
   for(let s=0;s<k.n;s++){
     if(s===k.me || k.bids[s]==null) continue;
     const d = k.bids[s] - bEst(hs[s].concat(k.playedBy[s]), s===k.trumpsBy ? k.trumps : null, k.n);
-    lw -= d*d/4;
+    lw -= d*d/wd;
+  }
+  if(read){
+    const nth = Array(k.n).fill(0);
+    k.seq.forEach((e,j)=>{
+      const i = nth[e.s]++;
+      if(e.s===k.me) return;
+      const h = hs[e.s].concat(k.playedBy[e.s].slice(i)), need = k.bids[e.s] - e.w;
+      if(bPolicy(h, k.seq.slice(j - e.at, j), k.trumps, need < 0 || need > h.length ? 1 : need, k.n)!==e.c) lw -= read;
+    });
   }
   return Math.exp(Math.max(lw, -8));
 }
@@ -9752,7 +9855,7 @@ function bWeight(k, hs){
 // A seat's settings: its level's, with that level's v3 overrides for a V3 seat.
 function bCfg(k){ const C = BOT_CFG[k.level]; return k.v >= 3 && C.v3 ? { ...C, ...C.v3 } : C; }
 function botBid(k){
-  const P = k.persona, C = bCfg(k), n = k.n, opts = [];
+  const C = bCfg(k), P = C.team || (k.v >= 4 && C.plain) ? { bias:0, grab:0 } : k.persona, n = k.n, opts = [];
   for(let b=0;b<=k.cards;b++) if(b!==k.ban) opts.push(b);
   if(!C.bidSamples){
     const e = bEst(k.hand, null, n) + P.bias*0.4 + (Math.random()*2-1)*C.bidNoise;
@@ -9762,7 +9865,7 @@ function botBid(k){
   const order = []; for(let i=1;i<=n;i++) order.push((k.dealer+i) % n);
   const later = order.slice(order.indexOf(k.me)+1);
   const hookOn = k.settings.hook && !(k.lastHand && k.settings.relaxLast);
-  const zero = Array(n).fill(0), own = k.v >= 2 && C.own, mates = !!(k.all && k.team), fan = k.v >= 4 && C.spread;
+  const zero = Array(n).fill(0), own = k.v >= 2 && C.own, mates = !!(k.all && k.team), fan = k.v >= 4 && C.spread, reply = k.v >= 4 && C.reply;
   const S = bTry(k, C.exact, C.bidSamples, (B, N)=>{
     const U = opts.map(()=> 0), UT = opts.map(()=> [0,0,0,0,0]);
     let W = 0;
@@ -9782,16 +9885,17 @@ function botBid(k){
         };
         later.forEach((s,li)=>{
           bids[s] = guess(s);
-          if(!mates || !k.team[s]) return;
+          if(mates ? !k.team[s] : !reply) return;
           const ban = s===k.dealer && hookOn ? k.cards - bids.reduce((a,v,q)=> a + (q===s ? 0 : (v||0)), 0) : -1;
-          let bu = -Infinity, bx = bids[s];
-          for(let x=0; x<=k.cards; x++){
+          const g = bids[s], lo = mates ? 0 : Math.max(0, g-1), hi = mates ? k.cards : Math.min(k.cards, g+1);
+          let bu = -Infinity, bx = g;
+          for(let x=lo; x<=hi; x++){
             if(x===ban) continue;
             bids[s] = x;
             for(const q of later.slice(li+1)) bids[q] = guess(q);
             let p = order[0]; for(const q of order) if(bids[q] > bids[p]) p = q;
-            const ts = k.team[p] ? [-1,0,1,2,3] : [tr[p]];
-            const u = Math.max(...ts.map(t=> bUtil(k, bids, bRollout(hs, bids, zero, [], order[0], t, n, null, k.team))));
+            const ts = mates && k.team[p] ? [-1,0,1,2,3] : [tr[p]];
+            const u = Math.max(...ts.map(t=> bUtil(k, bids, bRollout(hs, bids, zero, [], order[0], t, n, null, k.team, k.v >= 4 ? C : null), mates ? k.me : s)));
             if(u > bu){ bu = u; bx = x; }
           }
           bids[s] = bx;
@@ -9837,7 +9941,7 @@ function botPlay(k){
     const U = legal.map(()=> 0);
     let W = 0;
     for(let i=0; i<N; i++){
-      const hs = bSample(k, C.voids), w = C.weigh ? bWeight(k, hs) : 1;
+      const hs = bSample(k, C.voids), w = C.weigh ? bWeight(k, hs, k.v >= 4 && C.read) : 1;
       W += w;
       legal.forEach((c,j)=>{ U[j] += w * bUtil(k, k.bids, bOut(k, B, hs, k.bids, k.won, k.trick, k.me, t, c)); });
     }
@@ -9941,16 +10045,18 @@ function prView(P, me){
 }
 // Everything seat s may know: its own hand and public facts, never another hand unless its level peeks (Impossible). team: seats at its own level, for a team level.
 function prKnow(P, s){
-  const c = P.cur, n = P.n, voids = Array(n+1).fill(0), playedBy = Array.from({length:n}, ()=> []), played = [];
-  for(const tk of [...c.plays.map(x=> x.cards), P.trick]){
+  const c = P.cur, n = P.n, voids = Array(n+1).fill(0), playedBy = Array.from({length:n}, ()=> []), played = [], seq = [], wn = Array(n).fill(0);
+  // seq: every card played this hand in order, with its place in its trick (at) and its seat's tricks won by then (w).
+  for(const [tk, win] of [...c.plays.map(x=> [x.cards, x.win]), [P.trick, -1]]){
     if(!tk.length) continue;
     const L = BS.indexOf(tk[0].c[1]);
-    for(const e of tk){ const ci = bcInt(e.c); played.push(ci); playedBy[e.s].push(ci); if(bSuit(ci)!==L) voids[e.s] |= 1 << L; }
+    tk.forEach((e,at)=>{ const ci = bcInt(e.c); played.push(ci); playedBy[e.s].push(ci); if(bSuit(ci)!==L) voids[e.s] |= 1 << L; seq.push({ s:e.s, c:ci, at, w:wn[e.s] }); });
+    if(win >= 0) wn[win]++;
   }
   const bot = P.players[s].bot, C = BOT_CFG[bot.level];
   return { n, me:s, settings:P.settings, cards:c.cards, dealer:c.dealerIndex, lead:c.lead, lastHand:P.roundIdx===P.settings.startCards-1,
     hand:c.hands[s].map(bcInt), bids:c.bids.slice(), trumps:c.trumps==null ? null : BS.indexOf(c.trumps), trumpsBy:c.trumpsBy,
-    won:c.tricks.slice(), trick:P.trick.map(e=> ({ s:e.s, c:bcInt(e.c) })), played, playedBy, voids,
+    won:c.tricks.slice(), trick:P.trick.map(e=> ({ s:e.s, c:bcInt(e.c) })), played, playedBy, voids, seq,
     counts:c.hands.map(h=> h.length), tot:totals(prGame(P)), ban:P.phase==="bid" ? prBan(P) : null,
     persona:bot.persona, level:bot.level, v:bot.v || BOT_VERSION, left:P.settings.startCards - 1 - P.roundIdx,
     team:C.team ? P.players.map(p=> !!p.bot && p.bot.level===bot.level) : null, all:C.peek ? c.hands.map(h=> h.map(bcInt)) : null };
@@ -10369,11 +10475,19 @@ function labStop(){
 // The workers' script: this page's own engine and referee, so it can't drift from what Practice plays.
 function labWorkerURL(){
   if(lab.url) return lab.url;
-  const fns = [bidOrder, highestBidder, roundScore, totals, bShuffle, bBeats, bLegal, bPolicy, bRollout, bFoil, bExact, bOut, bTry, bEst, bBestTrump, bChoose, bUtil, bDeal, bSample, bWeight, bCfg, botBid, botTrumps, botPlay,
+  const fns = [bidOrder, highestBidder, roundScore, totals, bShuffle, bBeats, bLegal, bPolicy, bPick, bRollout, bFoil, bExact, bSolo, bOut, bTry, bEst, bBestTrump, bChoose, bUtil, bDeal, bSample, bWeight, bCfg, botBid, botTrumps, botPlay,   the offline service worker (§1 Product & Deploy). Other code: the
+  cw-bot Edge Function (supabase/functions/cw-bot/index.ts, §17), which
+  runs on Supabase, not Pages, and holds no secret; and the tools under
+  Node, which read what they need out of index.html and are never loaded
+  by the page: tools/labengine.mjs (the engine loader the lab tools
+  share), tools/botlab.mjs (the local lab, §17), tools/enginecheck.mjs
+  (§17, Local lab), tools/tuttest.mjs (§17), tools/bridgetest.mjs (the
+  Bridge scoring check, §18) and tools/cwbot.mjs (§18 Online bots).
+  .github/workflows/botlab.yml runs the local lab on GitHub's runners.
     prDeck, prDeal, prMs, prBan, prBid, prTrumps, prPlay, prGame, prKnow, prBotMove, labDeal, labMove];
   const src = [
     `const OL_RANKS = ${JSON.stringify(OL_RANKS)};`, `const BS = ${JSON.stringify(BS)};`, `const BOT_VERSION = ${BOT_VERSION};`, `const BOT_CFG = ${JSON.stringify(BOT_CFG)};`,
-    `const B_EXACT = ${B_EXACT};`, `const B_MADE = ${B_MADE};`,
+    `const B_EXACT = ${B_EXACT};`, `const B_MADE = ${B_MADE};`, `const B_STATS = { exact:0, dead:0 };`,
     `const olRank = ${olRank};`, `const bcInt = ${bcInt};`, `const bcStr = ${bcStr};`, `const bSuit = ${bSuit};`, `const bRank = ${bRank};`,
     ...fns.map(String),
     `onmessage = e=> postMessage({ gen:e.data.gen, Ps:e.data.Ps.map(P=>{ while(P.status==="play") labMove(P); return P; }) });`
@@ -10754,7 +10868,7 @@ function brKnow(B, s){
   const c = B.cur, act = s===c.dummy ? c.declarer : s, open = B.trick.length || B.trickNo, voids = [0, 0, 0, 0], by = [[], [], [], []];
   for(const tk of [...c.plays.map(p=> p.cards), B.trick]) for(const e of tk){ by[e.s].push(e.c); if(e.c[1]!==tk[0].c[1]) voids[e.s] |= 1 << BS.indexOf(tk[0].c[1]); }
   const hands = [0, 1, 2, 3].map(x=> x===s || (act===c.declarer && (x===c.declarer || x===c.dummy)) || (open && x===c.dummy) ? c.hands[x].slice() : null);
-  return { s, act, hand:hands[s], mate:act===c.declarer ? hands[s===c.dummy ? c.declarer : c.dummy] : null, hands, counts:c.hands.map(h=> h.length), voids, by,
+  return { s, act, swap:!!c.swap, hand:hands[s], mate:act===c.declarer ? hands[s===c.dummy ? c.declarer : c.dummy] : null, hands, counts:c.hands.map(h=> h.length), voids, by,
     k:c.contract, declarer:c.declarer, dummy:c.dummy, vul:c.vul[c.contract.by & 1], won:c.tricks.slice(), auction:c.auction.slice(), trick:B.trick.slice(),
     played:c.plays.flatMap(p=> p.cards.map(e=> e.c)).concat(B.trick.map(e=> e.c)) };
 }
@@ -10769,9 +10883,10 @@ function brSample(k){
 function brWeight(k, hs){
   let w = 1;
   k.auction.forEach((e, i)=>{
-    if(k.hands[e.s]) return;
+    const q = k.swap && !(e.s & 1) ? 2 - e.s : e.s;
+    if(k.hands[q]) return;
     const ex = brExplain(k.auction, i);
-    if(ex.rule && !brFits(brEval(hs[e.s].concat(k.by[e.s])), ex.shows)) w *= 0.15;
+    if(ex.rule && !brFits(brEval(hs[q].concat(k.by[q])), ex.shows)) w *= 0.15;
   });
   return w;
 }
@@ -11019,7 +11134,7 @@ function brCall(B, s, call){
   } else if(last && passes===3){
     const strain = last.call[1], side = last.s & 1, dbl = a.slice(a.indexOf(last) + 1).filter(e=> e.call!=="P").length;
     let by = a.find(e=> (e.s & 1)===side && brIsBid(e.call) && e.call[1]===strain).s;
-    if(B.always && by===0 && !B.players[2].bot){ [c.hands[0], c.hands[2]] = [c.hands[2], c.hands[0]]; [c.dealt[0], c.dealt[2]] = [c.dealt[2], c.dealt[0]]; by = 2; }
+    if(B.always && by===0 && !B.players[2].bot){ [c.hands[0], c.hands[2]] = [c.hands[2], c.hands[0]]; [c.dealt[0], c.dealt[2]] = [c.dealt[2], c.dealt[0]]; by = 2; c.swap = true; }
     Object.assign(c, { contract:{ level:+last.call[0], strain, dbl, by }, declarer:by, dummy:(by + 2) % 4, lead:(by + 1) % 4 });
     B.phase = "play"; B.turn = c.lead;
     if(B.course!=null && BR_COURSE[B.course].auc) brEnd(B);
@@ -11204,7 +11319,7 @@ function brIntroHTML(v){
 function brGo(B){
   if(ol.local) clearTimeout(ol.local.timer);
   clearTimeout(ol.holdT);
-  Object.assign(ol, { local:B, view:null, err:"", sel:null, hold:null, linger:null, seenTrick:null, shown:new Set(), dealt:null, sheet:false, brLv:null, brWhy:null, brHint:false, brPre:null, ba:null, menu:false, paused:false });
+  Object.assign(ol, { local:B, view:null, err:"", sel:null, hold:null, linger:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, sheet:false, brLv:null, brWhy:null, brHint:false, brPre:null, ba:null, menu:false, paused:false });
   olApply(brView(B));
   brKick();
 }

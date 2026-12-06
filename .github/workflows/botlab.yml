@@ -1,0 +1,82 @@
+name: Bot lab
+# The local lab (§17, Local lab) sharded across GitHub's runners: Actions, Bot lab, Run workflow. The merged report is on the run's summary page.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Variants, comma separated; each plays the first"
+        default: "V2,PAT"
+        required: true
+      games:
+        description: "Most games in all"
+        default: "15000"
+      shards:
+        description: "Runners (1 to 64; a free account runs 20 at once)"
+        default: "20"
+      players:
+        description: "Players"
+        default: "4"
+      first:
+        description: "First hand"
+        default: "10"
+      search:
+        description: "Search scale (1 is full strength)"
+        default: "1"
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.m.outputs.list }}
+    steps:
+      - id: m
+        env:
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          [[ "$SHARDS" =~ ^[0-9]+$ ]] && (( SHARDS >= 1 && SHARDS <= 64 )) || { echo "shards takes 1 to 64"; exit 1; }
+          echo "list=[$(seq -s, 1 "$SHARDS")]" >> "$GITHUB_OUTPUT"
+  shard:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        i: ${{ fromJSON(needs.plan.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - env:
+          ONLY: ${{ inputs.only }}
+          GAMES: ${{ inputs.games }}
+          SHARDS: ${{ inputs.shards }}
+          PLAYERS: ${{ inputs.players }}
+          FIRST: ${{ inputs.first }}
+          SEARCH: ${{ inputs.search }}
+          I: ${{ matrix.i }}
+        run: node tools/botlab.mjs --only "$ONLY" --games "$(( GAMES / SHARDS ))" --players "$PLAYERS" --first "$FIRST" --search "$SEARCH" --look 0 --threads "$(nproc)" --out "shard-$I.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ matrix.i }}
+          path: shard-${{ matrix.i }}.json
+          retention-days: 7
+  merge:
+    needs: shard
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shard-*
+          path: shards
+          merge-multiple: true
+      - run: |
+          node tools/botlab.mjs --merge shards | tee report.txt
+          { echo "~~~"; cat report.txt; echo "~~~"; } >> "$GITHUB_STEP_SUMMARY"
