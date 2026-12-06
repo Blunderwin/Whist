@@ -32,7 +32,7 @@ SECTION INDEX
 §17  Bots & Practice
 §18  Bridge
 §19  OTT — Bridge Over the Table
-§20  Player Passwords
+§20  Player PINs
 
 ════════════════════════════════════════════════════════════
 §0  GLOBAL INVARIANTS
@@ -196,6 +196,9 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   cw_ol_tables.game ('whist' | 'bridge', not null, default 'whist') marks a
   Bridge table (§18 Server), whose rounds hold finished deals and whose
   phase is auction or play; the phase check allows 'auction'. Added Dec 2026.
+  cw_ol_tables.rematch (uuid → cw_ol_tables.id, on delete set null): the
+  lobby cw_ol_rematch opened from this finished table (§16 Done). Added Dec
+  2026.
   cw_ol_tables.bot_claim (int) and bot_claim_at (timestamptz): the version
   whose bot move a cw-bot ping has claimed, and when. cw_ol_bot_know sets
   them (now VOLATILE) and returns null to any later ping for that version
@@ -275,18 +278,20 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   was seen in the last 20s. Seated guests then draw "This table was closed".
   A returning host's own poll refreshes last_seen and never closes it.
 - cw_player_locks — player_id (uuid pk → cw_players.id, on delete
-  cascade), pass_hash (pgcrypto bcrypt), fails, fail_at, set_at. RLS on,
-  no anon policies, grants revoked from anon and authenticated: reached
-  only through five SECURITY DEFINER functions granted to anon and
-  authenticated. cw_lock_names() lists locked normalized names;
-  cw_lock_check(p_name, p_pass) is true for an unlocked name or the right
-  password, and after 5 misses in a row refuses for a minute;
-  cw_lock_set(p_name, p_old, p_new) sets or changes (p_old must pass the
-  check; 4+ characters; adds the roster row if missing) and
-  cw_lock_clear(p_name, p_old) removes, both returning false on a wrong
-  password so the miss still counts; cw_lock_reset(p_name, p_admin)
-  removes when the code's SHA-256 matches ADMIN_HASH (§14). Added Dec 2026
-  (§20).
+  cascade), pass_hash (pgcrypto bcrypt of a 4-digit PIN), fails, fail_at,
+  set_at. RLS on, no anon policies, grants revoked from anon and
+  authenticated: reached only through five SECURITY DEFINER functions
+  granted to anon and authenticated. cw_lock_names() lists locked
+  normalized names; cw_lock_check(p_name, p_pass) is true for an unlocked
+  name or the right PIN; from 5 misses in a row it refuses for a minute,
+  doubling every further 5 misses up to an hour, and a right PIN resets
+  the count; cw_lock_set(p_name, p_old, p_new) sets or changes (p_old must
+  pass the check; p_new exactly 4 digits; adds the roster row if missing)
+  and cw_lock_clear(p_name, p_old) removes, both returning false on a wrong
+  PIN so the miss still counts; cw_lock_reset(p_name, p_admin) removes
+  when the code's SHA-256 matches ADMIN_HASH (§14). Added Dec 2026 (§20).
+  History: first cut took any 4+ character password with a flat one-minute
+  wait; 4-digit PINs and the doubling wait replaced it in Dec 2026.
 History: cw_solo_live, cw_solo_games and the cw_solo_* functions held Solo
 (Dec 2026); all were dropped when Solo folded into online play (§17).
 The setup SQL is also in a comment above CONFIG in index.html (§13); it
@@ -405,8 +410,9 @@ Every render runs syncWakeLock: the Screen Wake Lock is held while the open
 tab has a game with hands left to play, and released otherwise (and on
 visibilitychange). Unsupported browsers skip it silently.
 Editing: tapping a scorepad row sets state.editing to that round and keeps a
-copy in state.editSnap (a finished game's rows are locked outside admin
-mode, §14). Fields save into the round as they change, so leaving without
+copy in state.editSnap (a finished game's rows lock outside admin mode once
+the edit window closes, §14); the round heading carries an "Editing a played
+hand" tag while it is set. Fields save into the round as they change, so leaving without
 Recording (Cancel edit, another row, a tab or game switch, leaving admin)
 runs endEdit, which puts the copy back; a reload mid-edit keeps the
 changes. (Until Dec 2026 Cancel edit kept them.) Recording
@@ -430,9 +436,10 @@ setupNameCleared
 Setup collects names (reorder via wireReorder/move/up), the starting dealer
 (refreshDealerOpts) and starting cards, then startGame. Scoring can't be
 changed: startGame copies it from DEFAULTS (§4). Twist setup keeps a collapsed
-"Twist settings" panel (details.rules) for missMult and makeCount (§6).
-Blank names fall back to
-EXAMPLE_NAMES. startGame snaps each name to the casing already on the roster
+"Twist settings" panel (details.rules), above Deal, for missMult and makeCount (§6).
+Every seat needs a name: startGame refuses a blank field, and EXAMPLE_NAMES
+is placeholder text only. (Until Dec 2026 a blank started as "Player N" and
+joined the roster unasked.) startGame snaps each name to the casing already on the roster
 (allKnownNames), so "tom" and "Tom" are one player, and refuses to start if a
 name appears twice at the table — cross-game identity is the name string (§0).
 Starting cards prefill to DEFAULTS.startCards capped at startCap (§4 Game
@@ -456,15 +463,14 @@ best-effort and never blocks a game starting.
 New player prompt: asked as a name is put in. nameEntered runs on a Setup
 name field's change or suggestion pick, and on Your name's (§16 Online
 Play): askNew asks "Add X as a new player?" in the lockAsk modal (§20
-Player Passwords) for a name not in allKnownNames, case-insensitive, team
-"+" names excepted, then a locked name's password (§20). Cancel clears the
+Player PINs) for a name not in allKnownNames, case-insensitive, team
+"+" names excepted, then a locked name's PIN (§20). Cancel clears the
 field (setupNameCleared at Setup). A cleared name goes into nameOk until a
 game starts or a table is entered (olEnter), so the backstop
 confirmNewPlayers in startGame, Host, Join and With bots asks only about
 names that never passed a field (a saved Your name, say). A Start or Host
 tap that blurred a field mid-entry waits for that prompt (namePending) and
-is dropped; tap again. startGame checks typed names only (an EXAMPLE_NAMES
-fallback still joins the roster unasked). OTT adds no roster row, so no
+is dropped; tap again. OTT adds no roster row, so no
 prompt. History: until Dec 2026 the prompt was a native confirm (some
 browsers answered it unseen) asked only at Start, Host or Join.
 Drinks at Setup: once a row has a name, its glass (drinkFor) sits beside
@@ -786,8 +792,10 @@ winnerPanel calls out anyone who just made the 100 Club (§10).
 Championship games (§5) carry the gold Championship tag, the word then the
 cup icon (§11), on the round header and the winner panel. The game screen still uses
 emoji for shelf streaks and Twist drinks (§13).
-Entry is bids, then tricks. focusAdvance moves to the next field once a value
-can't take another digit, then falls through to the action button. The Whist
+Entry is bids, then tricks. focusAdvance cuts a value over the hand size down
+to it in the box, moves to the next field once a value can't take another
+digit, then falls through to the action button. Abandon game shows only until
+the game finishes; a finished game is already in the Hall of Fame. The Whist
 entry carries the trumps picker; the Twist entry makes rows tappable for
 hand-offs (§6).
 Pace (Dec 2026), against games typed in rather than played. The first
@@ -1728,7 +1736,7 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   same tallies. Its Lucky table does use fair share.
 - Online (§16) polls once a second rather than using Realtime; fine for a
   few tables. A lost seat token (cleared storage, another browser) can't
-  get back in. No spectators, rematch or kick. A table everyone abandons
+  get back in. No kick. A table everyone abandons
   mid-game is only saved (as abandoned) when the 6-hour sweep runs, which
   needs someone to open a table. Anyone with the anon key can open tables
   (no rate limit). Online Twist isn't built.
@@ -1811,9 +1819,12 @@ function with the new hash too. adminCode keeps the typed code in memory
 while admin mode is on, for cw_lock_reset; leaving clears it. Admin mode
 skips every player password prompt and adds Admin reset (§20).
 Gated features:
-- Editing a finished game (§7). Without admin mode, scorepad gives a
-  finished game's rows no data-edit and no editable class, and its hint
-  reads "Game over: hands are locked." Leaving admin mode mid-edit of a
+- Editing a finished game (§7). For EDIT_GRACE_MS (10 minutes) after
+  finishedAt anyone can fix a hand, and finishIfDone re-saves the game.
+  After that, without admin mode, scorepad gives a finished game's rows no
+  data-edit and no editable class, and its hint reads "Game over: hands are
+  locked." The window is checked at render, so a screen left open past it
+  stays tappable until the next redraw. Leaving admin mode mid-edit of a
   finished game drops the edit. Games in progress stay editable for
   everyone; Hall of Fame game detail was already read-only.
 - Devices panel. #adminDevices sits above #app, outside render(), so it
@@ -2286,7 +2297,7 @@ level; and a Pimm's name, because no brand names are allowed.)
 ════════════════════════════════════════════════════════════
 §16  Online Play
 KEYWORDS: online, Online tab, viewOnline, wireOnline, ol, Online.rpc, olPoll,
-olApply, olHold, olAnnounce, olAnnEnd, ol.ann, OL_ANN_MS, OL_HAND_MS, trumps overlay, hand done overlay, pre-move, queued card, ghost card, ol.pre, olPreSet, olPreSeat, olPreNo, olGhostHTML, olRefuse, olPreCheck, ol.land, olLand, olLandC, ol.back, ol.moved, ol.dragging, ol.redraw, ol.fly, olFlyFrom, olFlyIn, glide, land animation, fly back, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
+olApply, olHold, olAnnounce, olAnnEnd, olBidAt, ol.bidDown, ol.bidUp, ol.ann, OL_ANN_MS, OL_HAND_MS, trumps overlay, hand done overlay, pre-move, queued card, ghost card, ol.pre, olPreSet, olPreSeat, olPreNo, olGhostHTML, olRefuse, olPreCheck, ol.land, olLand, olLandC, ol.back, ol.moved, ol.dragging, ol.dragEl, olDragPaint, ol.redraw, ol.fly, olFlyFrom, olFlyIn, glide, land animation, fly back, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
 olTurnLeft, olPlayHint, olBuzz, olDrag, olPlayCard, olCardsHTML, drag, drop,
 rating cards, shelf, scorepad, scores sheet, ol.sheet, olPips, pips, bid chip, ol.bidAt, olOrd, place,
 table view, ol-on, ledger, Last, peek, bid box, compass, OL_SEATS, suit gap, bridge ready, lobby, host,
@@ -2301,7 +2312,9 @@ olBoardHTML, olTM, plate, trick pile, ol-flash, olGrow, flick, fling, olSweep, o
 spectate, Watch / be the table, screen_seen, Make this device the table, Whist /
 Bridge switch, ol.hostGame, cw_ol_game, OL_GAME_KEY, Games in progress,
 olLiveHTML, ol.live, ol.liveOpen, ol-live, rejoin, olRejoin, olKept, olKeep,
-cw_ol_kept, cw_ol_live, cw_ol_rejoin
+cw_ol_kept, cw_ol_live, cw_ol_rejoin, undo, olUndoWhat, cw_ol__undo,
+cw_ol__undo_what, rematch, cw_ol_rematch, nextDealer, ol.endHold, OL_END_MS,
+Your lead, ol.leadAt, ol-bc, ol-bb, olTurned, rotate
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, first version. Whist only; no Twist online. Open
 to everyone since Dec 2026 (admin only before, §14). Practice against bots (§17) draws on this table view.
@@ -2334,7 +2347,7 @@ Server (tables in §3):
   a table screen draws), cw_ol_lobbies (public lobby tables active in the
   last 2h whose host was seen in the last 60s, §3), cw_ol_set_table and
   cw_ol_order (host, lobby; §16 Table mode),
-  cw_ol_live and cw_ol_rejoin (Games in progress, §3).
+  cw_ol_live and cw_ol_rejoin (Games in progress, §3), cw_ol_rematch (Done).
   Moves lock the table row, so double taps and
   racing polls serialise.
 Rules as played: dealt one at a time from the dealer's left; left of the
@@ -2346,8 +2359,11 @@ Turn timer: 30s, 8s after 3 timeouts in a row, stamped into each table's setting
 (turnMs, awayMs, and botMs 10000 for a bot seat, §17) by cw_ol_create so
 a later change never muddles old
 timing stats; cw_ol__turn reads them (falling back to 30s / 8s for older
-tables) and olTurnLeft scales the bar by them (OL_TURN_MS the fallback). No
-cron: cw_ol_state runs cw_ol__tick, which moves for a seat past its
+tables) and olTurnLeft scales the bar by them (OL_TURN_MS the fallback). A
+new hand's first turn gets 6s more (cw_ol__play), so its clock starts as the
+hand-done overlay clears; olTurnLeft caps time left at the turn's length, so
+the bar sits full meanwhile (until Dec 2026 the clock ran under the overlay).
+No cron: cw_ol_state runs cw_ol__tick, which moves for a seat past its
 deadline: bid 0 (1 if 0 breaks the hook), trumps its longest suit, its
 lowest legal card (lowest non-trump when it can't follow). The seat turns
 away but keeps full turns; after 3 timeouts in a row (cw_ol_seats.idle,
@@ -2427,9 +2443,12 @@ Page:
   2026 left/top and width, which stuttered). A flung card tilts with its
   sideways speed (--fr, up to 28°), casts a lifted shadow, and lands with a
   1.12 overshoot and a buzz (olFlyIn).
-- Table view (olTableHTML), one screen top to bottom: a bar (hand n/N,
-  cards, the bid meter — running total, then over/under once all are in —
-  the trumps card and who called it, Scores, and the menu button (≡,
+- Table view (olTableHTML), one screen top to bottom: a bar (.ol-bar.wh:
+  four cells, .ol-bc, each a small label over a big value and a note: Hand
+  n/N and cards; Bids, the running total of the cards, then +n over or −n
+  under once all are in; You, your bid, then won/bid, blue made, red bust;
+  Trumps, the card and who called it; until Dec 2026 small unlabelled text
+  and no You), Scores, and the menu button (≡,
   #olMenu, .ol-quit, olMenuHTML; in table mode it sits in the tray, at the
   top of the phone, and the menu opens downwards; until Dec 2026 it opened
   upwards, off the screen). The menu (ol.menu, .ol-menu over a clear
@@ -2467,7 +2486,10 @@ Page:
   the felt takes what's left, so a page a little taller than the screen
   can't jitter. Body pads left and right by the safe-area insets, so sideways
   on a notched phone the edge seat chips clear the camera cut-out; table
-  mode's hand spacing (.tbl.tm --ov) subtracts the same insets.
+  mode's hand spacing (.tbl.tm --ov) subtracts the same insets. Turning the
+  phone (a width change, olTurned) scrolls to the top and redraws: iOS kept
+  a scroll from sideways, where the page isn't locked, which offset every
+  tap once upright (Dec 2026).
 - Bid box (Dec 2026): when it's your bid the Whist box fills the felt
   (inset 8px, over the seats), and in table mode the space down to the hand.
   It waits OL_BOX_WAIT (1.6s; 1s until Dec 2026) after the latest bid before yours was first
@@ -2487,27 +2509,40 @@ Page:
   the dark card fill, and its strain tiles (.br-box .ol-suit) the dark fill
   with red or light suits. The Whist trumps tiles stay white: they are
   cards (§11).
+  Taps: one pointerdown/pointerup pair on #app (wireOnline) bids with the
+  button under the finger at pointerup (olBidAt), so a redraw between down
+  and up can't drop the tap. olBidAt looks through the felt overlay
+  (#olAnn), never anything else, so a tap on a bid under the hand-done
+  overlay closes it and bids. The buttons' own onclick serves the
+  keyboard, skipped within 600ms of a pointer bid (ol.bidUp). (Until Dec
+  2026 each button had only an onclick: a redraw mid-tap ate it, and the
+  overlay ate the first tap of a bid due within 3.4s of a hand ending.)
 - Seats: you are never on the felt. The others sit in fixed slots by the
   number of opponents (OL_SEATS), in play order from your left over the
   top to your right; at four players that is the compass layout (left,
   top, right) bridge will use. Trick cards land on the line from the
   centre to their seat (fixed spots at four players). Each chip shows its
-  rating card, name and dealer D, then the contract as pips (olPips: a dot
-  per trick bid, five to a row, filled blue as won, red past the bid; a
-  zero bid is a ring), then won/bid (blue made, red once it can't be made)
-  beside its running total
-  with its place (olOrd, ties share; none before the first hand ends), the
-  leader's total gold. Five seats narrow the chips; 6+ shrink them and drop
-  the place. Your name, contract, total, place and seconds sit in the tray.
-  (Until Dec 2026 a chip showed cards held, not the total.)
+  rating card, name and dealer D, then its bid, the biggest thing on it
+  (.ol-bb: the number with "bid", or tricks won, beside it; blue made, red
+  once it can't be made; a dash and "to bid", "bidding…" or "away" before it
+  bids), then the contract as pips (olPips: a dot per trick bid, five to a
+  row, filled blue as won, red past the bid; a zero bid is a ring), then
+  its running total, small, with its place (olOrd, ties share; none before
+  the first hand ends), the leader's total gold. Five seats narrow the
+  chips; 6+ shrink them and drop the place. Your name, contract, total,
+  place and seconds sit in the tray. (Until Dec 2026 a chip showed cards
+  held, not the total; then won/bid in small text beside a larger total.)
 - Rating cards (olCardsHTML, §10): each seat's card leads its name row, in
   the tray and on the board's plates too. Online by the
   online Elo (eloChipHTML, face down until ranked), in Practice too; a bot
   by BOT_ELO for its level (Easy the
   Joker, Medium the Jack of Diamonds, Hard the Queen of Spades). None at two
   seats. Seat names are raw, so a device-linked player may show face down.
-- Turn and timer: the seat to play glows gold; on your turn the tray does,
-  pulsing once per new turn (ol.turnKey). olClock sets --t (time left, 0–1)
+- Turn and timer: the seat to play glows gold; on your turn the tray glows
+  for the whole turn, pulsing once per new turn (ol.turnKey), and its words
+  are larger. On the first trick of a hand, a Your lead splash
+  (.ol-splash.me; .ol-flash on a table-mode phone; ol.leadAt) covers the
+  felt for 2.4s once the trumps overlay clears. olClock sets --t (time left, 0–1)
   on .tbl, which drives a bar on the active seat or your tray, red in the
   last 27% (.low); olTurnLeft scales by 30s, an away seat's first sight of its deadline, 10s for a bot.
   Practice has no deadline, so no bar.
@@ -2519,7 +2554,8 @@ Page:
   olHold a banner names the winner and, at the end of a hand, your result.
   Last toggles ol.peek to show the previous trick; any new version clears it.
 - Overlays (olAnnounce, Whist only; ol.ann {kind, r}): a card over the
-  felt that clears itself, or sooner on a tap (olAnnEnd).
+  felt that clears itself, or sooner on a tap (olAnnEnd). A tap over a
+  bid button showing through it bids as well (Bid box, Taps).
   Trumps called: the first version showing this hand's trumps puts it up
   for OL_ANN_MS (2.6s): the trumps card, the suit, who called it on what
   bid, who leads the first trick (v.lead), every seat's bid from you round
@@ -2559,7 +2595,9 @@ Page:
   fans (--r, --y) and squeezes to fit any width (--gaps, --ov); cards are
   70×100, smaller on short or narrow screens.
   On your turn legal cards rise, illegal ones sink and dim. Tap to lift (the
-  tray names the card), tap again to play: it leaves at once (.going) and
+  tray names the card), tap again to play; a mouse click plays at once (the
+  pointerType of the click, else of the last pointerdown, ol.ptr; Dec 2026).
+  A played card leaves at once (.going) and
   a re-render brings it back if the move fails. Tapping the felt drops a
   lifted card. Or drag a legal card (olDrag, pointer events; 10px before it
   counts as a drag): the felt rings gold (.drop) while the card is over it,
@@ -2577,10 +2615,17 @@ Page:
   you let go until the server answered.) At a table-mode
   game a flicked play flies off the top of the phone instead. Anywhere
   else it snaps back. A click within 400ms of a drag
-  (ol.dragAt) is ignored. While a card is held (ol.dragging, pointerdown to
-  release; 15s cap), render() waits: a view that lands meanwhile sets
-  ol.redraw and is drawn on release, and the drop is judged against the
-  latest view, so other players' cards never interrupt a drag. Practice
+  (ol.dragAt) is ignored. While a card is held (ol.dragging, ol.dragEl,
+  pointerdown to release; 15s cap), render() repaints around it
+  (olDragPaint): viewOnline is built off-page and swapped in, except for the
+  held card and the elements it sits in, whose attributes are refreshed. The
+  drag and its pointer capture survive, and other players' cards, the trick
+  hold and the turn keep landing. ol.redraw stays set, so the full render on
+  release refreshes the held card. If the new view has no such card in the
+  same place (hand over, game ended), the screen waits for release. The drop
+  is judged against the latest view and the felt is looked up live for its
+  .drop ring. (Until Dec 2026 render() simply waited, so a player holding a
+  card saw a frozen table and thought nobody had played.) Practice
   Bridge bots wait too, as they do for a finished trick's hold (brKick
   rechecks every 120ms), and a Medium or Hard
   bot's card search runs in 5ms slices (brSearchGen, brBotMoveSliced) that
@@ -2600,7 +2645,7 @@ Page:
   re-checks everything.
 - Pre-move (ol.pre, olPreSet, olPreSeat, olPreNo, olGhostHTML, olPreCheck):
   off your turn in the play phase, play a card exactly as on your turn (tap
-  to select, tap again; or drag it to the felt) and it is queued instead.
+  to select, tap again, or one mouse click; or drag it to the felt) and it is queued instead.
   It flies from your seat to your spot on the felt and waits there as a
   ghost: hatched, see-through, dashed gold ring; tucked under your card
   while that is still out, so you can queue the next card the moment
@@ -2639,21 +2684,45 @@ Page:
   made, and a Hand by hand fold (tricks/bid per hand, trumps under each hand).
   (Until Dec 2026 a panel with an elliptical felt and your seat on it, a
   thin timer bar above, recap chips and a separate scores pad.)
+  The done screen waits (Dec 2026): when a Whist game finishes, olApply
+  keeps the table up as ol.endHold (the last view in play, with the final
+  hand's tricks and the last trick held 2.4s, 2.8s on the board) until
+  OL_END_MS (1s) after its sweep. Not after a draw.
+  Rematch (Dec 2026; cw_ol_rematch, cw_ol_tables.rematch): a seated player
+  at a finished online Whist game opens a lobby with the same settings,
+  bots and seat order (each seat's ord is its old seat; settings.nextDealer
+  is the old first dealer plus one) and is its host. The view's rematch
+  (that lobby's code while it is in lobby or play) turns everyone else's
+  button into Join the rematch, which seats them under the same seat
+  token. cw_ol_start keeps the ord order and starts the deal at the first
+  seat from nextDealer round, so the deal moves one along; newcomers sit
+  last. A watcher follows the rematch by itself (olWatch). Whist only.
 - Votes (Dec 2026; olCanVote, olVoteOpen, olVoteHTML, cw_ol_vote): at any
-  online table (Whist or Bridge), any seated person
-  who isn't timed out can ask, from the game menu, to pause, to carry on
-  or to end in a draw. One vote is open at a time (pause_req, §3) for
-  30s: a card at the top of the screen (.ol-pz, not modal, as play goes
-  on meanwhile) asks every other voter to Agree or say No; those who've
-  agreed see who is still to answer and can Cancel. One No or Cancel
-  ends it. Voters (cw_ol__voters): people who haven't left and aren't
+  online table (Whist or Bridge), any seated person who isn't timed out
+  can ask, from the game menu, to pause, to carry on, to end in a draw or
+  (Whist) to undo their last move. One vote is open at a time (pause_req,
+  §3) and it stays until it is decided: a card at the top of the screen
+  (.ol-pz, not modal) asks every other voter to Agree or say No; those
+  who've agreed see who is still to answer and can Cancel. One No or
+  Cancel ends it. (Until Dec 2026 a vote lapsed after 30s.) Voters
+  (cw_ol__voters): people who haven't left and aren't
   timed out (away with idle >= 3, on awayMs turns), seen in the last 20s
   (5 minutes for carry on); the asker always counts. A timed-out person
   can't ask or vote and sees no card, until they act again. Alone with
   bots you are the only voter, so it is instant (End in a draw confirms
-  first). No spamming: when a vote fails (No, Cancel or 30s), its asker
-  may not ask that kind (pause, carry on and draw apart) until someone
-  else has (vote_block; an unprocessed lapse counts in the view).
+  first). No spamming: when a vote fails (No or Cancel), its asker may not
+  ask that kind (pause, carry on, draw and undo apart) until someone else
+  has (vote_block).
+  Undo (Dec 2026; olUndoWhat, cw_ol__undo_what, cw_ol__undo): Undo my bid,
+  my trumps or my card (Ask to … while another person is live) shows while
+  the last move at the table was yours: your bid while the next seat bids
+  (the dealer's while trumps are picked), your trumps call before the
+  first card, your card while its trick is still open. Asking holds the
+  game as a pause does, keeping the turn's time; agreed, the move is taken
+  back (a card returns to your hand), the turn comes back to you with a
+  fresh clock and the event log gets undo. No or Cancel carries on with
+  the time left, at least 5s. A finished trick can't be undone. Not in
+  Practice or Bridge.
   Pause: once agreed, turn_deadline is cleared and its time left kept, so
   no clock, auto-move or bot move runs; every move is refused on the
   server, and the page hides the bid, trumps and claim controls, holds
@@ -2771,7 +2840,7 @@ state.games to {whist: the online games, twist: [], table: the real games}
 for that render. Online has its own Elo, awards, records, Championship and
 100 Club, never mixed with games over the table. Twist and the Players
 dataset switch are hidden there. Online games unlock no drinks.
-Judgement calls: random seating online, the host's order at the table; 7 seats at most; tap twice to play;
+Judgement calls: random seating online, the host's order at the table; 7 seats at most; tap twice to play on touch, click once with a mouse;
 deliberately dumb auto-moves; a leaver's seat stays. Lobbies leave the
 public list when the host's page has been gone 60s or the table is idle 2h;
 a lobby with a guest seated closes once its host has been gone 3 minutes
@@ -2816,7 +2885,8 @@ P.seen, tut.intro, cards up, tut.up, cardsUpHTML,
 tuStart, tuNext, tuStep, tuDeck, tuCardHTML, P.tut, P.coach, coach,
 tuttest.mjs, tools/tuttest.mjs, BOT_GAP, P.moving, pace, prFold, ol.prOpen,
 Practice fold, pr-fold, Expert, Impossible, PR_LEVELS, PR_HINT, team, peek,
-k.team, k.all, collusion, kingmaker, cheating, ol.prMore, more levels, g4
+k.team, k.all, collusion, cheating, ol.prMore, more levels, g4, bExact,
+bOut, bTry, bFoil, B_MADE, B_EXACT, B_EXACT_CARDS, endgame search, hive mind
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, page bots and cw-bot at V3 (BOT_VERSION 3, final); open to all, Bot lab admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Online games with bots
@@ -2832,7 +2902,9 @@ name from botNames, a different hidden persona while they last and a random
 drink for the game from the everyday unlocks (UNLOCKS lock S), no two alike
 while they last; prView passes each seat's drink and a bot's level (bot)
 to the table (§16). You keep your drink of choice. prStart deals a
-Practice game with a random first dealer; prBegin hands a game to
+Practice game with a random first dealer, seating you as Your name or "You"
+when none is saved (until Dec 2026 a missing name failed silently, offline
+with no field to type one); prBegin hands a game to
 ol.local. While it is set, viewOnline draws
 olTableHTML or olDoneHTML from prView, which builds the same view
 cw_ol_state returns (§16), so the felt, hand, bids, trumps, holds and
@@ -2968,27 +3040,42 @@ Levels (BOT_CFG): one engine, with less search lower down.
   bidding, trumps and play; temperature 0, so always its best-scoring
   option. More samples stopped paying at this size.
 Expert and Impossible (Dec 2026, Practice only): PR_LEVELS adds them to
-the Practice picker behind a + after Hard (ol.prMore, set by the + and
+the Practice picker behind a More… button after Hard (ol.prMore, set by it and
 kept until a reload; the picker also opens while either is the level),
 with PR_HINT under it; online With bots, the lobby's
 Add a bot, Bridge and the Bot lab keep BOT_LEVELS (Easy to Hard).
 - Expert: Hard's search with the team score (BOT_CFG.expert.team).
   prKnow sets k.team, true for every seat at the bot's own level, and
-  bUtil scores the chance that no seat off the team (you) finishes
-  first, the same logistic per seat, plus a quarter of its own hand score
-  less yours. No bot is named the winner: pushing whichever bot is best
-  placed lowers your chance most, so the table kingmakes by itself.
-  Rollouts still play every seat by bPolicy, so teammates inside a
-  rollout don't cooperate; only the searching bot's choice does. A table
-  with no seat off the team falls back to the plain score.
+  bUtil scores the team's hand points less everyone else's, plus B_MADE
+  (3) for each team contract made. A bust costs the same 10 whoever takes
+  it, so no bot busts itself just to bust you, and the bonus breaks the
+  tie towards every bot making. No chance-of-winning term: the team grinds
+  points to the last hand. In rollouts (bRollout's team) a team seat whose
+  own contract is gone plays against the rest (bFoil): it chases tricks
+  while one of them still needs some, else ducks while one sits on its
+  bid. Every bot runs the same score and rollouts, so they cooperate
+  without seeing each other's cards. A table with no seat off the team
+  falls back to the plain score and plain rollouts.
 - Impossible: Expert that sees every hand (peek). prKnow passes k.all,
   the hands as they stand, and bSample returns them in place of a random
-  deal, so one sample is exact and each option is a single rollout.
-No BOT_VERSION bump: Easy to Hard play exactly as before, and the new
-branches run only when k.team or k.all is set, which neither cw-bot nor
-the lab does. Online would need cw-bot's engine re-copied and, for
-Impossible, cw_ol__know returning every hand. BOT_ELO expert 1700 and
-impossible 1850 are unmeasured guesses for the rating card.
+  deal. With B_EXACT_CARDS (20) or fewer cards left in all hands, each
+  option is solved exactly (bExact): team seats maximise the team score,
+  the rest minimise it, alpha-beta over every card, touching cards
+  searched once. bTry gives each decision a B_EXACT (120,000) node
+  budget; if any option runs it out, every option is scored again by one
+  team rollout (bOut), so exact and rolled-out values are never compared.
+  Bids and trumps use the same search.
+No BOT_VERSION bump: Easy to Hard play exactly as before (no team, no
+budget), and the new branches run only when k.team or k.all is set,
+which neither cw-bot nor the lab does. Online would need cw-bot's engine
+re-copied and, for Impossible, cw_ol__know returning every hand. BOT_ELO
+expert 1700 and impossible 1850 are unmeasured guesses for the rating
+card. The lab can't seat a team, so none of this is lab-tested. (Until
+Dec 2026 the team score was three quarters the chance that you don't
+finish first and a quarter its own hand score less yours, so a bot gave
+up its contract to bust yours and eased off once you were out of it;
+rollouts played every seat selfishly; Impossible rolled each option out
+once.)
 Bidding (Medium, Hard): one shared set of samples. For each legal bid,
 later bidders bid round(bEst) on their sampled hand (the dealer stepping
 off the hook), the highest bidder picks bBestTrump, the round is rolled out
@@ -3774,28 +3861,48 @@ cards. The phone deals nothing and only keeps the score.
 - Check: tools/bridgetest.mjs checks typed honours.
 
 ════════════════════════════════════════════════════════════
-§20  PLAYER PASSWORDS
-KEYWORDS: password, lock, locked player, cw_player_locks, cw_lock_names,
+§20  PLAYER PINS
+KEYWORDS: PIN, password, keypad, lock, locked player, remember me, signed
+in, This is me, Forget this device, cw_me, ME_KEY, isMe, PIN_LEN,
+pin-pad, pin-row, data-rem, cw_player_locks, cw_lock_names,
 cw_lock_check, cw_lock_set, cw_lock_clear, cw_lock_reset, state.locks,
 state.unlocked, lockOpen, isLocked, unlockPlayer, lockAsk, lockAction,
 lockFoldHTML, plock, data-lock, cw_locks_cache, LOCKS_CACHE_KEY,
 PlayerDirectory.locks, adminCode, startBusy, modal, data-lockedit,
 read-only page
 ════════════════════════════════════════════════════════════
-Status: Dec 2026. A player can set a password that is asked for whenever
-they're added to a game or their player page is changed. The page itself
-reads for everyone. Server side: §3 (cw_player_locks). No email reset: an
-admin resets (§14).
-- Setting: the player page's Password fold (lockFoldHTML, on the full and
-  the empty page) offers Set password, or Change and Remove, plus Admin
-  reset in admin mode. lockAction runs each through lockAsk and its
-  cw_lock_* function, then updates state.locks and the cache.
+Status: Dec 2026. A player can set a 4-digit PIN that is asked for
+whenever they're added to a game or their player page is changed. The
+page itself reads for everyone. Server side: §3 (cw_player_locks). No
+email reset: an admin resets (§14). History: first cut used free-text
+passwords typed on the keyboard; those can't be keyed on the pad and need
+an admin reset.
+- Setting: the player page's PIN fold (lockFoldHTML, on the full and
+  the empty page) offers Set PIN, or This is me (or Forget this device),
+  Change and Remove, plus Admin reset in admin mode. lockAction runs each
+  through lockAsk and its cw_lock_* function, then updates state.locks,
+  the cache and the remembered player.
 - The modal: lockAsk builds a dialog.how (§10's info dialog style) on
-  body, outside render(), with password fields. check() returns "" to
-  close or a message shown under the fields; Cancel or Esc gives false.
+  body, outside render(). Each field is a pin-row of PIN_LEN dots, filled
+  from one on-screen keypad (pin-pad: 1–9, 0, delete); number keys,
+  Backspace and Enter work on a keyboard. A full row moves to the next;
+  the last one submits. A remember option adds the Remember me on this
+  device box. check(values, remember) returns "" to close or a message
+  shown under the rows, which then clear; Cancel or Esc gives false. With
+  no fields it is a plain confirm (askNew, Admin reset).
+- Remembered device: localStorage cw_me (ME_KEY) holds one player name;
+  isMe(name) is true for it and lockOpen then never asks on this device,
+  for adds, page edits and online play alike. It is set by a ticked
+  Remember me (ticked by default for playing as them online and for
+  setting or changing your own PIN, unticked for adds and page edits so a
+  scorer's phone doesn't collect the table) or by This is me; cleared by
+  Forget this device, by unticking it on Change, and by Remove or Admin
+  reset on that device. It is not checked against the server, so a PIN
+  changed elsewhere leaves it open, like the rest of this UI lock.
 - Who is asked: lockOpen is true for an unlocked name, in admin mode, on
-  a device linked to that player (§14 Linked identity) and, for an add,
-  for a name cleared at entry this time (nameOk, §8). For a page
+  this device's remembered player, on a device linked to that player
+  (§14 Linked identity) and, for an add, for a name cleared at entry this
+  time (nameOk, §8). For a page
   edit (edit true) it is also true for a name unlocked for editing this
   session (state.unlocked, memory only, so a reload asks again); adding
   a player to a game asks every time. Otherwise unlockPlayer opens
