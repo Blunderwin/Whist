@@ -786,15 +786,17 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-box:has(.ol-bid[data-olbid]) .ol-bid:active{background:var(--gold);border-color:var(--gold);color:#3d2a00;transform:scale(.94)}
 .ol-box:has(.ol-bid[data-olbid]) .ol-bid[disabled]{background:transparent;box-shadow:none;color:var(--ash);border:1px dashed var(--line-2);text-decoration:line-through}
 .ol-bhd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;text-align:left}
-.ol-bm{font-family:"Space Mono";font-size:12.5px;color:var(--ash);white-space:nowrap}
-.ol-bm b{font-size:15px;color:var(--ink)}
-.ol-bsf{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-top:8px}
-.ol-bsf > span{display:inline-flex;align-items:baseline;gap:5px;padding:3px 9px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line-2);font-size:12.5px;color:var(--ash)}
-.ol-bsf i{max-width:6.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:normal}
-.ol-bsf b{font-family:"Space Mono";font-size:14px;color:var(--ink)}
-.ol-bsf .me{background:var(--gold);box-shadow:none;color:#3d2a00}
-.ol-bsf .me b{color:#3d2a00}
-.ol-bsf .wait{opacity:.45}
+.ol-bm{font-family:"Space Mono";font-size:13.5px;color:var(--ash);white-space:nowrap}
+.ol-bm b{font-size:17px;color:var(--ink)}
+.ol-bsf{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;margin-top:10px}
+.ol-bsf > span{position:relative;display:flex;flex-direction:column;align-items:center;min-width:0;padding:5px 4px 6px;border-radius:12px;border:1px solid var(--line-2);color:var(--ink)}
+.ol-bsf i{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:normal;font-size:12px;font-weight:600}
+.ol-bsf b{font-family:"Space Mono";font-size:clamp(22px,6.5vmin,36px);line-height:1.05;color:var(--ink)}
+.ol-bsf em{position:absolute;top:2px;right:5px;font-style:normal;font-size:10px;font-weight:700;color:var(--gold)}
+.ol-bsf .me{border:2px solid var(--gold);padding:4px 3px 5px}
+.ol-bsf .me b{color:var(--gold)}
+.ol-bsf .wait{border-style:dashed}
+.ol-bsf .wait i,.ol-bsf .wait b{color:var(--ash)}
 .ol-box .ol-hook{margin-top:6px;font-size:13px;color:var(--red)}
 @media (orientation:landscape){ .ol-box:has(.ol-bid[data-olbid]) .ol-bids{grid-template-columns:repeat(var(--colw,var(--cols)),minmax(0,1fr))} }
 @media (hover:hover) and (pointer:fine){
@@ -6791,8 +6793,8 @@ function playerAwardsHTML(defs, name){
 function viewStats(){
   const online = state.hofScope==="online", br = online, sm = state.statMode==="bridge" && !br ? "whist" : state.statMode || "whist";
   const scopeSeg = `<div class="seg sp-mode">
-    <button class="btn sm ghost segbtn" data-hof="table" aria-pressed="${!online}">Over the table</button>
-    <button class="btn sm ghost segbtn" data-hof="online" aria-pressed="${online}">Online</button>
+    <button class="btn sm ghost segbtn" data-hof="table" aria-pressed="${!online}">In person</button>
+    <button class="btn sm ghost segbtn" data-hof="online" aria-pressed="${online}">On screen</button>
   </div>`;
   const modeSeg = `${scopeSeg}<div class="seg modes">
     <button class="btn sm ghost segbtn" data-sm="whist" aria-pressed="${sm==='whist'}">Whist</button>
@@ -8957,7 +8959,7 @@ function olTableHTML(v, fb){
       if(wait > 0) ol.boxT = setTimeout(()=>{ if(state.tab==="online") render(); }, wait);
       else {
         const order = Array.from({length:n}, (_,k)=> (v.dealer + 1 + k) % n);
-        ctl = `<div class="ol-bhd"><h3>Your bid</h3><span class="ol-bm"><b>${bidSum}</b> of ${v.cards} bid</span></div><div class="ol-bsf">${order.map(s=> `<span${s===me ? ' class="me"' : bids[s]==null ? ' class="wait"' : ""}><i>${nameOf(s)}</i><b>${s===me ? "?" : bids[s] ?? "·"}</b></span>`).join("")}</div>${ban!=null ? `<p class="ol-hook">You deal, so the hook bars ${ban}</p>` : ""}<div class="ol-bids" style="--cols:${m<=3 ? m : m===4 ? 2 : m<=9 ? 3 : 4};--colw:${m<=9 ? m : Math.ceil(m/2)}">${Array.from({length:m}, (_,k)=>`<button type="button" class="ol-bid" data-olbid="${k}"${k===ban ? ' disabled title="Barred by the hook"' : ""}>${k}</button>`).join("")}</div>`;
+        ctl = `<div class="ol-bhd"><h3>Your bid</h3><span class="ol-bm"><b>${bidSum}</b> of ${v.cards} bid · ${bidSum<v.cards ? `${v.cards - bidSum} left` : bidSum===v.cards ? "none left" : `${bidSum - v.cards} over`}</span></div><div class="ol-bsf" style="--n:${n}">${order.map(s=> `<span${s===me ? ' class="me"' : bids[s]==null ? ' class="wait"' : ""}>${s===v.dealer ? "<em>D</em>" : ""}<i>${nameOf(s)}</i><b>${s===me ? "?" : bids[s] ?? "–"}</b></span>`).join("")}</div>${ban!=null ? `<p class="ol-hook">You deal, so the hook bars ${ban}</p>` : ""}<div class="ol-bids" style="--cols:${m<=3 ? m : m===4 ? 2 : m<=9 ? 3 : 4};--colw:${m<=9 ? m : Math.ceil(m/2)}">${Array.from({length:m}, (_,k)=>`<button type="button" class="ol-bid" data-olbid="${k}"${k===ban ? ' disabled title="Barred by the hook"' : ""}>${k}</button>`).join("")}</div>`;
       }
     } else say = `${who} is bidding…`;
   } else if(v.phase==="trumps"){
