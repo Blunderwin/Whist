@@ -25,6 +25,7 @@ const VARIANTS = [
   { key:"PLAIN", level:"hard", v:4, cfg:{ plain:true }, what:"persona bias and grab off" },
   { key:"TIGHT", level:"hard", v:4, cfg:{ wd:2 }, what:"bid weighting ±1 trick" },
   { key:"LOOSE", level:"hard", v:4, cfg:{ wd:8 }, what:"bid weighting ±2 tricks" },
+  { key:"AA", level:"hard", v:4, cfg:{}, what:"V2 at v 4, no flags: A/A check" },
   { key:"EXP", level:"expert", v:3, cfg:{}, what:"Expert: team play, exact endings" },
   { key:"IMP", level:"impossible", v:3, cfg:{}, what:"Impossible: sees every hand" }
 ];
