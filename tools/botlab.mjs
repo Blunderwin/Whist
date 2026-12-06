@@ -72,7 +72,7 @@ function main(){
     if(o.out) writeFileSync(o.out, JSON.stringify(run));
     const text = report(run);
     console.log("\n" + text);
-    if(o.save) console.log(`\nSaved to ${save(text, "mac")}`);
+    if(o.save && res.length) console.log(`\nSaved to ${save(text, "mac")}`);
     process.exit(0);
   };
   const send = w=>{
@@ -130,7 +130,7 @@ function merge(o){
 // Saves a report to lab/reports (§17, Local lab), headed by the command or the Actions run, so past runs stay in the repo.
 function save(text, where){
   const d = new Date(), p = x=> String(x).padStart(2, "0"), dir = new URL("../lab/reports/", import.meta.url), e = process.env;
-  const file = new URL(`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}-${where}.txt`, dir);
+  const file = new URL(`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${where}.txt`, dir);
   const head = e.GITHUB_SHA ? `GitHub Actions run ${e.GITHUB_RUN_NUMBER} · branch ${e.GITHUB_REF_NAME} · commit ${e.GITHUB_SHA.slice(0, 7)}` : `node tools/botlab.mjs ${process.argv.slice(2).join(" ")}`;
   mkdirSync(dir, { recursive:true });
   writeFileSync(file, `${head}\n\n${text}\n`);
