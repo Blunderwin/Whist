@@ -155,9 +155,10 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
 - cw_players — id, name, normalized_name (generated lower(trim(name)),
   unique), created_at, drink (drink of choice key, nullable, §9), shuffle
   (jsonb {keys, on}, nullable: the saved shuffle set, §8; a bare array from
-  before the Save button still reads, on at 2+; added Dec 2026).
+  before the Save button still reads, on at 2+; added Dec 2026), prefs
+  (jsonb, nullable: player settings, §21 Player Settings; added Dec 2026).
   Mode-independent roster (§8). PlayerDirectory.list reads select=*, so a
-  missing drink or shuffle column never breaks the roster.
+  missing drink, shuffle or prefs column never breaks the roster.
 - cw_devices — id text pk (random per-browser id), kind (short device type),
   label (admin-set name, nullable), first_seen, last_seen, opens int,
   player_id (uuid → cw_players.id, on delete set null: the player this
@@ -1565,7 +1566,7 @@ card back, court frame, royal flush, hand, pc, court, suits ornament, tabs,
 corner index, idx, pip, ace of spades, aceSpade, fonts, icon, favicon,
 king of hearts, apple-touch-icon, home screen, theme-color, champCup, CHAMP_ICON,
 kCorner, aCorner, dark mode, prefers-color-scheme, color-scheme, --track,
-felt, card table, olc
+felt, card table, olc, th-dark, data-felt, --felt-a, --felt-b
 ════════════════════════════════════════════════════════════
 Theme "The Deck", taken from a royal flush in spades: white card faces on a
 pale paper table, ink and card red for the suits, and royal blue, gold and
@@ -1627,7 +1628,7 @@ Ornament, all CSS plus one SVG symbol:
   game-detail trumps, Hall of Fame rows, suit specialist) are the character
   followed by U+FE0E, the text-presentation selector, so iOS and macOS don't
   swap in the emoji. Any new ♠ ♥ ♣ ♦ needs it too; ♛ has no emoji form.
-- Card table (§16): green baize felt (navy until Dec 2026) with a gold-dk rim and a faint
+- Card table (§16): green baize felt by default (navy until Dec 2026; a player can pick another, §21) with a gold-dk rim and a faint
   gold lattice, a rounded rectangle (an oval until Dec 2026). Cards (.olc)
   have a top-left corner index (rank over suit), the same index turned
   upside down in the bottom-right corner (olIx, .ixb; screen readers skip
@@ -1641,8 +1642,12 @@ Ornament, all CSS plus one SVG symbol:
   the seat to play, your tray on your turn, the timer bar, the winning card.
 (Until Nov 2026 stout browns and cream; until 30 Nov 2026 a black table with
 card red as the main accent.)
-Dark mode: follows the system setting (prefers-color-scheme); no toggle,
-nothing stored. One @media block at the end of the <style> redefines the
+Dark mode: the th-dark class on <html>. It follows the system setting
+unless the player's Theme setting (§21 Player Settings) says Light or
+Dark; a script in <head> sets it before first paint and applyPrefs keeps
+it in step (and the theme-color metas). One block at the end of the
+<style> (:root.th-dark, then :where(.th-dark) before each selector so
+specificity is what it was under the old @media block) redefines the
 tokens: near-black --paper to match the icon, charcoal --card/--card-2,
 cream --ink (so primary buttons and selected states invert to cream with
 charcoal text), and brighter --red, --red-dk, --blue and --gold-dk so text
@@ -1713,8 +1718,6 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
 - Pace (§9) is a check on the page only: a direct anon insert skips it. Flagged
   games still count in every stat; excluding them, or an admin delete, is
   undecided.
-- Dark mode follows the system setting only (§11); there is no in-app
-  toggle for someone whose phone is light in a dim pub.
 - Emoji left on the game screen: shelf streak marks and the Twist drink
   marks (entry, scorepad, winner panel). The Hall of Fame has none (§10).
 - Best game, unluckiest loser, highest table average and most tricks aren't
@@ -2604,8 +2607,9 @@ Page:
   replaying it. Not on a fresh load or rejoin (bids already in are seeded
   as old), not while a trick is held. Reduced motion hides the chip; the
   seat's "bid N" text stays.
-- Play: your hand is sorted trumps first, then the other suits so red and
-  black alternate (olSortHand), with a gap between suits (.sg, --sg). It
+- Play: your hand is sorted by olSortHand in the order olSuitSeq gives
+  (§21 Player Settings; by default trumps first, then red and black
+  alternating), with a gap between suits (.sg, --sg). It
   fans (--r, --y) and squeezes to fit any width (--gaps, --ov); cards are
   70×100, smaller on short or narrow screens.
   On your turn legal cards rise, illegal ones sink and dim. Tap to lift (the
@@ -3877,7 +3881,8 @@ cards. The phone deals nothing and only keeps the score.
 - Check: tools/bridgetest.mjs checks typed honours.
 
 ════════════════════════════════════════════════════════════
-§20  PLAYER PINS
+§20  Player PINs
+§21  Player Settings
 KEYWORDS: PIN, password, keypad, lock, locked player, remember me, signed
 in, This is me, Forget this device, cw_me, ME_KEY, isMe, PIN_LEN,
 pin-pad, pin-row, data-rem, cw_player_locks, cw_lock_names,
@@ -3946,3 +3951,48 @@ an admin reset.
   cw_locks_cache) into state.locks, lower-cased like
   cw_players.normalized_name. If the read fails with no cache, nothing is
   locked.
+
+════════════════════════════════════════════════════════════
+§21  PLAYER SETTINGS
+KEYWORDS: settings, prefs, player settings, cw_players.prefs, PREFS_CACHE_KEY,
+cw_prefs_cache, state.prefs, prefsWho, myPrefs, applyPrefs, setPref,
+prefsFoldHTML, pprefs, data-prefsunlock, pftheme, pffelt, pfbot, pfsuits,
+pftr, pfhook, pfauto, FELTS, SUIT_ORDERS, olSuitSeq, olAuto, theme, felt,
+bot level, suit order, trumps on the left, hook warning, auto-play
+════════════════════════════════════════════════════════════
+Status: Dec 2026. Per-player settings, only for a player with a PIN (§20
+Player PINs).
+- Whose: prefsWho is this device's Your name (cw_ol_name, §16), else the
+  remembered player (cw_me, §20). myPrefs is that player's record while
+  they are locked, else {}. Anyone typing a name as Your name gets that
+  player's look; changing it needs the PIN.
+- Storage: cw_players.prefs (jsonb, §3), written like drink: the
+  cw_prefs_cache first, then an anon upsert (PlayerDirectory.setPrefs).
+  list() merges server rows over the cache; boot loads state.prefs. A UI
+  lock like the rest of §20: a direct anon write skips the PIN.
+- Editing: the player page's Settings fold (prefsFoldHTML, after the PIN
+  fold, full and empty page), shown only when locked. Changing it needs
+  lockOpen(nm, true); otherwise Unlock to change settings asks for the PIN
+  (unlockPlayer, edit). Each tap is setPref: saved, applied, re-rendered.
+- Keys (missing = default): theme system|light|dark (system); felt
+  green|blue|claret|charcoal|purple (green, FELTS); bot easy|medium|hard;
+  suits one of SUIT_ORDERS (SHCD); trumpsLeft (true); hook (true);
+  autoPlay (false).
+- Theme and felt: applyPrefs toggles th-dark (§11) and sets
+  html[data-felt], whose --felt-a/--felt-b feed every .ol-felt gradient.
+  A <head> script does the same from the caches before first paint, so
+  there is no flash. Runs at boot, on a saved setting, a PIN change, a new
+  Your name, and a system theme change.
+- Bot level: sets ol.botLevel, ol.prLevel and ol.brLevel, but only at boot
+  or when that setting is saved, so a pick at a table lasts until reload.
+- Suit order: olSuitSeq feeds olSortHand (Whist, Practice, Bridge hands
+  and dummy). With trumps on the left, trumps lead and an alternating
+  base still alternates (the default reads as before Dec 2026); a
+  non-alternating base (bridge order SHDC) just moves trumps to the
+  front. No trumps or trumps off: the base order.
+- Hook warning: off hides only the "hook bars N" line in your bid box;
+  the barred bid stays disabled (the server refuses it anyway).
+- Auto-play: olAuto runs from olPreCheck when nothing is queued: Whist
+  only (Bridge goes to brPreCheck), not tutorials, not while a trick is
+  held. With exactly one legal card it plays it after 300ms, the same way
+  a queued card is played.
