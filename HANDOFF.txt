@@ -78,7 +78,7 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
 ════════════════════════════════════════════════════════════
 §1  PRODUCT & DEPLOY
 KEYWORDS: what it is, pub scorekeeper, tabs, GitHub Pages, live URL, deploy,
-service worker, sw.js, offline launch
+service worker, sw.js, offline launch, you chip, meChip, paintMe, openMe
 ════════════════════════════════════════════════════════════
 A phone-first pub scorekeeper for Contract Whist. Three tabs: Real cards
 (data-view and state.tab "whist"), Online (labelled On phones; it holds
@@ -91,6 +91,13 @@ switch (§16 Online Play) picks which game its home page offers. (Until Dec 2026
 Twist was its own fourth tab, and Real cards was labelled Whist; then In
 person / On screen until Dec 2026.)
 Up to 13 players (maxPlayersFor); 7 online.
+You chip (Dec 2026): meChip, top right of the header, painted by paintMe
+on every render, names this device's player: the remembered one (cw_me,
+§20 Player PINs), else Your name (cw_ol_name, §16 Online Play). A tap
+(openMe) opens their player page under the Hall of Fame's Players page,
+where the PIN and Settings folds live (§20, §21); with nobody set it
+reads Who are you? and opens the Players page. The header, chip included,
+hides at a table and in a game.
 Live at https://blunderwin.github.io/Whist/ — GitHub Pages serving index.html
 from main. Deploy = push to main; Pages rebuilds in about a minute.
 Offline launch (Dec 2026): sw.js, registered after load at the end of the
@@ -938,9 +945,10 @@ and also held the Rating chart now on the Ratings page, Recent games closed
 the page, and the honours boards sat below the breakdowns. Until Nov 2026
 every section was open.)
 Players page (playersPageHTML): its own page, not a fold. It reads one
-dataset, picked by a "Stats from" Whist games | Twist games switch
-(pmSegHTML, state.playerMode: label above two equal buttons, so it never
-wraps); statDataset() names the dataset behind
+dataset, picked by a Stats from Whist games | Twist games dropdown
+(pmSegHTML, state.playerMode: a .pl-tools select like Sort, left out on
+the On phones scope, which has no Twist. Until Dec 2026 it was a third row
+of segmented buttons); statDataset() names the dataset behind
 whatever is showing, so viewStats routes the Players page through
 viewStatsWhist or viewStatsTwist and every drill-down keeps working.
 Opening Players from Twist starts it on Twist. The table-size filter
@@ -2325,6 +2333,13 @@ RATINGS (Whist only; the suits are the §10 Cards ladder)
   "Nobody had you down for that." Hint "Win from the bottom of the
   ratings." A. Stout glass with a gold horseshoe where the harp goes
   (drafted as a stirrup cup, which doesn't read at phone size).
+- Felt options ride on the suit drinks (third field of FELTS, FDESIGNS,
+  FRANKS; feltsFor). clubsoda: blue, Pinstripe, Clubs crest. diamondfizz:
+  claret, Harlequin, Diamonds. rose: purple, Lace, Hearts. kirroyale:
+  charcoal, Engraved, Spades. goblet: gold, Sunburst, No Trumps. Free:
+  green, Hatch, Plain, no crest. Picked in the Drinks fold (§21 Player
+  Settings); felts don't appear in unlockBody or the Unlocked callout.
+  (Until Dec 2026 colour alone tracked rank: Diamonds blue to NT purple.)
 CHAMPIONSHIP (Whist: 3 players, 10 hands)
 - claret, Claret Jug: first Championship win. "Silverware." Shown. B.
 - cup, The Cup: 100+ in a Championship game. "Drink from the cup."
@@ -2377,7 +2392,8 @@ table mode, At the table, board, Be the table, ol.watch, olWatch, OL_BOARD,
 olBoardHTML, olTM, plate, trick pile, ol-flash, olGrow, flick, fling, olSweep, olFree, olLinger, ol.linger, linger, OL_BOX_WAIT, ol.boxAt, ol-bsf, bids so far, ol-quit, no scroll, ol-lock, game menu, olMenuHTML, ol.menu, ol-menu, pause, ol.paused, olPause, votes, vote, cw_ol_vote, pauseReq, pause_req, paused_at, vote_block, voteBlock, olVoteHTML, olCanVote, olVoteOpen, olOut, OL_VOTE, ol-pz, ask to pause, carry on, draw, drawn, offer a draw, olDraw, cw_ol__draw, timed out, out, someone else next, idle, idleMs, wasTable, olOff, cqw, cw_ol_set_table, cw_ol_order, ord, watch,
 spectate, Watch / be the table, screen_seen, Make this device the table, Whist /
 Bridge switch, ol.hostGame, cw_ol_game, OL_GAME_KEY, Games in progress,
-olLiveHTML, ol.live, ol.liveOpen, ol-live, rejoin, olRejoin, olKept, olKeep,
+olLiveHTML, olMineHTML, ol-mine, ol.live, ol.liveOpen, ol-live, rejoin,
+olRejoin, olKept, olKeep, Playing as, olNotMe, ol.nameEdit, Online bots,
 cw_ol_kept, cw_ol_live, cw_ol_rejoin, undo, olUndoWhat, cw_ol__undo,
 cw_ol__undo_what, rematch, cw_ol_rematch, nextDealer, ol.endHold, OL_END_MS,
 Your lead, ol.leadAt, ol-bc, ol-bb, olTurned, rotate, olDocTitle, tab title, hidTick,
@@ -2456,9 +2472,11 @@ Cards are rank + suit, 23456789TJQKA × SHDC ("TS" is the ten of spades).
 Page:
 - Online tab (On phones), between Real cards and Hall of Fame. viewOnline picks home,
   connecting, lobby (code, share link, seats, host deals), table, done or
-  closed. Home (olHomeHTML), top to bottom: the Whist / Bridge switch
+  closed. Home (olHomeHTML), top to bottom: Rejoin strips for your own
+  games in play (#olMine, see Games in progress), the Whist / Bridge switch
   (ol.hostGame, localStorage cw_ol_game, like the §19 switch), Play online
-  (name, then Host a game / Join a game / With bots, ol.form; each form's
+  (name, then Host a game / Join a game / Online bots, labelled With bots
+  until Dec 2026, ol.form; each form's
   options are labelled rows of segmented buttons, segGrp, as in the Bridge
   panel), Open tables (the switch's game only), then Practice (§17) at
   Whist or the Bridge panel (§18) at Bridge, each led by the Practice fold
@@ -2476,9 +2494,13 @@ Page:
   §8 Setup & Player Directory); a pick saves to cw_ol_name too. (Until Dec
   2026 it was a native datalist of the cw_players roster alone.)
   Your name asks the new player and password prompts as it is put in
-  (nameEntered, §8 Setup & Player Directory); Host, Join and With bots run
+  (nameEntered, §8 Setup & Player Directory); Host, Join and Online bots run
   confirmNewPlayers as a backstop, and declining stops the action before
   any server call.
+  On a device that remembers a player (cw_me, §20 Player PINs) the field
+  gives way to Playing as <name> with Not you?; wireOnline copies cw_me
+  into cw_ol_name, so olName reads it with no input. Not you? sets
+  ol.nameEdit (memory only), bringing the field back until a reload.
 - olPoll runs every OL_POLL_MS while the tab is visible, and every third
   tick (ol.hidTick) while it is hidden during a Whist game you are seated
   in, so a computer player on another tab still sees their turn (Turn and
@@ -2489,8 +2511,11 @@ Page:
   #olLobbies, loaded with it (cw_ol_live, §3). Your own games in play come
   first with Rejoin (olRejoin: cw_ol_rejoin, then olEnter), then public
   Whist games with Watch; at Bridge only yours, as Bridge can't be watched.
-  It opens by itself when you have one to rejoin; a tap sets ol.liveOpen,
-  which survives the 5s refresh. olEnter keeps each seat token in
+  It starts closed; a tap sets ol.liveOpen, which survives the 5s refresh.
+  Your own games, both games whatever the switch, also show as Rejoin
+  strips at the top of the home (#olMine, olMineHTML), refreshed with
+  #olLobbies. (Until Dec 2026 the fold opened by itself when you had one
+  to rejoin, and there were no strips.) olEnter keeps each seat token in
   localStorage cw_ol_kept (olKeep, the last 10 tables), which olForget
   never clears, so Leave can be undone. If cw_ol_live fails the fold is
   left out. A bots table its last person leaves is drawn at once, so it
@@ -3330,7 +3355,7 @@ For checking Hard > Medium > Easy, tuning BOT_CFG and BOT_PERSONAS, and
 testing the Elo factors (§10 Hall of Fame — Stats): if the size, length
 and deal-share factors are right, the Hard − Easy gap holds across table
 sizes and first hands.
-With bots (Play online's third form, ol.form "bots"; prOnline at Whist,
+Online bots (Play online's third form, ol.form "bots", With bots until Dec 2026; prOnline at Whist,
 brOnline at Bridge, §18 Online bots): opens a
 private table (cw_ol_create at ol.seats and ol.cards, shared with Host),
 adds a bot for every other seat at ol.botLevel (Hard by default, shared
@@ -4004,8 +4029,11 @@ turned to the seat to act. The bar is Whist's labelled cells (.ol-bar.wh,
 .ol-bc): Deal (n/4 at Chicago), Tricks (declarer's side's against tricks
 needed, blue once made, red once beaten; below, what's left to make or
 to beat it from your side), Vul (red when your side is) and Contract
-(strain, then level, doubling and declarer; "?" and the highest bid so
-far during the auction). History: until Dec 2026 an unlabelled deal,
+(brTileHTML: level and strain as one tile, "4♠" or "3NT"; below, X or XX
+in red and "by you", "by partner" or declarer's name; "?" and the highest
+bid so far during the auction). The contract card uses the same tile and
+spells the contract out as its title (brContractWords, "Four spades
+doubled"); both tiles carry those words as their aria-label. History: until Dec 2026 an unlabelled deal,
 meter and contract (.ol-bar .hd, .ol-meter, now gone). Seat chips and the tray's own column show
 every call that seat has made during the auction (.br-cs: in order, the
 latest bold, in brCallShort's notation: – for No bid, X, XX), then
@@ -4032,11 +4060,18 @@ as a bidding table (§18 Bidding).
 Overlays and cues, as Whist's (§16; Dec 2026): when the auction ends a
 contract card covers the felt (olAnnounce "contract": contract, declarer,
 tricks to make, who leads, who is dummy); after a deal's last trick, or
-an agreed claim, a deal card (olAnnounce "deal": result, each pair's
-tricks, points that deal, running total, games or deals played). Each
-clears itself or on a tap; bots wait for it (brKick, olBotKick). The
-game's last deal goes straight to Done. On your opening lead the "Your
-lead" splash plays (ol.leadAt keyed "b" + dealNo); the tray pulses when
+an agreed claim, a deal card (olAnnounce "deal"): Contract made (blue)
+or Contract down (red), the margin large ("1 over", "2 down",
+"Exactly"), the contract, declarer and tricks taken of needed, each
+pair's tricks, points that deal and running total, then the deal number
+and games or deals played. Each clears itself or on a tap; bots wait for
+it (brKick, olBotKick). The game's last deal gets its card too: olApply
+keeps the table as ol.endHold (bridge; the bar keeps the final contract,
+tricks and deal number) until the card is tapped or times
+out, then Done; a game ended by a claim shows the card at once. The
+course skips it. On the opening lead the "Your lead" splash plays for
+you ("West's lead" in hot seat; ol.leadAt keyed "b" + dealNo). The
+opening lead is always a defender's, so a declarer never sees it. The tray pulses when
 your turn comes (ol.turnKey); your own seat reads "You" in trick calls
 and overlays, and the slot reads Your card or Dummy's card.
 Pre-move (ol.brPre, olPreSet, olPreSeat, brPreCheck; Dec 2026): Whist's
@@ -4285,7 +4320,7 @@ stand in for people who time out.
 - Seating: the host adds bots in the Bridge lobby with Whist's Add a bot
   (olBotPick, cw_ol_add_bot) and may pick one as partner; cw_br_start
   deals at four seated, bots counting.
-- With bots (brOnline, Play online's third form at Bridge): a private
+- Online bots (brOnline, Play online's third form at Bridge): a private
   cw_br_create at ol.brForm, three bots at ol.brLevel (olBotPick,
   cw_ol_add_bot), cw_br_start with a random partner and p_best / p_always
   from Your hand and Declarer (ol.brBest, ol.brAlways, shared with
@@ -4460,6 +4495,8 @@ an admin reset.
   Forget this device, by unticking it on Change, and by Remove or Admin
   reset on that device. It is not checked against the server, so a PIN
   changed elsewhere leaves it open, like the rest of this UI lock.
+  On phones shows the remembered player as Playing as (§16 Online Play),
+  and the header's you chip (§1 Product & Deploy) opens their page.
 - Who is asked: lockOpen is true for an unlocked name, in admin mode, on
   this device's remembered player, on a device linked to that player
   (§14 Linked identity) and, for an add, for a name cleared at entry this
@@ -4497,17 +4534,22 @@ an admin reset.
 KEYWORDS: settings, prefs, player settings, cw_players.prefs, PREFS_CACHE_KEY,
 cw_prefs_cache, state.prefs, prefsWho, myPrefs, applyPrefs, setPref,
 prefsFoldHTML, pprefs, data-prefsunlock, pftheme, pffelt, pfbot, pfsuits,
-pftr, pfhook, pfauto, FELTS, SUIT_ORDERS, olSuitSeq, olAuto, theme, felt,
+pftr, pfhook, pfauto, FELTS, FDESIGNS, FRANKS, FELT_OPTS, feltsFor,
+feltPickHTML, fsw, pfdesign, pfrank, fdesign, frank, data-fdesign,
+data-frank, --fd-bg, --fd-rgb, --fr-c, --fr-ring, felt design, felt crest,
+SUIT_ORDERS, olSuitSeq, olAuto, theme, felt,
 bot level, suit order, trumps on the left, hook warning, auto-play,
 pfbid, bidTap, bid method, tap twice, flick to bid, ol.bidSel, olBidDrag,
 ol.brSel
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. Per-player settings, only for a player with a PIN (§20
 Player PINs).
-- Whose: prefsWho is this device's Your name (cw_ol_name, §16), else the
-  remembered player (cw_me, §20). myPrefs is that player's record while
-  they are locked, else {}. Anyone typing a name as Your name gets that
-  player's look; changing it needs the PIN.
+- Whose: prefsWho is the remembered player (cw_me, §20), else this
+  device's Your name (cw_ol_name, §16). myPrefs is that player's record
+  while they are locked, else {}. With no remembered player, anyone typing
+  a name as Your name gets that player's look; changing it needs the PIN.
+  (Until Dec 2026 Your name came first, so a guest's name beat the
+  device's owner.)
 - Storage: cw_players.prefs (jsonb, §3), written like drink: the
   cw_prefs_cache first, then an anon upsert (PlayerDirectory.setPrefs).
   list() merges server rows over the cache; boot loads state.prefs. A UI
@@ -4516,12 +4558,26 @@ Player PINs).
   fold, full and empty page), shown only when locked. Changing it needs
   lockOpen(nm, true); otherwise Unlock to change settings asks for the PIN
   (unlockPlayer, edit). Each tap is setPref: saved, applied, re-rendered.
+  Felt is the exception: colour, design and rank are picked in the Drinks
+  fold (feltPickHTML; also on the empty page), not Settings. Each .fsw
+  swatch is a mini felt with data-sw/sd/sr, previewing the current felt
+  with that one option swapped. Locked options show their drink's how
+  text; setPref refuses a value not in feltsFor(nm, key). applyPrefs
+  doesn't re-check, so a choice kept after games are deleted stays.
 - Keys (missing = default): theme system|light|dark (system); felt
-  green|blue|claret|charcoal|purple (green, FELTS); bot easy|medium|hard;
+  green|blue|claret|purple|charcoal|gold (green, FELTS); fdesign
+  hatch|plain|pinstripe|harlequin|lace|engraved|sunburst (hatch,
+  FDESIGNS); frank none|C|D|H|S|N (none, FRANKS; never "off", which the
+  settings wiring turns into false). Felt options past the free ones
+  unlock with a Ratings drink (§15 Drink Unlocks); bot easy|medium|hard;
   suits one of SUIT_ORDERS (DCHS; SHCD until Dec 2026); trumpsLeft (true); hook (true);
   bidTap tap|double|flick (tap); autoPlay (false).
 - Theme and felt: applyPrefs toggles th-dark (§11) and sets
-  html[data-felt], whose --felt-a/--felt-b feed every .ol-felt gradient.
+  html[data-felt], whose --felt-a/--felt-b feed every .ol-felt gradient;
+  data-fdesign sets --fd-bg (the .ol-felt::before pattern, hatch by
+  default) and data-frank sets --fr-c and --fr-ring (a gilded crest and
+  rings drawn by the same ::before, hiding .ol-empty). Pattern and crest
+  ink is rgba(var(--fd-rgb)): gold trim, dark bronze on the gold felt.
   A <head> script does the same from the caches before first paint, so
   there is no flash. Runs at boot, on a saved setting, a PIN change, a new
   Your name, and a system theme change.
