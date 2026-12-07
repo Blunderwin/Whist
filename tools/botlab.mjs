@@ -40,6 +40,11 @@ const VARIANTS = [
   { key:"V4PS2", level:"hard", v:4, cfg:{ plain:true, spr:2 }, what:"V4P, spread ×2" },
   { key:"V4PB", level:"hard", v:4, cfg:{ plain:true, bidSamples:864 }, what:"V4P, four times the bid samples" },
   { key:"V4PSB", level:"hard", v:4, cfg:{ plain:true, spr:1.4, bidSamples:864 }, what:"V4P, spread ×1.4, four times the bid samples" },
+  { key:"V4PX2", level:"hard", v:4, cfg:{ plain:true, samples:480 }, what:"V4P, twice the play-outs" },
+  { key:"V4PX4", level:"hard", v:4, cfg:{ plain:true, samples:960 }, what:"V4P, four times the play-outs" },
+  { key:"V4PX8", level:"hard", v:4, cfg:{ plain:true, samples:1920 }, what:"V4P, eight times the play-outs" },
+  { key:"V4PB8", level:"hard", v:4, cfg:{ plain:true, bidSamples:1728 }, what:"V4P, eight times the bid samples" },
+  { key:"V4PB20", level:"hard", v:4, cfg:{ plain:true, bidSamples:4320 }, what:"V4P, twenty times the bid samples" },
   { key:"MED", level:"medium", v:3, cfg:{}, what:"Medium (V3): a lone seat standing in for a typical person" },
   { key:"EXP", level:"expert", v:3, cfg:{}, what:"Expert: team play, exact endings" },
   { key:"EXP4", level:"expert", v:4, cfg:{}, what:"Expert at v 4, no flags" },
@@ -50,6 +55,10 @@ const VARIANTS = [
   { key:"EXPS3", level:"expert", v:4, cfg:{ sum:3 }, what:"Expert: team points less three times everyone else's" },
   { key:"EXS2R", level:"expert", v:4, cfg:{ sum:2, exact:null }, what:"Expert: sum 2, rollouts only" },
   { key:"EXS3R", level:"expert", v:4, cfg:{ sum:3, exact:null }, what:"Expert: sum 3, rollouts only" },
+  { key:"EXR4", level:"expert", v:4, cfg:{ sum:2, exact:null, samples:960, bidSamples:864 }, what:"Expert: sum 2, rollouts only, four times the play-outs and bid samples" },
+  { key:"EXR8", level:"expert", v:4, cfg:{ sum:2, exact:null, samples:1920, bidSamples:1728 }, what:"Expert: sum 2, rollouts only, eight times the play-outs and bid samples" },
+  { key:"EXS3M", level:"expert", v:4, cfg:{ sum:3, exact:null, made:10 }, what:"Expert: sum 3, rollouts only, 10 for each team contract made" },
+  { key:"EXPL", level:"expert", v:4, cfg:{ sum:2, last:1 }, what:"Expert: sum 2, each bot's chance of finishing above you" },
   { key:"IMP", level:"impossible", v:3, cfg:{}, what:"Impossible: sees every hand" },
   { key:"IMP4", level:"impossible", v:4, cfg:{}, what:"Impossible at v 4, no flags" },
   { key:"IMPS1", level:"impossible", v:4, cfg:{ sum:1 }, what:"Impossible: team points less everyone else's" },
@@ -61,14 +70,20 @@ const VARIANTS = [
   { key:"IMPS4", level:"impossible", v:4, cfg:{ sum:4 }, what:"Impossible: team points less four times everyone else's" },
   { key:"IMPS6", level:"impossible", v:4, cfg:{ sum:6 }, what:"Impossible: team points less six times everyone else's" },
   { key:"IMPNS3", level:"impossible", v:4, cfg:{ sum:3, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: exact from 28 cards, sum 3" },
-  { key:"IMPNS5", level:"impossible", v:4, cfg:{ sum:5, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: exact from 28 cards, sum 5" }
+  { key:"IMPNS5", level:"impossible", v:4, cfg:{ sum:5, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: exact from 28 cards, sum 5" },
+  { key:"IMPNB", level:"impossible", v:4, cfg:{ sum:3, exact:{ cards:28, samples:1, nodes:2000000 }, samples:24, bidSamples:24, jit:0.15 }, what:"Impossible: IMPNS3, 24 play-outs a bid or early trick, seats off the team 15% random" },
+  { key:"IMPNM", level:"impossible", v:4, cfg:{ sum:3, made:10, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: IMPNS3, 10 for each team contract made" },
+  { key:"IMPW", level:"impossible", v:4, cfg:{ sum:3, exact:{ cards:40, samples:1, nodes:10000000 } }, what:"Impossible: sum 3, exact from 40 cards (bids too), 10M nodes" },
+  { key:"IMPNL", level:"impossible", v:4, cfg:{ sum:3, last:1, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: IMPNS3, each bot's chance of finishing above you" },
+  { key:"IMPNL3", level:"impossible", v:4, cfg:{ sum:3, last:3, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: IMPNS3, each bot's chance of finishing above you ×3" }
 ];
 
 const shuffle = a=>{ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
 const mean = a=> a.reduce((x,y)=> x+y, 0) / a.length;
 const sdev = a=>{ const m = mean(a); return Math.sqrt(a.reduce((x,y)=> x + (y-m)**2, 0) / (a.length-1)); };
-// Per-variant counts a worker returns: cost, and in a lone run each team variant's games (g), bots' and lone points (bp, lp), contracts made and held by bots (bm, bh) and the lone seat (lm, lh), lone wins (lw).
-const COST = ["ms", "moves", "errs", "exact", "dead", "g", "bp", "lp", "bm", "bh", "lm", "lh", "lw"];
+// Per-variant counts a worker returns: cost, and in a lone run each team variant's games (g), bots' and lone points (bp, lp), contracts made and held by bots (bm, bh) and the lone seat (lm, lh), lone wins (lw), lone below every bot (ll);
+// else each variant's seats (hg), their points (ht), places (hp, 1 is first, ties shared), wins (hw), contracts made and held (hm, hh).
+const COST = ["ms", "moves", "errs", "exact", "dead", "g", "bp", "lp", "bm", "bh", "lm", "lh", "lw", "ll", "hg", "ht", "hp", "hw", "hm", "hh"];
 
 function opts(){
   const o = { games:15000, players:4, first:10, threads:Math.max(1, cpus().length - 1), only:VARIANTS.map(x=> x.key).join(","), vs:"first", look:1000, min:0.5, search:1, crn:1, save:1, out:"", merge:"", lone:"", minutes:0 };
@@ -211,7 +226,12 @@ function report({ o, vs, ref, star, ups, res, cost, cards, ms, planned, shards }
   if(lone >= 0){
     lines.push("", `Each variant's own games against the lone ${VARIANTS[lone].key}, a game:`);
     const pc = (x, y)=> Math.round(100 * x / Math.max(1, y)) + "%";
-    for(const i of vs) if(cost.g[i]) lines.push(`  ${pad(VARIANTS[i].key, 6)} bots ${pad((cost.bp[i]/cost.g[i]).toFixed(1), 6)} lone ${pad((cost.lp[i]/cost.g[i]).toFixed(1), 6)} bots made ${pad(pc(cost.bm[i], cost.bh[i]), 5)} lone made ${pad(pc(cost.lm[i], cost.lh[i]), 5)} lone won ${pc(cost.lw[i], cost.g[i])}`);
+    for(const i of vs) if(cost.g[i]) lines.push(`  ${pad(VARIANTS[i].key, 6)} bots ${pad((cost.bp[i]/cost.g[i]).toFixed(1), 6)} lone ${pad((cost.lp[i]/cost.g[i]).toFixed(1), 6)} bots made ${pad(pc(cost.bm[i], cost.bh[i]), 5)} lone made ${pad(pc(cost.lm[i], cost.lh[i]), 5)} lone won ${pad(pc(cost.lw[i], cost.g[i]), 5)} lone last ${pc(cost.ll[i], cost.g[i])}`);
+  }
+  if(lone < 0){
+    lines.push("", "Each variant's own seats, a game (raw: read against the reference in the same run):");
+    const pc = (x, y)=> Math.round(100 * x / Math.max(1, y)) + "%";
+    for(const i of vs) if(cost.hg[i]) lines.push(`  ${pad(VARIANTS[i].key, 6)} pts ${pad((cost.ht[i]/cost.hg[i]).toFixed(1), 6)} made ${pad(pc(cost.hm[i], cost.hh[i]), 5)} place ${pad((cost.hp[i]/cost.hg[i]).toFixed(2), 5)} won ${pc(cost.hw[i], cost.hg[i])}`);
   }
   if(!star){
     const st = ups.filter(u=> u.stop);
@@ -262,14 +282,16 @@ function worker(){
       }
       const tot = E.totals(E.prGame(P)), top = Math.max(...tot), nw = tot.filter(x=> x===top).length;
       if(L >= 0){
-        const j = flip ? b : a, sg = flip ? -1 : 1, avg = (tot.reduce((x,y)=> x+y, 0) - tot[L]) / (n-1), lw = tot[L]===top ? 1/nw : 0;
+        const j = flip ? b : a, sg = flip ? -1 : 1, avg = (tot.reduce((x,y)=> x+y, 0) - tot[L]) / (n-1), lw = tot[L]===top ? 1/nw : 0, ll = tot.every((x,i)=> i===L || x > tot[L]) ? 1 : 0;
         d[0] += sg * (avg - tot[L]); d[1] -= sg * P.rounds.filter(r=> r.bids[L]===r.tricks[L]).length / P.rounds.length;
-        S.g[j]++; S.bp[j] += avg; S.lp[j] += tot[L]; S.lw[j] += lw;
+        S.g[j]++; S.bp[j] += avg; S.lp[j] += tot[L]; S.lw[j] += lw; S.ll[j] += ll;
         for(const r of P.rounds) r.bids.forEach((x,i)=>{ const m = x===r.tricks[i] ? 1 : 0; if(i===L){ S.lh[j]++; S.lm[j] += m; } else { S.bh[j]++; S.bm[j] += m; } });
         continue;
       }
       const side = f=>{ const s = [0, 0], c = [0, 0]; seat.forEach((x,i)=>{ const j = x===a ? 0 : 1; s[j] += f(i); c[j]++; }); return s[0]/c[0] - s[1]/c[1]; };
       d[0] += side(i=> tot[i]) / 2; d[1] += side(i=> tot[i]===top ? 1/nw : 0) / 2;
+      seat.forEach((x,i)=>{ const tie = tot.filter(y=> y===tot[i]).length; S.hg[x]++; S.ht[x] += tot[i]; S.hp[x] += 1 + tot.filter(y=> y > tot[i]).length + (tie-1)/2; S.hw[x] += tot[i]===top ? 1/nw : 0; });
+      for(const r of P.rounds) r.bids.forEach((x,i)=>{ S.hh[seat[i]]++; if(x===r.tricks[i]) S.hm[seat[i]]++; });
     }
     parentPort.postMessage({ a, b, d, ...S, errs:errs.slice(), cards:dealt });
   });

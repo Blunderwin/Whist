@@ -9736,7 +9736,7 @@ function bExact(k, B, hs, bids, won, trick, turn, t, first){
   const foes = team.flatMap((x,q)=> x ? [] : [q]), memo = new Map();
   const live = c=> tk.some(e=> e.c===c) || hs.some(h=> h.includes(c));
   const go = (s, f, a, b)=>{
-    if(--B.n < 0) throw B;
+    if(--B.n < 0 || (B.until && !(B.n & 4095) && performance.now() > B.until)) throw B;
     const h = hs[s];
     if(!h.length) return [bUtil(k, bids, won), won.slice()];
     const key = f==null && !tk.length ? s + "|" + won.join() + "|" + hs.map(x=> x.join()).join("/") : null, hit = key && memo.get(key);
@@ -9781,7 +9781,7 @@ function bSolo(k, B, hs, bids, won, trick, turn, t, first){
   const memo = new Map();
   const live = c=> tk.some(e=> e.c===c) || hs.some(h=> h.includes(c));
   const go = (s, f)=>{
-    if(--B.n < 0) throw B;
+    if(--B.n < 0 || (B.until && !(B.n & 4095) && performance.now() > B.until)) throw B;
     const h = hs[s];
     if(!h.length) return [bids.map((_,q)=> bUtil(k, bids, won, q)), won.slice()];
     const key = f==null && !tk.length ? s + "|" + won.join() + "|" + hs.map(x=> x.join()).join("/") : null;
@@ -9814,10 +9814,11 @@ function bOut(k, B, hs, bids, won, trick, turn, t, first){
 }
 // Scores a decision's options (run, given a budget and a sample count): exact with X.samples while the level's X (C.exact) applies, else, or
 // if the budget ran out, all by rollout with the full N samples, so the two never mix. A team needs a seat off it; alone (X.solo, V4.2)
-// it applies in play only. X.nodes overrides B_EXACT.
+// it applies in play only. X.nodes overrides B_EXACT. k.until (a performance.now() time, set by cw-bot) ends exact solves and sample
+// loops early: an exact solve out of time falls back to rollout, and every search decides on the samples it finished (at least one).
 function bTry(k, X, N, run){
   if(X && (k.team ? k.team.includes(false) : X.solo && k.v >= 4 && k.trumps!=null) && k.counts.reduce((a,x)=> a + x, 0) <= X.cards){
-    const B = { n:X.nodes || B_EXACT, cards:X.cards }, S = run(B, X.samples);
+    const B = { n:X.nodes || B_EXACT, cards:X.cards, until:k.until }, S = run(B, X.samples);
     B_STATS.exact++;
     if(!B.dead) return S;
     B_STATS.dead++;
@@ -9854,18 +9855,19 @@ function bChoose(U, temp){
 // scaled to read as points near level, plus a quarter of the hand's own score. On a team (Expert, Impossible): the chance the team's best
 // total beats the best total off it, the same way, plus a quarter of the team's hand points less everyone else's, with B_MADE for each team
 // contract made, so no bot busts itself just to bust you. at: the seat scored alone, the bot's own unless a search (bSolo, V4.3) asks for another.
-// V4 lab flags (§17, Candidates on V4): spr scales the spread; sum scores a team by its hand points less sum × everyone else's, no win chance.
+// V4 lab flags (§17, Candidates on V4): spr scales the spread; sum scores a team by its hand points less sum × everyone else's, no win chance; made replaces B_MADE.
 const B_MADE = 3;
 function bUtil(k, bids, won, at = k.me){
   const X = k.v >= 4 ? bCfg(k) : null, sc = (7*Math.sqrt(k.left) + 2) * (X && X.spr || 1);
   if(k.team && k.team.includes(false)){
-    const lam = X && X.sum;
+    const lam = X && X.sum, ys = [];
     let v = 0, mine = -Infinity, foe = -Infinity;
     for(let s=0;s<k.n;s++){
-      const x = roundScore(bids[s], won[s], k.settings), y = k.tot[s] + x;
-      if(k.team[s]){ v += x + (bids[s]===won[s] ? B_MADE : 0); mine = Math.max(mine, y); }
+      const x = roundScore(bids[s], won[s], k.settings), y = ys[s] = k.tot[s] + x;
+      if(k.team[s]){ v += x + (bids[s]===won[s] ? (X && X.made || B_MADE) : 0); mine = Math.max(mine, y); }
       else { v -= lam ? lam * x : x; foe = Math.max(foe, y); }
     }
+    if(lam && X.last) for(let s=0;s<k.n;s++) if(k.team[s]) for(let q=0;q<k.n;q++) if(!k.team[q]) v += X.last * 4 * sc / (1 + Math.exp((ys[q] - ys[s])/sc));
     if(lam) return v;
     return 0.75 * 4 * sc / (1 + Math.exp((foe - mine)/sc)) + 0.25 * v;
   }
@@ -9942,7 +9944,7 @@ function botBid(k){
   const S = bTry(k, C.exact, C.bidSamples, (B, N)=>{
     const U = opts.map(()=> 0), UT = opts.map(()=> [0,0,0,0,0]);
     let W = 0;
-    for(let i=0; i<N; i++){
+    for(let i=0; i<N && !(i && k.until && performance.now() > k.until); i++){
       const hs = bSample(k, false), w = C.weigh ? bWeight(k, hs) : 1, est = hs.map(h=> bEst(h, null, n)), tr = hs.map(h=> bBestTrump(h, n));
       const fr = fan ? hs.map(()=> Math.random()) : null;
       W += w;
@@ -9993,7 +9995,7 @@ function botTrumps(k){
   const S = bTry(k, C.exact, C.samples, (B, N)=>{
     const U = [0,0,0,0,0];
     let W = 0;
-    for(let i=0; i<N; i++){
+    for(let i=0; i<N && !(i && k.until && performance.now() > k.until); i++){
       const hs = bSample(k, false), w = C.weigh ? bWeight(k, hs) : 1;
       W += w;
       ts.forEach((t,j)=>{ U[j] += w * bUtil(k, k.bids, bOut(k, B, hs, k.bids, zero, [], k.lead, t)); });
@@ -10013,7 +10015,7 @@ function botPlay(k){
   const S = bTry(k, C.exact, C.samples, (B, N)=>{
     const U = legal.map(()=> 0);
     let W = 0;
-    for(let i=0; i<N; i++){
+    for(let i=0; i<N && !(i && k.until && performance.now() > k.until); i++){
       const hs = bSample(k, C.voids), w = C.weigh ? bWeight(k, hs, k.v >= 4 && C.read) : 1;
       W += w;
       legal.forEach((c,j)=>{ U[j] += w * bUtil(k, k.bids, bOut(k, B, hs, k.bids, k.won, k.trick, k.me, t, c)); });

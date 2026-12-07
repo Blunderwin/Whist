@@ -2945,7 +2945,10 @@ Actions, labengine.mjs, enginecheck.mjs, engine check, bPick, engine speed,
 lab/run.txt, run.txt, lab/reports, reports, --save, bRoll4, bPick4, bFoilC,
 bit patterns, --upto, V4 play-outs, --lone, lone seat, lone=, MED, margin,
 shade, spr, sum, jit, bRand4, EXP4, IMP4, IMPJ, IMPX, Candidates on V4,
-V4PS, V4PSB, EXS2R, IMPNS3, run 4, combination round,
+V4PS, V4PSB, EXS2R, IMPNS3, run 4, combination round, V4PX2, V4PX4, EXR4,
+IMPNB, compute, made, IMPNM, EXS3M, IMPW, V4PX8, V4PB8, EXR8, make rate,
+last, lone last, IMPNL, IMPNL3, EXPL, V4PB20, deadline, k.until, seat line,
+average place, player-count round,
 V3, Bots V3, bCfg, v3, calibration, EXP, IMP,
 V4, V4.1, spread, later bidders spread, stochastic rounding, trick timing,
 V4.2, V4.3, V4.4, solo candidates, bSolo, max^n, solo exact, exact.solo, exact.nodes, reply, best reply, read, reading the play, k.seq,
@@ -3621,6 +3624,26 @@ levels in a lone run.
   so the forecast defends against a bid as Hard really does. FOIL.
 - Bids only, more samples (settings only): BID4, bidSamples 864. Twelve
   times the search everywhere was flat (Bots V1); bids alone weren't tried.
+- made (team levels): replaces B_MADE, the bonus for each team contract
+  made, so a made contract can outweigh any extra tricks. IMPNM, EXS3M.
+- last (team levels, with sum): adds, for every bot and every seat off the
+  team, last × a win-chance logistic (bUtil's spread) on the bot's total
+  against theirs. sum alone counts points, not places: at sum 3 a bot gives
+  up its own contract to bust yours and can sink below you (one bot on
+  100, two near 40, you on 38). last makes each bot finishing above you
+  count, so the goal is the person last. IMPNL, IMPNL3, EXPL. The lone
+  report's "lone last" is the share of games the lone seat finishes below
+  every bot. A run without a lone seat lists each variant's own seats:
+  points, made %, average place (1 first, ties shared) and wins, raw, so
+  read against the reference in the same run; the verdict stays the
+  same-deals points and win share.
+Deadline (Dec 2026, engine, no version gate): k.until, a performance.now()
+time, stops botBid's, botTrumps' and botPlay's sample loops after the
+first sample once passed, and bExact / bSolo (checked every 4096 nodes)
+fall back to rollout, so a bot out of time plays its best on what it
+finished instead of being killed at the 2s CPU cap and timing out onto
+the auto-move. Unset (page, lab), nothing changes. At the bump, cw-bot's
+think sets it about 1.5s after the engine starts (know's k.until).
 Mac sweep (Dec 2026, search 0.25, about 412 pairs each against V4): SH1
 −1.5 ±0.9, a clear loss, dropped; SH.5 −0.5 ±0.9, BID4 +0.7 ±0.9, SPR1.4
 +0.3 ±0.7, SPR.7 −0.1 ±0.6 and FOIL −0.3 ±0.8 went on to full runs. FOIL
@@ -3639,7 +3662,34 @@ lone 21.3; IMPN 98.8 / 20.1; IMPS3 96.5 / 19.2. bExact scores leaves with
 bUtil, so sum reaches exact play too. Combination round next: V4P with
 spr and BID4 (V4PS, V4PS2, V4PB, V4PSB), Expert sum without exact (EXS2R,
 EXS3R, EXPS3), Impossible higher sums and IMPN with sum (IMPS4, IMPS6,
-IMPNS3, IMPNS5). The bump to BOT_VERSION 4 takes its winners.
+IMPNS3, IMPNS5), and compute on the faster engine: V4PX2 and V4PX4 (Hard's
+play-outs ×2, ×4), EXR4 (EXS2R with ×4 play-outs and bid samples), IMPNB
+(IMPNS3 with 24 jittered play-outs for bids and tricks above exact). Bots
+V1's flat twelve-fold search was about 1000 games, too few to see +0.3.
+Practice bots think on the phone, online bots on the server, so the two
+budgets differ. Stronger and slower beats quicker and weaker: Hard may
+think up to about a second on a phone, bids longest (one a hand against
+ten plays), Impossible as long as it needs in Practice. Online, each move
+must fit cw-bot's 2s CPU cap (Server bots, below), else it is killed and
+the turn ends on the auto-move after botMs; cw-bot's BOT_CFG may set
+smaller budgets than the page's. V4PX8, V4PB8 and EXR8 take eight times
+the search, V4PB20 twenty times the bid samples; IMPW solves Impossible exactly from 40 cards,
+the whole first hand at 4 players, so its bids are solved too (one
+play-out bids at IMP4). Team-level target: bots make every contract
+they can, the person as few as possible (contract make rates, not
+points; the person scoring about 20 is fine). Read a lone run by fewer
+lone makes and bots made before margin; some person makes are forced by
+the cards and no setting removes them. The bump to BOT_VERSION 4 takes
+the winners, re-copies cw-bot, and is when Expert and Impossible go
+online (§18 Online bots). Then a player-count round: each level's
+finalists against its reference at 3, 5 and 6 players (players=), since
+the hook, contract sizes and exact.cards' reach (a card total, so fewer
+tricks at bigger tables) all change with the table; BOT_CFG is per level
+only, so a split result needs per-size overrides. Server compute: Hard
+fits the 2s cap even at V4PB20; to give online bots more, first a time
+budget (samples until about 1.5s), then search split across pings within
+botMs, last a host off Supabase with no CPU cap. Never search on the
+person's phone online: it would need the bots' hands.
 With one person off the team, the hook already does the busting: if
 every bot makes, the bids can't total the tricks, so the person can't
 make. The bots' job is every bot making; no separate bust rule is needed.
