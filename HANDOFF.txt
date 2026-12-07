@@ -2943,7 +2943,8 @@ VARIANTS, ms a move, engine errors, --vs, --look, --min, --search, --crn,
 early stop, shared randoms, --out, --merge, shards, botlab.yml, GitHub
 Actions, labengine.mjs, enginecheck.mjs, engine check, bPick, engine speed,
 lab/run.txt, run.txt, lab/reports, reports, --save, bRoll4, bPick4, bFoilC,
-bit patterns, --upto, V4 play-outs,
+bit patterns, --upto, V4 play-outs, --lone, lone seat, lone=, MED, margin,
+shade, spr, sum, jit, bRand4, EXP4, IMP4, IMPJ, IMPX, Candidates on V4,
 V3, Bots V3, bCfg, v3, calibration, EXP, IMP,
 V4, V4.1, spread, later bidders spread, stochastic rounding, trick timing,
 V4.2, V4.3, V4.4, solo candidates, bSolo, max^n, solo exact, exact.solo, exact.nodes, reply, best reply, read, reading the play, k.seq,
@@ -3454,10 +3455,11 @@ name), so it can't drift; a renamed or duplicated top-level name stops it
 with an error. Variants are its own labels (VARIANTS), not BOT_VERSIONs:
 each is a seat at its own level and version, whose BOT_CFG[level] gets
 its cfg overrides before its move. Now
-V1, V2, V4 (bit-pattern play-outs alone), V4.1 to V4.4, PAT, HOLD, CHEAP, P+H, PLAIN, TIGHT, LOOSE, AA (Hard; since bit-pattern play-outs it plays as V4, so no longer an A/A check), EXP (Expert, v3) and IMP (Impossible, v3); a candidate
+V1, V2, V4 (bit-pattern play-outs alone), V4.1 to V4.4, PAT, HOLD, CHEAP, P+H, PLAIN, TIGHT, LOOSE, AA (Hard; since bit-pattern play-outs it plays as V4, so no longer an A/A check), SH.5, SH1, SPR.7, SPR1.4, FOIL, BID4 (Hard), MED (Medium, v3, a lone seat), EXP (Expert, v3), EXP4, EXPS1, EXPS2, EXPR, EXPN (Expert, v4), IMP (Impossible, v3), IMP4, IMPS1, IMPS2, IMPS3, IMPJ, IMPX and IMPN (Impossible, v4); a candidate
 is a new entry with its flag, gated in the engine by k.v. A team level
 teams with every seat at that level, so a run takes at most one variant
-per team level (it refuses two). History: labWorkerURL's list lacked
+per team level (it refuses two) unless it seats them against a lone seat
+(Lone seat, below), where no two variants share a table. History: labWorkerURL's list lacked
 bTry, bOut, bExact, bFoil, B_EXACT and B_MADE from when they landed until
 Dec 2026, so every lab move threw and played safe; lab results from that
 window are void.
@@ -3468,6 +3470,19 @@ the reference, and is rated on that match-up alone; --vs KEY picks
 another reference; --vs all plays the full round robin, rated against
 the first by least squares over every match-up. Jobs go to the open
 match-up with fewest sent, up to --games in all.
+Lone seat (--lone KEY, run.txt lone=, Dec 2026): the user's table, bots
+against one person. Each job seats KEY at one random seat and one variant
+in every other seat, then replays the same deals with the other variant
+in those seats, the lone seat unchanged. The edge is in margin (the bots'
+average less the lone seat's points) and in how much less of its
+contracts the lone seat makes (points of share; its win share was the
+measure until Dec 2026, and read 0% against Impossible), and each variant also gets its own games' averages:
+bots' points, the lone seat's, contracts made by bots and by the lone
+seat, and the lone seat's win share. The targets read there: Impossible
+about 100 a bot and about 12 for the person (4 players, first hand 10).
+V2 stands in for a strong person, MED for a typical one. A lone seat at a
+team level can't share it with a variant. The lone seat's moves count in
+its own key's ms a move.
 Early stop (--look, --min): every --look games (1000) of a match-up it
 checks the points edge. Beyond 3.29 standard errors it stops as clear
 (Haybittle–Peto, so repeated looks don't inflate false wins); with its
@@ -3493,6 +3508,9 @@ strength +2.5 ±0.5), so it keeps the sign and reads a little low. Drop
 only clear losers at 0.25, never reject a flat one there, and confirm
 any adoption at --search 1. Routine: every candidate against V2 at 0.25
 on the Mac (minutes), then the survivors at 1 on GitHub Actions.
+--search doesn't shrink Impossible (its cost is the exact budget on one
+sample), so sweep it on Actions with fewer games (8000, about 570 pairs a
+match-up, about ±1 margin) and confirm the survivors with many more.
 Speed, Dec 2026 (after Engine speed, below): the M5 Mac about 3,160
 games a minute at 0.25; an Actions shard 90–130 a minute at 1.
 It prints each rating (±95% by bootstrap over each match-up's pairs), ms
@@ -3509,7 +3527,7 @@ branch but main, so a candidate is tested on its branch before it
 deploys; pushes to main never start one. Actions, Bot lab, Run workflow
 repeats a branch's run.txt. run.txt is key=value lines: only (required,
 the reference first), games (15000, in all), shards (20), players (4),
-first (10), search (1). Each shard is a 4-vCPU runner playing games ÷
+first (10), search (1), lone (none). Each shard is a 4-vCPU runner playing games ÷
 shards with --look 0 and writing its pairs (--out); the last job merges
 them (--merge DIR, which refuses shards of different setups), shows the
 report on the run's summary page and commits it to lab/reports on that
@@ -3547,6 +3565,46 @@ too, being v 4, while results before it were on bRollout. Adopt by
 bumping BOT_VERSION to 4 once V4 against V2 is flat, and re-copy cw-bot
 (its engine then needs bFoilC, bRoll4 and bPick4). Next: dealing, which
 can be made faster without changing play.
+Candidates on V4 (Dec 2026, lab only): BOT_CFG flags gated by k.v >= 4,
+none in BOT_CFG, so they change no page or cw-bot play. With the page at
+V4, adopting one means BOT_VERSION 5 and its gate moved to k.v >= 5, so a
+V4 seat keeps V4's play. Measure each
+against its own level's flagless v 4 variant (V4, EXP4, IMP4), team
+levels in a lone run.
+- sum (team levels): bUtil scores a team by its hand points (B_MADE for
+  each made) less sum × everyone else's, with no win chance. The win
+  chance compares the team's best total, so a trailing bot's contract
+  counted only through the quarter of hand points, and early in a game it
+  gave its contract up to bust you; the target is every bot near 100.
+  EXPS1, EXPS2, IMPS1, IMPS2, IMPS3. First read (Dec 2026, lone V2, 50
+  pairs, search 0.25): IMP4 bots 96.0, lone 25.3, bots made 81%, lone
+  made 14%; IMPS1 −4.5 ±3.9 margin, as sum 1 weighs the person less than
+  the old score did, hence higher sums.
+- jit (team levels): in a team's bRoll4 play-out a seat off the team plays
+  a random legal card (bRand4) with chance jit, so repeated play-outs of a
+  deal seen whole differ. Above exact.cards (every bid and trump call and
+  a big hand's first tricks) Impossible's single fixed play-out becomes an
+  average. IMPJ: 24 play-outs, jit 0.15.
+- Wider exact (settings only): IMPX solves from 32 cards on 600,000 nodes,
+  IMPN from 28 on 2,000,000, EXPN Expert's 16 cards on 1,000,000; read
+  each fall-back rate and ms a move (IMP4 fell back on 15% of exact
+  decisions at 8 ms a move, far under a phone's budget). EXPR is Expert without exact
+  endings, since solving sampled deals whole cost Hard (Bots V2, Exact
+  endings).
+- shade (Hard): each bid above 2 costs shade points in the bid search,
+  against Hard's 3+ overbidding (Lab readings, below). SH.5, SH1.
+- spr (any searching level): bUtil's spread times spr; under 1 weighs
+  rivals' points, and so their busts, more. SPR.7, SPR1.4.
+- foil (Hard): in bRoll4 a seat alone whose contract is gone plays
+  bFoilC against every other seat (chase while one still needs tricks,
+  else duck while one sits on its bid) in place of chasing every trick,
+  so the forecast defends against a bid as Hard really does. FOIL.
+- Bids only, more samples (settings only): BID4, bidSamples 864. Twelve
+  times the search everywhere was flat (Bots V1); bids alone weren't tried.
+With one person off the team, the hook already does the busting: if
+every bot makes, the bids can't total the tricks, so the person can't
+make. The bots' job is every bot making; no separate bust rule is needed.
+The unhooked 1-card last hand is the exception.
 Lab readings that still hold: read only the final same-deals ranges, never
 a lead partway through a run (the early stop's own rule aside); per-level, per-persona and per-seat margins
 in an A/B run are too narrow (the twin replays the deals) and noisy at a

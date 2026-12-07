@@ -2,6 +2,7 @@
 // node tools/botlab.mjs --only V2,PAT,HOLD             each against the first; a match-up stops once it's clear or flat
 // node tools/botlab.mjs --only V1,V2 --search 0.25     a quick filter at a quarter of the samples
 // node tools/botlab.mjs --merge shards                 one report from a folder of --out files (GitHub Actions: .github/workflows/botlab.yml)
+// node tools/botlab.mjs --only IMP4,IMPS1 --lone V2    the user's table: each variant fills every seat but one, against one lone V2
 // Every report is saved to lab/reports (--save 0 to skip).
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { readPage, engineSource, loadEngine, seeded, seed } from "./labengine.mjs";
 
 // Every variant is a bot at its level: v picks the engine's version gates, cfg overrides BOT_CFG[level] as index.html has it.
-// A team level (Expert, Impossible) teams with every seat at that level, so at most one variant per team level plays in a run.
+// A team level (Expert, Impossible) teams with every seat at that level, so at most one variant per team level plays in a run, unless a lone seat (--lone) keeps them at separate tables.
 const VARIANTS = [
   { key:"V1", level:"hard", v:1, cfg:{}, what:"Bots V1" },
   { key:"V2", level:"hard", v:2, cfg:{}, what:"own trump call" },
@@ -28,20 +29,41 @@ const VARIANTS = [
   { key:"TIGHT", level:"hard", v:4, cfg:{ wd:2 }, what:"bid weighting ±1 trick" },
   { key:"LOOSE", level:"hard", v:4, cfg:{ wd:8 }, what:"bid weighting ±2 tricks" },
   { key:"AA", level:"hard", v:4, cfg:{}, what:"V2 at v 4, no flags: A/A check" },
+  { key:"SH.5", level:"hard", v:4, cfg:{ shade:0.5 }, what:"bids above 2 cost 0.5 a trick" },
+  { key:"SH1", level:"hard", v:4, cfg:{ shade:1 }, what:"bids above 2 cost 1 a trick" },
+  { key:"SPR.7", level:"hard", v:4, cfg:{ spr:0.7 }, what:"win-chance spread ×0.7: rivals' points weigh more" },
+  { key:"SPR1.4", level:"hard", v:4, cfg:{ spr:1.4 }, what:"win-chance spread ×1.4" },
+  { key:"FOIL", level:"hard", v:4, cfg:{ foil:true }, what:"busted seats in play-outs play against the rest" },
+  { key:"BID4", level:"hard", v:4, cfg:{ bidSamples:864 }, what:"four times the bid samples" },
+  { key:"MED", level:"medium", v:3, cfg:{}, what:"Medium (V3): a lone seat standing in for a typical person" },
   { key:"EXP", level:"expert", v:3, cfg:{}, what:"Expert: team play, exact endings" },
-  { key:"IMP", level:"impossible", v:3, cfg:{}, what:"Impossible: sees every hand" }
+  { key:"EXP4", level:"expert", v:4, cfg:{}, what:"Expert at v 4, no flags" },
+  { key:"EXPS1", level:"expert", v:4, cfg:{ sum:1 }, what:"Expert: team points less everyone else's" },
+  { key:"EXPS2", level:"expert", v:4, cfg:{ sum:2 }, what:"Expert: team points less twice everyone else's" },
+  { key:"EXPR", level:"expert", v:4, cfg:{ exact:null }, what:"Expert: rollouts only, no exact endings" },
+  { key:"EXPN", level:"expert", v:4, cfg:{ exact:{ cards:16, samples:40, nodes:1000000 } }, what:"Expert: exact endings on 1M nodes" },
+  { key:"IMP", level:"impossible", v:3, cfg:{}, what:"Impossible: sees every hand" },
+  { key:"IMP4", level:"impossible", v:4, cfg:{}, what:"Impossible at v 4, no flags" },
+  { key:"IMPS1", level:"impossible", v:4, cfg:{ sum:1 }, what:"Impossible: team points less everyone else's" },
+  { key:"IMPS2", level:"impossible", v:4, cfg:{ sum:2 }, what:"Impossible: team points less twice everyone else's" },
+  { key:"IMPS3", level:"impossible", v:4, cfg:{ sum:3 }, what:"Impossible: team points less three times everyone else's" },
+  { key:"IMPJ", level:"impossible", v:4, cfg:{ samples:24, bidSamples:24, jit:0.15 }, what:"Impossible: 24 play-outs, seats off the team 15% random" },
+  { key:"IMPX", level:"impossible", v:4, cfg:{ exact:{ cards:32, samples:1, nodes:600000 } }, what:"Impossible: exact from 32 cards, 600k nodes" },
+  { key:"IMPN", level:"impossible", v:4, cfg:{ exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: exact from 28 cards, 2M nodes" }
 ];
 
 const shuffle = a=>{ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
 const mean = a=> a.reduce((x,y)=> x+y, 0) / a.length;
 const sdev = a=>{ const m = mean(a); return Math.sqrt(a.reduce((x,y)=> x + (y-m)**2, 0) / (a.length-1)); };
+// Per-variant counts a worker returns: cost, and in a lone run each team variant's games (g), bots' and lone points (bp, lp), contracts made and held by bots (bm, bh) and the lone seat (lm, lh), lone wins (lw).
+const COST = ["ms", "moves", "errs", "exact", "dead", "g", "bp", "lp", "bm", "bh", "lm", "lh", "lw"];
 
 function opts(){
-  const o = { games:15000, players:4, first:10, threads:Math.max(1, cpus().length - 1), only:VARIANTS.map(x=> x.key).join(","), vs:"first", look:1000, min:0.5, search:1, crn:1, save:1, out:"", merge:"" };
-  const a = process.argv.slice(2), text = ["only", "vs", "out", "merge"];
+  const o = { games:15000, players:4, first:10, threads:Math.max(1, cpus().length - 1), only:VARIANTS.map(x=> x.key).join(","), vs:"first", look:1000, min:0.5, search:1, crn:1, save:1, out:"", merge:"", lone:"" };
+  const a = process.argv.slice(2), text = ["only", "vs", "out", "merge", "lone"];
   for(let i=0;i<a.length;i+=2){
     const k = a[i].replace(/^--/, "");
-    if(!(k in o) || a[i+1]==null) throw new Error(`Options: --games N --players 2-7 --first N --threads N --only KEYS --vs first|all|KEY --look N --min X --search F --crn 1|0 --save 1|0 --out FILE --merge DIR (keys: ${VARIANTS.map(x=> x.key).join(", ")})`);
+    if(!(k in o) || a[i+1]==null) throw new Error(`Options: --games N --players 2-7 --first N --threads N --only KEYS --vs first|all|KEY --lone KEY --look N --min X --search F --crn 1|0 --save 1|0 --out FILE --merge DIR (keys: ${VARIANTS.map(x=> x.key).join(", ")})`);
     o[k] = text.includes(k) ? a[i+1] : Number(a[i+1]);
   }
   if(!(o.players >= 2 && o.players <= 7) || !(o.first >= 1) || !(o.games >= 2) || !(o.threads >= 1) || !(o.search > 0) || !(o.look >= 0) || !(o.min >= 0) || ![0, 1].includes(o.crn) || ![0, 1].includes(o.save))
@@ -54,8 +76,11 @@ function main(){
   if(o.merge) return merge(o);
   const vs = o.only.split(",").map(k=> VARIANTS.findIndex(x=> x.key===k.trim()));
   if(vs.length < 2 || vs.some(i=> i < 0) || new Set(vs).size!==vs.length) throw new Error(`--only takes two or more of ${VARIANTS.map(x=> x.key).join(", ")}`);
-  const teams = vs.map(i=> VARIANTS[i].level).filter(l=> l!=="hard");
-  if(new Set(teams).size!==teams.length) throw new Error("Two variants at one team level would play as one team: pick one of them.");
+  const team = l=> l==="expert" || l==="impossible", lone = o.lone ? VARIANTS.findIndex(x=> x.key===o.lone) : -1;
+  if(o.lone && lone < 0) throw new Error(`--lone takes one of ${VARIANTS.map(x=> x.key).join(", ")}`);
+  if(lone >= 0 && team(VARIANTS[lone].level) && vs.some(i=> VARIANTS[i].level===VARIANTS[lone].level)) throw new Error("The lone seat can't share a team level with a variant: it would play on their team.");
+  const teams = vs.map(i=> VARIANTS[i].level).filter(team);
+  if(lone < 0 && new Set(teams).size!==teams.length) throw new Error("Two variants at one team level would play as one team: pick one of them, or seat them against a lone seat (--lone).");
   const star = o.vs!=="all", ref = !star || o.vs==="first" ? vs[0] : VARIANTS.findIndex(x=> x.key===o.vs);
   if(!vs.includes(ref)) throw new Error("--vs takes first, all or one of the --only variants.");
   const ups = [];
@@ -63,7 +88,7 @@ function main(){
   else for(let i=0;i<vs.length;i++) for(let j=i+1;j<vs.length;j++) ups.push({ a:vs[i], b:vs[j], stop:null });
   const per = Math.max(1, Math.round(o.games / 2 / ups.length)), look = Math.round(o.look / 2), src = engineSource(readPage());
   const sent = ups.map(()=> 0), got = ups.map(()=> []), res = [], t0 = Date.now();
-  const cost = { ms:VARIANTS.map(()=> 0), moves:VARIANTS.map(()=> 0), errs:VARIANTS.map(()=> 0), exact:VARIANTS.map(()=> 0), dead:VARIANTS.map(()=> 0) };
+  const cost = Object.fromEntries(COST.map(k=> [k, VARIANTS.map(()=> 0)]));
   let cards = o.first, done = false, paintAt = 0, busy = 0;
   const finish = ()=>{
     if(done) return;
@@ -91,11 +116,11 @@ function main(){
     else if(Math.abs(m) + 1.96 * se < o.min) ups[i].stop = `flat at ${k*2} games`;
   };
   const pool = Array.from({length:Math.min(o.threads, ups.length * per)}, ()=>{
-    const w = new Worker(fileURLToPath(import.meta.url), { workerData:{ src, n:o.players, cards:o.first, search:o.search, crn:!!o.crn } });
+    const w = new Worker(fileURLToPath(import.meta.url), { workerData:{ src, n:o.players, cards:o.first, search:o.search, crn:!!o.crn, lone } });
     w.on("message", m=>{
       busy--;
       res.push({ a:m.a, b:m.b, d:m.d }); cards = m.cards;
-      for(const k of ["ms", "moves", "errs", "exact", "dead"]) m[k].forEach((x,i)=>{ cost[k][i] += x; });
+      for(const k of COST) m[k].forEach((x,i)=>{ cost[k][i] += x; });
       const i = ups.findIndex(u=> u.a===m.a && u.b===m.b);
       got[i].push(m.d[0]); check(i);
       if(Date.now() - paintAt > 5000){
@@ -116,8 +141,8 @@ function main(){
 function merge(o){
   const runs = readdirSync(o.merge).filter(f=> f.endsWith(".json")).map(f=> JSON.parse(readFileSync(join(o.merge, f), "utf8")));
   if(!runs.length) throw new Error(`No shard files (.json) in ${o.merge}`);
-  const A = runs[0], same = r=> JSON.stringify([r.vs, r.ref, r.star, r.o.players, r.o.first, r.o.search, r.o.crn]);
-  if(runs.some(r=> same(r)!==same(A))) throw new Error("The shards don't share one setup (variants, reference, players, first hand, search, shared randoms).");
+  const A = runs[0], same = r=> JSON.stringify([r.vs, r.ref, r.star, r.o.players, r.o.first, r.o.search, r.o.crn, r.o.lone || ""]);
+  if(runs.some(r=> same(r)!==same(A))) throw new Error("The shards don't share one setup (variants, reference, players, first hand, search, shared randoms, lone seat).");
   const cost = Object.fromEntries(Object.keys(A.cost).map(k=> [k, VARIANTS.map((_,i)=> runs.reduce((a,r)=> a + (r.cost[k][i] || 0), 0))]));
   const ups = A.ups.map(u=>{
     const n = runs.filter(r=> r.ups.find(x=> x.a===u.a && x.b===u.b).stop).length;
@@ -140,6 +165,7 @@ function save(text, where){
 
 function report({ o, vs, ref, star, ups, res, cost, cards, ms, planned, shards }){
   if(!res.length) return "No games finished.";
+  const lone = o.lone ? VARIANTS.findIndex(x=> x.key===o.lone) : -1;
   const K = vs.length, key = (a,b)=> a+"|"+b, by = {};
   for(const r of res) (by[key(r.a, r.b)] ||= []).push(r.d);
   const marg = a=> a.length < 2 ? NaN : 1.96 * sdev(a) / Math.sqrt(a.length);
@@ -161,17 +187,24 @@ function report({ o, vs, ref, star, ups, res, cost, cards, ms, planned, shards }
   const band = (q, i)=>{ const a = boot[q][i].slice().sort((x,y)=> x-y); return (a[Math.floor(a.length*0.975)] - a[Math.floor(a.length*0.025)]) / 2; };
   const sg = x=> (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1), pad = (s, w)=> String(s).padEnd(w);
   const refMs = cost.ms[ref] / Math.max(1, cost.moves[ref]), lines = [];
-  lines.push(`Local lab · ${o.players} players, first hand ${cards} · ${[...new Set(vs.map(i=> VARIANTS[i].level))].join(", ")}${o.search!==1 ? ` · search ×${o.search}` : ""}${o.crn ? "" : " · shared randoms off"}${shards ? ` · ${shards} shards` : ""} · ${res.length*2}${res.length < planned ? ` of up to ${planned*2}` : ""} games, ${res.length} same-deals pairs, about ${Math.round(res.length / ups.length)} per match-up · ${Math.round(ms/60000)} min`);
+  lines.push(`Local lab · ${o.players} players, first hand ${cards} · ${[...new Set(vs.map(i=> VARIANTS[i].level))].join(", ")}${lone >= 0 ? ` · ${o.players - 1} against a lone ${VARIANTS[lone].key}` : ""}${o.search!==1 ? ` · search ×${o.search}` : ""}${o.crn ? "" : " · shared randoms off"}${shards ? ` · ${shards} shards` : ""} · ${res.length*2}${res.length < planned ? ` of up to ${planned*2}` : ""} games, ${res.length} same-deals pairs, about ${Math.round(res.length / ups.length)} per match-up · ${Math.round(ms/60000)} min`);
   lines.push(star ? `Each against ${VARIANTS[ref].key} directly (±95%). Clear only when a range misses 0.` : `Ratings against ${VARIANTS[ref].key}, every match-up pooled (±95%). Clear only when a range misses 0.`);
+  if(lone >= 0) lines.push("Margin is the bots' average less the lone seat's points; fewer lone makes is how much less of its contracts the lone seat makes, in points of share. Same deals, same lone seat.");
+  const lbl = lone >= 0 ? ["margin", "fewer lone makes"] : ["pts a game", "win share"], w = lone >= 0 ? [20, 30] : [22, 24];
   for(const i of vs.slice().sort((a,b)=> R[0][b] - R[0][a])){
     const per = cost.ms[i] / Math.max(1, cost.moves[i]), u = star && ups.find(x=> x.a===i);
-    const score = star && i===ref ? pad("reference", 47) : `${pad(`${sg(R[0][i])} ±${band(0, i).toFixed(1)} pts a game`, 22)} ${pad(`${sg(R[1][i]*100)} ±${(band(1, i)*100).toFixed(1)} win share`, 24)}`;
+    const score = star && i===ref ? pad("reference", w[0] + w[1] + 1) : `${pad(`${sg(R[0][i])} ±${band(0, i).toFixed(1)} ${lbl[0]}`, w[0])} ${pad(`${sg(R[1][i]*100)} ±${(band(1, i)*100).toFixed(1)} ${lbl[1]}`, w[1])}`;
     lines.push(`  ${pad(VARIANTS[i].key, 5)} ${score} ${pad(`${per.toFixed(1)} ms a move (×${(per/refMs).toFixed(1)})`, 26)} ${u && u.stop ? u.stop + " · " : ""}${cost.exact[i] ? `exact fell back ${Math.round(100*cost.dead[i]/cost.exact[i])}% of ${cost.exact[i]} · ` : ""}${cost.errs[i] ? cost.errs[i]+" engine errors · " : ""}${VARIANTS[i].what}`);
+  }
+  if(lone >= 0){
+    lines.push("", `Each variant's own games against the lone ${VARIANTS[lone].key}, a game:`);
+    const pc = (x, y)=> Math.round(100 * x / Math.max(1, y)) + "%";
+    for(const i of vs) if(cost.g[i]) lines.push(`  ${pad(VARIANTS[i].key, 6)} bots ${pad((cost.bp[i]/cost.g[i]).toFixed(1), 6)} lone ${pad((cost.lp[i]/cost.g[i]).toFixed(1), 6)} bots made ${pad(pc(cost.bm[i], cost.bh[i]), 5)} lone made ${pad(pc(cost.lm[i], cost.lh[i]), 5)} lone won ${pc(cost.lw[i], cost.g[i])}`);
   }
   if(!star){
     const st = ups.filter(u=> u.stop);
     if(st.length) lines.push("", "Stopped early: " + st.map(u=> `${VARIANTS[u.a].key}–${VARIANTS[u.b].key} ${u.stop}`).join(", ") + ".");
-    for(const [q, title, f] of [[0, "points a game", 1], [1, "points of win share", 100]]){
+    for(const [q, title, f] of [[0, lone >= 0 ? "points of margin" : "points a game", 1], [1, lone >= 0 ? "points of fewer lone makes" : "points of win share", 100]]){
       lines.push("", `Head to head, row against column, ${title} (±95%):`);
       lines.push("       " + vs.map(j=> pad(VARIANTS[j].key, 14)).join(""));
       for(const i of vs) lines.push(pad(VARIANTS[i].key, 7) + vs.map(j=>{
@@ -191,7 +224,7 @@ function report({ o, vs, ref, star, ups, res, cost, cards, ms, planned, shards }
 // A job: one seating and one deck per hand, played twice with the two variants on alternate seats, then swapped. With crn each seat draws
 // from its own seeded stream, replayed for the swap, so the two variants in a seat see the same random numbers.
 function worker(){
-  const { src, n, cards, search, crn } = workerData, errs = VARIANTS.map(()=> 0), rand = { fn:Math.random };
+  const { src, n, cards, search, crn, lone } = workerData, errs = VARIANTS.map(()=> 0), rand = { fn:Math.random };
   let cur = 0;
   const quiet = { warn:()=>{ errs[cur]++; }, error:()=>{ errs[cur]++; }, log:()=>{} };
   const E = loadEngine(src, quiet, rand);
@@ -201,12 +234,12 @@ function worker(){
     return c;
   });
   parentPort.on("message", ([a, b])=>{
-    const ms = VARIANTS.map(()=> 0), moves = VARIANTS.map(()=> 0), exact = VARIANTS.map(()=> 0), dead = VARIANTS.map(()=> 0), d = [0, 0];
+    const S = Object.fromEntries(COST.map(k=> [k, VARIANTS.map(()=> 0)])), { ms, moves, exact, dead } = S, d = [0, 0];
     errs.fill(0);
-    const per = shuffle(E.BOT_PERSONAS.slice()), dealer = Math.floor(Math.random()*n), decks = Array.from({length:cards}, ()=> E.prDeck()), sd = Array.from({length:n}, seed);
+    const per = shuffle(E.BOT_PERSONAS.slice()), dealer = Math.floor(Math.random()*n), decks = Array.from({length:cards}, ()=> E.prDeck()), sd = Array.from({length:n}, seed), L = lone >= 0 ? Math.floor(Math.random()*n) : -1;
     let dealt = cards;
     for(const flip of [false, true]){
-      const seat = Array.from({length:n}, (_,i)=> (i % 2===0)!==flip ? a : b), gens = sd.map(x=> seeded(...x));
+      const seat = Array.from({length:n}, (_,i)=> L >= 0 ? (i===L ? lone : flip ? b : a) : (i % 2===0)!==flip ? a : b), gens = sd.map(x=> seeded(...x));
       const P = E.prNew(seat.map((x,i)=> ({ name:"Seat "+i, bot:{ persona:per[i % per.length], level:VARIANTS[x].level, v:VARIANTS[x].v } })), cards, { dealer, decks });
       dealt = P.settings.startCards;
       while(P.status==="play"){
@@ -216,10 +249,17 @@ function worker(){
         exact[cur] += E.B_STATS.exact - x0; dead[cur] += E.B_STATS.dead - d0;
       }
       const tot = E.totals(E.prGame(P)), top = Math.max(...tot), nw = tot.filter(x=> x===top).length;
+      if(L >= 0){
+        const j = flip ? b : a, sg = flip ? -1 : 1, avg = (tot.reduce((x,y)=> x+y, 0) - tot[L]) / (n-1), lw = tot[L]===top ? 1/nw : 0;
+        d[0] += sg * (avg - tot[L]); d[1] -= sg * P.rounds.filter(r=> r.bids[L]===r.tricks[L]).length / P.rounds.length;
+        S.g[j]++; S.bp[j] += avg; S.lp[j] += tot[L]; S.lw[j] += lw;
+        for(const r of P.rounds) r.bids.forEach((x,i)=>{ const m = x===r.tricks[i] ? 1 : 0; if(i===L){ S.lh[j]++; S.lm[j] += m; } else { S.bh[j]++; S.bm[j] += m; } });
+        continue;
+      }
       const side = f=>{ const s = [0, 0], c = [0, 0]; seat.forEach((x,i)=>{ const j = x===a ? 0 : 1; s[j] += f(i); c[j]++; }); return s[0]/c[0] - s[1]/c[1]; };
       d[0] += side(i=> tot[i]) / 2; d[1] += side(i=> tot[i]===top ? 1/nw : 0) / 2;
     }
-    parentPort.postMessage({ a, b, d, ms, moves, exact, dead, errs:errs.slice(), cards:dealt });
+    parentPort.postMessage({ a, b, d, ...S, errs:errs.slice(), cards:dealt });
   });
 }
 

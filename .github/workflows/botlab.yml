@@ -18,6 +18,7 @@ jobs:
       players: ${{ steps.m.outputs.players }}
       first: ${{ steps.m.outputs.first }}
       search: ${{ steps.m.outputs.search }}
+      lone: ${{ steps.m.outputs.lone }}
       list: ${{ steps.m.outputs.list }}
     steps:
       - uses: actions/checkout@v5
@@ -26,12 +27,13 @@ jobs:
           f=lab/run.txt
           [ -f "$f" ] || { echo "No lab/run.txt on this branch"; exit 1; }
           v(){ local x; x=$(sed -n "s/^$1=//p" "$f" | head -n 1 | tr -d '\r '); echo "${x:-$2}"; }
-          only=$(v only ""); games=$(v games 15000); shards=$(v shards 20); players=$(v players 4); first=$(v first 10); search=$(v search 1)
+          only=$(v only ""); games=$(v games 15000); shards=$(v shards 20); players=$(v players 4); first=$(v first 10); search=$(v search 1); lone=$(v lone "")
           [[ "$only" =~ ^[A-Za-z0-9.+]+(,[A-Za-z0-9.+]+)+$ ]] || { echo "only= takes two or more variant keys, comma separated"; exit 1; }
+          [[ "$lone" =~ ^[A-Za-z0-9.+]*$ ]] || { echo "lone= takes one variant key"; exit 1; }
           for x in "$games" "$shards" "$players" "$first"; do [[ "$x" =~ ^[0-9]+$ ]] || { echo "games, shards, players and first take whole numbers"; exit 1; }; done
           [[ "$search" =~ ^[0-9]*\.?[0-9]+$ ]] || { echo "search= takes a number"; exit 1; }
           (( shards >= 1 && shards <= 64 )) || { echo "shards= takes 1 to 64"; exit 1; }
-          { echo "only=$only"; echo "games=$games"; echo "shards=$shards"; echo "players=$players"; echo "first=$first"; echo "search=$search"; echo "list=[$(seq -s, 1 "$shards")]"; } >> "$GITHUB_OUTPUT"
+          { echo "only=$only"; echo "games=$games"; echo "shards=$shards"; echo "players=$players"; echo "first=$first"; echo "search=$search"; echo "lone=$lone"; echo "list=[$(seq -s, 1 "$shards")]"; } >> "$GITHUB_OUTPUT"
   shard:
     needs: plan
     runs-on: ubuntu-latest
@@ -52,8 +54,9 @@ jobs:
           PLAYERS: ${{ needs.plan.outputs.players }}
           FIRST: ${{ needs.plan.outputs.first }}
           SEARCH: ${{ needs.plan.outputs.search }}
+          LONE: ${{ needs.plan.outputs.lone }}
           I: ${{ matrix.i }}
-        run: node tools/botlab.mjs --only "$ONLY" --games "$(( GAMES / SHARDS ))" --players "$PLAYERS" --first "$FIRST" --search "$SEARCH" --look 0 --save 0 --threads "$(nproc)" --out "shard-$I.json"
+        run: node tools/botlab.mjs --only "$ONLY" --lone "$LONE" --games "$(( GAMES / SHARDS ))" --players "$PLAYERS" --first "$FIRST" --search "$SEARCH" --look 0 --save 0 --threads "$(nproc)" --out "shard-$I.json"
       - uses: actions/upload-artifact@v5
         with:
           name: shard-${{ matrix.i }}

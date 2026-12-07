@@ -9672,8 +9672,8 @@ function bRoll4(hands, bids, won, trick, turn, t, n, first, team, f){
   for(const e of trick) if(bBeats(e.c, top, t)){ top = e.c; ws = e.s; }
   while(C[turn]){
     let need = bids[turn] - won[turn], g = f;
-    if(need < 0 || need > C[turn]){ need = foes && team[turn] ? bFoilC(foes, bids, won, C) : 1; g = null; }
-    const c = first!=null ? first : bPick4(M, C, turn, led, top, tl, t, need, n, g);
+    if(need < 0 || need > C[turn]){ need = foes && team[turn] ? bFoilC(foes, bids, won, C) : f && f.foil && !team ? bFoilC(Array.from({length:n}, (_,q)=> q).filter(q=> q!==turn), bids, won, C) : 1; g = null; }
+    const c = first!=null ? first : f && f.jit && team && !team[turn] && Math.random() < f.jit ? bRand4(M, C, turn, led) : bPick4(M, C, turn, led, top, tl, t, need, n, g);
     first = null;
     M[turn*4 + ((c/13)|0)] &= ~(1 << (c%13)); C[turn]--;
     if(!tl){ led = (c/13)|0; top = c; ws = turn; }
@@ -9712,6 +9712,15 @@ function bPick4(M, C, s, led, best, tl, t, need, n, f){
     return f && f.hold && need < C[s] && wHi % 13 < 12 ? lo : f && f.cheap ? wLo : wHi;
   }
   return lHi >= 0 ? lHi : wHi;
+}
+// A random legal card on bit patterns, for bRoll4's jit (§17, Candidates on V4).
+function bRand4(M, C, s, led){
+  const o = s*4, fl = led >= 0 && M[o+led]!==0;
+  let m = C[s];
+  if(fl){ m = 0; for(let x = M[o+led]; x; x &= x-1) m++; }
+  let r = Math.floor(Math.random()*m);
+  for(let u = fl ? led : 0; u <= (fl ? led : 3); u++) for(let x = M[o+u]; x; x &= x-1) if(!r--) return u*13 + 31 - Math.clz32(x & -x);
+  return -1;
 }
 // Exact play-out of one deal (§17; Expert's sampled deals late in a hand, Impossible's real ones): team seats maximise bUtil, the rest minimise
 // it, alpha-beta over every card left, touching cards searched once, bPolicy's card tried first, positions at a trick's start remembered (memo)
@@ -9845,16 +9854,19 @@ function bChoose(U, temp){
 // scaled to read as points near level, plus a quarter of the hand's own score. On a team (Expert, Impossible): the chance the team's best
 // total beats the best total off it, the same way, plus a quarter of the team's hand points less everyone else's, with B_MADE for each team
 // contract made, so no bot busts itself just to bust you. at: the seat scored alone, the bot's own unless a search (bSolo, V4.3) asks for another.
+// V4 lab flags (§17, Candidates on V4): spr scales the spread; sum scores a team by its hand points less sum × everyone else's, no win chance.
 const B_MADE = 3;
 function bUtil(k, bids, won, at = k.me){
-  const sc = 7*Math.sqrt(k.left) + 2;
+  const X = k.v >= 4 ? bCfg(k) : null, sc = (7*Math.sqrt(k.left) + 2) * (X && X.spr || 1);
   if(k.team && k.team.includes(false)){
+    const lam = X && X.sum;
     let v = 0, mine = -Infinity, foe = -Infinity;
     for(let s=0;s<k.n;s++){
       const x = roundScore(bids[s], won[s], k.settings), y = k.tot[s] + x;
       if(k.team[s]){ v += x + (bids[s]===won[s] ? B_MADE : 0); mine = Math.max(mine, y); }
-      else { v -= x; foe = Math.max(foe, y); }
+      else { v -= lam ? lam * x : x; foe = Math.max(foe, y); }
     }
+    if(lam) return v;
     return 0.75 * 4 * sc / (1 + Math.exp((foe - mine)/sc)) + 0.25 * v;
   }
   const u = roundScore(bids[at], won[at], k.settings), me = k.tot[at] + u;
@@ -9970,7 +9982,7 @@ function botBid(k){
         U[j] += w * (bUtil(k, bids, won) + (pk===k.me ? P.grab : 0));
       });
     }
-    return opts.map((b,j)=> (U[j] + Math.max(...UT[j]))/W + P.bias*b);
+    return opts.map((b,j)=> (U[j] + Math.max(...UT[j]))/W + P.bias*b - (k.v >= 4 && C.shade ? C.shade * Math.max(0, b-2) : 0));
   });
   return opts[bChoose(S, C.temp)];
 }
@@ -10536,7 +10548,7 @@ function labStop(){
 // The workers' script: this page's own engine and referee, so it can't drift from what Practice plays.
 function labWorkerURL(){
   if(lab.url) return lab.url;
-  const fns = [bidOrder, highestBidder, roundScore, totals, bShuffle, bBeats, bLegal, bPolicy, bPick, bRollout, bFoil, bFoilC, bRoll4, bPick4, bExact, bSolo, bOut, bTry, bEst, bBestTrump, bChoose, bUtil, bDeal, bSample, bWeight, bCfg, botBid, botTrumps, botPlay,
+  const fns = [bidOrder, highestBidder, roundScore, totals, bShuffle, bBeats, bLegal, bPolicy, bPick, bRollout, bFoil, bFoilC, bRoll4, bPick4, bRand4, bExact, bSolo, bOut, bTry, bEst, bBestTrump, bChoose, bUtil, bDeal, bSample, bWeight, bCfg, botBid, botTrumps, botPlay,
     prDeck, prDeal, prMs, prBan, prBid, prTrumps, prPlay, prGame, prKnow, prBotMove, labDeal, labMove];
   const src = [
     `const OL_RANKS = ${JSON.stringify(OL_RANKS)};`, `const BS = ${JSON.stringify(BS)};`, `const BOT_VERSION = ${BOT_VERSION};`, `const BOT_CFG = ${JSON.stringify(BOT_CFG)};`,
