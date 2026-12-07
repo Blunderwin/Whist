@@ -272,7 +272,8 @@ function worker(){
   const quiet = { warn:()=>{ errs[cur]++; }, error:()=>{ errs[cur]++; }, log:()=>{} };
   const E = loadEngine(src, quiet, rand);
   const cfgs = VARIANTS.map(x=>{
-    const c = { ...E.BOT_CFG[x.level], ...x.cfg };
+    // v4 (the shipped V4 settings) is left out, so every variant stays its cfg over the flagless level (§17, V4 bump).
+    const { v4, ...base } = E.BOT_CFG[x.level], c = { ...base, ...x.cfg };
     if(search!==1 && c.samples > 1){ c.samples = Math.max(1, Math.round(c.samples*search)); c.bidSamples = Math.max(1, Math.round(c.bidSamples*search)); }
     return c;
   });

@@ -4827,7 +4827,8 @@ data-sn, ol-bub, olEmo, ol-dock, ol-chatb, ol-chatl, olChatBox, emote art,
 OL_EMO_KIT, olEmoArt, ol-emo, ema, emHalo, emDefs, d.face, drink faces,
 Nans, Bunny, Gloria, Kamala, Abuela, Yiayia, outfits, olNanOrder, peek,
 Lefkara, zivania, olNanIdx, olEmoLabel, OL_NAN_EMO, emote gallery, emoLab,
-emoLabHTML, EMO_LAB_NANS, olSR, ol.srSaid, ol.msgSeen, ol.chatFrom
+emoLabHTML, EMO_LAB_NANS, olSR, ol.srSaid, ol.msgSeen, ol.chatFrom, olLife,
+ol.chatTab, data-oltab, data-olpane, Table talk
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. Emoji were swapped for drawn emotes later the same month.
 Whist online tables (lobby, play, done)
@@ -4835,8 +4836,11 @@ and Practice. Not Bridge or tutorials; the table screen shows bubbles but
 can't send, and a plain spectator gets no messages (bot banter still
 shows: it is worked out on the phone). Server side: §3 (Chat).
 - Kinds: emote (a key from OL_EMOTES, 12 drawn emotes), quick (a key from
-  OL_QUICK, 12 set lines) and chat (typed, 120 characters). cw_ol_say
-  holds the same key lists: change both together.
+  OL_QUICK, 18 set lines) and chat (typed, 120 characters). cw_ol_say
+  holds the same key lists: change both together, SQL before the page.
+  A stale page draws a key in its own wording, so a reworded key keeps
+  its meaning. History: 12 lines until Dec 2026, when they were reworded
+  and luck, brb, bid, mine, trump and close were added.
 - Transport: rides the 1s poll (§16 Online Play). olPoll sends p_msg
   (ol.msgId, the highest server id seen); cw_ol_state returns msgs on every
   answer, {same} included, so a message needs no version bump and never
@@ -4856,10 +4860,12 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   A bubble sent to the dock stays there; one copy per message, page-wide.
   A seat holding a bubble lifts to z-index 3 so the bubble clears the seat
   below it (two neighbours emoting at once still overlap). Emotes are 76px
-  at a seat (40 in the dock, 42 in the picker) and pop in at 1.35x for
+  at a seat (40 in the dock, 58 in the picker) and pop in at 1.35x for
   half a second before settling (olEmo; a plain fade under reduced
-  motion). Emotes last 2.6s, text 4.2s, with a negative animation delay so
-  a redraw doesn't restart them.
+  motion). Emotes last 2.6s; text 3s plus 50ms a character, capped at 8s
+  (olLife; a flat 4.2s until Dec 2026). A negative animation delay means
+  a redraw doesn't restart them. A seat shows one bubble at a time: a
+  newer message from the same sender replaces it (the dock still stacks).
   A seat bubble is read out once through a hidden live region (olSR,
   ol.srSaid); the dock is a live region itself.
 - Emote art (OL_EMO_KIT, olEmoArt): drawn SVG, worked out from the
@@ -4898,18 +4904,18 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   Practice panel (emoLabHTML, wired in prWire). It shows one chosen drink's
   12 emotes, then each Nan's 12 in a chosen outfit, with a pause switch to
   check the reduced-motion stills. The tiles are only built while the fold
-  is open (emoLab.open). Outfit names live in EMO_LAB_    made:["Exactly {bid}. Obviously.", "!cool", "Contract made. Next.", "Textbook.", "Like clockwork.", "Never in doubt."],
-    bust:["That's on the cards, not me.", "!mad", "Hm. Variance.", "Noted. Won't happen twice."],
-    youMade:["Fine. Well played, {me}.", "!hmm", "Enjoy it while it lasts, {me}.", "Took you long enough, {me}."],
-    youBust:["Unlucky {me}. Or was it?", "!lol", "{n} of {bid}. Ouch.", "That bid was ambitious, {me}.", "Bold bid, {me}. Wrong, but bold.", "Maybe bid what you can take, {me}."],
-    trick:["Thanks for the {card}, {me}.", "!fire", "I'll take that.", "Was that {card} meant to win?", "Too slow, {me}."],
-    hook:["Hooked. Enjoy, {me}.", "!eyes", "Hook's yours, {me}. Good luck with that."],
-    won:["GG. As expected.", "!cool", "Rematch? You'll need it.", "Good game. Well, for me.", "Never really close, was it {me}?"],; keep it in
+  is open (emoLab.open). Outfit names live in EMO_LAB_NANS; keep it in
   step with the Nan order in OL_EMO_KIT.
 - Chat sheet: the chat button (felt bottom right; the tray at a table-mode
   game; a Chat and emotes button in the lobby and on the done screen) opens
   #olChatBox on body, outside render(), so polls never wipe what you're
   typing. An emote or quick line sends and closes; typed chat stays open.
+  The sheet (Table talk) has two tabs: Emotes (the 12, four to a row) and
+  Chat (log, quick lines, text box); the mute buttons sit under both. It
+  opens on Chat when there is unread chat, else on the last tab tapped
+  (ol.chatTab, Emotes at first). Both panes are built once and switched
+  with hidden, so switching tabs keeps what you've typed. History: one
+  combined panel until Dec 2026.
   Opening moves focus into the sheet and closing gives it back
   (ol.chatFrom, else the chat button), so Escape works. A typed line that
   fails to send goes back in the box. olChatReset clears it all on
