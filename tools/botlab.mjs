@@ -17,6 +17,7 @@ const VARIANTS = [
   { key:"V1", level:"hard", v:1, cfg:{}, what:"Bots V1" },
   { key:"V2", level:"hard", v:2, cfg:{}, what:"own trump call" },
   { key:"V4", level:"hard", v:4, cfg:{}, what:"bit-pattern play-outs" },
+  { key:"V4P", level:"hard", v:4, cfg:{ plain:true }, what:"bit-pattern play-outs and plain: the V4 bump candidate" },
   { key:"V4.1", level:"hard", v:4, cfg:{ spread:true }, what:"later bidders spread" },
   { key:"V4.2", level:"hard", v:4, cfg:{ exact:{ cards:12, samples:24, nodes:300000, solo:true } }, what:"solo exact endings (max^n)" },
   { key:"V4.3", level:"hard", v:4, cfg:{ reply:true }, what:"later bidders' best reply" },
@@ -59,15 +60,15 @@ const sdev = a=>{ const m = mean(a); return Math.sqrt(a.reduce((x,y)=> x + (y-m)
 const COST = ["ms", "moves", "errs", "exact", "dead", "g", "bp", "lp", "bm", "bh", "lm", "lh", "lw"];
 
 function opts(){
-  const o = { games:15000, players:4, first:10, threads:Math.max(1, cpus().length - 1), only:VARIANTS.map(x=> x.key).join(","), vs:"first", look:1000, min:0.5, search:1, crn:1, save:1, out:"", merge:"", lone:"" };
+  const o = { games:15000, players:4, first:10, threads:Math.max(1, cpus().length - 1), only:VARIANTS.map(x=> x.key).join(","), vs:"first", look:1000, min:0.5, search:1, crn:1, save:1, out:"", merge:"", lone:"", minutes:0 };
   const a = process.argv.slice(2), text = ["only", "vs", "out", "merge", "lone"];
   for(let i=0;i<a.length;i+=2){
     const k = a[i].replace(/^--/, "");
-    if(!(k in o) || a[i+1]==null) throw new Error(`Options: --games N --players 2-7 --first N --threads N --only KEYS --vs first|all|KEY --lone KEY --look N --min X --search F --crn 1|0 --save 1|0 --out FILE --merge DIR (keys: ${VARIANTS.map(x=> x.key).join(", ")})`);
+    if(!(k in o) || a[i+1]==null) throw new Error(`Options: --games N --players 2-7 --first N --threads N --only KEYS --vs first|all|KEY --lone KEY --minutes M --look N --min X --search F --crn 1|0 --save 1|0 --out FILE --merge DIR (keys: ${VARIANTS.map(x=> x.key).join(", ")})`);
     o[k] = text.includes(k) ? a[i+1] : Number(a[i+1]);
   }
-  if(!(o.players >= 2 && o.players <= 7) || !(o.first >= 1) || !(o.games >= 2) || !(o.threads >= 1) || !(o.search > 0) || !(o.look >= 0) || !(o.min >= 0) || ![0, 1].includes(o.crn) || ![0, 1].includes(o.save))
-    throw new Error("--players takes 2 to 7; --first, --games, --threads and --search take positive numbers; --look and --min zero or more; --crn and --save 1 or 0.");
+  if(!(o.players >= 2 && o.players <= 7) || !(o.first >= 1) || !(o.games >= 2) || !(o.threads >= 1) || !(o.search > 0) || !(o.look >= 0) || !(o.min >= 0) || !(o.minutes >= 0) || ![0, 1].includes(o.crn) || ![0, 1].includes(o.save))
+    throw new Error("--players takes 2 to 7; --first, --games, --threads and --search take positive numbers; --look, --min and --minutes zero or more; --crn and --save 1 or 0.");
   return o;
 }
 
@@ -103,7 +104,7 @@ function main(){
   };
   const send = w=>{
     let u = -1;
-    ups.forEach((x,i)=>{ if(!x.stop && sent[i] < per && (u < 0 || sent[i] < sent[u])) u = i; });
+    if(!(o.minutes && Date.now() - t0 > o.minutes * 60000)) ups.forEach((x,i)=>{ if(!x.stop && sent[i] < per && (u < 0 || sent[i] < sent[u])) u = i; });
     if(u >= 0){ sent[u]++; busy++; w.postMessage([ups[u].a, ups[u].b]); }
     else if(!busy) finish();
   };
@@ -150,7 +151,7 @@ function merge(o){
   });
   const text = report({ ...A, ups, cost, res:runs.flatMap(r=> r.res), ms:Math.max(...runs.map(r=> r.ms)), planned:runs.reduce((a,r)=> a + r.planned, 0), shards:runs.length });
   console.log(text);
-  if(o.save) console.log(`\nSaved to ${save(text, "actions")}`);
+  if(o.save) console.log(`\nSaved to ${save(text, process.env.LAB_PART ? "actions-" + process.env.LAB_PART : "actions")}`);
 }
 
 // Saves a report to lab/reports (§17, Local lab), headed by the command or the Actions run, so past runs stay in the repo.

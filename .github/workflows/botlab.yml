@@ -1,6 +1,7 @@
 name: Bot lab
 # The local lab (§17, Local lab) sharded across GitHub's runners. Started by pushing a change to lab/run.txt on any branch but main (that
-# branch's engine plays), or by Run workflow, which repeats a branch's run.txt. The report is committed to lab/reports on that branch.
+# branch's engine plays), or by Run workflow, which repeats a branch's run.txt. run.txt holds one or more runs, separated by a blank line;
+# each run's report is committed to lab/reports on that branch.
 on:
   push:
     branches-ignore: [main]
@@ -12,62 +13,73 @@ jobs:
   plan:
     runs-on: ubuntu-latest
     outputs:
-      only: ${{ steps.m.outputs.only }}
-      games: ${{ steps.m.outputs.games }}
-      shards: ${{ steps.m.outputs.shards }}
-      players: ${{ steps.m.outputs.players }}
-      first: ${{ steps.m.outputs.first }}
-      search: ${{ steps.m.outputs.search }}
-      lone: ${{ steps.m.outputs.lone }}
-      list: ${{ steps.m.outputs.list }}
+      matrix: ${{ steps.m.outputs.matrix }}
+      runs: ${{ steps.m.outputs.runs }}
     steps:
       - uses: actions/checkout@v5
       - id: m
         run: |
-          f=lab/run.txt
-          [ -f "$f" ] || { echo "No lab/run.txt on this branch"; exit 1; }
+          [ -f lab/run.txt ] || { echo "No lab/run.txt on this branch"; exit 1; }
+          mkdir -p runs
+          awk -v RS= '{ print > ("runs/" NR ".txt") }' lab/run.txt
+          n=$(ls runs | wc -l)
+          (( n >= 1 )) || { echo "lab/run.txt holds no run"; exit 1; }
           v(){ local x; x=$(sed -n "s/^$1=//p" "$f" | head -n 1 | tr -d '\r '); echo "${x:-$2}"; }
-          only=$(v only ""); games=$(v games 15000); shards=$(v shards 20); players=$(v players 4); first=$(v first 10); search=$(v search 1); lone=$(v lone "")
-          [[ "$only" =~ ^[A-Za-z0-9.+]+(,[A-Za-z0-9.+]+)+$ ]] || { echo "only= takes two or more variant keys, comma separated"; exit 1; }
-          [[ "$lone" =~ ^[A-Za-z0-9.+]*$ ]] || { echo "lone= takes one variant key"; exit 1; }
-          for x in "$games" "$shards" "$players" "$first"; do [[ "$x" =~ ^[0-9]+$ ]] || { echo "games, shards, players and first take whole numbers"; exit 1; }; done
-          [[ "$search" =~ ^[0-9]*\.?[0-9]+$ ]] || { echo "search= takes a number"; exit 1; }
-          (( shards >= 1 && shards <= 64 )) || { echo "shards= takes 1 to 64"; exit 1; }
-          { echo "only=$only"; echo "games=$games"; echo "shards=$shards"; echo "players=$players"; echo "first=$first"; echo "search=$search"; echo "lone=$lone"; echo "list=[$(seq -s, 1 "$shards")]"; } >> "$GITHUB_OUTPUT"
+          m='[]'; R='[]'
+          for r in $(seq 1 "$n"); do
+            f="runs/$r.txt"
+            only=$(v only ""); games=$(v games 15000); shards=$(v shards 20); players=$(v players 4); first=$(v first 10); search=$(v search 1); lone=$(v lone ""); minutes=$(v minutes 0)
+            [[ "$only" =~ ^[A-Za-z0-9.+]+(,[A-Za-z0-9.+]+)+$ ]] || { echo "Run $r: only= takes two or more variant keys, comma separated"; exit 1; }
+            [[ "$lone" =~ ^[A-Za-z0-9.+]*$ ]] || { echo "Run $r: lone= takes one variant key"; exit 1; }
+            for x in "$games" "$shards" "$players" "$first" "$minutes"; do [[ "$x" =~ ^[0-9]+$ ]] || { echo "Run $r: games, shards, players, first and minutes take whole numbers"; exit 1; }; done
+            (( minutes <= 320 )) || { echo "Run $r: minutes= takes 320 at most, under a shard's timeout"; exit 1; }
+            [[ "$search" =~ ^[0-9]*\.?[0-9]+$ ]] || { echo "Run $r: search= takes a number"; exit 1; }
+            (( shards >= 1 && shards <= 64 )) || { echo "Run $r: shards= takes 1 to 64"; exit 1; }
+            R=$(jq -c --argjson r "$r" '. + [$r]' <<< "$R")
+            for i in $(seq 1 "$shards"); do
+              m=$(jq -c --argjson r "$r" --argjson i "$i" --arg only "$only" --arg games "$(( games / shards ))" --arg players "$players" --arg first "$first" --arg search "$search" --arg lone "$lone" --arg minutes "$minutes" '. + [{ r:$r, i:$i, only:$only, games:$games, players:$players, first:$first, search:$search, lone:$lone, minutes:$minutes }]' <<< "$m")
+            done
+          done
+          (( $(jq length <<< "$m") <= 256 )) || { echo "256 shards at most across all runs"; exit 1; }
+          { echo "matrix=$(jq -c '{ include:. }' <<< "$m")"; echo "runs=$R"; } >> "$GITHUB_OUTPUT"
   shard:
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy:
       fail-fast: false
-      matrix:
-        i: ${{ fromJSON(needs.plan.outputs.list) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 22
       - env:
-          ONLY: ${{ needs.plan.outputs.only }}
-          GAMES: ${{ needs.plan.outputs.games }}
-          SHARDS: ${{ needs.plan.outputs.shards }}
-          PLAYERS: ${{ needs.plan.outputs.players }}
-          FIRST: ${{ needs.plan.outputs.first }}
-          SEARCH: ${{ needs.plan.outputs.search }}
-          LONE: ${{ needs.plan.outputs.lone }}
+          ONLY: ${{ matrix.only }}
+          GAMES: ${{ matrix.games }}
+          PLAYERS: ${{ matrix.players }}
+          FIRST: ${{ matrix.first }}
+          SEARCH: ${{ matrix.search }}
+          LONE: ${{ matrix.lone }}
+          MINUTES: ${{ matrix.minutes }}
+          R: ${{ matrix.r }}
           I: ${{ matrix.i }}
-        run: node tools/botlab.mjs --only "$ONLY" --lone "$LONE" --games "$(( GAMES / SHARDS ))" --players "$PLAYERS" --first "$FIRST" --search "$SEARCH" --look 0 --save 0 --threads "$(nproc)" --out "shard-$I.json"
+        run: node tools/botlab.mjs --only "$ONLY" --lone "$LONE" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --first "$FIRST" --search "$SEARCH" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
       - uses: actions/upload-artifact@v5
         with:
-          name: shard-${{ matrix.i }}
-          path: shard-${{ matrix.i }}.json
+          name: shard-${{ matrix.r }}-${{ matrix.i }}
+          path: shard-${{ matrix.r }}-${{ matrix.i }}.json
           retention-days: 7
   merge:
-    needs: shard
+    needs: [plan, shard]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        r: ${{ fromJSON(needs.plan.outputs.runs) }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -77,16 +89,21 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v5
         with:
-          pattern: shard-*
+          pattern: shard-${{ matrix.r }}-*
           path: shards
           merge-multiple: true
-      - run: |
+      - env:
+          LAB_PART: ${{ matrix.r }}
+        run: |
           node tools/botlab.mjs --merge shards | tee report.txt
-          { echo "~~~"; cat report.txt; echo "~~~"; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "~~~"; echo "Run ${{ matrix.r }}"; cat report.txt; echo "~~~"; } >> "$GITHUB_STEP_SUMMARY"
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add lab/reports
-          git commit -m "Bot lab report, run $GITHUB_RUN_NUMBER"
-          git pull --rebase origin "$GITHUB_REF_NAME"
-          git push origin "HEAD:$GITHUB_REF_NAME"
+          git commit -m "Bot lab report, run $GITHUB_RUN_NUMBER, part ${{ matrix.r }}"
+          for n in 1 2 3 4 5; do
+            if git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"; then exit 0; fi
+            sleep $(( n * 7 ))
+          done
+          exit 1

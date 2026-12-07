@@ -3418,8 +3418,8 @@ k.v >= 4, none in BOT_CFG.hard:
 Result, not adopted (Dec 2026, 4 players, first hand 10, Hard only,
 2704 games, 1352 same-deals pairs, pooled against V2): PLAIN −0.6 ±0.7
 points a game, LOOSE −0.7 ±0.7, TIGHT −1.0 ±0.8 (clearly worse). wd stays
-4 and personas stay at Hard: the search optimises its own model, so the
-persona nudges aren't free to remove. Every v 4 candidate so far has read
+4. (Personas at Hard: overturned by the 105000-game run, Solo candidates
+below, where PLAIN won.) Every v 4 candidate so far has read
 slightly below V2, though no v 4 gate changes play without its flag. The
 A/A check, lab variant AA (V2's settings at v 4), read exactly +0.0 ±0.0
 over 495 pairs with shared randoms: identical games, so the v 4 path is
@@ -3447,6 +3447,14 @@ each a BOT_CFG flag gated by k.v >= 4, none in BOT_CFG.hard.
   hand at the time (its cards in the deal plus those played since) costs
   the deal read in log weight. Play only; bids and trumps weigh as before.
 Adopt the best only if it against V2 misses 0 in points, as above.
+Result (Dec 2026, Actions, 105000 games, 52500 same-deals pairs, about
+7500 a match-up, against V2, apparently before bit-pattern play-outs, as
+v 4 ran ×1.1 V2's ms a move): PLAIN +0.6 ±0.2 points a game, +0.9 ±0.6
+win share, the first clear win since V2; CHEAP +0.0 ±0.2, V4.4 +0.0
+±0.2, V4.1 −0.1 ±0.2 flat; LOOSE −0.3 ±0.2, HOLD −0.4 ±0.2 and V4.2
+−0.5 ±0.2 (−1.3 ±0.6 win share) clear losses. Solo exact endings lose as
+V2's exact endings did: solving a sampled deal whole trusts what the bot
+can't see. Only plain goes on, into V4P; the rest stay gated, out of runs.
 Local lab (tools/botlab.mjs, Dec 2026): same-deals match-ups under Node,
 on the Mac or GitHub's runners (below), for comparisons too big for the
 page lab. tools/labengine.mjs reads the engine out of index.html
@@ -3511,6 +3519,12 @@ on the Mac (minutes), then the survivors at 1 on GitHub Actions.
 --search doesn't shrink Impossible (its cost is the exact budget on one
 sample), so sweep it on Actions with fewer games (8000, about 570 pairs a
 match-up, about ±1 margin) and confirm the survivors with many more.
+Time budget (--minutes M, run.txt minutes=, Dec 2026): sends no new game
+after M minutes and reports what's done. A shard writes its pairs only at
+the end, so one cut off by Actions' 6-hour cap would lose them all; set
+games high and let minutes bind. At 20 runners at once, runs × shards ÷
+20 waves of M minutes: four 20-shard runs at 100 minutes fill about 7
+hours, an overnight run.
 Speed, Dec 2026 (after Engine speed, below): the M5 Mac about 3,160
 games a minute at 0.25; an Actions shard 90–130 a minute at 1.
 It prints each rating (±95% by bootstrap over each match-up's pairs), ms
@@ -3527,7 +3541,11 @@ branch but main, so a candidate is tested on its branch before it
 deploys; pushes to main never start one. Actions, Bot lab, Run workflow
 repeats a branch's run.txt. run.txt is key=value lines: only (required,
 the reference first), games (15000, in all), shards (20), players (4),
-first (10), search (1), lone (none). Each shard is a 4-vCPU runner playing games ÷
+first (10), search (1), lone (none), minutes (0, none; 320 at most). Several runs go in one run.txt,
+separated by a blank line: one workflow shards them all (256 shards at
+most), and each run gets its own merge, report (named actions-N, N its
+place in run.txt) and commit, once every shard of every run is done; the
+merges retry their push, as they commit at once. Each shard is a 4-vCPU runner playing games ÷
 shards with --look 0 and writing its pairs (--out); the last job merges
 them (--merge DIR, which refuses shards of different setups), shows the
 report on the run's summary page and commits it to lab/reports on that
@@ -3566,9 +3584,10 @@ bumping BOT_VERSION to 4 once V4 against V2 is flat, and re-copy cw-bot
 (its engine then needs bFoilC, bRoll4 and bPick4). Next: dealing, which
 can be made faster without changing play.
 Candidates on V4 (Dec 2026, lab only): BOT_CFG flags gated by k.v >= 4,
-none in BOT_CFG, so they change no page or cw-bot play. With the page at
-V4, adopting one means BOT_VERSION 5 and its gate moved to k.v >= 5, so a
-V4 seat keeps V4's play. Measure each
+none in BOT_CFG, so they change no page or cw-bot play. The page is
+still V3, so winners go into BOT_CFG with the bump to BOT_VERSION 4
+(bit-pattern play-outs, above), V3 seats keeping V3's play; V4P
+(play-outs and plain) is that bump's candidate. Measure each
 against its own level's flagless v 4 variant (V4, EXP4, IMP4), team
 levels in a lone run.
 - sum (team levels): bUtil scores a team by its hand points (B_MADE for
@@ -3601,6 +3620,10 @@ levels in a lone run.
   so the forecast defends against a bid as Hard really does. FOIL.
 - Bids only, more samples (settings only): BID4, bidSamples 864. Twelve
   times the search everywhere was flat (Bots V1); bids alone weren't tried.
+Mac sweep (Dec 2026, search 0.25, about 412 pairs each against V4): SH1
+−1.5 ±0.9, a clear loss, dropped; SH.5 −0.5 ±0.9, BID4 +0.7 ±0.9, SPR1.4
++0.3 ±0.7, SPR.7 −0.1 ±0.6 and FOIL −0.3 ±0.8 went on to full runs. FOIL
+ran ×2.0 the ms a move until its list of other seats was cached (bRoll4.o).
 With one person off the team, the hook already does the busting: if
 every bot makes, the bids can't total the tricks, so the person can't
 make. The bots' job is every bot making; no separate bust rule is needed.
