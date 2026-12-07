@@ -8650,7 +8650,7 @@ function wireStats(){
   $$('#app [data-lock]').forEach(b=> b.onclick = ()=> lockAction(b.dataset.lock, state.playerDetail));
   $$('#app [data-lockedit]').forEach(b=> b.onclick = async ()=>{ const nm = state.playerDetail; if(nm && await unlockPlayer(nm, `${nm} has a PIN. Enter it to change their drink.`, false, true)) render(); });
   $$('#app [data-prefsunlock]').forEach(b=> b.onclick = async ()=>{ const nm = state.playerDetail; if(nm && await unlockPlayer(nm, `${nm} has a PIN. Enter it to change their settings.`, false, true)) render(); });
-  [["pftheme","theme"],["pffelt","felt"],["pfdesign","fdesign"],["pfrank","frank"],["pfbot","bot"],["pfsuits","suits"],["pftr","trumpsLeft"],["pfhook","hook"],["pfbid","bidTap"],["pfauto","autoPlay"],["pfchat","pubChat"],["pfemo","emotes"]].forEach(  linger:null, boxAt:null, boxT:null, prOpen:null, msgs:[], msgId:null, unread:0, chat:false, mute:null, botSaidAt:0 };([a, key])=> $$(`#app [data-${a}]`).forEach(b=> b.onclick = ()=>{ const v = b.dataset[a]; setPref(key, v==="on" ? true : v==="off" ? false : v); }));
+  [["pftheme","theme"],["pffelt","felt"],["pfdesign","fdesign"],["pfrank","frank"],["pfbot","bot"],["pfsuits","suits"],["pftr","trumpsLeft"],["pfhook","hook"],["pfbid","bidTap"],["pfauto","autoPlay"],["pfchat","pubChat"],["pfemo","emotes"]].forEach(([a, key])=> $$(`#app [data-${a}]`).forEach(b=> b.onclick = ()=>{ const v = b.dataset[a]; setPref(key, v==="on" ? true : v==="off" ? false : v); }));
   const closeDetail = $('#app #closeDetail');
   if(closeDetail) closeDetail.onclick = ()=>{ const y = state.playerY || 0; state.playerDetail=null; render(); window.scrollTo(0, y); };
   const closeGameDetail = $('#app #closeGameDetail');
@@ -8703,7 +8703,7 @@ const ol = { code:null, token:null, view:null, err:"", busy:false, polling:false
   lobbies:null, lobbyTick:0, live:null, liveOpen:null, skew:0, sel:null, hold:null, holdT:null, seenTrick:null, shown:new Set(), dealt:null, peek:false, turnKey:null, bidAt:null, warned:null,
   local:null, prSeats:4, prCards:10, prLevel:"hard", prMore:false, botLevel:"hard", botT:null, botAt:null, sheet:false, sheetY:0, brForm:"rubber", brLv:null,
   hostGame:LS.get(OL_GAME_KEY)==="bridge" ? "bridge" : "whist", brPartner:"", brWhy:null, brHint:false, brMode:"bots", brLevel:"medium", brBest:true, brAlways:true, ann:null, annT:null, pre:null, brPre:null, watch:false,
-  linger:null, boxAt:null, boxT:null, prOpen:null };
+  linger:null, boxAt:null, boxT:null, prOpen:null, msgs:[], msgId:null, unread:0, chat:false, mute:null, botSaidAt:0 };
 
 const Online = {
   async rpc(fn, args){
@@ -9972,10 +9972,14 @@ function olNanOrder(v){
   ol.nanKey = key; ol.nanOrder = out;
   return out;
 }
+function olNanIdx(name){
+  const ps = ol.view ? ol.view.players : [], p = ps.find(x=> x.name===name);
+  return p ? ps.filter(x=> x.bot==="expert" || x.bot==="impossible").indexOf(p) : -1;
+}
+function olEmoLabel(name, k){ return k==="eyes" && olNanIdx(name) >= 0 ? "Peeking" : (OL_EMOTES.find(e=> e[0]===k) || ["", ""])[1]; }
 function olEmoArt(name, k){
   OL_EMO_KIT.defs();
-  const ps = ol.view ? ol.view.players : [], p = ps.find(x=> x.name===name);
-  const nans = ps.filter(x=> x.bot==="expert" || x.bot==="impossible"), i = p ? nans.indexOf(p) : -1;
+  const p = ol.view ? ol.view.players.find(x=> x.name===name) : null, i = olNanIdx(name);
   const art = i >= 0 ? OL_EMO_KIT.nan(olNanOrder(ol.view)[i % 5], Math.floor(i / 5) % 3, k) : OL_EMO_KIT.drink(p && DRINKS.some(d=> d.key===p.drink) ? p.drink : drinkFor(name), k);
   return `<svg viewBox="0 0 120 120" class="ol-emo" aria-hidden="true">${art}</svg>`;
 }
@@ -10054,7 +10058,7 @@ function olHears(m){
   if(olMuted("chat")) return false;
   return !(m.kind==="chat" && v.public && myPrefs().pubChat===false);
 }
-function olMsgHTML(m){ return m.kind==="emote" ? `<span class="em" role="img" aria-label="${esc((OL_EMOTES.find(e=> e[0]===m.body) || ["", ""])[1])}">${olEmoArt(m.name, m.body)}</span>` : esc(m.bot ? m.body : m.kind==="quick" ? OL_QK[m.body] || "" : m.body); }
+function olMsgHTML(m){ return m.kind==="emote" ? `<span class="em" role="img" aria-label="${esc(olEmoLabel(m.name, m.body))}">${olEmoArt(m.name, m.body)}</span>` : esc(m.bot ? m.body : m.kind==="quick" ? OL_QK[m.body] || "" : m.body); }
 function olChatOK(v){ return !!v && !v.bridge && !v.tut && !ol.watch && ["lobby","play","done"].includes(v.status) && (!!ol.local || !!(ol.token && v.meName)); }
 function olChatBtn(v, cls){ return olChatOK(v) ? `<button type="button" class="ol-chatb${cls ? " " + cls : ""}" id="olChat" aria-label="Chat and emotes">${OL_CHAT_SVG}<i class="dot"${ol.unread ? "" : " hidden"}></i></button>` : ""; }
 function olChatLink(v){ return olChatOK(v) ? `<button type="button" class="btn ghost ol-chatl" id="olChat" style="margin-top:10px">Chat and emotes<i class="dot"${ol.unread ? "" : " hidden"}></i></button>` : ""; }
