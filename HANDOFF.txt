@@ -265,7 +265,8 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   vote of any kind (named before draws existed); vote_block (jsonb, kind →
   name) holds who may not ask that kind next; paused_at (timestamptz) and
   pause_left_ms (int) hold a pause, whose turn_deadline is null so neither
-  tick runs (cw_ol__resume restores it, at least 5s); drawn (boolean,
+  tick runs (cw_ol__resume restores it, at least 5s, or leaves it null for
+  a lone person, cw_ol__solo); drawn (boolean,
   default false) marks a table closed by a draw, its status 'done';
   resume_no (jsonb array of names, default '[]', Dec 2026) holds who said
   No to someone else's carry on during the current pause, emptied when a
@@ -2386,6 +2387,7 @@ join, public, private, table code, ?t= link, seat token, cw_online,
 cw_ol_tables, cw_ol_seats, cw_ol_events, cw_online_games, cw_ol_state,
 cw_ol_create, cw_ol_join, cw_ol_start, cw_ol_bid, cw_ol_trumps, cw_ol_play,
 cw_ol_leave, cw_ol_lobbies, cw_ol__tick, turn timer, away, auto-play,
+cw_ol__solo, no clock alone,
 hofScope, withOnlineGames, Real cards, On phones, card record, forfeit, forfeits,
 left_at, cw_ol__close, cw_ol__sweep, device, devices, turnMs, awayMs,
 table mode, At the table, board, Be the table, ol.watch, olWatch, OL_BOARD,
@@ -2454,7 +2456,19 @@ away but keeps full turns; after 3 timeouts in a row (cw_ol_seats.idle,
 Dec 2026 one timeout gave 8s turns and three gave idleMs (3s). olTurnLeft
 can't see idle, so for an away seat it sizes the bar by its first sight
 of the deadline (ol.dlSeen, ol.dlFirst). Someone must be polling for the clock
-to run. Leaving mid-game marks the seat away and sets left_at; it
+to run. No clock alone (Dec 2026): cw_ol__solo (internal, §3) is true when a
+seat is a person and every other seated person has left (bots don't count).
+For such a seat cw_ol__turn and cw_br__turn set no deadline (null) and
+cw_ol__resume restores none, so neither tick runs on that turn: a With bots
+game, or one whose other people have all left, waits on you, nothing
+auto-plays while your signal is gone, and you carry on where you left off.
+A person who has only dropped out still counts, so their table keeps the
+clock. Bots keep botMs; a Bridge claim keeps its clock (§18). The page draws
+no bar or seconds without a deadline (timed, olClock), as in Practice; the
+6h sweep (cw_ol__sweep) still closes a table left alone. History: until Dec
+2026 With bots had the 30s clock, so a dropped signal came back to an
+auto-played move and a timeout.
+Leaving mid-game marks the seat away and sets left_at; it
 auto-plays to the end.
 Forfeit: cw_ol__close flags a seat in cw_online_games.forfeits if it left
 (left_at) or is away and unseen for 20s at the finish (the same test as
@@ -3363,7 +3377,7 @@ with the lobby's Add a bot) (cw_ol_add_bot; name, persona and drink by
 olBotPick), deals (cw_ol_start) and enters it (olEnter, in a finally, so
 a failure partway lands you in that table's lobby to finish by hand).
 From there it is an ordinary online game (§16) with server bots (Server
-bots, below): 30s turns for you, saved to cw_online_games with bots,
+bots, below): no clock on your turns (§16 Turn timer), saved to cw_online_games with bots,
 not rated (one person). BOT_ELO (easy 1385, medium 1491, hard 1623) only sets a
 bot's rating card: lab Elo from the final V3 run (Bots V3, below).
 History: until Dec 2026 it was the Play the bots panel's second button,
@@ -4140,6 +4154,8 @@ the deal in play, cw_ol_seats.hand each live hand. Schema in §3.
 - Clock: cw_br__turn reads settings: 30s to call, 60s to play, 10s
   (botMs) for a bot. An away actor keeps the full time until 3 timeouts
   in a row (cw_ol_seats.idle), then gets 8s (awayMs) until they act.
+  A lone person (cw_ol__solo, §16 Turn timer) gets no deadline, except
+  while a claim is up, so an unanswered claim still times out.
   History: until Dec 2026 one timeout gave 8s and three gave 3s (idleMs);
   briefly, the short timers waited for last_seen to go 15s stale.
   cw_ol_state runs cw_br__tick on a Bridge
