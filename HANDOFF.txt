@@ -221,10 +221,11 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   cw_ol_tables.rematch (uuid → cw_ol_tables.id, on delete set null): the
   lobby cw_ol_rematch opened from this finished table (§16 Done). Added Dec
   2026.
-  cw_ol_tables.bot_claim (int) and bot_claim_at (timestamptz): the version
-  whose bot move a cw-bot ping has claimed, and when. cw_ol_bot_know sets
-  them (now VOLATILE) and returns null to any later ping for that version
-  within 6s (§17, Server bots). Added Dec 2026.
+  cw_ol_tables.bot_claim (int) and bot_claim_at (timestamptz): unused,
+  always null. cw_ol_bot_know is STABLE and claims nothing, so every cw-bot
+  ping searches; cw_ol_bot_move's version check lets only the first move
+  land (§17, Server bots). History: a claim (the first ping per version
+  within 6s) was written up in Dec 2026 but never reached the database.
   cw_ol_seats.ord (int, null until set): the host's seating order at a
   table-mode table, set by cw_ol_order; cw_ol__view lists lobby seats by it
   and cw_ol_start seats by it (§16 Table mode). cw_ol_set_table and
@@ -240,6 +241,11 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   is switched mid-game) is stamped by cw_ol_set_table (§16 Online Play,
   Table mode). Added Dec 2026. History: until Dec 2026 a setting idleMs
   (3s online, 8s at the table) took over at 3; it is now ignored.
+  cw_ol__watched(table id, deadline) (internal, execute revoked from
+  public, anon and authenticated): true when a seated person who hasn't
+  left, or the table screen (screen_seen), was seen within 7s before the
+  deadline. cw_ol__tick and cw_br__tick use it to freeze an unwatched bot
+  clock (§16 Turn timer). Added Dec 2026.
 - cw_bridge_games — closed Bridge games: id, created_at, started_at,
   finished_at, code, players (jsonb by seat N E S W), drinks, settings
   (form, bidMs, playMs, awayMs), start_dealer, deals (each deal's full
@@ -1848,12 +1854,15 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   online play (Play online). Practice bots think on the phone, on the main
   thread (the Bot lab uses workers); move Practice to a worker if phones
   stutter. cw-bot's engine is a hand copy, so a BOT_VERSION bump means
-  re-copying and redeploying it. Every polling phone pings, but only the
-  first claims the move and searches (bot_claim, §17). Hard
+  re-copying and redeploying it. Every polling phone pings and every ping
+  searches; only the first move lands (cw_ol_bot_move's version check), so
+  a table of several people spends several searches a bot move (bot_claim
+  is unused, §3). Hard
   searches 240 deals a card (216 a bid): watch the function's logs for
   CPU-limit failures, which fall to the bot clock. Bots move only while
   someone at the table polls; a table you walk away from waits for the
-  6-hour sweep.
+  6-hour sweep, its bot's clock frozen rather than auto-played (§16 Turn
+  timer).
 - Bots V3 (§17, Bots V3): final on the page and in cw-bot. Medium now
   searches 30 weighted samples a move; watch cw-bot's logs for it.
 - Bots V2 (§17, Bots V2): the own trump call, on the page and in cw-bot
@@ -2419,7 +2428,7 @@ join, public, private, table code, ?t= link, seat token, cw_online,
 cw_ol_tables, cw_ol_seats, cw_ol_events, cw_online_games, cw_ol_state,
 cw_ol_create, cw_ol_join, cw_ol_start, cw_ol_bid, cw_ol_trumps, cw_ol_play,
 cw_ol_leave, cw_ol_lobbies, cw_ol__tick, turn timer, away, auto-play,
-cw_ol__solo, no clock alone,
+cw_ol__solo, no clock alone, cw_ol__watched, bot clock freeze,
 hofScope, withOnlineGames, Real cards, On phones, card record, forfeit, forfeits,
 left_at, cw_ol__close, cw_ol__sweep, device, devices, turnMs, awayMs,
 table mode, At the table, board, Be the table, ol.watch, olWatch, OL_BOARD,
@@ -2489,7 +2498,15 @@ away but keeps full turns; after 3 timeouts in a row (cw_ol_seats.idle,
 Dec 2026 one timeout gave 8s turns and three gave idleMs (3s). olTurnLeft
 can't see idle, so for an away seat it sizes the bar by its first sight
 of the deadline (ol.dlSeen, ol.dlFirst). Someone must be polling for the clock
-to run. No clock alone (Dec 2026): cw_ol__solo (internal, §3) is true when a
+to run. Bot clock freeze (Dec 2026): when a bot's clock runs out and
+cw_ol__watched (§3) finds no person or table screen polling within 7s of
+the deadline, cw_ol__tick restarts it at botMs and bumps the version
+instead of auto-moving, so the next poll's olBotKick pings cw-bot afresh.
+Cutting your signal on a bot's turn no longer buys it the dumb move; a
+cw-bot failure while someone watches still falls to it. 7s covers the 1s
+poll plus cw_ol_state's 5s last_seen gate; it must stay under botMs.
+History: until Dec 2026 an expired bot clock always auto-moved.
+No clock alone (Dec 2026): cw_ol__solo (internal, §3) is true when a
 seat is a person and every other seated person has left (bots don't count).
 For such a seat cw_ol__turn and cw_br__turn set no deadline (null) and
 cw_ol__resume restores none, so neither tick runs on that turn: a With bots
@@ -3077,7 +3094,8 @@ shade, spr, sum, jit, bRand4, EXP4, IMP4, IMPJ, IMPX, Candidates on V4,
 V4PS, V4PSB, EXS2R, IMPNS3, run 4, combination round, V4PX2, V4PX4, EXR4,
 IMPNB, compute, made, IMPNM, EXS3M, IMPW, V4PX8, V4PB8, EXR8, make rate,
 last, lone last, IMPNL, IMPNL3, EXPL, V4PB20, deadline, k.until, seat line,
-average place, player-count round,
+average place, player-count round, sumt, EXPT, EXPTL, IMPNT, IMPNTL,
+strong lone seat, lone Impossible, long shards, short shards,
 V3, Bots V3, bCfg, v3, calibration, EXP, IMP,
 V4, V4.1, spread, later bidders spread, stochastic rounding, trick timing,
 V4.2, V4.3, V4.4, solo candidates, bSolo, max^n, solo exact, exact.solo, exact.nodes, reply, best reply, read, reading the play, k.seq,
@@ -3830,6 +3848,20 @@ fewer lone makes; IMPNTL −0.7 ±0.4 margin, −0.1 ±0.3 (flat). The lone
 seat was last in every game (made 12%, 16 a game, bots made 88%), so
 last has nothing to add there. The Impossible candidate is sumt 1 alone
 (IMPNT); run 4's IMPNL against IMPNS3 is the same test at 4 players.
+Strong lone seat (Mac, Dec 2026, runs stopped early): Expert teams
+against a lone Impossible, which sees every hand. 4 players, EXPTL
+against EXP: lone IMP +4.0 ±1.6 margin, +4.3 ±1.4 fewer lone makes; lone
+IMPNT +2.9 ±1.7, +3.6 ±1.4; lone last 47–58% against 33–43%, lone won
+7–10% either way, bots made about 50% (the team gives up its contracts
+to stop the lone seat's); EXP4 (the win-chance objective, backing one
+bot) gained nothing on lone won or lone last. 3 players, two Experts
+against IMPNT (about 1,070 games): the lone seat wins, 62–66 a game
+against 56, won 37–44%; EXPTL +1.3 ±1.0 fewer lone makes, margin +1.2
+±1.3 (not clear), lone last up 4 to 7 points, but lone won also up 4 in
+both runs (borderline). Open: at small tables sumt with last may trade
+the lone seat's last place for its wins. Test: EXP,EXPTL,EXPT,EXP4
+against a lone IMPNT at 3 players, 30 min. If EXP4 holds lone won down,
+try a blend flag: sumt plus a win-chance term.
 Mac sweep (Dec 2026, search 0.25, about 412 pairs each against V4): SH1
 −1.5 ±0.9, a clear loss, dropped; SH.5 −0.5 ±0.9, BID4 +0.7 ±0.9, SPR1.4
 +0.3 ±0.7, SPR.7 −0.1 ±0.6 and FOIL −0.3 ±0.8 went on to full runs. FOIL
@@ -3925,10 +3957,10 @@ people keep the dumb auto-move; only the host
 adds bots, in the lobby. Bridge tables use the same function and
 cw_ol_bot_* entry points, with an engine tools/cwbot.mjs writes (§18
 Online bots).
-Server: cw-bot calls cw_ol_bot_know(code), which claims the turn first
-(bot_claim, §3): null unless the turn is a bot's and no ping has claimed
-this version in the last 6s, so with several phones polling only the first
-ping searches. Else cw_ol__know for that seat: its own hand, settings, version,
+Server: cw-bot calls cw_ol_bot_know(code): null unless the turn is a
+bot's, else cw_ol__know for that seat. It claims nothing (bot_claim is
+unused, §3), so each phone's ping searches and cw_ol_bot_move keeps all but
+the first move out. cw_ol__know gives: its own hand, settings, version,
 bids, tricks, trumps, this hand's plays, the trick, card counts and each
 finished hand's bids and tricks, never another hand or the deck. cw-bot
 builds prKnow's object from it (lead is left of the dealer, as before
@@ -3939,8 +3971,9 @@ seat still match, so duplicate pings are harmless; else it stamps bot.v,
 logs a 'bot' event and moves through cw_ol__bid / __trumps / __play with
 auto false. An engine error or a refused move falls back to prBotMove's
 safe move. cw-bot never returns the move. A bot's turn lasts botMs (10s);
-if cw-bot never comes, cw_ol__tick's auto-move covers it, counting a
-timeout but never marking a bot away, so a bot is never a forfeit. The
+if cw-bot never comes while someone watches, cw_ol__tick's auto-move
+covers it, counting a timeout but never marking a bot away, so a bot is
+never a forfeit; unwatched, the clock restarts instead (§16 Turn timer). The
 view sends bot (its level) and live true for a bot seat. cw_ol_add_bot
 (code, token, level, persona key, drink, name) seats the bot under the
 page's name (trimmed to 24, "Bot" if blank, " II" if taken);
@@ -4424,7 +4457,10 @@ stand in for people who time out.
   person's clock runs out cw_br__tick counts the timeout, marks them
   away and starts a stand-in: cur.sub is the actor's seat and the clock
   restarts at awayMs (8s). If cw-bot hasn't moved by then the tick makes the
-  dumb move. The person can still move first; acting clears away. An
+  dumb move, unless cw_ol__watched (§3) finds nobody polling: then a bot's
+  clock restarts at botMs, or a stand-in's at awayMs, and the version
+  bumps so the next poll pings cw-bot (§16 Turn timer). The person can
+  still move first; acting clears away. An
   away person keeps full turns, each followed by a stand-in, until 3
   timeouts in a row (cw_ol_seats.idle, counted once per turn, §3); then
   their turns drop to awayMs (8s) until they act.
@@ -4718,17 +4754,20 @@ Player PINs).
 §22  CHAT & EMOTES
 KEYWORDS: chat, emotes, reactions, quick chat, banter, trash talk, evil bots,
 mute, mute chat, mute emotes, public chat, cw_ol_msgs, cw_ol_say,
-cw_ol__msgs, p_msg, OL_EMOTES, OL_QUICK, OL_EMO, OL_QK, BANTER, OL_TALK,
+cw_ol__msgs, p_msg, OL_EMOTES, OL_QUICK, OL_QK, BANTER, OL_TALK,
 olTone, olHash, olSalt, olSay, olMsgsIn, olHears, olMuted, olMuteGet,
 olMuteSet, cw_ol_mute, olChatOK, olChatBtn, olChatLink, olChatOpen,
 olChatClose, olChatPaint, olChatReset, olFxPaint, olDock, olBotSay,
 olBotReply, olBanter, ol.msgs, ol.msgId, ol.unread, ol.chat, ol.botSaidAt,
-data-sn, ol-bub, ol-dock, ol-chatb, ol-chatl, olChatBox
+data-sn, ol-bub, ol-dock, ol-chatb, ol-chatl, olChatBox, emote art,
+OL_EMO_KIT, olEmoArt, ol-emo, ema, emHalo, emDefs, d.face, drink faces,
+Nans, Bunny, Gloria, Kamala, Abuela, Yiayia, outfits
 ════════════════════════════════════════════════════════════
-Status: Dec 2026, first version. Whist online tables (lobby, play, done)
+Status: Dec 2026. Emoji were swapped for drawn emotes later the same month.
+Whist online tables (lobby, play, done)
 and Practice. Not Bridge or tutorials; the table screen shows bubbles but
 can't send. Server side: §3 (Chat).
-- Kinds: emote (a key from OL_EMOTES, 12 emoji), quick (a key from
+- Kinds: emote (a key from OL_EMOTES, 12 drawn emotes), quick (a key from
   OL_QUICK, 12 set lines) and chat (typed, 120 characters). cw_ol_say
   holds the same key lists: change both together.
 - Transport: rides the 1s poll (§16 Online Play). olPoll sends p_msg
@@ -4744,6 +4783,23 @@ can't send. Server side: §3 (Chat).
   .ol-me, the board's plates, lobby rows), else into the fixed .ol-dock
   with their name (a phone at a table-mode game). Emotes last 2.6s, text
   4.2s, with a negative animation delay so a redraw doesn't restart them.
+- Emote art (OL_EMO_KIT, olEmoArt): drawn SVG, worked out from the
+  sender, so every phone draws the same thing. People and Easy, Medium and
+  Hard bots pull faces as their own drink (the seat's drink, else
+  drinkFor): one set of 12 faces placed on any glass from its rim and fill
+  line, with a white halo (emHalo) so it reads on stout. A drink's
+  face:[x, y, scale] overrides the spot; none is set yet. Drained draws
+  the glass empty and On fire puts flames behind it. Expert and Impossible
+  bots are the Nans, Bunny, Gloria, Kamala, Abuela and Yiayia, handed out
+  in seat order among those bots; the 6th to 10th wear a second outfit and
+  any after that a third (--c1 to --c3 on the <use>). Their set mocks you:
+  Points and cackles, Tiny violin, a weapon each (handbag, rolled-up paper,
+  rolling pin, slipper, wooden spoon), Well done dear, Slow clap, Judging,
+  Shades, Bored stiff, Side-eye, a drink each (sherry, rum punch, chai,
+  sangria, ouzo), Flaming trumps, Ta-ra. Online bots stop at Hard, so the
+  Nans are Practice only. The symbols and the halo filter go into #emDefs
+  on body on first use; the animations are .ema classes, off under reduced
+  motion. Pinned: a shocked Nan set for when you're beating them.
 - Chat sheet: the chat button (felt bottom right; the tray at a table-mode
   game; a Chat and emotes button in the lobby and on the done screen) opens
   #olChatBox on body, outside render(), so polls never wipe what you're
@@ -4763,8 +4819,9 @@ can't send. Server side: §3 (Chat).
   missing first, then a person making it, a bot making it, a bot missing),
   a bot taking a trick off a person's Q or better, the hook on a person
   dealing, the game's end, and replies to a person's message. Tone by
-  level (olTone): Easy and Medium nice, Hard and Expert cheeky, Impossible
-  evil. Evil adds bidMe and peek, Practice only, reading your dealt hand
-  (P.cur.dealt) to name your best and worst cards, as Impossible sees
-  every hand anyway. BANTER lines are never offered to people. A line
-  starting "!" is an emote.
+  level (olTone): Easy and Medium nice, Hard cheeky, Expert and Impossible
+  evil (the Nans). Evil adds bidMe and peek, Practice only and spoken by
+  an Impossible bot only, reading your dealt hand (P.cur.dealt) to name
+  your best and worst cards, as Impossible sees every hand anyway. An
+  Expert Nan's "I can see your cards" greeting is a bluff. BANTER lines
+  are never offered to people. A line starting "!" is an emote.
