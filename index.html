@@ -9652,6 +9652,67 @@ function bFoil(foes, bids, won, hands){
   for(const s of foes){ const d = bids[s] - won[s]; if(d > 0 && d <= hands[s].length) return 1; if(d===0) duck = true; }
   return duck ? 0 : 1;
 }
+// bFoil on card counts (C[s]), for bRoll4.
+function bFoilC(foes, bids, won, C){
+  let duck = false;
+  for(const s of foes){ const d = bids[s] - won[s]; if(d > 0 && d <= C[s]) return 1; if(d===0) duck = true; }
+  return duck ? 0 : 1;
+}
+// bRollout on suit bit patterns (V4, §17, Engine speed): seat s's suits are M[s*4 .. s*4+3], rank r as bit r, C[s] its card count. The same
+// play-out, except that between equal cards of two suits bPick4 takes the first suit (S H D C), where bPick takes the first in hand order.
+// patient (lab only) still plays out on bRollout.
+function bRoll4(hands, bids, won, trick, turn, t, n, first, team, f){
+  if(f && f.patient) return bRollout(hands, bids, won, trick, turn, t, n, first, team, f);
+  const M = bRoll4.m || (bRoll4.m = new Int32Array(28)), C = bRoll4.c || (bRoll4.c = new Int32Array(7));
+  M.fill(0);
+  for(let s=0;s<n;s++){ const h = hands[s]; C[s] = h.length; for(const c of h) M[s*4 + ((c/13)|0)] |= 1 << (c%13); }
+  won = won.slice();
+  const foes = team && team.includes(false) ? team.flatMap((m,s)=> m ? [] : [s]) : null;
+  let tl = trick.length, led = tl ? bSuit(trick[0].c) : -1, top = tl ? trick[0].c : -1, ws = tl ? trick[0].s : -1;
+  for(const e of trick) if(bBeats(e.c, top, t)){ top = e.c; ws = e.s; }
+  while(C[turn]){
+    let need = bids[turn] - won[turn], g = f;
+    if(need < 0 || need > C[turn]){ need = foes && team[turn] ? bFoilC(foes, bids, won, C) : 1; g = null; }
+    const c = first!=null ? first : bPick4(M, C, turn, led, top, tl, t, need, n, g);
+    first = null;
+    M[turn*4 + ((c/13)|0)] &= ~(1 << (c%13)); C[turn]--;
+    if(!tl){ led = (c/13)|0; top = c; ws = turn; }
+    else if(bBeats(c, top, t)){ top = c; ws = turn; }
+    if(++tl===n){ won[ws]++; tl = 0; led = -1; turn = ws; }
+    else turn = (turn+1) % n;
+  }
+  return won;
+}
+// bPick on bit patterns (bRoll4): its rules exactly, hold and cheap included, ties to the first suit. Winners always lie in one suit.
+function bPick4(M, C, s, led, best, tl, t, need, n, f){
+  const o = s*4, fl = led >= 0 && M[o+led]!==0;
+  if(fl){ const x = M[o+led]; if(!(x & (x-1))) return led*13 + 31 - Math.clz32(x); }
+  else if(C[s]===1){ for(let u=0;u<4;u++) if(M[o+u]) return u*13 + 31 - Math.clz32(M[o+u]); }
+  const u0 = fl ? led : 0, u1 = fl ? led : 3;
+  let lo = -1, plo = 99;
+  for(let u=u0;u<=u1;u++){ const x = M[o+u]; if(!x) continue; const r = 31 - Math.clz32(x & -x), p = r + (u===t ? 13 : 0); if(p < plo){ plo = p; lo = u*13 + r; } }
+  if(led < 0){
+    if(need <= 0) return lo;
+    let hi = -1, vh = -1;
+    for(let u=0;u<4;u++){ const x = M[o+u]; if(!x) continue; const r = 31 - Math.clz32(x), v = r*2 + (u===t ? 1 : 0); if(v > vh){ vh = v; hi = u*13 + r; } }
+    return hi;
+  }
+  const bs = (best/13)|0, br = best % 13;
+  let wLo = -1, wHi = -1, lHi = -1, pL = -1;
+  for(let u=u0;u<=u1;u++){
+    const x = M[o+u];
+    if(!x) continue;
+    const win = u===bs ? x & ~((2 << br) - 1) : u===t ? x : 0, lose = x & ~win;
+    if(win){ wLo = u*13 + 31 - Math.clz32(win & -win); wHi = u*13 + 31 - Math.clz32(win); }
+    if(lose){ const r = 31 - Math.clz32(lose), p = r + (u===t ? 13 : 0); if(p > pL){ pL = p; lHi = u*13 + r; } }
+  }
+  if(need > 0){
+    if(wLo < 0) return lo;
+    if(tl===n-1 || ((wHi/13)|0)!==led) return wLo;
+    return f && f.hold && need < C[s] && wHi % 13 < 12 ? lo : f && f.cheap ? wLo : wHi;
+  }
+  return lHi >= 0 ? lHi : wHi;
+}
 // Exact play-out of one deal (§17; Expert's sampled deals late in a hand, Impossible's real ones): team seats maximise bUtil, the rest minimise
 // it, alpha-beta over every card left, touching cards searched once, bPolicy's card tried first, positions at a trick's start remembered (memo)
 // with their bound. Returns the tricks won on the best line, or null with B.dead set when B's node budget runs out or it doesn't apply.
@@ -9740,7 +9801,7 @@ function bSolo(k, B, hs, bids, won, trick, turn, t, first){
 }
 // Plays the hand out from here: exactly (bExact for a team, bSolo alone) while the budget B lasts, else by rollout.
 function bOut(k, B, hs, bids, won, trick, turn, t, first){
-  return (B && !B.dead && (k.team ? bExact : bSolo)(k, B, hs, bids, won, trick, turn, t, first)) || bRollout(hs, bids, won, trick, turn, t, k.n, first, k.team, k.v >= 4 ? bCfg(k) : null);
+  return (B && !B.dead && (k.team ? bExact : bSolo)(k, B, hs, bids, won, trick, turn, t, first)) || (k.v >= 4 ? bRoll4 : bRollout)(hs, bids, won, trick, turn, t, k.n, first, k.team, k.v >= 4 ? bCfg(k) : null);
 }
 // Scores a decision's options (run, given a budget and a sample count): exact with X.samples while the level's X (C.exact) applies, else, or
 // if the budget ran out, all by rollout with the full N samples, so the two never mix. A team needs a seat off it; alone (X.solo, V4.2)
@@ -9895,7 +9956,7 @@ function botBid(k){
             for(const q of later.slice(li+1)) bids[q] = guess(q);
             let p = order[0]; for(const q of order) if(bids[q] > bids[p]) p = q;
             const ts = mates && k.team[p] ? [-1,0,1,2,3] : [tr[p]];
-            const u = Math.max(...ts.map(t=> bUtil(k, bids, bRollout(hs, bids, zero, [], order[0], t, n, null, k.team, k.v >= 4 ? C : null), mates ? k.me : s)));
+            const u = Math.max(...ts.map(t=> bUtil(k, bids, (k.v >= 4 ? bRoll4 : bRollout)(hs, bids, zero, [], order[0], t, n, null, k.team, k.v >= 4 ? C : null), mates ? k.me : s)));
             if(u > bu){ bu = u; bx = x; }
           }
           bids[s] = bx;
@@ -10475,7 +10536,7 @@ function labStop(){
 // The workers' script: this page's own engine and referee, so it can't drift from what Practice plays.
 function labWorkerURL(){
   if(lab.url) return lab.url;
-  const fns = [bidOrder, highestBidder, roundScore, totals, bShuffle, bBeats, bLegal, bPolicy, bPick, bRollout, bFoil, bExact, bSolo, bOut, bTry, bEst, bBestTrump, bChoose, bUtil, bDeal, bSample, bWeight, bCfg, botBid, botTrumps, botPlay,
+  const fns = [bidOrder, highestBidder, roundScore, totals, bShuffle, bBeats, bLegal, bPolicy, bPick, bRollout, bFoil, bFoilC, bRoll4, bPick4, bExact, bSolo, bOut, bTry, bEst, bBestTrump, bChoose, bUtil, bDeal, bSample, bWeight, bCfg, botBid, botTrumps, botPlay,
     prDeck, prDeal, prMs, prBan, prBid, prTrumps, prPlay, prGame, prKnow, prBotMove, labDeal, labMove];
   const src = [
     `const OL_RANKS = ${JSON.stringify(OL_RANKS)};`, `const BS = ${JSON.stringify(BS)};`, `const BOT_VERSION = ${BOT_VERSION};`, `const BOT_CFG = ${JSON.stringify(BOT_CFG)};`,

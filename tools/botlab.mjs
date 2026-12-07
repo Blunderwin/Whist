@@ -15,6 +15,7 @@ import { readPage, engineSource, loadEngine, seeded, seed } from "./labengine.mj
 const VARIANTS = [
   { key:"V1", level:"hard", v:1, cfg:{}, what:"Bots V1" },
   { key:"V2", level:"hard", v:2, cfg:{}, what:"own trump call" },
+  { key:"V4", level:"hard", v:4, cfg:{}, what:"bit-pattern play-outs" },
   { key:"V4.1", level:"hard", v:4, cfg:{ spread:true }, what:"later bidders spread" },
   { key:"V4.2", level:"hard", v:4, cfg:{ exact:{ cards:12, samples:24, nodes:300000, solo:true } }, what:"solo exact endings (max^n)" },
   { key:"V4.3", level:"hard", v:4, cfg:{ reply:true }, what:"later bidders' best reply" },

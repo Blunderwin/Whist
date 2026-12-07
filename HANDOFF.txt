@@ -2942,7 +2942,8 @@ resampling, exact endings, local lab, botlab.mjs, tools/botlab.mjs,
 VARIANTS, ms a move, engine errors, --vs, --look, --min, --search, --crn,
 early stop, shared randoms, --out, --merge, shards, botlab.yml, GitHub
 Actions, labengine.mjs, enginecheck.mjs, engine check, bPick, engine speed,
-lab/run.txt, run.txt, lab/reports, reports, --save,
+lab/run.txt, run.txt, lab/reports, reports, --save, bRoll4, bPick4, bFoilC,
+bit patterns, --upto, V4 play-outs,
 V3, Bots V3, bCfg, v3, calibration, EXP, IMP,
 V4, V4.1, spread, later bidders spread, stochastic rounding, trick timing,
 V4.2, V4.3, V4.4, solo candidates, bSolo, max^n, solo exact, exact.solo, exact.nodes, reply, best reply, read, reading the play, k.seq,
@@ -3453,7 +3454,7 @@ name), so it can't drift; a renamed or duplicated top-level name stops it
 with an error. Variants are its own labels (VARIANTS), not BOT_VERSIONs:
 each is a seat at its own level and version, whose BOT_CFG[level] gets
 its cfg overrides before its move. Now
-V1, V2, V4.1 to V4.4, PAT, HOLD, CHEAP, P+H, PLAIN, TIGHT, LOOSE, AA (Hard), EXP (Expert, v3) and IMP (Impossible, v3); a candidate
+V1, V2, V4 (bit-pattern play-outs alone), V4.1 to V4.4, PAT, HOLD, CHEAP, P+H, PLAIN, TIGHT, LOOSE, AA (Hard; since bit-pattern play-outs it plays as V4, so no longer an A/A check), EXP (Expert, v3) and IMP (Impossible, v3); a candidate
 is a new entry with its flag, gated in the engine by k.v. A team level
 teams with every seat at that level, so a run takes at most one variant
 per team level (it refuses two). History: labWorkerURL's list lacked
@@ -3477,9 +3478,12 @@ Shared randoms (--crn, on by default): each job draws a seed per seat,
 and that seat's bot takes its random numbers (sampled deals, shuffles,
 noise) from its own seeded stream (sfc32, handed to the engine as its
 Math), replayed when the variants swap. Where two variants would decide
-alike they draw the same samples, so a pair differs only where the
-variants do, which narrows the range for the same games. Unbiased: each
-stream is still random. --crn 0 turns it off.
+alike they draw the same samples. Unbiased: each stream is still random.
+--crn 0 turns it off. Measured Dec 2026 (V1,V2, --search 0.25, 4000
+games each): +1.7 ±0.4 with it, +1.9 ±0.4 without, so no narrowing.
+Once two variants decide differently they draw different counts and the
+streams part, and deals, the main noise, were already shared. Kept on,
+as it costs nothing.
 Search scale (--search F): every searching variant's samples and
 bidSamples times F (not exact.samples; Impossible's 1 is left alone),
 shown in the header. A filter, not a verdict: fewer samples make noisier
@@ -3519,12 +3523,30 @@ Engine check (tools/enginecheck.mjs, Dec 2026): plays the same seeded
 games on two copies of the engine (--base: a file, or a git ref, HEAD by
 default, against the working index.html), cycling Easy to Impossible and
 V4's flags, stops at the first move that differs, and prints both think
-times. Run it on any change meant to play identically.
+times. Run it on any change meant to play identically; --upto V keeps to
+tables at version V or below, for a change gated to a later version.
 Engine speed (Dec 2026): bRollout keeps the trick as led suit, top card,
 its seat and a count, not objects, and calls bPick, bPolicy's body taking
 those; bPolicy builds them for its other callers. Play-identical by the
-engine check, so no BOT_VERSION bump and cw-bot needn't be re-copied; its
-next re-copy takes bPick with the rest.
+engine check, so no BOT_VERSION bump.
+Profile after it (Hard, one thread): play-outs about 73% of think time,
+dealing samples (bDeal, bSample) about 15%, bEst and bBestTrump about 5%,
+bUtil about 2%.
+Bit-pattern play-outs (V4 candidate, Dec 2026): for a seat at k.v >= 4,
+bOut and the bid search's team rollouts play out on bRoll4 in place of
+bRollout. Each hand is four 13-bit suit patterns in a scratch Int32Array
+kept on the function (bRoll4.m, bRoll4.c), so nothing is copied per
+card; bPick4 is bPick on them, hold and cheap included, and bFoilC is
+bFoil on card counts. One difference: between equal cards of two suits
+it takes the first suit (S H D C) where bPick takes the first in hand
+order, random in a sample, so play isn't identical and it is gated, not
+proven by the engine check (which runs --upto 3 on it). patient (lab
+only) falls back to bRollout. bExact, bSolo, bWeight and Easy keep
+bPolicy. Lab variant V4 is Hard with it alone; the V4.x variants get it
+too, being v 4, while results before it were on bRollout. Adopt by
+bumping BOT_VERSION to 4 once V4 against V2 is flat, and re-copy cw-bot
+(its engine then needs bFoilC, bRoll4 and bPick4). Next: dealing, which
+can be made faster without changing play.
 Lab readings that still hold: read only the final same-deals ranges, never
 a lead partway through a run (the early stop's own rule aside); per-level, per-persona and per-seat margins
 in an A/B run are too narrow (the twin replays the deals) and noisy at a

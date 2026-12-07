@@ -1,16 +1,17 @@
 // Engine check (§17, Local lab): plays the same seeded games on two copies of the bot engine, stops at the first move that differs, and
 // times both. For any change meant to play identically, such as a speed-up.
 // cp index.html /tmp/whist-base.html, change the engine, then: node tools/enginecheck.mjs --base /tmp/whist-base.html
-// --base also takes a git ref (HEAD by default): that commit's index.html.
+// --base also takes a git ref (HEAD by default): that commit's index.html. --upto V checks only tables at version V or below, for a change
+// gated to a later version.
 import { readFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readPage, engineSource, loadEngine, seeded, seed } from "./labengine.mjs";
 
-const o = { base:"HEAD", games:12, players:4, first:6 }, a = process.argv.slice(2);
+const o = { base:"HEAD", games:12, players:4, first:6, upto:9 }, a = process.argv.slice(2);
 for(let i=0;i<a.length;i+=2){
   const k = a[i].replace(/^--/, "");
-  if(!(k in o) || a[i+1]==null) throw new Error("Options: --base FILE|REF --games N --players 2-7 --first N");
+  if(!(k in o) || a[i+1]==null) throw new Error("Options: --base FILE|REF --games N --players 2-7 --first N --upto V");
   o[k] = k==="base" ? a[i+1] : Number(a[i+1]);
 }
 const baseHtml = existsSync(o.base) ? readFileSync(o.base, "utf8")
@@ -24,7 +25,7 @@ const TABLES = [
   { levels:["easy", "medium", "hard"], v:3, hard:{} },
   { levels:["expert", "hard"], v:3, hard:{} },
   { levels:["impossible", "hard"], v:3, hard:{} }
-];
+].filter(tb=> tb.v <= o.upto);
 
 function side(html){
   const errs = { n:0 }, rand = { fn:Math.random };
