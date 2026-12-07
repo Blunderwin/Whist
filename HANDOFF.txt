@@ -78,7 +78,8 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
 ════════════════════════════════════════════════════════════
 §1  PRODUCT & DEPLOY
 KEYWORDS: what it is, pub scorekeeper, tabs, GitHub Pages, live URL, deploy,
-service worker, sw.js, offline launch, you chip, meChip, paintMe, openMe
+service worker, sw.js, offline launch, me chip, meChip, paintMe, openMe,
+signIn, signOut, Who am I
 ════════════════════════════════════════════════════════════
 A phone-first pub scorekeeper for Contract Whist. Three tabs: Real cards
 (data-view and state.tab "whist"), Online (labelled On phones; it holds
@@ -91,13 +92,17 @@ switch (§16 Online Play) picks which game its home page offers. (Until Dec 2026
 Twist was its own fourth tab, and Real cards was labelled Whist; then In
 person / On screen until Dec 2026.)
 Up to 13 players (maxPlayersFor); 7 online.
-You chip (Dec 2026): meChip, top right of the header, painted by paintMe
-on every render, names this device's player: the remembered one (cw_me,
-§20 Player PINs), else Your name (cw_ol_name, §16 Online Play). A tap
-(openMe) opens their player page under the Hall of Fame's Players page,
-where the PIN and Settings folds live (§20, §21); with nobody set it
-reads Who are you? and opens the Players page. The header, chip included,
-hides at a table and in a game.
+Me chip (Dec 2026): #meChip, top right of the header, painted by paintMe
+on every render, no wider than the space beside the card fan. With a
+remembered player (cw_me, §20 Player PINs) it shows their name, gold
+ringed, and one tap opens their player page on Stats (openMe, §10 Player
+page); with none it reads Who am I? and opens Sign in (signIn, §20). It
+hides with the header at a table and in a game. Sign out (signOut:
+confirm, clear cw_me, and cw_ol_name if it is the same name) is On
+phones' Not you? (§16); Forget this device (§20) also clears cw_me. Tab
+styles are nav.tabs > button, and wireTabs and setTab take
+button[data-view] only. (Dec 2026 history: first a chip that fell back to
+Your name, then briefly a ☰ menu at the end of the tab bar.)
 Live at https://blunderwin.github.io/Whist/ — GitHub Pages serving index.html
 from main. Deploy = push to main; Pages rebuilds in about a minute.
 Offline launch (Dec 2026): sw.js, registered after load at the end of the
@@ -195,8 +200,8 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   abandoned or drawn game's completed hands only. Anon RLS: select only;
   written by cw_ol__close, never the page. tableName("online") /
   gamesKey("online") route Storage.getGames to it, done and drawn games;
-  the page splits off those with bots or drawn (state.games.onlineBots),
-  which only the rating reads (§17, §16 Votes).
+  splitOnline puts drawn, bots-only and Easy or Medium bot tables in
+  state.games.onlineBots, which only the rating reads (§17, §16 Votes).
 - cw_ol_tables, cw_ol_seats, cw_ol_events — live online tables, seats
   (hands, seat-token hashes) and the action log. RLS on, no anon policies,
   table and sequence grants revoked from anon: reached only through the
@@ -314,6 +319,20 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   seat not seen for 3 minutes, unless it is a table-mode lobby whose screen
   was seen in the last 20s. Seated guests then draw "This table was closed".
   A returning host's own poll refreshes last_seen and never closes it.
+  Chat (§22 Chat & Emotes), Dec 2026. cw_ol_msgs: id bigserial pk,
+  table_id (uuid → cw_ol_tables.id, on delete cascade), seat_id (bigint →
+  cw_ol_seats.id, on delete set null), name, kind 'emote' | 'quick' |
+  'chat', body (1–120 chars: an emote or quick key, or the typed text), at.
+  RLS on, no policies, table and sequence grants revoked from anon and
+  authenticated. cw_ol_say(code, token, kind, body) checks the seat (seated,
+  not left), the table (lobby, play or done), the key lists or the text
+  (control characters squashed, 120 max) and at most 5 messages a seat in
+  10s; returns {id, name, kind, body, at}. Granted to anon and
+  authenticated, revoked from public. cw_ol__msgs(table, since), internal:
+  up to 40 messages after id since, or from the last 2h when null.
+  cw_ol_state takes p_msg (bigint, default null) and adds msgs to every
+  answer, {same} included; the old three-argument signature was dropped so
+  PostgREST has one candidate.
 - cw_player_locks — player_id (uuid pk → cw_players.id, on delete
   cascade), pass_hash (pgcrypto bcrypt of a 4-digit PIN), fails, fail_at,
   set_at. RLS on, no anon policies, grants revoked from anon and
@@ -917,12 +936,15 @@ st.standGrid, st.standBid, STAND_LBL, Bids v cards, overHTML, st.overGrid,
 OVER_LBL, Trump suits, suitHTML, st.suitGrid, suitName, Everyone v
 everyone, h2hGridHTML, .cmp.vs, vs-wrap, lucky table, fair share,
 big-hand master, awardHowHTML, info
-button, awardInfo, awardHow, dialog.how, how it's worked out
+button, awardInfo, awardHow, dialog.how, how it's worked out,
+Player-only games, people filter, hasBots
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
 (statFilter / statFilterTwist → countFilter). "All tables (3+)" leaves duels
 out; "2-player duels" shows only duels (st.duel, §5). Whist also has a
-"champ" filter that keeps only Championship games (§5).
+"champ" filter that keeps only Championship games (§5) and, when any game
+has a bot, "Player-only games" ('people'), which drops games with a bot
+seat (§17). "All tables (3+)" includes online tables of 2+ people and Hard bots.
 Layout: the table-size filter is a dropdown (select[data-size], sizeSel) at
 the top right of the "Hall of Fame" heading (.hof-head), and again on the
 player page (see Player page). The page switch under it is
@@ -1022,14 +1044,15 @@ the whole table over the planned game's length (startCards), forfeiters
 level with each other; everyone else is untouched. A draw adds no game,
 hist or log entry for anyone (hist and log must stay aligned for the
 rating chart), so it never shows in swings or records. Not zero-sum.
-Online tables with bots (state.games.onlineBots, §17): only the people
+Online tables with bots (§17): only the people
 are rated, against each other, by seat (g.bots), so a bot that shares a
 person's name never touches their rating; one person alone with bots is
 not rated. n is the people; the deal-share factor keeps the whole table
 (eloK's seats). The log entry carries the game with bot seats as null
 names and null in pre / d / gn, so table records (which need every seat
-ranked) skip it. eloRatings adds onlineBots when handed state.games.online
-itself (by identity; withOnlineGames passes the same array as whist).
+ranked) skip it. eloRatings adds state.games.onlineBots (drawn, bots-only
+and Easy or Medium bot tables) when handed state.games.online itself (by identity;
+withOnlineGames passes the same array as whist).
 How one game is rated. Each pair at the table is a head-to-head: finishing
 above someone scores 1 against them, a tie ½, below 0. Actual is the sum
 over the n − 1 opponents; expected is the sum of
@@ -1286,8 +1309,12 @@ showing is live, so live follows the table-size filter. Runs under RUN_MIN
 aren't listed. curStreak still feeds activeStreak (Players page, Current
 form).
 Player page (playerPageHTML, both modes; state.playerDetail holds the
-name): Back, the name, and the player's glass, which opens the drink fold
-via data-jump. Under them a .pl-tools row: the dataset name and the same
+name): Back, the name, and the player's glass, which opens the Drinks fold
+via data-jump (switching to Settings). Then a Stats | Settings switch
+(state.pdTab, data-pdtab): a player row and the me chip (§1) open Stats,
+a sign-in opens Settings. Settings holds Drinks, PIN (§20) and Settings (§21), on the full
+and the empty page alike; all else is Stats. (Until Dec 2026 those three
+folds closed the one long page.) On Stats, a .pl-tools row: the dataset name and the same
 table-size dropdown as the heading (sizeSel). Changing it there keeps the
 player open (wireStats skips resetDrill while a player is open). Ratings
 forces 'all', so there it shows "Whist · scope" with no dropdown. On the
@@ -1840,6 +1867,11 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   banking alone on V1's rules; weighted resampling on the own call
   alone. Strength against people is unmeasured; online games with bots
   will show it.
+- Chat (§22): no report (pinned for later), kick or word filter; muting
+  is per phone. Nothing sweeps cw_ol_msgs. Bridge has no chat; the table
+  screen shows bubbles but can't send. Bot banter is worked out on each
+  phone, so a phone that missed a poll can miss a line. Impossible's evil
+  lines are Practice only: online bots top out at Hard.
 - Online strikes aren't built. A forfeit (§16) costs rating only. Proposed:
   3 forfeits in a rolling 20 games bar public tables for 24 hours, shown on
   the player page, rather than costing extra Elo. Needs strikes counted by
@@ -2395,7 +2427,8 @@ olBoardHTML, olTM, plate, trick pile, ol-flash, olGrow, flick, fling, olSweep, o
 spectate, Watch / be the table, screen_seen, Make this device the table, Whist /
 Bridge switch, ol.hostGame, cw_ol_game, OL_GAME_KEY, Games in progress,
 olLiveHTML, olMineHTML, ol-mine, ol.live, ol.liveOpen, ol-live, rejoin,
-olRejoin, olKept, olKeep, Playing as, olNotMe, ol.nameEdit, Online bots,
+olRejoin, olKept, olKeep, Playing as, olNotMe, Online bots, Step away,
+olAway,
 cw_ol_kept, cw_ol_live, cw_ol_rejoin, undo, olUndoWhat, cw_ol__undo,
 cw_ol__undo_what, rematch, cw_ol_rematch, nextDealer, ol.endHold, OL_END_MS,
 Your lead, ol.leadAt, ol-bc, ol-bb, olTurned, rotate, olDocTitle, tab title, hidTick,
@@ -2510,11 +2543,13 @@ Page:
   Your name asks the new player and password prompts as it is put in
   (nameEntered, §8 Setup & Player Directory); Host, Join and Online bots run
   confirmNewPlayers as a backstop, and declining stops the action before
-  any server call.
+  any server call. An accepted name with no PIN is offered one, once per
+  device (§20 PIN offer).
   On a device that remembers a player (cw_me, §20 Player PINs) the field
   gives way to Playing as <name> with Not you?; wireOnline copies cw_me
-  into cw_ol_name, so olName reads it with no input. Not you? sets
-  ol.nameEdit (memory only), bringing the field back until a reload.
+  into cw_ol_name, so olName reads it with no input. Not you? is signOut
+  (§1 Me chip), which brings the empty field back. (First cut: Not you?
+  only showed the field until a reload.)
 - olPoll runs every OL_POLL_MS while the tab is visible, and every third
   tick (ol.hidTick) while it is hidden during a Whist game you are seated
   in, so a computer player on another tab still sees their turn (Turn and
@@ -2526,6 +2561,8 @@ Page:
   first with Rejoin (olRejoin: cw_ol_rejoin, then olEnter), then public
   Whist games with Watch; at Bridge only yours, as Bridge can't be watched.
   It starts closed; a tap sets ol.liveOpen, which survives the 5s refresh.
+  Refresh reloads both in place and is greyed while it runs. (Until Dec
+  2026 it blanked the list to Looking…, dropping this fold meanwhile.)
   Your own games, both games whatever the switch, also show as Rejoin
   strips at the top of the home (#olMine, olMineHTML), refreshed with
   #olLobbies. (Until Dec 2026 the fold opened by itself when you had one
@@ -2569,8 +2606,11 @@ Page:
   pause / Ask to carry on and Offer a draw while another person is live,
   hidden while a vote is open or you are timed out, greyed "someone else
   next" when you may not ask (§16 Votes); for the host of a
-  game that began at the table, Switch to online play / Back to table mode
-  (Table mode); and Leave the game. (Until Dec 2026 pause was its own bar
+  game that began at the table, Switch to online play / Switch to At the
+  table (Table mode; Back to table mode until Dec 2026); seated online in
+  play, Step away · keep my seat (#olAway: olForget without cw_ol_leave,
+  so the seat plays on its clock and the home's Rejoin strip brings you
+  back); and Leave the game. (Until Dec 2026 pause was its own bar
   button beside ≡.) Under 430px wide Scores
   drops its word), the felt (green baize), your tray, your hand. (Until Dec
   2026 a Leave the game button sat below the table, then a × in the bar.)
@@ -2882,8 +2922,8 @@ Page:
   Draw: once agreed, cw_ol__draw closes the table at once with the hands
   finished so far, saved as 'drawn' (§3); no one loses Elo except anyone
   timed out or gone, who loses as a forfeiter (§10 Hall of Fame — Stats).
-  The done screens say Drawn by agreement. Drawn games ride with the bot
-  games (state.games.onlineBots), so only the rating reads them. The last
+  The done screens say Drawn by agreement. Drawn games ride with the
+  bots-only tables (state.games.onlineBots), so only the rating reads them. The last
   person leaving a table with bots ends it as a draw (the Leave confirm
   says so) instead of it being played out: a solo bots game was never
   rated, so this changes no Elo. Practice keeps its local pause
@@ -3013,7 +3053,7 @@ carries its deviceId so admin links (§14) can tie seats to players later.
 KEYWORDS: bot, bots, practice, With bots, ol.botLevel, Play online, prOnline,
 BOT_ELO, BOT_VERSION, bot version, server bots, cw-bot, olBotKick,
 olBotPick, cw_ol_add_bot, cw_ol_bot_move, botMs, BOT_NAMES, botNames,
-bot names, hidden persona,
+bot names, hidden persona, BOT_TAG, isBotName, hasBots, splitOnline,
 prSeat, prBegin, prMs, persona, BOT_PERSONAS, BOT_LEVELS, BOT_CFG, easy,
 medium, hard, botBid, botTrumps, botPlay, bPolicy, bRollout, bSample,
 bDeal, bWeight, bEst, bBestTrump, bUtil, bChoose, spite, grab, hook, prNew,
@@ -3875,7 +3915,11 @@ from the dashboard's Edge Functions editor, Verify JWT on). Decisions:
 the engine is copied into the function by hand (BOT_VERSION through
 botPlay, plus roundScore and OL_RANKS; at V3, bCfg included), so
 every bump re-copies it and redeploys; the page triggers moves; online
-games with a bot are left out of the Hall of Fame and rate only their people (§10); Solo was
+games with 2+ people and only Hard bots count in the Hall of Fame without their bot seats; every table with 2+ people rates only its people (§10); Solo wasgame; splitOnline (boot, olApply) keeps finished games with 2+ people and
+no bot below Hard in state.games.online, and puts drawn, bots-only and
+Easy or Medium bot tables in state.games.onlineBots, which only the rating
+reads (§10): weaker bots would inflate scores, wins and records. Hard is
+rated 1623 (BOT_ELO), so a Hard table never flatters anyone. linkGame names
 removed and folded into online play (Play online, above); timed-out
 people keep the dumb auto-move; only the host
 adds bots, in the lobby. Bridge tables use the same function and
@@ -3912,12 +3956,21 @@ when one ends) it waits 0.65–1.3s at random (kept: a server round trip
 varies anyway), then posts {code} to
 cw-bot once per table version (ol.botAt, reset by olEnter and olForget, as
 versions restart per table) and polls; a failed ping is left
-to the bot clock. Storage.getGames("online") loads every done game and
-boot / olApply split those with bots into state.games.onlineBots, so they
-reach online Elo (people only, §10) but no stat, award or Bot lab people
-row. The done screen says "saved, rated without the bots" (2+ people) or
+to the bot clock. Storage.getGames("online") loads every done and drawn
+game; splitOnline (boot, olApply) keeps finished games with 2+ people in
+state.games.online, bots or not, and puts drawn and bots-only tables in
+state.games.onlineBots, which only the rating reads (§10). linkGame names
+each bot seat "Name (bot)" (BOT_TAG), so a bot never merges with a person
+of the same name, and isBotName drops those seats from game counts
+(hofGamesByName), the Hall of Fame (players, head-to-head, rivalries,
+seating neighbours, any record or run naming a bot), the 100 Club, the
+Championship and the Players list. Table-wide figures (par, hand-size,
+seat and bid grids) still count bot seats; "Player-only games" (§12)
+leaves them out. Bot lab people rows skip any game with a bot (hasBots).
+The done screen says "saved, rated without the bots" (2+ people) or
 "saved, not rated: bots played", and drops the Championship tag.
-History: until Dec 2026 bot games were left out of online Elo entirely.
+History: until Dec 2026 bot games were left out of online Elo entirely,
+and bot tables were left out of the Hall of Fame.
 
 ════════════════════════════════════════════════════════════
 §18  BRIDGE
@@ -4212,7 +4265,8 @@ Online page (phase 3, Dec 2026):
   deal (brHandsHTML). Done (brDoneHTML) is Whist's ace panel (§16): the
   winning pair by name, your result, form, deals and "Table CODE · saved"
   online, both pairs as standings (total, contracts made of declared),
-  the sheet, Back to the lobby; Deal again in Practice only. (Until Dec
+  the sheet, Back to On phones (Back to the lobby until Dec 2026, also on
+  the Whist done and closed-table screens); Deal again in Practice only. (Until Dec
   2026 a plain panel with both totals in one line.)
 Bidding (phase 4, Dec 2026): the family system (briefs/bridge.md, its
 settled and intuited rules) as BR_RULES, one ordered table in index.html.
@@ -4483,7 +4537,7 @@ cw_lock_check, cw_lock_set, cw_lock_clear, cw_lock_reset, state.locks,
 state.unlocked, lockOpen, isLocked, unlockPlayer, lockAsk, lockAction,
 lockFoldHTML, plock, data-lock, cw_locks_cache, LOCKS_CACHE_KEY,
 PlayerDirectory.locks, adminCode, startBusy, modal, data-lockedit,
-read-only page
+read-only page, PIN offer, offerPin, cw_pin_offered, PIN_OFFER_KEY
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. A player can set a 4-digit PIN that is asked for
 whenever they're added to a game or their player page is changed. The
@@ -4491,6 +4545,12 @@ page itself reads for everyone. Server side: §3 (cw_player_locks). No
 email reset: an admin resets (§14). History: first cut used free-text
 passwords typed on the keyboard; those can't be keyed on the pad and need
 an admin reset.
+- Sign in (signIn, from the me chip's Who am I?, §1 Product & Deploy): a
+  dialog.how with one name field and the same suggestions as a Setup name
+  field (wireSuggest over allKnownNames), then askNew for a
+  new name, then lockAction "me" (enter the PIN) for a locked name or
+  "set" (choose one; cw_lock_set adds the roster row) for the rest. A
+  remembered result opens their Settings. Needs signal.
 - Setting: the player page's PIN fold (lockFoldHTML, on the full and
   the empty page) offers Set PIN, or This is me (or Forget this device),
   Change and Remove, plus Admin reset in admin mode. lockAction runs each
@@ -4501,9 +4561,16 @@ an admin reset.
   from one on-screen keypad (pin-pad: 1–9, 0, delete); number keys,
   Backspace and Enter work on a keyboard. A full row moves to the next;
   the last one submits. A remember option adds the Remember me on this
-  device box. check(values, remember) returns "" to close or a message
-  shown under the rows, which then clear; Cancel or Esc gives false. With
-  no fields it is a plain confirm (askNew, Admin reset).
+  device box. check(values, remember) returns "" to close, a message
+  shown under the rows (every row clears) or [message, row] (only that
+  row clears and takes the cursor: Set's mismatch clears the second row,
+  Change's wrong current PIN only the first); Cancel or Esc gives false.
+  While check runs the form is .busy: rows and keypad dim and ignore
+  taps, and "Checking…" shows grey where errors go. An empty touchstart
+  listener on the dialog lets iOS Safari show the keys' :active press.
+  (Until Dec 2026 any error cleared every row, the wait showed nothing
+  and iPhone taps gave no press feedback.) With no fields it is a plain
+  confirm (askNew, Admin reset).
 - Remembered device: localStorage cw_me (ME_KEY) holds one player name;
   isMe(name) is true for it and lockOpen then never asks on this device,
   for adds, page edits and online play alike. It is set by a ticked
@@ -4514,7 +4581,17 @@ an admin reset.
   reset on that device. It is not checked against the server, so a PIN
   changed elsewhere leaves it open, like the rest of this UI lock.
   On phones shows the remembered player as Playing as (§16 Online Play),
-  and the header's you chip (§1 Product & Deploy) opens their page.
+  and the me chip (§1 Product & Deploy) opens their page.
+- PIN offer (offerPin, Dec 2026): Set PIN (lockAction "set" with its own
+  message) for this device's Your name (§16 Online Play), so On phones
+  players end up with a PIN and a remembered device. It runs once a name
+  is put in Your name and accepted (after the new-player Add), and, for a
+  name already kept, on the first On phones home this session
+  (pinOfferChecked). Once per name per device (localStorage
+  cw_pin_offered, the last 20 names); Cancel skips it, and Set PIN on the
+  player page stays. Never when the device remembers a player, the name
+  is locked, there's no signal, or another name prompt is open. Not on
+  Real cards Setup: a scorer's phone shouldn't collect the table's PINs.
 - Who is asked: lockOpen is true for an unlocked name, in admin mode, on
   this device's remembered player, on a device linked to that player
   (§14 Linked identity) and, for an add, for a name cleared at entry this
@@ -4548,7 +4625,8 @@ an admin reset.
   locked.
 
 ════════════════════════════════════════════════════════════
-§21  PLAYER SETTINGS
+§21  Player Settings
+§22  Chat & Emotes
 KEYWORDS: settings, prefs, player settings, cw_players.prefs, PREFS_CACHE_KEY,
 cw_prefs_cache, state.prefs, prefsWho, myPrefs, applyPrefs, setPref,
 prefsFoldHTML, pprefs, data-prefsunlock, pftheme, pffelt, pfbot, pfsuits,
@@ -4558,7 +4636,7 @@ data-frank, --fd-bg, --fd-rgb, --fr-c, --fr-ring, felt design, felt crest,
 SUIT_ORDERS, olSuitSeq, olAuto, theme, felt,
 bot level, suit order, trumps on the left, hook warning, auto-play,
 pfbid, bidTap, bid method, tap twice, flick to bid, ol.bidSel, olBidDrag,
-ol.brSel
+ol.brSel, pfchat, pfemo, pubChat, emotes, public chat
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. Per-player settings, only for a player with a PIN (§20
 Player PINs).
@@ -4573,7 +4651,8 @@ Player PINs).
   list() merges server rows over the cache; boot loads state.prefs. A UI
   lock like the rest of §20: a direct anon write skips the PIN.
 - Editing: the player page's Settings fold (prefsFoldHTML, after the PIN
-  fold, full and empty page), shown only when locked. Changing it needs
+  fold on the Settings side, §10 Player page). Without a PIN it is a
+  one-line note to set one (until Dec 2026 it was left out). Changing it needs
   lockOpen(nm, true); otherwise Unlock to change settings asks for the PIN
   (unlockPlayer, edit). Each tap is setPref: saved, applied, re-rendered.
   Felt is the exception: colour, design and rank are picked in the Drinks
@@ -4589,13 +4668,18 @@ Player PINs).
   settings wiring turns into false). Felt options past the free ones
   unlock with a Ratings drink (§15 Drink Unlocks); bot easy|medium|hard;
   suits one of SUIT_ORDERS (DCHS; SHCD until Dec 2026); trumpsLeft (true); hook (true);
-  bidTap tap|double|flick (tap); autoPlay (false).
+  bidTap tap|double|flick (tap); autoPlay (false); pubChat (true) and
+  emotes (true), §22 Chat & Emotes.
 - Theme and felt: applyPrefs toggles th-dark (§11) and sets
   html[data-felt], whose --felt-a/--felt-b feed every .ol-felt gradient;
   data-fdesign sets --fd-bg (the .ol-felt::before pattern, hatch by
   default) and data-frank sets --fr-c and --fr-ring (a gilded crest and
-  rings drawn by the same ::before, hiding .ol-empty). Pattern and crest
-  ink is rgba(var(--fd-rgb)): gold trim, dark bronze on the gold felt.
+  rings drawn by the same ::before, hiding .ol-empty). Pattern, crest and
+  inner-border ink is rgba(var(--fd-rgb)) at a base alpha times --fd-k;
+  the rim is --felt-rim and an optional --felt-sheen layer sits over the
+  cloth. Every colour keeps fixed gold trim (k 1, rim --gold-dk) except
+  gold: champagne cloth with a satin sheen, black rim and black detailing
+  at k 3. Trick-card and drop glows stay gold everywhere.
   A <head> script does the same from the caches before first paint, so
   there is no flash. Runs at boot, on a saved setting, a PIN change, a new
   Your name, and a system theme change.
@@ -4613,18 +4697,74 @@ Player PINs).
   Practice and table mode included. Tap twice also covers Bridge calls
   (§18): the first tap primes the call (ol.brSel, keyed by table code,
   deal and auction length; a level tap clears it), drawn gold with "1♥?
-  Tap it again". At Bridge Flick up is a single tap.
+  Tap it again". At Bridge Flick up is Tap twice.
   Tap bids at once. Tap twice: the first tap primes the bid (ol.bidSel,
   that table's code and hand only), drawn gold with "Bid N? Tap it
   again"; the same bid again sends it, another re-primes. Flick up:
   olBidDrag, started from the #app pointerdown, uses olDrag's thresholds
   (up 70px, or 25px at 0.5px a ms); the bid flies off and sends, a send
-  error redraws it. A plain tap only says to flick, and .ol-bids.fl turns
-  off touch scrolling on the bids. A redraw mid-drag drops the drag
-  (no olDragPaint for bids).
+  error redraws it. Taps work as Tap twice, so a bid is flicked or tapped
+  twice; .ol-bids.fl turns off touch scrolling on the bids. A redraw
+  mid-drag drops the drag (no olDragPaint for bids). History: Flick up
+  was flick-only; a tap just said to flick.
 - Auto-play: olAuto runs from olPreCheck when nothing is queued, and at
   Bridge from brPreCheck for the hand you play now (yours, or dummy's when
   you declare) when that hand has nothing queued; not tutorials, the
   course or hot seat, not while a trick is held. With exactly one legal
   card it plays it after 300ms, the same way a queued card is played.
   (Until Dec 2026 Whist only.)
+
+════════════════════════════════════════════════════════════
+§22  CHAT & EMOTES
+KEYWORDS: chat, emotes, reactions, quick chat, banter, trash talk, evil bots,
+mute, mute chat, mute emotes, public chat, cw_ol_msgs, cw_ol_say,
+cw_ol__msgs, p_msg, OL_EMOTES, OL_QUICK, OL_EMO, OL_QK, BANTER, OL_TALK,
+olTone, olHash, olSalt, olSay, olMsgsIn, olHears, olMuted, olMuteGet,
+olMuteSet, cw_ol_mute, olChatOK, olChatBtn, olChatLink, olChatOpen,
+olChatClose, olChatPaint, olChatReset, olFxPaint, olDock, olBotSay,
+olBotReply, olBanter, ol.msgs, ol.msgId, ol.unread, ol.chat, ol.botSaidAt,
+data-sn, ol-bub, ol-dock, ol-chatb, ol-chatl, olChatBox
+════════════════════════════════════════════════════════════
+Status: Dec 2026, first version. Whist online tables (lobby, play, done)
+and Practice. Not Bridge or tutorials; the table screen shows bubbles but
+can't send. Server side: §3 (Chat).
+- Kinds: emote (a key from OL_EMOTES, 12 emoji), quick (a key from
+  OL_QUICK, 12 set lines) and chat (typed, 120 characters). cw_ol_say
+  holds the same key lists: change both together.
+- Transport: rides the 1s poll (§16 Online Play). olPoll sends p_msg
+  (ol.msgId, the highest server id seen); cw_ol_state returns msgs on every
+  answer, {same} included, so a message needs no version bump and never
+  redraws the table. olApply hands them to olMsgsIn, which drops repeats
+  by id, keeps the last 80, counts unread and paints. Your own send is
+  added from cw_ol_say's answer without moving ol.msgId, so a message
+  posted between polls isn't skipped. The SQL goes in before the page: a
+  page sending p_msg to the old function fails every poll.
+- Bubbles: olFxPaint, after every render and on new messages, drops an
+  .ol-bub into the sender's [data-sn] element (opponents' seats, your
+  .ol-me, the board's plates, lobby rows), else into the fixed .ol-dock
+  with their name (a phone at a table-mode game). Emotes last 2.6s, text
+  4.2s, with a negative animation delay so a redraw doesn't restart them.
+- Chat sheet: the chat button (felt bottom right; the tray at a table-mode
+  game; a Chat and emotes button in the lobby and on the done screen) opens
+  #olChatBox on body, outside render(), so polls never wipe what you're
+  typing. An emote or quick line sends and closes; typed chat stays open.
+  olChatReset clears it all on olEnter, olForget and prBegin.
+- Muting, on your phone only: per table in localStorage cw_ol_mute (last
+  20 codes). Mute chat hides quick and typed lines, bots' included; Mute
+  emotes hides emotes. Settings (§21 Player Settings): Public chat off
+  hides typed chat and your text box at public tables; Emotes off is every
+  table's default emote mute. Your own messages always show.
+- Bot banter: worked out on each phone from the views it sees (olBanter in
+  olApply, olBotReply in olMsgsIn), never sent to the server. olBotSay
+  hashes code, game id (a random salt in Practice) and the event, so every
+  phone at a table picks the same bot, line and odds (OL_TALK: nice .3,
+  hard .4, evil .75); a line lands 0.7–1.6s after its event, at most one
+  every 2.5s. Events: greet (first deal), a hand's result (a person
+  missing first, then a person making it, a bot making it, a bot missing),
+  a bot taking a trick off a person's Q or better, the hook on a person
+  dealing, the game's end, and replies to a person's message. Tone by
+  level (olTone): Easy and Medium nice, Hard and Expert cheeky, Impossible
+  evil. Evil adds bidMe and peek, Practice only, reading your dealt hand
+  (P.cur.dealt) to name your best and worst cards, as Impossible sees
+  every hand anyway. BANTER lines are never offered to people. A line
+  starting "!" is an emote.
