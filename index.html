@@ -1072,6 +1072,12 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-emos{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0}
 .ol-emos button{height:52px;padding:0;border:1px solid var(--line-2);border-radius:12px;background:radial-gradient(75% 65% at 50% 46%,#22834f,#0f4a2c 85%);line-height:0;touch-action:manipulation}
 .ol-emos .ol-emo{width:42px;height:42px;margin:auto;overflow:hidden}
+.emo-lab-row{margin-top:12px}
+.emo-lab-row b{display:block;margin-bottom:4px;font-size:13px;font-weight:600;color:var(--ash)}
+.emo-lab-row div{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.emo-lab-row span{display:grid;place-items:center;aspect-ratio:1;overflow:hidden;border-radius:12px;background:radial-gradient(75% 65% at 50% 46%,#22834f,#0f4a2c 85%)}
+.emo-lab .ol-emo{width:80%;height:auto;filter:none}
+.emo-lab.still .ema{animation:none}
 .ol-quick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .ol-quick button{padding:8px 12px;border:1px solid var(--line-2);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;touch-action:manipulation}
 .ol-cin{display:flex;gap:8px;margin:10px 0}
@@ -11372,6 +11378,29 @@ function labPaint(){
 function prFold(body){
   return `<details class="fold pr-fold"${(ol.prOpen ?? !netUp) ? " open" : ""}><summary><span>Practice</span><span class="sv">on this phone · not saved</span></summary><div class="fold-body">${body}</div></details>`;
 }
+// Emote gallery (§22, admin only): every drink face and every Nan in a chosen outfit, drawn as the table draws them; built only while open.
+const emoLab = { open:false, drink:"stout", look:0, still:false };
+const EMO_LAB_NANS = [["Bunny", ["Lilac", "Rose", "Sage"]], ["Gloria", ["Teal hat", "Purple", "Royal"]], ["Kamala", ["Maroon", "Peacock", "Saffron"]], ["Abuela", ["Navy", "Red", "Green"]], ["Yiayia", ["Blue", "Black", "Burgundy"]]];
+function emoLabHTML(){
+  let body = "";
+  if(emoLab.open){
+    OL_EMO_KIT.defs();
+    const cell = (art, l)=> `<span title="${esc(l)}"><svg viewBox="0 0 120 120" class="ol-emo" role="img" aria-label="${esc(l)}">${art}</svg></span>`;
+    const row = (name, cells)=> `<div class="emo-lab-row"><b>${esc(name)}</b><div>${cells}</div></div>`;
+    const d = DRINKS.find(x=> x.key===emoLab.drink) || DRINKS[0];
+    body = row(d.label, OL_EMOTES.map(([k, l])=> cell(OL_EMO_KIT.drink(d.key, k), l)).join(""))
+      + EMO_LAB_NANS.map(([nm, looks], i)=> row(nm + " · " + looks[emoLab.look], OL_EMOTES.map(([k, l])=> cell(OL_EMO_KIT.nan(i, emoLab.look, k), k==="eyes" ? "Peeking" : l)).join(""))).join("");
+  }
+  return `<details class="fold" id="emoLab"${emoLab.open ? " open" : ""}><summary><span>Emotes</span></summary><div class="fold-body">
+      <div class="picker-hint">Every emote as the table draws it: a drink for people and Easy to Hard bots, the Nans for Expert and Impossible.</div>
+      <div class="row">
+        <select id="emoLabDrink" aria-label="Drink">${DRINKS.map(x=>`<option value="${x.key}"${x.key===emoLab.drink ? " selected" : ""}>${esc(x.label)}</option>`).join("")}</select>
+        <select id="emoLabLook" aria-label="Nan outfit">${[0,1,2].map(x=>`<option value="${x}"${x===emoLab.look ? " selected" : ""}>Outfit ${x + 1}</option>`).join("")}</select>
+      </div>
+      <div class="row" style="margin-top:10px"><button type="button" class="btn sm ghost" id="emoLabStill" aria-pressed="${emoLab.still}">${emoLab.still ? "Play motion" : "Pause motion"}</button></div>
+      <div class="emo-lab${emoLab.still ? " still" : ""}">${body}</div>
+    </div></details>`;
+}
 function prPanelHTML(){
   return `<section class="panel">
   ${prFold(`<div class="sub">You against up to six bots, dealt on this phone. No clock, never saved.</div>
@@ -11391,7 +11420,7 @@ function prPanelHTML(){
       </div>
       <div class="row" style="margin-top:10px"><button type="button" class="btn sm" id="labRun">${lab.run ? "Stop" : "Run"}</button><button type="button" class="btn sm ghost" id="labCopy">Copy</button></div>
       <div id="labOut">${labHTML()}</div>
-    </div></details>` : ""}
+    </div></details>${emoLabHTML()}` : ""}
   </section>`;
 }
 function prWire(){
@@ -11413,6 +11442,10 @@ function prWire(){
   const lvp = $("#labLv"); if(lvp) lvp.onchange = ()=>{ lab.lvPick = lvp.value; };
   const r = $("#labRun"); if(r) r.onclick = labToggle;
   const cp = $("#labCopy"); if(cp) cp.onclick = async ()=>{ const o = $("#labOut"); try{ await navigator.clipboard.writeText(o ? o.innerText : ""); cp.textContent = "Copied"; }catch(e){ cp.textContent = "Copy failed"; } setTimeout(()=>{ cp.textContent = "Copy"; }, 1500); };
+  const el = $("#emoLab"); if(el) el.ontoggle = ()=>{ if(emoLab.open===el.open) return; emoLab.open = el.open; render(); };
+  const ed = $("#emoLabDrink"); if(ed) ed.onchange = ()=>{ emoLab.drink = ed.value; render(); };
+  const eo = $("#emoLabLook"); if(eo) eo.onchange = ()=>{ emoLab.look = +eo.value; render(); };
+  const es = $("#emoLabStill"); if(es) es.onclick = ()=>{ emoLab.still = !emoLab.still; render(); };
 }
 
 /* ---------------------------------------------------------------
