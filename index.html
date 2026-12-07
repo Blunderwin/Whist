@@ -445,7 +445,7 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
 .h2h-sc{font-family:"Space Mono";font-size:30px;line-height:1;color:var(--ink);white-space:nowrap}
 .h2h-sub{text-align:center;font-size:13px;color:var(--ash);margin:6px 0 8px}
 .hof.pairs li{grid-template-columns:minmax(0,1fr) 10px}
-.pl-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 6px}
+.pl-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 6px}
 .pl-tools h3.sec{margin:0}
 .pl-tools select{width:auto;flex:0 1 auto;min-width:0;font-size:16px;padding:6px 12px;border-radius:999px}
 .pl-tools .btn{flex:0 0 auto;white-space:nowrap}
@@ -6910,13 +6910,13 @@ function playerAwardsHTML(defs, name){
    // an open player), which shows an empty state rather than a blank page.
    function playerPageHTML(mode, pd, st, scope, recDefs, awardDefs, sizeSel){
      const twist = mode==='twist', nm = state.playerDetail;
-     const pm = state.statMode==='players' ? pmSegHTML() : '', side = state.pdTab==='settings' ? 'settings' : 'stats';
+     const pm = state.statMode==='players' ? pmSelHTML(true) : '', side = state.pdTab==='settings' ? 'settings' : 'stats';
      const pdSeg = `<div class="seg sp-mode" role="group" aria-label="Player page">${[['stats','Stats'],['settings','Settings']].map(([k,l])=> `<button type="button" class="btn sm ghost segbtn" data-pdtab="${k}" aria-pressed="${side===k}">${l}</button>`).join('')}</div>`;
      const drinkFold = pd ? foldHTML('pdrink', 'Drinks', `${lockOpen(nm, true) ? hofPickHTML(nm) : `<div class="row"><button type="button" class="btn ghost sm" data-lockedit>Unlock to change drink and felt</button></div>`}${feltPickHTML(nm)}<h3 class="sec">Favourite drink</h3>${favDrinkBody(nm)}${unlockBody(nm)}`, esc(drinkLabel(nm))) : foldHTML('pdrink', 'Drinks', feltPickHTML(nm));
      const head = `<div class="drill-head"><button class="btn ghost sm" id="closeDetail">&larr; Back</button><h2>${esc(nm)}</h2>${pd ? `<button type="button" class="pl-glass pd-glass${shuffleSet(nm).length>=2 ? ' shuf' : ''}" data-jump="pdrink" aria-label="Drink of choice: ${esc(drinkLabel(nm))}">${glassFace(nm, 'pdg')}</button>` : ''}</div>`;
-     const sub = sizeSel ? `<div class="pl-tools"><div class="sub">${twist ? 'Twist' : 'Whist'}</div>${sizeSel}</div>` : `<div class="sub">${twist ? 'Twist' : 'Whist'} · ${esc(scope)}</div>`;
+     const sub = sizeSel ? `<div class="pl-tools">${pm || `<div class="sub">${twist ? 'Twist' : 'Whist'}</div>`}${sizeSel}</div>` : `<div class="sub">${twist ? 'Twist' : 'Whist'} · ${esc(scope)}</div>${pm ? `<div class="pl-tools">${pm}</div>` : ''}`;
      if(side==='settings') return `<section class="panel" id="playerDetail">${head}${pdSeg}${drinkFold}${lockFoldHTML(nm)}${prefsFoldHTML(nm)}</section>`;
-     if(!pd) return `<section class="panel" id="playerDetail">${head}${pdSeg}${sub}${pm}<div class="empty">No ${twist ? 'Twist' : 'Whist'} games for ${esc(nm)} (${esc(scope)}).</div></section>`;
+     if(!pd) return `<section class="panel" id="playerDetail">${head}${pdSeg}${sub}<div class="empty">No ${twist ? 'Twist' : 'Whist'} games for ${esc(nm)} (${esc(scope)}).</div></section>`;
      const pct = (a,b)=> b ? Math.round(a/b*100) : 0;
      const per = (a,b,dp=1)=> b ? (a/b).toFixed(dp) : '&ndash;';
      const s = n=> n===1 ? '' : 's';
@@ -6990,7 +6990,6 @@ function playerAwardsHTML(defs, name){
      return `<section class="panel" id="playerDetail">${head}
        ${pdSeg}
        ${sub}
-       ${pm}
        <div class="stat-grid" style="margin-top:12px">
          ${tile(pd.games, `Game${s(pd.games)}`, `${pd.rounds} hand${s(pd.rounds)}`)}
          ${tile(pd.wins, `Win${s(pd.wins)}`, `${pct(pd.wins, pd.games)}% of games`, 'topDog')}
@@ -7132,11 +7131,12 @@ function viewStats(){
 }
 // The dataset behind whatever is showing: the Players page reads playerMode.
 function statDataset(){ return state.statMode==='players' ? (state.playerMode||'whist') : state.statMode==='twist' ? 'twist' : 'whist'; }
-function pmSegHTML(){
+function pmSelHTML(short){
   const pm = state.playerMode || 'whist';
   if(state.hofScope==='online') return '';
-  return `<div class="pl-tools"><select data-pm aria-label="Stats from">${[['whist','Whist games'],['twist','Twist games']].map(([k,l])=>`<option value="${k}"${k===pm?' selected':''}>Stats from ${l}</option>`).join('')}</select></div>`;
+  return `<select data-pm aria-label="Stats from">${[['whist','Whist games'],['twist','Twist games']].map(([k,l])=>`<option value="${k}"${k===pm?' selected':''}>${short ? '' : 'Stats from '}${l}</option>`).join('')}</select>`;
 }
+function pmSegHTML(){ const s = pmSelHTML(); return s ? `<div class="pl-tools">${s}</div>` : ''; }
 
 /* ---- Score normalisation -------------------------------------------
    "Avg score per game" naively divides total points by games played,
