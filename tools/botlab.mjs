@@ -36,6 +36,10 @@ const VARIANTS = [
   { key:"SPR1.4", level:"hard", v:4, cfg:{ spr:1.4 }, what:"win-chance spread ×1.4" },
   { key:"FOIL", level:"hard", v:4, cfg:{ foil:true }, what:"busted seats in play-outs play against the rest" },
   { key:"BID4", level:"hard", v:4, cfg:{ bidSamples:864 }, what:"four times the bid samples" },
+  { key:"V4PS", level:"hard", v:4, cfg:{ plain:true, spr:1.4 }, what:"V4P, spread ×1.4" },
+  { key:"V4PS2", level:"hard", v:4, cfg:{ plain:true, spr:2 }, what:"V4P, spread ×2" },
+  { key:"V4PB", level:"hard", v:4, cfg:{ plain:true, bidSamples:864 }, what:"V4P, four times the bid samples" },
+  { key:"V4PSB", level:"hard", v:4, cfg:{ plain:true, spr:1.4, bidSamples:864 }, what:"V4P, spread ×1.4, four times the bid samples" },
   { key:"MED", level:"medium", v:3, cfg:{}, what:"Medium (V3): a lone seat standing in for a typical person" },
   { key:"EXP", level:"expert", v:3, cfg:{}, what:"Expert: team play, exact endings" },
   { key:"EXP4", level:"expert", v:4, cfg:{}, what:"Expert at v 4, no flags" },
@@ -43,6 +47,9 @@ const VARIANTS = [
   { key:"EXPS2", level:"expert", v:4, cfg:{ sum:2 }, what:"Expert: team points less twice everyone else's" },
   { key:"EXPR", level:"expert", v:4, cfg:{ exact:null }, what:"Expert: rollouts only, no exact endings" },
   { key:"EXPN", level:"expert", v:4, cfg:{ exact:{ cards:16, samples:40, nodes:1000000 } }, what:"Expert: exact endings on 1M nodes" },
+  { key:"EXPS3", level:"expert", v:4, cfg:{ sum:3 }, what:"Expert: team points less three times everyone else's" },
+  { key:"EXS2R", level:"expert", v:4, cfg:{ sum:2, exact:null }, what:"Expert: sum 2, rollouts only" },
+  { key:"EXS3R", level:"expert", v:4, cfg:{ sum:3, exact:null }, what:"Expert: sum 3, rollouts only" },
   { key:"IMP", level:"impossible", v:3, cfg:{}, what:"Impossible: sees every hand" },
   { key:"IMP4", level:"impossible", v:4, cfg:{}, what:"Impossible at v 4, no flags" },
   { key:"IMPS1", level:"impossible", v:4, cfg:{ sum:1 }, what:"Impossible: team points less everyone else's" },
@@ -50,7 +57,11 @@ const VARIANTS = [
   { key:"IMPS3", level:"impossible", v:4, cfg:{ sum:3 }, what:"Impossible: team points less three times everyone else's" },
   { key:"IMPJ", level:"impossible", v:4, cfg:{ samples:24, bidSamples:24, jit:0.15 }, what:"Impossible: 24 play-outs, seats off the team 15% random" },
   { key:"IMPX", level:"impossible", v:4, cfg:{ exact:{ cards:32, samples:1, nodes:600000 } }, what:"Impossible: exact from 32 cards, 600k nodes" },
-  { key:"IMPN", level:"impossible", v:4, cfg:{ exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: exact from 28 cards, 2M nodes" }
+  { key:"IMPN", level:"impossible", v:4, cfg:{ exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: exact from 28 cards, 2M nodes" },
+  { key:"IMPS4", level:"impossible", v:4, cfg:{ sum:4 }, what:"Impossible: team points less four times everyone else's" },
+  { key:"IMPS6", level:"impossible", v:4, cfg:{ sum:6 }, what:"Impossible: team points less six times everyone else's" },
+  { key:"IMPNS3", level:"impossible", v:4, cfg:{ sum:3, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: exact from 28 cards, sum 3" },
+  { key:"IMPNS5", level:"impossible", v:4, cfg:{ sum:5, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: exact from 28 cards, sum 5" }
 ];
 
 const shuffle = a=>{ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
