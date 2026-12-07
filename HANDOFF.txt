@@ -512,7 +512,7 @@ KEYWORDS: viewSetup, wireSetup, PlayerDirectory, autocomplete, reorder,
 dealer, cw_players_cache, EXAMPLE_NAMES, starting cards, updateRoundsHint,
 setup drinks, shuffle set, shuffleSet, rollShuffles, setupPickHTML,
 paintSetupGlass, setupName, wireSetupDrinks, setShuffle, cw_shuffle_cache,
-toggleShuffle, hofPickHTML, drinkShuf, Hall of Fame shuffle, Felt tab, shuffleRec,
+toggleShuffle, hofPickHTML, drinkShuf, Hall of Fame shuffle, shuffleRec,
 shuffleKeys, shuffleDraft, shufDraft, saveShuffle, shuffleOff, glassFace,
 Save shuffle set, shuffle icon, setupOpts, wireSuggest, confirmNewPlayers,
 new player prompt, askNew, nameEntered, nameOk, namePending,
@@ -588,9 +588,9 @@ Hall of Fame: the Players page row picker and the player page's Drinks
 fold (§10) show the same picker through hofPickHTML. Its mode is
 state.drinkShuf, defaulting to Shuffle set when the set is live; opening a
 row's picker resets it. toggleShuffle and saveShuffle serve both places.
-The player page adds a third tab, Felt (hofPickHTML(nm, true); on 'felt'),
-holding feltPickHTML (§21). The row picker and Setup have none: setPref
-needs state.playerDetail. Teams get One drink and Felt only.
+Teams get One drink only, with no tab row. Felt has its own fold on the
+player page (§21). (Until Dec 2026 the player page's picker had a third
+tab, Felt.)
 glassFace draws the glass at Setup, on the Players page and in the player
 page header; drinkLabel adds "shuffle of N" (Players page and player page
 only; the shelf's .dname shows the plain name).
@@ -1332,9 +1332,9 @@ Player page (playerPageHTML, both modes; state.playerDetail holds the
 name): Back, the name, and the player's glass, which opens the Drinks fold
 via data-jump (switching to Settings). Then a Stats | Settings switch
 (state.pdTab, data-pdtab): a player row and the me chip (§1) open Stats,
-a sign-in opens Settings. Settings holds Drinks, PIN (§20) and Settings (§21), on the full
-and the empty page alike; all else is Stats. (Until Dec 2026 those three
-folds closed the one long page.) On Stats, a .pl-tools row: the dataset name and the same
+a sign-in opens Settings. Settings holds Drinks (full page only), Felt
+(§21), PIN (§20) and Settings (§21); all else is Stats. (Until Dec 2026
+those folds closed the one long page, and Felt was a tab inside Drinks.) On Stats, a .pl-tools row: the dataset name and the same
 table-size dropdown as the heading (sizeSel). Changing it there keeps the
 player open (wireStats skips resetDrill while a player is open). Ratings
 forces 'all', so there it shows "Whist · scope" with no dropdown. On the
@@ -2396,7 +2396,7 @@ RATINGS (Whist only; the suits are the §10 Cards ladder)
   FRANKS; feltsFor). clubsoda: blue, Pinstripe, Clubs crest. diamondfizz:
   claret, Harlequin, Diamonds. rose: purple, Lace, Hearts. kirroyale:
   charcoal, Engraved, Spades. goblet: gold, Sunburst, No Trumps. Free:
-  green, Hatch, Plain, no crest. Picked in the Drinks fold (§21 Player
+  green, Hatch, Plain, no crest. Picked in the Felt fold (§21 Player
   Settings); felts don't appear in unlockBody or the Unlocked callout.
   (Until Dec 2026 colour alone tracked rank: Diamonds blue to NT purple.)
 CHAMPIONSHIP (Whist: 3 players, 10 hands)
@@ -2458,7 +2458,7 @@ olAway,
 cw_ol_kept, cw_ol_live, cw_ol_rejoin, undo, olUndoWhat, cw_ol__undo,
 cw_ol__undo_what, rematch, cw_ol_rematch, nextDealer, ol.endHold, OL_END_MS,
 Your lead, ol.leadAt, ol-bc, ol-bb, olTurned, rotate, olDocTitle, tab title, hidTick,
-olFun, olFunHTML, fun splash, crash splash, hooked splash, crashed, hooked
+olFun, olFunHTML, olFunEvs, olFunLeft, OL_FUN_MS, fun splash, crash splash, hooked splash, crashed, hooked
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, first version. Whist only; no Twist online. Open
 to everyone since Dec 2026 (admin only before, §14). Practice against bots (§17) draws on this table view.
@@ -2739,7 +2739,11 @@ Page:
   or "Name has been hooked" ("can't bid 0") until the dealer bids. Only a
   barred 0 counts; this is not the Hooked stat (§10 Hall of Fame — Stats),
   which is the dealer taking exactly the barred number. The newest wins; a
-  hook set by a crashing bid waits 2.4s behind it. .ol-splash (.me when
+  fun splash lives OL_FUN_MS, 4.4s (2.4s until Dec 2026), and a hook set
+  by a crashing bid waits the whole of it behind the crash. Your bid box
+  and trumps pick, and the bots (prKick, olBotKick), wait until every fun
+  splash showing or queued is done (olFunLeft), except at a timed table,
+  where that would eat the turn clock. .ol-splash (.me when
   it's about you), .ol-flash on a table-mode phone. olClock sets --t (time left, 0–1)
   on .tbl, which drives a bar on the active seat or your tray, red in the
   last 27% (.low); olTurnLeft scales by 30s, an away seat's first sight of its deadline, 10s for a bot.
@@ -3086,7 +3090,7 @@ carries its deviceId so admin links (§14) can tie seats to players later.
 §17  Bots & Practice
 KEYWORDS: bot, bots, practice, With bots, ol.botLevel, Play online, prOnline,
 BOT_ELO, BOT_VERSION, bot version, server bots, cw-bot, olBotKick,
-olBotPick, cw_ol_add_bot, cw_ol_bot_move, botMs, BOT_NAMES, botNames,
+olBotPick, cw_ol_add_bot, cw_ol_bot_move, botMs, BOT_NAMES, botNames, NAN_NAMES,
 bot names, hidden persona, BOT_TAG, isBotName, hasBots, splitOnline,
 prSeat, prBegin, prMs, persona, BOT_PERSONAS, BOT_LEVELS, BOT_CFG, easy,
 medium, hard, botBid, botTrumps, botPlay, bPolicy, bRollout, bSample,
@@ -3386,7 +3390,10 @@ bids, so a persona only shows where options are close: Banker and Nan lean
 low, Gambler and Shark lean up, Gambler most likes picking trumps, Hustler
 and Shark a little, Professor is neutral. Personas are hidden: a bot sits
 under a random British first name (BOT_NAMES, 200 of them, via botNames,
-never a seated name or one in the player roster, state.knownPlayerNames),
+never a seated name or one in the player roster, state.knownPlayerNames;
+an Expert or Impossible bot, drawn as a Nan, takes a woman's name from
+NAN_NAMES instead, by botNames' level argument from olBotPick, prSeat and
+the lobby's Add a bot),
 and only the Bot lab names personas. History: until Dec 2026 bots were
 named for their persona and the panel listed each one's blurb.
 Check: on a 1000-game run every
@@ -4812,7 +4819,7 @@ an admin reset.
 §22  Chat & Emotes
 KEYWORDS: settings, prefs, player settings, cw_players.prefs, PREFS_CACHE_KEY,
 cw_prefs_cache, state.prefs, prefsWho, myPrefs, applyPrefs, setPref,
-prefsFoldHTML, pprefs, data-prefsunlock, pftheme, pffelt, pfbot, pfsuits,
+prefsFoldHTML, pprefs, pfelt, Felt fold, data-prefsunlock, pftheme, pffelt, pfbot, pfsuits,
 pftr, pfhook, pfauto, FELTS, FDESIGNS, FRANKS, FELT_OPTS, feltsFor,
 feltPickHTML, fsw, pfdesign, pfrank, fdesign, frank, data-fdesign,
 data-frank, --fd-bg, --fd-rgb, --fr-c, --fr-ring, felt design, felt crest,
@@ -4839,9 +4846,11 @@ Player PINs).
   one-line note to set one (until Dec 2026 it was left out). Changing it needs
   lockOpen(nm, true); otherwise Unlock to change settings asks for the PIN
   (unlockPlayer, edit). Each tap is setPref: saved, applied, re-rendered.
-  Felt is the exception: colour, design and rank are picked in the Felt
-  tab of the Drinks fold (feltPickHTML via hofPickHTML, §8; read-only under
-  Unlock while locked; alone on the empty page), not Settings. Each .fsw
+  Felt is the exception: colour, design and rank are picked in their own
+  Felt fold under Drinks (pfelt, feltPickHTML; its note is the colour;
+  read-only under its own Unlock button while locked; on the empty page
+  too), not Settings. (Until Dec 2026 it was a tab inside the Drinks fold.)
+  Each .fsw
   swatch is a mini felt with data-sw/sd/sr, previewing the current felt
   with that one option swapped. Locked options show their drink's how
   text; setPref refuses a value not in feltsFor(nm, key). applyPrefs
@@ -4907,6 +4916,8 @@ Player PINs).
 ════════════════════════════════════════════════════════════
 §22  CHAT & EMOTES
 KEYWORDS: chat, emotes, reactions, quick chat, banter, trash talk, evil bots, pack, ganging up,
+keyword replies, OL_HEAR, OL_HEARD, chime, OL_CHIME, streaks, youCold, youHot, youLead, lastHand, bidNil, bidBig, trumpsYou,
+OL_RATE, olTalkWait, OL_TALK_MS, OL_TALK_MAX, talk hold, clutch, overBid, underBid, hooked, greetLate, greetEarly, undo banter,
 mute, mute chat, mute emotes, public chat, cw_ol_msgs, cw_ol_say,
 cw_ol__msgs, p_msg, OL_EMOTES, OL_QUICK, OL_QK, OL_QUICK_ON, BANTER, OL_TALK, OL_REACT, OL_QUIET, winEmo, loseEmo, bidEmo, ruff, youTrick,
 olFloat, ol-float, data-fs, ol.greetAt, OL_GREET_MS,
@@ -5037,9 +5048,12 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   id (a random salt in Practice) and the event, so every phone at a table
   picks the same bot, line and odds (OL_TALK for lines: nice .3, hard .4,
   pack and evil .75; OL_REACT for emote-only events, any ending Emo: nice
-  .3, hard .35, pack and evil .45; either times OL_QUIET .6 while your
-  scores sheet is open
-  or the hand is out of play, bidding, trumps or a hand's result, when
+  .3, hard .35, pack and evil .45; OL_HEARD .85 for a keyword reply;
+  OL_CHIME for a chime: nice and hard .15, pack .4, evil .25; all of them
+  times OL_RATE by tone, .8 but Hard 1 (all 1 until Dec 2026), and times
+  OL_QUIET .6 while your scores sheet is open
+  or the hand is out of play, bidding, trumps or a hand's result (not a
+  hand's result at a table the talk hold covers, below), when
   bubbles go to the dock, so most talk lands on the seats mid-hand; a
   game's end keeps full odds); a line lands 0.7–1.6s after its event, at most one every
   2.5s per bot (ol.botSaid, by seat, reset by olChatReset), since a seat
@@ -5048,20 +5062,49 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   one reaction. History: one gap for the whole table until Dec 2026.
   Timed on each phone's own clock, so two phones can disagree on
   whether a line lands; a line the gap refuses is dropped, never queued.
+  At a Whist table with one person and no turn timer, a hand's or the
+  game's last trick holds until OL_TALK_MS, 2.6s, after the latest bot
+  line lands, 4.5s at most (OL_TALK_MAX; olTalkWait in olHold and the
+  ol.endHold timer), so hand-end talk plays out on the seats before the
+  hand-done overlay or done screen covers the felt; bots wait with it.
   Events: greet (first deal; it ignores OL_QUIET, and when it lands your
   first bid pad waits until OL_GREET_MS, 2s, after it lands, ol.greetAt,
-  through the OL_BOX_WAIT hold in olTableHTML), a hand's result (a
-  bot leading alone on points brags first, lead with {gap} its margin
-  over the best person, when it has just taken the lead or one hand in
-  four while it holds it; if it speaks, that is the hand's line;
-  otherwise a person missing first, then a person making it, a bot making
-  it, a bot missing), every trick but a hand's last (one text line at
-  most: a bot taking it off a person's Q or better says trick, else a bot
-  trumping a person's lead says ruff, else a bot whose Q or better a
-  person beat says youTrick; if no line lands, the winning bot pulls
-  winEmo, or a bot pulls loseEmo when a person takes it), every
-  person's bid (bidEmo from a bot), the hook on a person dealing, the
-  game's end, and replies to a person's message (replyEmo to an emote).
+  through the OL_BOX_WAIT hold in olTableHTML), a hand's result (one
+  line; the first of these that lands ends it: lastHand when one hand is
+  left; lead, a bot leading alone on points bragging with {gap} its
+  margin over the best person, when it has just taken the lead or one
+  hand in four while it holds it; youLead, a person taking the lead alone
+  from a bot that led or shared it, said by that bot with {gap} the
+  person's margin over it; otherwise one by priority: a person missing,
+  youCold instead at three or more misses in a row; a person making it,
+  youHot at exactly 3, 5 or 8 in a row; a bot making it, hot at 3, 5 or
+  8; a bot missing; {run} the streak), every trick but a hand's last
+  (one text line at most: a bot taking it off a person's Q or better says
+  trick, else a bot trumping a person's lead says ruff, else a bot whose
+  Q or better a person beat says youTrick; if no line lands, the winning
+  bot pulls winEmo, or a bot pulls loseEmo when a person takes it), every
+  person's bid (after bidMe, bidNil on 0 or bidBig on at least half the
+  hand's cards in a hand of 4 or more, else bidEmo), trumps chosen
+  (trumps from a bot that picked, trumpsYou about a person who did,
+  {suit} its SUITS name in lower case; the picker is whoever had the turn
+  in the trumps phase, else the lone highest bidder, else no line; peek
+  goes first), the hook on a person dealing, the game's end (won or
+  lost, plus Close on a margin over second of 5 or less, Big on 40 or
+  more, {gap} that margin), and replies to a person's message: replyEmo
+  to an emote; to chat or quick chat (its OL_QK text) the first OL_HEAR
+  set that matches, as reply plus its key (replyCheat, replyMean,
+  replyLuck, replyThreat, replyGG, replyLol, replyHi), else reply. Any
+  text line can draw a chime: another bot answering it 1.6–2.5s after it
+  lands, {bot} the first bot's first name; a chime never draws another.
+  More events: greetLate (23:00–05:00) or greetEarly (05:00–10:00) in
+  place of greet half the time, by each phone's own clock; clutch, a
+  person making a bid of 1 or more by winning the hand's last trick
+  without leading it ({card} their card), right after lastHand in a
+  hand's result; hooked, a bot dealer hooked by the person on its right,
+  said by that bot; overBid or underBid once every bid is in and the
+  total is 2 or more off the cards ({by} how far), when no line answered
+  the last bid; undo, a bot answering a person's undo ask (§16 Votes, so
+  only with another person at the table).
   Tone by level (olTone): Easy and Medium nice, Hard cocky (brags about
   itself, never insults you), Expert pack and Impossible evil (both the
   Nans). Pack is the Nans ganging up on you, as Expert bots play as a
@@ -5072,7 +5115,7 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   hand (v.hand) to name your best and worst cards, as Impossible sees
   every hand anyway. They are worked out on your phone alone, so at a
   table with two people each hears only the lines aimed at them. Pools
-  run 10–25 lines per text event so they don't go stale. History: Expert
+  run 6–25 lines per text event so they don't go stale. History: Expert
   shared the evil pool, cheating lines included, until Dec 2026. While your bid
   pad covers the felt every bubble goes to the dock (Bubbles, above), so
   bid-time banter shows there. BANTER lines are never offered to people

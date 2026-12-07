@@ -3121,20 +3121,19 @@ function wireSetup(mode){
     b.innerHTML = t ? glassFace(t, "sg"+i) : "";
     const c = $(`#app [data-sc="${i}"]`); if(c) c.innerHTML = eloChipHTML(eloRatings(state.games.whist), setupName(t));
   }
-  function setupPickHTML(name, shuf, felt){
+  function setupPickHTML(name, shuf){
     const team = name.includes("+"), on = shuffleRec(name).on, keys = shuffleKeys(name), set = shuffleDraft(name), un = unlockedFor(name);
     const dirty = set.length!==keys.length || set.some(d=> !keys.includes(d)), live = on && keys.length>=2;
     const tiles = unlockRows().filter(u=> un.has(u.key)).map(u=> `<button type="button" class="drink-opt" data-shuf="${u.key}" aria-pressed="${set.includes(u.key)}"><span class="dg">${drinkSVG(u.key, 70, "ps-"+u.key)}</span>${esc(drinkName(u.key))}${drinkInfoHTML(u)}</button>`).join("");
     const tab = (m, l, p)=> `<button type="button" class="btn sm ghost segbtn" data-spmode="${m}" aria-pressed="${p}">${l}</button>`;
-    const seg = team && felt===undefined ? "" : `<div class="seg sp-mode">${tab("one", "One drink", !shuf && !felt)}${team ? "" : tab("shuffle", "Shuffle set", !!shuf && !felt)}${felt===undefined ? "" : tab("felt", "Felt", !!felt)}</div>`;
+    const seg = team ? "" : `<div class="seg sp-mode">${tab("one", "One drink", !shuf)}${tab("shuffle", "Shuffle set", !!shuf)}</div>`;
     const hint = dirty ? "Not saved yet. Tap Save to keep this set."
       : live ? `${keys.length} in the set: a random one each game, never the same twice running.`
       : keys.length>=2 ? "Saved, but off while you're on one drink. Tap Use this set to switch back."
       : "Tap two or more you've unlocked, then Save. Each game deals one at random.";
     const label = dirty ? "Save shuffle set" : live ? "Saved" : "Use this set";
     const save = `<div class="shuf-save"><button type="button" class="btn sm" data-shufsave ${set.length<2 || (!dirty && live) ? "disabled" : ""}>${label}</button></div>`;
-    const body = felt ? feltPickHTML(name)
-      : shuf && !team ? `<div class="picker-hint">${hint}</div>${save}<div class="drink-pick">${tiles}</div>`
+    const body = shuf && !team ? `<div class="picker-hint">${hint}</div>${save}<div class="drink-pick">${tiles}</div>`
       : drinkPickerHTML(name);
     return `<div class="setup-pick" data-for="${esc(name)}">${seg}${body}</div>`;
   }
@@ -6858,7 +6857,7 @@ function playerAwardsHTML(defs, name){
      return `<div class="drink-pick" data-for="${esc(name)}">${UNLOCK_GROUPS.map(gr=>{ const us = rows.filter(u=> u.group===gr); return us.length ? `<div class="dp-h">${gr}</div>${us.map(tile).join('')}` : ''; }).join('')}</div>`;
    }
    const drinkLabel = name=>{ const n = shuffleSet(name).length; return (DRINKS.find(d=>d.key===drinkFor(name)) || DRINKS[0]).label + (n>=2 ? ` · shuffle of ${n}` : ''); };
-   const hofPickHTML = (name, felt)=>{ const ds = state.drinkShuf, m = ds && ds.name===name ? ds.on : shuffleSet(name).length>=2; return setupPickHTML(name, m===true, felt ? m==='felt' : undefined); };
+   const hofPickHTML = name=>{ const ds = state.drinkShuf, m = ds && ds.name===name ? ds.on : shuffleSet(name).length>=2; return setupPickHTML(name, m===true); };
 
    // Players page: everyone in the dataset showing (statDataset), grouped
    // ranked / under HOF_MIN_GAMES / roster names with no games here, each with
@@ -6922,10 +6921,12 @@ function playerAwardsHTML(defs, name){
      const twist = mode==='twist', nm = state.playerDetail;
      const pm = state.statMode==='players' ? pmSelHTML(true) : '', side = state.pdTab==='settings' ? 'settings' : 'stats';
      const pdSeg = `<div class="seg sp-mode" role="group" aria-label="Player page">${[['stats','Stats'],['settings','Settings']].map(([k,l])=> `<button type="button" class="btn sm ghost segbtn" data-pdtab="${k}" aria-pressed="${side===k}">${l}</button>`).join('')}</div>`;
-     const drinkFold = pd ? foldHTML('pdrink', 'Drinks', `${lockOpen(nm, true) ? hofPickHTML(nm, true) : `<div class="row"><button type="button" class="btn ghost sm" data-lockedit>Unlock to change drink and felt</button></div>${feltPickHTML(nm)}`}<h3 class="sec">Favourite drink</h3>${favDrinkBody(nm)}${unlockBody(nm)}`, esc(drinkLabel(nm))) : foldHTML('pdrink', 'Drinks', feltPickHTML(nm));
+     const unlockRow = what=> lockOpen(nm, true) ? '' : `<div class="row"><button type="button" class="btn ghost sm" data-lockedit>Unlock to change ${what}</button></div>`;
+     const drinkFold = pd ? foldHTML('pdrink', 'Drinks', `${lockOpen(nm, true) ? hofPickHTML(nm) : unlockRow('drink')}<h3 class="sec">Favourite drink</h3>${favDrinkBody(nm)}${unlockBody(nm)}`, esc(drinkLabel(nm))) : '';
+     const fp = state.prefs[String(nm).trim().toLowerCase()] || {}, feltFold = foldHTML('pfelt', 'Felt', unlockRow('felt') + feltPickHTML(nm), esc((FELTS.find(f=> f[0]===fp.felt) || FELTS[0])[1]));
      const head = `<div class="drill-head"><button class="btn ghost sm" id="closeDetail">&larr; Back</button><h2>${esc(nm)}</h2>${pd ? `<button type="button" class="pl-glass pd-glass${shuffleSet(nm).length>=2 ? ' shuf' : ''}" data-jump="pdrink" aria-label="Drink of choice: ${esc(drinkLabel(nm))}">${glassFace(nm, 'pdg')}</button>` : ''}</div>`;
      const sub = sizeSel ? `<div class="pl-tools">${pm || `<div class="sub">${twist ? 'Twist' : 'Whist'}</div>`}${sizeSel}</div>` : `<div class="sub">${twist ? 'Twist' : 'Whist'} · ${esc(scope)}</div>${pm ? `<div class="pl-tools">${pm}</div>` : ''}`;
-     if(side==='settings') return `<section class="panel" id="playerDetail">${head}${pdSeg}${drinkFold}${lockFoldHTML(nm)}${prefsFoldHTML(nm)}</section>`;
+     if(side==='settings') return `<section class="panel" id="playerDetail">${head}${pdSeg}${drinkFold}${feltFold}${lockFoldHTML(nm)}${prefsFoldHTML(nm)}</section>`;
      if(!pd) return `<section class="panel" id="playerDetail">${head}${pdSeg}${sub}<div class="empty">No ${twist ? 'Twist' : 'Whist'} games for ${esc(nm)} (${esc(scope)}).</div></section>`;
      const pct = (a,b)=> b ? Math.round(a/b*100) : 0;
      const per = (a,b,dp=1)=> b ? (a/b).toFixed(dp) : '&ndash;';
@@ -7625,7 +7626,7 @@ function pmSegHTML(){ const s = pmSelHTML(); return s ? `<div class="pl-tools">$
        + (secret ? `<li><span><b>??</b><br><small>${secret} secret drink${secret===1?'':'s'}</small></span></li>` : '');
      return `<h3 class="sec">Unlocked &middot; ${rows.length-shut.length} of ${rows.length}</h3><ul class="dlist">${open}</ul>${locked ? `<h3 class="sec">Still locked</h3><ul class="dlist dl-locked">${locked}</ul>` : ''}`;
    }
-   // Felt colour, design and rank (§21) live in the Drinks fold's Felt tab (read-only under Unlock while locked); each swatch previews the current felt with that one option swapped.
+   // Felt colour, design and rank (§21) live in the player page's Felt fold (read-only under Unlock while locked); each swatch previews the current felt with that one option swapped.
    function feltPickHTML(name){
      const un = unlockedFor(name), p = state.prefs[String(name).trim().toLowerCase()] || {}, can = isLocked(name) && lockOpen(name, true);
      const cur = { felt:p.felt || 'green', fdesign:p.fdesign || 'hatch', frank:p.frank || 'none' };
@@ -7635,7 +7636,7 @@ function pmSegHTML(){ const s = pmSelHTML(); return s ? `<div class="pl-tools">$
        return ok && can ? `<button type="button" class="drink-opt" data-${attr}="${v}" aria-pressed="${v===cur[key]}">${inner}</button>` : `<div class="drink-opt${ok ? '' : ' locked'}" aria-disabled="true">${inner}</div>`;
      }).join('');
      const hint = isLocked(name) ? '' : `<div class="picker-hint">Felts follow a player's settings, so they need a PIN.</div>`;
-     return `<h3 class="sec">Felt</h3>${hint}<div class="drink-pick">${sec('Colour', 'felt', 'pffelt')}${sec('Design', 'fdesign', 'pfdesign')}${sec('Rank', 'frank', 'pfrank')}</div>`;
+     return `${hint}<div class="drink-pick">${sec('Colour', 'felt', 'pffelt')}${sec('Design', 'fdesign', 'pfdesign')}${sec('Rank', 'frank', 'pfrank')}</div>`;
    }
    // Favourite drink: share of finished games (both modes) played with each glass, from g.drinks.
    function favDrinkBody(name){
@@ -8659,11 +8660,11 @@ function wireStats(){
     render();
   }; });
   $$('#app [data-drinkedit]').forEach(b=> b.onclick = async e=>{ e.stopPropagation(); if(Date.now()-drinkPickedAt<500) return; const nm = b.dataset.drinkedit; if(state.drinkEdit!==nm && !await unlockPlayer(nm, `${nm} has a PIN. Enter it to change their drink and felt.`, false, true)) return; state.drinkEdit = state.drinkEdit===nm ? null : nm; state.drinkShuf = null; state.shufDraft = null; render(); });
-  $$('#app [data-spmode]').forEach(b=> b.onclick = ()=>{ const box = b.closest('[data-for]'); if(!box) return; const m = b.dataset.spmode; state.drinkShuf = { name: box.dataset.for, on: m==='felt' ? 'felt' : m==='shuffle' }; render(); });
+  $$('#app [data-spmode]').forEach(b=> b.onclick = ()=>{ const box = b.closest('[data-for]'); if(!box) return; state.drinkShuf = { name: box.dataset.for, on: b.dataset.spmode==='shuffle' }; render(); });
   $$('#app [data-shuf]').forEach(b=> b.onclick = ()=> toggleShuffle(b.closest('[data-for]'), b.dataset.shuf));
   $$('#app [data-shufsave]').forEach(b=> b.onclick = ()=>{ saveShuffle(b.closest('[data-for]')); state.drinkEdit = null; render(); });
   $$('#app [data-lock]').forEach(b=> b.onclick = ()=> lockAction(b.dataset.lock, state.playerDetail));
-  $$('#app [data-lockedit]').forEach(b=> b.onclick = async ()=>{ const nm = state.playerDetail; if(nm && await unlockPlayer(nm, `${nm} has a PIN. Enter it to change their drink.`, false, true)) render(); });
+  $$('#app [data-lockedit]').forEach(b=> b.onclick = async ()=>{ const nm = state.playerDetail; if(nm && await unlockPlayer(nm, `${nm} has a PIN. Enter it to change their drink and felt.`, false, true)) render(); });
   $$('#app [data-prefsunlock]').forEach(b=> b.onclick = async ()=>{ const nm = state.playerDetail; if(nm && await unlockPlayer(nm, `${nm} has a PIN. Enter it to change their settings.`, false, true)) render(); });
   [["pftheme","theme"],["pffelt","felt"],["pfdesign","fdesign"],["pfrank","frank"],["pfbot","bot"],["pfsuits","suits"],["pftr","trumpsLeft"],["pfhook","hook"],["pfbid","bidTap"],["pfauto","autoPlay"],["pfchat","pubChat"],["pfemo","emotes"]].forEach(([a, key])=> $$(`#app [data-${a}]`).forEach(b=> b.onclick = ()=>{ const v = b.dataset[a]; setPref(key, v==="on" ? true : v==="off" ? false : v); }));
   const closeDetail = $('#app #closeDetail');
@@ -8799,11 +8800,12 @@ function olForbidden(v){
   const f = v.cards - (v.bids||[]).reduce((a,b,i)=> a + (i===v.dealer ? 0 : (b||0)), 0);
   return f>=0 && f<=v.cards ? f : null;
 }
-// Fun splashes (§16): the newest crash (§5) or the hook barring the dealer's 0, live 2.4s, timed off ol.bidAt.
-// gap holds the hook splash 2.4s behind the bid that set it (the board's bid splash, or a crash).
-function olFun(v, gap){
+// Fun splashes (§16): the newest crash (§5) or the hook barring the dealer's 0, live OL_FUN_MS, timed off ol.bidAt.
+// gap holds the hook splash 2.4s behind the bid that set it (the board's bid splash); a crash by that bid holds it a whole OL_FUN_MS.
+const OL_FUN_MS = 4400;
+function olFunEvs(v, gap){
   const n = v.players.length, bids = v.bids || [], d = v.dealer, st = v.settings || {}, t = ol.bidAt && ol.bidAt.t, now = Date.now();
-  if(!t || (v.phase!=="bid" && v.phase!=="trumps")) return null;
+  if(!t || (v.phase!=="bid" && v.phase!=="trumps")) return [];
   const at = s=> now - (t[s] ??= now), evs = [];
   let top = -1, hi = null, crash = null;
   for(let k=0;k<n;k++){
@@ -8817,15 +8819,18 @@ function olFun(v, gap){
   if(crash) evs.push(crash);
   const sv = (d + n - 1) % n;
   if(st.hook && !(st.relaxLast && v.roundIdx===st.startCards-1) && bids[d]==null && bids[sv]!=null && bids.reduce((a,b,i)=> a + (i===d ? 0 : b || 0), 0)===v.cards)
-    evs.push({ kind:"hook", s:d, a:at(sv) - (gap || (crash && crash.by===sv) ? 2400 : 0) });
-  return evs.filter(e=> e.a>=0 && e.a<2400).sort((x,y)=> x.a - y.a)[0] || null;
+    evs.push({ kind:"hook", s:d, a:at(sv) - (crash && crash.by===sv ? OL_FUN_MS : gap ? 2400 : 0) });
+  return evs;
 }
+function olFun(v, gap){ return olFunEvs(v, gap).filter(e=> e.a>=0 && e.a<OL_FUN_MS).sort((x,y)=> x.a - y.a)[0] || null; }
+// Time left on the fun splashes showing or queued: your bid box and trumps pick, and the bots, wait it out. Never at a timed table, where it would eat the turn clock.
+function olFunLeft(v){ return !v || v.deadline ? 0 : olFunEvs(v, false).reduce((m, e)=> Math.max(m, OL_FUN_MS - e.a), 0); }
 function olFunHTML(v, f, me, flash){
   const nm = s=> esc(v.players[s].name), c = f.kind==="crash";
   const [top, sub, you] = c ? (f.by===me ? [`You crashed ${nm(f.of)}`, "", 1] : f.of===me ? ["You've been crashed", `by ${nm(f.by)}`, 1] : [`${nm(f.by)} crashed ${nm(f.of)}`, "", 0])
     : f.s===me ? ["You've been hooked", "can't bid 0", 1] : [`${nm(f.s)} has been hooked`, "can't bid 0", 0];
-  if(flash) return `<div class="ol-flash" style="--bd:-${f.a}ms"><b>${top}</b>${sub ? ` · ${sub}` : ""}</div>`;
-  return `<div class="ol-splash${you ? " me" : ""}" style="--bd:-${f.a}ms" aria-hidden="true"><span class="nm">${top}</span>${sub ? `<small>${sub}</small>` : ""}</div>`;
+  if(flash) return `<div class="ol-flash" style="--bd:-${f.a}ms;animation-duration:${OL_FUN_MS}ms"><b>${top}</b>${sub ? ` · ${sub}` : ""}</div>`;
+  return `<div class="ol-splash${you ? " me" : ""}" style="--bd:-${f.a}ms;animation-duration:${OL_FUN_MS}ms" aria-hidden="true"><span class="nm">${top}</span>${sub ? `<small>${sub}</small>` : ""}</div>`;
 }
 function olGame(v){
   return { id:v.gameId || v.code, mode:"online", players:v.players.map(p=> p.name), settings:v.settings,
@@ -8949,7 +8954,7 @@ function olApply(v){
     const fin = (v.rounds || []).at(-1) || {};
     ol.endHold = { ...prev, status:"done", end:true, hand:[], trick:[], lastTrick:v.lastTrick, rounds:v.rounds || prev.rounds, tricks:fin.tricks || prev.tricks, turn:null, deadline:null, paused:false, pauseReq:null };
     clearTimeout(ol.endT);
-    ol.endT = setTimeout(()=>{ ol.endHold = null; if(state.tab==="online") render(); }, (ol.watch ? 2800 : 2400) + 450 + OL_END_MS);
+    ol.endT = setTimeout(()=>{ ol.endHold = null; if(state.tab==="online") render(); }, Math.max(ol.watch ? 2800 : 2400, olTalkWait(v)) + 450 + OL_END_MS);
   }
   if(v.bridge && !v.course && !v.drawn && v.status==="done" && prev && prev.code===v.code && prev.status==="play" && (v.deals.at(-1) || {}).c){
     const fd = v.deals.at(-1), ft = [0, 0]; ft[fd.c.by & 1] = fd.tricks; ft[1 - (fd.c.by & 1)] = 13 - fd.tricks;
@@ -8985,6 +8990,12 @@ const OL_PRE_GAP = 1750;
 const OL_BOX_WAIT = 1600;
 // After a Whist game's last trick is held and swept, the table stays this much longer before the done screen (ol.endHold, §16 Done).
 const OL_END_MS = 1000;
+// One person, untimed Whist (§22): a hand's or the game's last trick holds until the latest bot line has had OL_TALK_MS on the seats, OL_TALK_MAX at most.
+const OL_TALK_MS = 2600, OL_TALK_MAX = 4500;
+function olTalkWait(v){
+  const at = (ol.botSaidAt || 0) - ol.skew, now = Date.now();
+  return v && !v.bridge && !v.deadline && at > now && v.players.filter(p=> !p.bot).length===1 ? Math.min(OL_TALK_MAX, at + OL_TALK_MS - now) : 0;
+}
 // Turning the phone (a width change): iOS keeps a scroll from sideways, where the table isn't locked, and upright with body fixed every tap lands off. Scroll to the top and redraw (§16).
 let olW = innerWidth, olRotT = null;
 function olTurned(){
@@ -9001,7 +9012,7 @@ function olHold(lt){
     const v = ol.view;
     if(v && v.status==="play" && lt.r===(v.bridge ? v.dealNo : v.roundIdx) && !(v.trick || []).length){ ol.linger = lt; olFree(lt); }
       else olSweep(lt);
-    }, ol.watch ? 2800 : ol.endHold ? 2400 : 1400);
+    }, Math.max(ol.watch ? 2800 : ol.endHold ? 2400 : 1400, ol.endHold || (ol.view && lt.r!==ol.view.roundIdx) ? olTalkWait(ol.view) : 0));
 }
 // The lingering trick while it is still the felt's for this view: display only.
 function olLinger(v){
@@ -9086,14 +9097,14 @@ function olBotKick(){
     ol.botAt = ver;
     fetch(CONFIG.supabase.url.replace(/\/$/,"") + "/functions/v1/cw-bot", { method:"POST", headers:SupabaseAdapter._h(), body:JSON.stringify({ code:ol.code }) })
       .then(()=> olPoll()).catch(()=>{});
-  }, 650 + Math.random()*650);
+  }, Math.max(650 + Math.random()*650, olFunLeft(v)));
 }
 // A lobby bot (§17): a hidden random persona, a botNames name and an everyday drink no seat holds.
-function olBotPick(v){
+function olBotPick(v, lv){
   const held = new Set(v.players.map(p=> p.drink));
   const per = bShuffle(BOT_PERSONAS.slice())[0];
   const drinks = UNLOCKS.filter(u=> u.lock==='S' && DRINKS.some(d=> d.key===u.key)).map(u=> u.key), free = drinks.filter(d=> !held.has(d)), pool = free.length ? free : drinks;
-  return { persona:per.key, name:botNames(1, v.players.map(p=> p.name))[0], drink:pool.length ? pool[Math.floor(Math.random()*pool.length)] : null };
+  return { persona:per.key, name:botNames(1, v.players.map(p=> p.name), lv)[0], drink:pool.length ? pool[Math.floor(Math.random()*pool.length)] : null };
 }
 // With bots (§17): a private table of you and server bots at the form's seats, first hand and level, dealt at once.
 async function prOnline(){
@@ -9105,7 +9116,7 @@ async function prOnline(){
   PlayerDirectory.upsert([name]);
   try{
     let v = await Online.rpc("cw_ol_state", { p_code:r.code, p_token:r.token, p_since:null });
-    for(let i=1;i<ol.seats;i++){ const b = olBotPick(v); v = await Online.rpc("cw_ol_add_bot", { p_code:r.code, p_token:r.token, p_level:ol.botLevel, p_persona:b.persona, p_drink:b.drink, p_name:b.name }); }
+    for(let i=1;i<ol.seats;i++){ const b = olBotPick(v, ol.botLevel); v = await Online.rpc("cw_ol_add_bot", { p_code:r.code, p_token:r.token, p_level:ol.botLevel, p_persona:b.persona, p_drink:b.drink, p_name:b.name }); }
     await Online.rpc("cw_ol_start", { p_code:r.code, p_token:r.token });
   }finally{ await olEnter(r); }
 }
@@ -9422,7 +9433,7 @@ function olTableHTML(v, fb){
     const ban = olForbidden(v), m = v.cards + 1;
     if(mine){
       say = "Your bid";
-      const seen = bids.reduce((t, b, s)=> s!==me && b!=null ? Math.max(t, ol.bidAt.t[s] || 0) : t, 0), g = ol.greetAt && ol.greetAt.code===v.code && !v.roundIdx ? ol.greetAt.until : 0, wait = Math.max(seen + OL_BOX_WAIT, g) - Date.now();
+      const seen = bids.reduce((t, b, s)=> s!==me && b!=null ? Math.max(t, ol.bidAt.t[s] || 0) : t, 0), g = ol.greetAt && ol.greetAt.code===v.code && !v.roundIdx ? ol.greetAt.until : 0, wait = Math.max(seen + OL_BOX_WAIT, g, Date.now() + olFunLeft(v)) - Date.now();
       clearTimeout(ol.boxT);
       if(wait > 0) ol.boxT = setTimeout(()=>{ if(state.tab==="online") render(); }, wait);
       else {
@@ -9432,9 +9443,11 @@ function olTableHTML(v, fb){
     } else say = `${who} is bidding…`;
   } else if(v.phase==="trumps"){
     if(mine){
-      const cnt = k=> (v.hand || []).filter(c=> c[1]===k).length;
+      const cnt = k=> (v.hand || []).filter(c=> c[1]===k).length, fw = olFunLeft(v);
       say = "Pick trumps";
-      ctl = `<h3>Pick trumps</h3><p>You bid highest</p><div class="ol-suits">${[...SUITS.slice(1), SUITS[0]].map(([k,sym,nm])=>`<button type="button" class="ol-suit${k==="H" || k==="D" ? " r" : ""}${k==="N" ? " nt" : ""}" data-olsuit="${k}" aria-label="${nm}"><b>${sym}</b><small>${k==="N" ? "none" : cnt(k) + " held"}</small></button>`).join("")}</div>`;
+      clearTimeout(ol.boxT);
+      if(fw > 0) ol.boxT = setTimeout(()=>{ if(state.tab==="online") render(); }, fw);
+      else ctl = `<h3>Pick trumps</h3><p>You bid highest</p><div class="ol-suits">${[...SUITS.slice(1), SUITS[0]].map(([k,sym,nm])=>`<button type="button" class="ol-suit${k==="H" || k==="D" ? " r" : ""}${k==="N" ? " nt" : ""}" data-olsuit="${k}" aria-label="${nm}"><b>${sym}</b><small>${k==="N" ? "none" : cnt(k) + " held"}</small></button>`).join("")}</div>`;
     } else say = `${who} is picking trumps…`;
   } else say = mine ? `<span id="olHint">${olPlayHint(v)}</span>` : `${who} to play…${ol.sel ? `<br><span class="q">${olPlayHint(v)}</span>` : ol.pre ? `<br><span class="q">${olCardName(ol.pre.c)} queued${ol.pre.lead ? " to lead" : ""} · tap it ${tm ? "above your hand" : "on the table"} to take it back</span>` : ""}`;
   const bk = ctl ? v.roundIdx + v.phase : null;
@@ -9775,7 +9788,7 @@ function wireOnline(){
   $$("#app [data-oltm]").forEach(b=> b.onclick = ()=>{ const on = b.dataset.oltm==="1"; if(ol.menu){ ol.menu = false; render(); } olAct(()=> olSend("cw_ol_set_table", { p_on:on })); });
   $$("#app [data-olmv]").forEach(b=> b.onclick = ()=> olAct(()=>{ const [i, d] = b.dataset.olmv.split(":").map(Number), names = ol.view.players.map(p=> p.name); [names[i], names[i + d]] = [names[i + d], names[i]]; return olSend("cw_ol_order", { p_names:names }); }));
   const botLv = $("#olBotLv"); if(botLv) botLv.onchange = ()=>{ ol.botLevel = botLv.value; };
-  const addBot = $("#olAddBot"); if(addBot) addBot.onclick = ()=> olAct(()=>{ const b = olBotPick(ol.view), lv = $("#olBotLv"); return olSend("cw_ol_add_bot", { p_level:lv ? lv.value : ol.botLevel, p_persona:b.persona, p_drink:b.drink, p_name:b.name, p_admin:state.admin ? adminCode : null }); });
+  const addBot = $("#olAddBot"); if(addBot) addBot.onclick = ()=> olAct(()=>{ const lv = $("#olBotLv"), lvl = lv ? lv.value : ol.botLevel, b = olBotPick(ol.view, lvl); return olSend("cw_ol_add_bot", { p_level:lvl, p_persona:b.persona, p_drink:b.drink, p_name:b.name, p_admin:state.admin ? adminCode : null }); });
   $$("#app [data-oldrop]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_drop_bot", { p_name:b.dataset.oldrop })));
   const menu = $("#olMenu"); if(menu) menu.onclick = ()=>{ ol.menu = ol.menu ? false : "new"; render(); };
   $$("#app [data-olmenu]").forEach(b=> b.onclick = ()=>{ ol.menu = false; render(); });
@@ -10002,9 +10015,30 @@ function olEmoArt(name, k){
   const art = i >= 0 ? OL_EMO_KIT.nan(olNanOrder(ol.view)[i % 5], Math.floor(i / 5) % 3, k) : OL_EMO_KIT.drink(p && DRINKS.some(d=> d.key===p.drink) ? p.drink : drinkFor(name), k);
   return `<svg viewBox="0 0 120 120" class="ol-emo" aria-hidden="true">${art}</svg>`;
 }
-// Bot banter (§22): tone by level, lines people can't send. "!key" alone is an emote; a line ending " !key" carries that emote in its bubble. {me} the person it's aimed at, {bot}, {bid}, {n} tricks taken, {gap} a leading bot's margin in points, {card}/{theirs} a trick's cards, {high}/{low} your own hand (Impossible only, worked out on your phone). Events ending Emo are emote-only reactions at OL_REACT odds.
+// Bot banter (§22): tone by level, lines people can't send. "!key" alone is an emote; a line ending " !key" carries that emote in its bubble. {me} the person it's aimed at, {bot} the bot a chime answers, {bid}, {n} tricks taken, {run} a streak's length, {gap} a points margin, {suit} the trumps' name, {card}/{theirs} a trick's cards, {high}/{low} your own hand (Impossible only, worked out on your phone). Events ending Emo are emote-only reactions at OL_REACT odds; reply plus an OL_HEAR key answers that keyword.
 const BANTER = {
   nice:{
+    replyCheat:["Cheat? Me? I can barely shuffle! !lol", "Hand on heart, {me}, I'm just lucky. !up", "I wish I was that clever, {me}. !lol", "No cheating here, {me}. Just beginner's luck. !hmm", "Honest, {me}! Check my sleeves. !eyes", "If I was cheating I'd be winning by more! !lol", "Oh {me}, I'm not that sneaky. !cry", "Cross my heart, {me}. !up"],
+    replyMean:["Oh no, are we being mean? Sorry {me}! !cry", "Group hug, {me}? !beer", "Not on purpose, {me}, promise! !cry", "We'll go easy. Ish. !lol", "Aww, {me}. Have a biscuit. !beer", "I'm on your side, {me}! Secretly. !eyes", "Sorry {me}! It's just the cards. !cry", "Nobody's picking on you, {me}. Pinky promise. !up"],
+    replyLuck:["Lucky? Totally. No skill here! !lol", "Fair cop, {me}. Pure luck. !up", "I'll take lucky, {me}! !beer", "Luckier than I deserve, {me}. !lol", "It's all luck, {me}. That's my secret. !eyes", "Can't argue with that, {me}. !lol", "Lucky socks on tonight! !cool", "Shh, {me}, don't jinx it! !hmm"],
+    replyThreat:["Ooh, scary! Be gentle, {me}. !cry", "I believe you, {me}. I'm terrified. !lol", "Fair enough, {me}. I'd come for me too. !up", "Bring it on, {me}! Nicely. !fire", "Eek! !cry", "Go on then, {me}. I deserve it. !lol", "Revenge? On little old me? !eyes", "I'll be ready. Probably not. !lol"],
+    replyGG:["Thanks {me}! You too! !clap", "Aww, cheers {me}! !beer", "Ooh, you're too kind, {me}. !up", "Right back at you, {me}! !clap", "Thank you! !beer", "That's lovely, {me}. !up", "Fun, isn't it? !beer", "You too, {me}! Proper game. !clap"],
+    replyLol:["Ha! !lol", "Haha, {me}! !lol", "You're a laugh, {me}. !lol", "Stop it, {me}, I can't see my cards! !lol", "Hee hee. !lol", "Ha, I know! !lol", "Oh, {me}. !lol", "!lol"],
+    replyHi:["Hello {me}! !beer", "Hiya {me}! !up", "Evening {me}! Lovely to see you. !beer", "Hi {me}! Ready for a game? !up", "Ooh, hello! !beer", "Well hello, {me}! !cool", "Hey {me}! Grab a seat. !up", "!beer"],
+    youLead:["Ooh, {me}'s in front! Well done! !clap", "Look at {me} go! !fire", "Top spot to {me}! Deserved. !clap", "{gap} ahead of me, {me}. Bravo! !up", "Go on, {me}! !fire", "You've overtaken me, {me}! Rude. !lol", "Fair play, {me}. Lead's yours. !clap", "Enjoy the view, {me}! !cool"],
+    youCold:["Oh {me}, that's {run} in a row. Big hug. !cry", "Rough patch, {me}. It'll turn! !up", "{run} misses, {me}? Cards hate you tonight. !cry", "Hang in there, {me}! !up", "Want me to shuffle for you, {me}? !hmm", "{run} on the bounce. So sorry, {me}. !cry", "The tide will turn, {me}. Promise. !up", "Poor {me}. Tea? !beer"],
+    youHot:["{run} in a row, {me}! On fire! !fire", "{me}'s on a roll! !clap", "How are you doing this, {me}? !hmm", "{run} straight! Teach me, {me}! !clap", "Somebody stop {me}! Nicely. !lol", "Hot streak, {me}! !fire", "{run} for {run}, {me}. Wow. !clap", "Don't stop now, {me}! !up"],
+    hot:["That's {run} in a row! Goodness. !eyes", "{run} straight! Am I good now? !lol", "On a little roll here! !fire", "{run} on the trot. Pinch me! !lol", "Somebody stop me! Not really. !cool", "Hot streak! Won't last. !fire", "{run} in a row. Lucky socks! !up", "Ooh, {run}! Must be my night. !beer"],
+    bidNil:["Zero, {me}? Brave! !eyes", "Nothing at all? Ooh, {me}. !hmm", "A zero! Good luck, {me}! !up", "Keeping your head down, {me}? !eyes", "Zero from {me}. Sneaky! !lol", "I'll try not to give you any, {me}. !eyes", "Nil! Bold. !hmm", "Good luck dodging, {me}! !up"],
+    bidBig:["{bid}! Big bid, {me}! !eyes", "Ooh, {bid}! Go on {me}! !fire", "{bid}? Wow. Good luck, {me}! !up", "Brave {bid} from {me}! !clap", "{me} means business! !fire", "{bid}! I believe in you, {me}. !up", "Gosh, {bid}. Strong hand, {me}? !hmm", "Going big, {me}! !fire"],
+    lastHand:["Last hand! Make it a good one. !up", "Final hand, {me}! Good luck! !beer", "One card each. Fingers crossed! !hmm", "Last one! It's been fun. !beer", "All down to this, {me}! !eyes", "Final hand! No pressure. !lol", "Last hand. Be kind to me! !up", "Here we go, last one! !fire"],
+    wonClose:["Phew! Just about! GG all. !beer", "That was tight! Good game, {me}. !clap", "By a whisker! What a game. !lol", "Nearly had me there, {me}! !eyes", "Squeaked it! Thanks {me}. !beer", "Close one! My heart! !cry", "Too close, that. GG {me}! !clap", "Photo finish! Lovely game. !up"],
+    wonBig:["Won by {gap}? Goodness, the cards loved me. !lol", "GG all. I had all the luck! !beer", "Sorry {me}, the cards were very kind to me. !cry", "{gap} points? That's never happened before! !eyes", "What a run! Thanks for the game, {me}. !beer", "I'll have a terrible game next time, promise. !lol", "Lucky lucky lucky. GG! !up", "Won by {gap}! Someone pinch me. !lol"],
+    lostClose:["So close! Well played {me}! !clap", "By a hair! GG {me}. !beer", "Ooh, that was tight. Well done {me}! !clap", "Nearly! Congratulations {me}! !up", "Photo finish to {me}! !clap", "Heart in my mouth! Well won, {me}. !cry", "That close? Great game, {me}! !beer", "You just edged it, {me}. Bravo! !clap"],
+    lostBig:["{gap} clear! Brilliant game, {me}! !clap", "You ran away with it, {me}! !fire", "Never saw which way you went, {me}! !lol", "Masterclass, {me}. !clap", "{gap} points! Teach me, {me}! !up", "We were all playing for second, {me}. !lol", "Unbeatable tonight, {me}! !fire", "What a game, {me}. Take a bow! !clap"],
+    trumps:["Ooh, I'll go {suit}. !up", "Let's try {suit}! !hmm", "I fancy {suit}. !cool", "Hmm. {suit}? Yes, {suit}. !hmm", "Picked {suit}. Hope that's okay! !up", "Going with {suit}. Wish me luck! !beer", "Trumps are {suit}! !fire", "I've gone {suit}. Probably wrong. !lol"],
+    trumpsYou:["Ooh, {suit}! Good choice, {me}. !up", "{me} picks {suit}. Lovely! !clap", "Trumps are {suit}! Over to you, {me}. !eyes", "Nice pick, {me}! !up", "Hmm, {suit}. Clever, {me}. !hmm", "I'd have picked {suit} too, {me}. !lol", "Going {suit}, {me}? Good luck! !beer", "{me} goes {suit}! Here we go. !fire"],
+    chime:["Be nice, {bot}! !lol", "Ha! Good one, {bot}. !lol", "Oh {bot}, you're awful. !lol", "Agreed with {bot}! !up", "What {bot} said. !beer", "{bot}! Behave! !eyes", "Don't listen to {bot}. !lol", "Ooh, {bot}! Cheeky. !lol"],
     greet:["Hello all! Good luck.", "Evening! Shuffle up. !beer", "!beer", "Hiya {me}, go easy on me", "Ooh, cards. Lovely. !up", "Evening all. Who's dealing? !beer", "Right, cards out. Be kind to me, {me}. !up", "Ooh, a proper game. Lovely.", "Hi {me}! Ready when you are. !up", "Good luck everyone. Mostly me, but everyone. !lol", "Kettle's on. Let's play. !beer", "I've been practising, {me}. A bit. !hmm", "Hello hello! Let's have a nice one.", "Fancy seeing you here, {me}. !cool", "Deal me in! !fire", "May the trumps be kind. !up", "Evening {me}! Nice to have you.", "No pressure, it's only cards. !lol", "Snacks ready? Let's go. !beer", "Hi all, I'm hopeless, be warned. !lol", "!up", "!clap"],
     made:["Made it! !clap", "Phew, {bid} on the nose.", "!clap", "Lucky me! !cool", "Did it!", "Ooh, {bid}! Exactly {bid}! !clap", "Didn't think I'd manage that. !lol", "Spot on. Pleased with that. !up", "Got there in the end! !beer", "{bid} bid, {bid} made. Tidy. !cool", "Well, would you look at that. !eyes", "Hooray! !fire", "I'll take that, thank you very much.", "Even surprised myself there. !lol", "Beginner's luck, I promise.", "That felt nice. !up", "Nailed it! Did I nail it? I nailed it. !clap", "Small victories! !beer", "!up", "!beer"],
     bust:["Oh dear. !cry", "!cry", "That went well.", "Should've bid less. !hmm", "Oops!", "Well, that didn't go to plan. !lol", "I'll blame the shuffle. !hmm", "Oh fiddlesticks. !cry", "Not my finest. !hmm", "Too greedy! Lesson learned. !lol", "Ah well, there's always next hand.", "I bid {bid}? What was I thinking? !lol", "Only {n}. Oh dear. !cry", "Got carried away there. !cry", "Whoopsie. !lol", "In my defence, I had no idea what I was doing.", "Should've stuck to biscuits. !cry", "Back to the drawing board. !hmm", "Bit optimistic, that one.", "Nobody saw that. Right? !eyes", "!hmm"],
@@ -10024,6 +10058,34 @@ const BANTER = {
     youTrick:["Well taken, {me}! !clap", "Your {theirs} beats my {card}. Fair enough. !up", "!clap", "Ooh, good {theirs}, {me}! !clap", "Fair play, {me}. Didn't see that coming. !hmm", "My poor {card}. Well taken, {me}! !cry", "Nice one, {me}! !up", "Got me there, {me}. !lol", "Your trick, {me}. Lovely play. !clap", "Knew that {card} was too good to be true. !lol", "That {theirs} came from nowhere, {me}! !eyes", "Well played. I'll get you back! !up", "Bravo, {me}! !clap", "!up"]
   },
   hard:{
+    hooked:["Hooked? Fine. I'll make it anyway. !cool", "Nice hook, {me}. Won't matter. !eyes", "Hooked by {me}. Bold. !hmm", "I'll work around it. I always do. !cool", "Restricted. Not beaten. !fire", "Clever, {me}. Not clever enough. !cool", "The hook. Cute. !hmm", "Fine. Challenge accepted, {me}. !fire"],
+    undo:["Undo, {me}? Take your time. !hmm", "Rewind all you like, {me}. !cool", "Second thoughts? I never need them. !cool", "Undoing it won't save you, {me}. !eyes", "Mistake, {me}? Happens. Not to me. !cool", "Go on, fix it, {me}. !hmm", "Noted, {me}. !eyes", "Do-over. Sure. !cool"],
+    overBid:["{by} over. Some of you are wrong. !eyes", "Overbid by {by}. Not me, though. !cool", "{by} too many. Watch who cracks. !fire", "Somebody's dreaming, {me}. !hmm", "{by} over. Pressure's on. !fire", "Everybody wants tricks. Good luck. !cool", "{by} over. My contract's fine. !cool", "Overbid table. I like it. !eyes"],
+    underBid:["{by} under. Someone's taking extras. !eyes", "{by} spare tricks. Not mine. !cool", "Shy bidding, {me}. !hmm", "{by} under. Careful now. !eyes", "Tricks to burn. Mind you don't catch one, {me}. !lol", "Under by {by}. I know where they're going. !cool", "Cautious table. Mistake. !hmm", "{by} loose tricks. Watch this. !fire"],
+    clutch:["Last trick to make it, {me}? Fine. Nicely done. !hmm", "Clutch, {me}. Respect. !cool", "That {card} at the end. Fair play. !eyes", "Right at the death, {me}. Lucky timing. !hmm", "Made it on the last one. Not bad, {me}. !cool", "Cutting it fine, {me}. !eyes", "{bid} on the final trick. I'd have planned it earlier. !cool", "Ice cold, {me}. Almost as good as me. !fire"],
+    greetLate:["Late one, {me}. I play better at night. !cool", "Night game. My speciality. !fire", "Shouldn't you be asleep, {me}? !eyes", "Midnight cards. Let's be quick. !cool", "Late shift, {me}. Hope you're awake. !hmm", "Night owl? Me too. A winning one. !cool", "One before bed. My win. !fire", "Late, but sharp. Me, that is. !cool"],
+    greetEarly:["Morning, {me}. Already warmed up. !fire", "Early start. Good. More time to win. !cool", "Morning. Coffee first? I don't need it. !cool", "Up early, {me}? So am I. Always. !fire", "Morning game. Let's go. !cool", "Morning, {me}. Bring your A game. !eyes", "Rise and grind. !fire", "Breakfast of champions: your points. !cool"],
+    replyCheat:["I don't need to cheat, {me}. I'm just good. !cool", "Cheat? Please. Skill. !cool", "Accusations. A sign I'm winning. !eyes", "Check the replay, {me}. All talent. !cool", "No tricks up my sleeve. Just tricks. !fire", "Cheating's for people who can't play. !cool", "Flattered, {me}. Really. !hmm", "That's just what good looks like, {me}. !cool"],
+    replyMean:["Not mean, {me}. Competitive. !cool", "It's whist, {me}. Not a cuddle. !hmm", "Nothing personal. Just winning. !cool", "I play every hand the same, {me}. Hard. !fire", "Take it as a compliment, {me}. !eyes", "Toughen up, {me}. Nicely. !hmm", "Not picking on you, {me}. Picking tricks. !cool", "Fair game, {me}. !cool"],
+    replyLuck:["Luck? That was planned, {me}. !cool", "Luck is preparation meeting opportunity. !hmm", "Call it luck if it helps, {me}. !cool", "Funny how lucky I get. !eyes", "Skill, {me}. Write it down. !cool", "Lucky? Every hand? Interesting theory. !hmm", "The harder I play, the luckier I get. !fire", "Sure, {me}. Luck. !lol"],
+    replyThreat:["Looking forward to it, {me}. !cool", "Many have tried, {me}. !fire", "Bring it. !fire", "Noted, {me}. Not worried. !cool", "Promises, promises. !hmm", "I'll be waiting, {me}. At the top. !cool", "Love the confidence, {me}. !eyes", "Go on then. Show me. !fire"],
+    replyGG:["Thanks, {me}. I know. !cool", "Cheers. It was, wasn't it? !cool", "Appreciated, {me}. !up", "Good of you to say, {me}. !cool", "Thanks. I try. Not very hard. !fire", "Kind words, {me}. Still winning. !eyes", "Likewise, {me}. Mostly me though. !cool", "Ta. !up"],
+    replyLol:["Glad you're having fun, {me}. !cool", "Laugh now, {me}. !eyes", "Ha. Yes. !lol", "Comedy and cards. Impressive, {me}. !hmm", "Enjoy it, {me}. !lol", "Something funny, {me}? The scores? !eyes", "Heh. !cool", "!lol"],
+    replyHi:["Evening, {me}. !cool", "Hi {me}. Ready to watch a pro? !fire", "Hello. Let's get on with it. !cool", "Ah, {me}. Welcome. !eyes", "Hey {me}. Good luck. You'll need it. !cool", "Evening. Shall we? !fire", "Hi. Cards first, chat later. !hmm", "!cool"],
+    youLead:["You're in front, {me}? Temporary. !hmm", "Enjoy it, {me}. I'm coming back. !fire", "{gap} up on me. For now, {me}. !eyes", "Hm. {me} leads. Noted. !mad", "Good. Now I'm interested. !fire", "Don't get comfortable, {me}. !eyes", "Fine, {me}. Game on. !fire", "Lead's yours, {me}. Borrowed, not kept. !cool"],
+    youCold:["{run} in a row, {me}. Rough. !hmm", "Cold streak, {me}. Happens. To others. !cool", "{run} misses. Try bidding lower, {me}. Free tip. !hmm", "Not your night, {me}. Clearly mine. !eyes", "Shake it off, {me}. I would. !cool", "{run} on the trot. Ouch. !hmm", "Reset, {me}. Breathe. !hmm", "Tough run, {me}. Watch how I do it. !cool"],
+    youHot:["{run} in a row, {me}. Not bad. !hmm", "Alright {me}, you're warm. !eyes", "{run} straight. Respect, {me}. !cool", "Hot hand, {me}. Mine's hotter. !fire", "Steady, {me}. Don't burn out. !eyes", "{run} for {run}. I'm watching you, {me}. !eyes", "Nice run, {me}. Mine's longer. Probably. !cool", "Fine. You're good, {me}. !hmm"],
+    hot:["{run} in a row. Machine. !fire", "That's {run}. Who's counting? Me. !cool", "{run} straight. Unstoppable. !fire", "Streak's alive. !cool", "{run} on the bounce. Effortless. !fire", "Can't miss tonight. !cool", "{run} for {run}. Perfect record. !fire", "Keep them coming. !cool"],
+    bidNil:["Zero, {me}? Playing it safe. !hmm", "Nil. I'll test that. !eyes", "Zero from {me}. Let's see. !cool", "Nothing? Interesting choice, {me}. !hmm", "Ducking out, {me}? !eyes", "Zero. Bold or scared? !hmm", "Noted. I'll be feeding you, {me}. !eyes", "Nil bid. Brave. !cool"],
+    bidBig:["{bid}, {me}? Big words. !eyes", "{bid}. Let's see it, {me}. !hmm", "Ambitious {bid}, {me}. !cool", "{bid}? Good luck with that. !eyes", "Going big, {me}. Respect. !fire", "{bid}. Bold. I'd have bid it better. !cool", "Confident, {me}. I like it. !hmm", "{bid} tricks. I'll be watching, {me}. !eyes"],
+    lastHand:["Last hand. Time to close it out. !cool", "Final hand, {me}. Make it count. !fire", "One left. Let's finish properly. !cool", "Last hand. My favourite. !fire", "Final hand. Focus. !hmm", "Here's where it's won, {me}. !eyes", "Last card. Let's go. !fire", "Closing time. !cool"],
+    wonClose:["Close. Still won. !cool", "Tight one, {me}. Good game. !hmm", "Made me work, {me}. Respect. !cool", "Just enough. That's all you need. !fire", "Nail-biter. Winner: me. !cool", "Fine margins, {me}. Mine. !eyes", "Closer than I'd like. Still mine. !hmm", "GG {me}. Nearly had me. Nearly. !cool"],
+    wonBig:["{gap} clear. Dominant. !fire", "Won by {gap}. Comfortable. !cool", "Never in doubt, {me}. !cool", "{gap} points. Clinical. !fire", "That's a statement win. !cool", "Ran away with it. GG {me}. !fire", "Big margin. Big player. !cool", "{gap} ahead at the end. As planned. !cool"],
+    lostClose:["By that much? Rematch, {me}. !mad", "So close. Well played, {me}. !hmm", "Next time, {me}. It was mine. !mad", "Edged it, {me}. Annoying. !mad", "Fine margins. Wrong side. !hmm", "GG {me}. One card off. !mad", "Should've had that. Well played. !hmm", "Rematch. Now. !fire"],
+    lostBig:["{gap} clear, {me}. Fair. Well played. !hmm", "You ran away with it, {me}. Respect. !cool", "Off night. Credit to you, {me}. !mad", "Well beaten, {me}. Won't happen twice. !mad", "{gap} points. I'll be studying this, {me}. !hmm", "Too good tonight, {me}. Tonight. !eyes", "Big win, {me}. Enjoy it. !mad", "Okay {me}. Lesson noted. !hmm"],
+    trumps:["Trumps are {suit}. My call. !cool", "Going {suit}. Watch this. !fire", "I'll take {suit}. Obviously. !cool", "Picked {suit}. Easy. !cool", "My trumps: {suit}. !fire", "Trumps: {suit}. Planned. !eyes", "I call {suit}. Next. !cool", "Hand says {suit}. So {suit}. !hmm"],
+    trumpsYou:["Trumps {suit}, {me}? Interesting. !hmm", "{me} goes {suit}. Fine by me. !cool", "Picked {suit}, {me}? Brave. !eyes", "Trumps are {suit}. Thanks, {me}. !cool", "Nice of you to pick {suit}, {me}. !eyes", "Going {suit}, {me}. Let's see. !hmm", "Bold pick, {me}. !eyes", "Trumps {suit}? Okay. I can work with that. !cool"],
+    chime:["What {bot} said. !cool", "Agreed with {bot}. !cool", "Easy, {bot}. Leave some for me. !eyes", "{bot}'s right. For once. !hmm", "Good point, {bot}. !cool", "Calm down, {bot}. !lol", "Took the words out of my mouth, {bot}. !cool", "Ha. Nice one, {bot}. !lol"],
     greet:["Let's see what you've got, {me}. !cool", "!cool", "Cards up. No mercy.", "Hope you stretched, {me}. !hmm", "Evening. I'll be winning tonight. !cool", "Shuffle well, {me}. Won't matter. !fire", "Good luck, {me}. I won't need any.", "Let's make this quick. !cool", "I've warmed up. Have you, {me}? !hmm", "Game face on. !cool", "Let's play some proper whist. !fire", "Ready? I was born ready. !cool", "Sit tight, {me}. Watch and learn.", "I'm in form tonight. Just saying. !fire", "Nice to see you, {me}. Briefly. !eyes", "Deal. I'm hungry. !fire", "Back by popular demand. !cool", "Same as always: I win, you clap. !clap", "Focus, everyone. Especially me. !hmm", "!fire"],
     made:["Exactly {bid}. Obviously. !cool", "!cool", "Contract made. Next.", "Textbook.", "Like clockwork. !fire", "Never in doubt.", "{bid} called, {bid} made. Simple. !cool", "Precision. !fire", "Did anyone doubt me? No? Good. !cool", "Clean. Very clean.", "Bid it, made it. That's the job. !cool", "That's how you do it. Take notes. !hmm", "Exactly as planned. !cool", "Effortless, if I say so myself. !fire", "Another one. !fire", "Chalk it up. !cool", "Calculated. Every card. !eyes", "Easy money. !cool", "Surgical. !fire", "Sweet. On to the next. !cool", "Read the hand like a book.", "!fire"],
     bust:["That's on the cards, not me. !mad", "!mad", "Hm. Variance.", "Noted. Won't happen twice. !hmm", "A blip. Moving on. !hmm", "The cards owe me one. !mad", "{n} of {bid}. Unacceptable. For the deck. !mad", "Even I'm allowed one off-day. !hmm", "Recalibrating. !hmm", "I'll allow it. Once. !mad", "That shouldn't have happened. Noted.", "Rare sight, that. Enjoy it. !eyes", "Statistically, that was due. !hmm", "Wrong shuffle. Not wrong bid. !mad", "Won't see that again in a hurry. !cool", "Fine. I'll make it up next hand. !fire", "Unlucky. Not bad. Unlucky. !mad", "!hmm"],
@@ -10043,6 +10105,34 @@ const BANTER = {
     youTrick:["Enjoy it, {me}. !hmm", "One trick. Don't get used to it.", "!mad", "Lucky {theirs}, {me}.", "Fine. Your {theirs}, {me}. !hmm", "My {card} deserved better. !mad", "Enjoy that one, {me}. !eyes", "Lucky timing, {me}. !hmm", "Okay, {me}. Noted. !eyes", "Sneaky {theirs}, {me}. I respect it. !cool", "I'll get it back with interest. !fire", "One-nil to you, {me}. For now. !mad", "Let you have that. Tactically. !cool", "!hmm"]
   },
   pack:{
+    hooked:["Hooked me, {me}? Oh, you'll pay for that. !mad", "Girls, {me} hooked your Nan. !mad", "Hooked? By {me}? The cheek. !mad", "Oh, that's how it is, {me}. Right. !eyes", "You've hooked a pensioner, {me}. Proud? !cry", "Noted, {me}. Noted in my little book. !eyes", "Hooked! Girls, we've got a live one. !lol", "That's war, {me}. Knitting needles out. !fire"],
+    undo:["Undo, {me}? Nana saw that. !eyes", "Taking it back? We all saw, love. !kiss", "Undo? We don't do undo, {me}. We do grudges. !mad", "Ooh, second thoughts, {me}? Bless. !lol", "Go on, undo it. We'll still beat you. !kiss", "Rewinding, {me}? Wish I could. Knees. !dead", "Girls, {me}'s asking for a do-over. Bless. !lol", "Mistakes are permanent at our age, {me}. !hmm"],
+    overBid:["{by} over. Girls, someone's going down. Not us. !eyes", "{by} too many, {me}. Somebody's short, pet. !kiss", "Overbid by {by}. Lovely. Let the squeezing begin. !fire", "Ooh, greedy table. We like greedy. !lol", "{by} over, {me}. Brace yourself, pet. !kiss", "Not enough tricks for all of us. Shame for you. !lol", "{by} over. Girls, positions. !clap", "Somebody's not making it, {me}. Guess who. !eyes"],
+    underBid:["{by} under. Girls, let's feed {me}. !kiss", "{by} spare tricks. All yours, {me}. !lol", "Under by {by}. Open wide, {me}. !kiss", "Tricks going begging. We know where to send them. !eyes", "{by} under. Stuffing time, girls! !clap", "Cautious, {me}? We'll fix that. !lol", "{by} loose tricks and one victim. !kiss", "Under-bid, over-fed. That's you, {me}. !lol"],
+    clutch:["Last trick, {me}? Who let that through? Girls! !mad", "Clutch from {me}. Somebody's getting told off. !mad", "That {card} at the end? Cheeky, {me}. !hmm", "Right at the death. Lucky, {me}. Very lucky. !eyes", "Made it on the last one? We'll remember that. !mad", "Ooh, {me}. Snatched it from under our noses. !mad", "{bid} on the final trick. Enjoy it, pet. !kiss", "Nerves of steel, {me}. We'll find a way to rust them. !eyes"],
+    greetLate:["Bit late for you, {me}? We don't sleep anyway. !dead", "Midnight cards with the Nans. Brave, {me}. !kiss", "Up past your bedtime, {me}? !eyes", "We've had our cocoa. Let's ruin your night. !kiss", "Night owl, {me}? We're night vultures. !lol", "Late one, girls. Let's make it quick and nasty. !fire", "Can't sleep, {me}? You won't after this. !lol", "Ooh, late. Our favourite time for a victim. !kiss"],
+    greetEarly:["Morning, {me}. We've been up since five. Waiting. !eyes", "Early bird, {me}? We're earlier. !kiss", "Morning, pet. Biscuit and a beating? !kiss", "Up at dawn, girls. Fresh one for breakfast. !lol", "Morning, {me}. We've done the crossword. You're next. !cool", "Rise and shine, {me}. Then lose. !kiss", "Morning game? Lovely. We're sharpest before Countdown. !cool", "Good morning, {me}. Last good thing today. !lol"],
+    replyCheat:["Cheating? We don't need to, {me}. There's more of us. !kiss", "What do you mean we're cheating? We're just ganging up. Totally different. !lol", "Cheat? Us? We're pensioners, {me}. !kiss", "No cheating, {me}. Just teamwork and spite. !eyes", "We play fair, {me}. All of us. Against you. !lol", "Wash your mouth out, {me}. !mad", "That's not cheating, love. That's coordination. !kiss", "Nobody's cheating, {me}. You're just losing. !lol", "We don't cheat. We're organised. !cool", "I'll tell your mother you said that, {me}. !mad"],
+    replyMean:["What do you mean we're picking on you, {me}? !kiss", "Picking on you? We're just picking. You happen to be there. !lol", "Mean? Us? We brought biscuits, {me}. !beer", "We're not ganging up, {me}. We're just stood very close together. !eyes", "Bullies? We're sweethearts, {me}. Ask anyone. Not you. !kiss", "It's not personal, {me}. It's all of us versus you, but it's not personal. !lol", "Aww, {me} thinks we're being mean. Girls! !lol", "We're being lovely, {me}. This is lovely. !kiss", "Would bullies knit you a scarf? We won't, but would they? !hmm", "We're not picking on you, {me}. We're picking you off. !kiss"],
+    replyLuck:["Luck, {me}? It's called experience, dear. Sixty years of it. !cool", "Lucky? We're organised, pet. !eyes", "Not luck, {me}. Teamwork. !clap", "Call it luck if it helps you sleep, {me}. !kiss", "We make our own luck. Mostly out of yours. !lol", "Lucky, they say. Lucky! !lol", "Luck's for people playing on their own, {me}. !eyes", "Bingo is luck, {me}. This is skill. !cool"],
+    replyThreat:["Ooh, {me}'s coming for us. Hide the sherry, girls. !lol", "Revenge? On all of us? Brave. !kiss", "We've been threatened by better, {me}. At the WI. !eyes", "Come on then, {me}. We'll wait. We're very patient. !kiss", "Is that a threat, {me}? Lovely. !lol", "Get in line, {me}. Behind the vicar. !hmm", "You and whose army, {me}? We've got one. !lol", "Bless. {me}'s got fight in them. !kiss"],
+    replyGG:["Thank you, pet. Now sit still while we finish you. !kiss", "Aww, manners! Didn't help, but manners. !clap", "Lovely, {me}. We'll still beat you. !kiss", "Good game? For us, yes. !lol", "Such a polite victim. !kiss", "Ta, {me}. Very sporting of you. !up", "Thanks, love. We had fun. Did you? !eyes", "Well played yourself, {me}. Not really. !lol"],
+    replyLol:["Ooh, {me} thinks it's funny. Wait for the scores. !lol", "Laugh it up, {me}. !kiss", "Glad someone's enjoying it, {me}. !lol", "Hee hee. Us too, {me}. !lol", "That's the spirit, pet. !kiss", "Laughing through the pain. Good lad. Or lass. !lol", "Cackling's our job, {me}. !lol", "!lol"],
+    replyHi:["Hello pet. Sit down, we don't bite. Much. !kiss", "Evening {me}. We've been expecting you. !eyes", "Ooh, {me}! Fresh one, girls. !lol", "Hello love. Brought your purse? !kiss", "Hiya {me}. Here for a beating? Lovely. !kiss", "Evening. Mind the knitting. !hmm", "Oh hello, {me}. Don't mind us. Yet. !eyes", "Hello dear. Biscuit? Last nice thing tonight. !beer"],
+    youLead:["Who let {me} in front? Girls! !mad", "{me}'s ahead. Right. Gloves off. !mad", "Enjoy the top, {me}. We're coming. All of us. !eyes", "{gap} up on me? Not for long, pet. !kiss", "Look at {me}, all clever. Shame. !hmm", "Girls, we've got a problem. It's {me}. !mad", "Don't get comfy, {me}. We're regrouping. !eyes", "Oh, {me} leads. That's the target painted, then. !kiss"],
+    youCold:["{run} in a row, {me}. We did that. Together. !clap", "That's {run}, {me}. What do you mean we're picking on you? !kiss", "{run} on the trot! High five, girls. !up", "Poor {me}. {run} in a row. Shall we stop? No. !lol", "{run} misses. Not personal, {me}. Just very consistent. !kiss", "We're not ganging up, {me}. It's just happened {run} times. !eyes", "{run} straight, {me}. Nana tax is going up. !kiss", "Oh dear, {me}. Want us to pick on someone else? There isn't anyone. !lol"],
+    youHot:["{run} in a row, {me}? Girls. Meeting. Now. !mad", "Someone's been practising. {run} straight. !hmm", "{run} for {run}, {me}. We're watching. Closely. !eyes", "Hot streak, {me}. We've got a bucket of water. !kiss", "That's {run}, {me}. Enjoy it. We're cross now. !mad", "{me}'s on a roll. Not for long, girls. !eyes", "{run} straight. Somebody wasn't paying attention. !mad", "Don't get cocky, {me}. We've got numbers. !kiss"],
+    hot:["{run} in a row. Like clockwork. Like my bowels. !dead", "That's {run}, girls. Teamwork! !clap", "{run} straight. Pass the Werther's. !cool", "{run} on the trot. Easy as knitting. !kiss", "Another one. {run} now. Bit dull, really. !dead", "{run} in a row. Not bad for a pensioner. !cool", "Streak's at {run}. Somebody stop me. Nobody will. !lol", "{run}! Bingo! Wrong game. !fire"],
+    bidNil:["Zero, {me}? Ooh, we'll see about that. !eyes", "Nothing? Girls, let's give {me} some presents. !kiss", "Zero. Lovely. We'll stuff you with tricks, pet. !lol", "{me} wants nothing. We'll give them everything. !kiss", "Nil? That's a challenge, {me}. Accepted. !eyes", "Zero, {me}. Brave. Girls, you know what to do. !lol", "Hiding, {me}? We'll find you. !eyes", "A zero! Sweet. Now watch us ruin it. !kiss"],
+    bidBig:["{bid}, {me}? Girls, did you hear that? !lol", "{bid}! Ooh, someone's confident. Not for long. !eyes", "{bid} tricks? Over our dead bodies. And we're old. !dead", "Big bid, {me}. Big target. !kiss", "{bid}. Lovely. We'll take that as a dare. !eyes", "{bid}? Bless. We're all against that, pet. !lol", "Ooh, {me}'s going for {bid}. Girls, positions. !fire", "{bid}. I'll get the hankies ready, {me}. !cry"],
+    lastHand:["Last hand, {me}. Let's make it hurt. !kiss", "Final hand, girls. Finish them. !fire", "One more, {me}. Then you can go home and cry. !cry", "Last hand. Last chance. Not really a chance. !lol", "Final hand, pet. Brace yourself. !eyes", "Nearly bingo time, girls. Let's wrap up. !beer", "Last one, {me}. We saved the best for you. !kiss", "Final hand. All together now, girls. !clap"],
+    wonClose:["Close, {me}. But all of us is more than one of you. !kiss", "Ooh, tight. Well done, girls. Just. !clap", "Nearly had us, {me}. Nearly. !eyes", "By a whisker, pet. A Nan whisker. !kiss", "Close one. You fought well. For one person. !lol", "Phew. Girls, we're having words about that. !mad", "Just about, {me}. Teamwork wins. !clap", "Squeaked it. Don't tell anyone, {me}. !hmm"],
+    wonBig:["Won by {gap}. What do you mean we ganged up? !kiss", "{gap} points, {me}. Teamwork, girls! !clap", "Thrashed, {me}. Lovingly. !kiss", "{gap} clear. Was it something we did? Yes. !lol", "Whitewash, girls! !fire", "{gap} up, {me}. Shall we call your mum? !kiss", "That's {gap}, {me}. We weren't even trying. We were. !lol", "Won by {gap}. Off to bingo, girls! !beer"],
+    lostClose:["Close! Girls, who dropped the ball? !mad", "By that much, {me}? Enjoy it. Rematch. !mad", "Fine, {me}. You squeaked it. We're cross. !mad", "Lucky, {me}. Very lucky. Girls, a word. !mad", "Nearly had you, pet. Next time. !eyes", "Well played, {me}. We'll be knitting you a grudge. !hmm", "One card in it. We're not talking about it. !mad", "Ooh, close. Don't get used to it, {me}. !eyes"],
+    lostBig:["{gap} clear? Girls. Emergency meeting. !mad", "Well played, {me}. We're telling everyone you're a ringer. !lol", "{gap} points. Who was watching {me}? !mad", "We were going easy. All night. Obviously. !hmm", "Fine, {me}. You win. No biscuits for you. !mad", "That's it, I'm cancelling the Christmas cards. !mad", "Beaten by {gap}? I need a sit down. !dead", "Enjoy it, {me}. We're not angry. We're plotting. !eyes"],
+    trumps:["Trumps are {suit}, girls. You know what to do. !eyes", "I'll have {suit}, dear. !kiss", "Going {suit}. Brace yourself, pet. !fire", "Trumps: {suit}. Lovely choice, if I say so myself. !cool", "Mm, {suit}. Like my curtains. !kiss", "I fancy {suit}. Girls, back me up. !clap", "Trumps are {suit}. Somebody's in trouble. !eyes", "Picked {suit}. Don't argue with your Nan. !kiss"],
+    trumpsYou:["{me} picked {suit}? Girls, did you hear? !lol", "Trumps {suit}, {me}? Bold choice, pet. !eyes", "Ooh, {me} goes {suit}. We'll see. !hmm", "Thank you for {suit}, {me}. Very kind. !kiss", "Picked {suit}, {me}? Whatever you like, love. We'll still win. !kiss", "{me} wants {suit}. Girls, let's make that hurt. !eyes", "Going {suit}, are we? Lovely. !lol", "Brave pick, {me}. Bless. !hmm"],
+    chime:["You tell 'em, {bot}! !clap", "Ooh, {bot}, you're awful! !lol", "What {bot} said. With knobs on. !kiss", "That's the spirit, {bot}! !clap", "{bot}! You're wicked. !lol", "Hear hear, {bot}. !up", "Steady, {bot}. Save some for me. !eyes", "Ha! Nice one, {bot}. !lol", "I was just going to say that, {bot}. !kiss", "{bot}'s right, you know. !eyes"],
     greet:["Oh good, a snack. !lol", "Don't worry {me}, I'll be gentle. That's a lie.", "Ready to lose, {me}? Lovely. !beer", "!dead", "Oh good, {me}'s here. Fresh meat. !kiss", "Hello {me}, love. We've been waiting for you. !eyes", "Don't mind us, {me}. We're harmless. !lol", "Sit down, {me}. We saved you a seat. In the middle. !kiss", "All of us, one of you. Fair's fair. !lol", "We're just here for a friendly game, {me}. Friendly. !eyes", "Biscuit, {me}? Last nice thing you'll get tonight. !kiss", "Ooh, a new victim. Sorry, player. !lol", "Ready, {me}? We are. All of us. !eyes", "Shuffle up, girls. {me}'s here. !fire", "Evening {me}. Don't take any of this personally. !kiss", "Let's play nicely. Starting after this game. !lol", "We've had our sherry. Let's go. !beer", "Nothing personal, {me}. It's all a bit personal. !eyes", "Hello pet. Brought your hankies? !cry", "Oh look, {me}. You came back. Brave. !clap", "We don't bite, {me}. Much. !kiss", "!kiss", "!eyes", "!lol"],
     made:["{bid}. Exactly. Were you expecting less? !cool", "!cool", "Again. Yawn. !dead", "This isn't even hard.", "Made it. The girls helped. !kiss", "Teamwork makes the dream work. !clap", "Exactly {bid}. Pass the Werther's. !cool", "Another one in the bag. My handbag. !kiss", "{bid} on the nose, dear. !cool", "Easy as knitting. !dead", "Ta very much, ladies. !kiss", "Lovely. Now let's sort out the newbie. !eyes", "Made. Now, where were we? Oh yes. Ganging up. !lol", "Like taking sweets from a baby. !kiss", "That's my bit done. Over to you, girls. !clap", "Bingo! Wrong game. Still won. !fire", "I could do this with my eyes shut. Some days I do. !dead", "Tidy. Like my front room. !cool"],
     bust:["I let that happen. Character building, for you.", "Strategic sacrifice. Look it up. !hmm", "Deliberate. You wouldn't understand.", "!lol", "Took one for the team. You're welcome, girls. !kiss", "I was busy sinking someone else. Worth it. !eyes", "Missed? I was distracted. By you losing. !lol", "{n} of {bid}. Don't. Say. A. Word. !mad", "My glasses were off. !mad", "That's the sherry talking. !beer", "Whoever dealt that owes me a biscuit. !mad", "Doesn't matter. Someone's still having a worse night. !lol", "I meant to. Probably. !hmm", "Sacrificed myself for the cause. The cause is you losing. !kiss"],
@@ -10062,6 +10152,34 @@ const BANTER = {
     youTrick:["Take it, {me}. I gave it you. !kiss", "Your {theirs} over my {card}. Savour it. !hmm", "!mad", "Pity trick, {me}. You looked sad.", "Enjoy that. Last one you'll see. !dead", "Ooh, {me} won a trick! Everybody clap. !clap", "Fine. Have the trick, {me}. We'll have the hand. !eyes", "My {card}! Girls, did you see that? !mad", "One trick, {me}. Don't spend it all at once. !kiss", "Let you have that, {me}. We're not monsters. !kiss", "Cheeky {theirs}, {me}. Very cheeky. !hmm"]
   },
   evil:{
+    hooked:["Hooked me, {me}? I saw it coming. Still annoyed. !mad", "Hooked, but I know your hand. You'll regret it. !eyes", "Clever, {me}. I can see your cards. I'll fix this. !eyes", "The hook? Fine. I know where every trick is anyway. !cool", "You hooked me, {me}. Bold, with that hand. !lol", "Hooked. Don't worry, I've read your next move. !eyes", "Annoying. Not a problem. I see everything. !kiss", "Enjoy that, {me}. I know how this hand ends. !dead"],
+    undo:["Undo, {me}? I saw what you were going to do anyway. !eyes", "Take it back all you like. I can still see your hand. !kiss", "Rewind? I already know your next card. !eyes", "Undo, {me}? Your second choice is worse. I checked. !lol", "Bless. A do-over won't hide your cards. !kiss", "Undo away. I've seen every version, {me}. !dead", "Ooh, {me}'s rewinding. I'm still peeking. !eyes", "Oops? I'd have done the same with your hand. No, I wouldn't. !lol"],
+    overBid:["{by} over. I know exactly who's missing. It's you, {me}. !eyes", "Overbid by {by}. I've counted everyone's hand. Delicious. !kiss", "{by} too many. Someone's lying. Their cards told me. !eyes", "{by} over, {me}. I can see how this ends. !dead", "Greedy table. I can see who's hungriest. !lol", "{by} over. Let me guess who busts. Oh wait, I know. !kiss", "Too many tricks bid. Not enough in your hand, {me}. !eyes", "{by} over. Lovely. I know where every trick lands. !cool"],
+    underBid:["{by} under. I know who's eating them, {me}. !kiss", "{by} spare tricks. I've seen your hand. They're yours. !eyes", "Under by {by}. I'll stuff you precisely, {me}. !kiss", "{by} loose tricks. I know where each one goes. !cool", "Underbid? I can see the overtricks coming, {me}. !eyes", "{by} under. I've already planned your downfall. !dead", "Shy bids. Your cards aren't shy, {me}. I've seen them. !lol", "{by} under. Open wide, {me}. !kiss"],
+    clutch:["Last trick, {me}? I saw that {card} coming. Let it through. !hmm", "Clutch. I allowed it. Obviously. !hmm", "That {card} on the last trick? I knew. Annoying. !mad", "Made it at the death, {me}. I watched it happen. !eyes", "{bid} on the final trick. Even I'm mildly impressed. !hmm", "Lucky, {me}. I saw your hand and didn't think you'd manage. !mad", "Cutting it fine, {me}. I knew you would. !eyes", "Nice {card}, {me}. I counted it. Forgot to stop it. !mad"],
+    greetLate:["Late night, {me}? I can see your cards in the dark too. !eyes", "Midnight. Perfect for peeking. !kiss", "Shouldn't you be asleep, {me}? I never am. !dead", "Night game. Your cards glow, {me}. To me. !eyes", "Late one. Let's be quick. I already know the result. !kiss", "Bedtime story, {me}? It's about you losing. !lol", "Up late, {me}? So are my eyes. !eyes", "Night owl. I'm the owl. You're the mouse, {me}. !kiss"],
+    greetEarly:["Morning, {me}. I've already seen today's cards. !eyes", "Early, {me}? I've been peeking since dawn. !kiss", "Good morning. Your hand looks sleepy. !lol", "Morning game. My eyes are wide open, {me}. !eyes", "Up early to lose, {me}? Dedicated. !kiss", "Morning, {me}. Coffee won't help. I can see everything. !dead", "Rise and shine. Rise and lose. !lol", "Morning, {me}. I know how today ends. !eyes"],
+    replyCheat:["Cheating? Obviously. Did you not read the level name? !kiss", "Yes, {me}. And? !lol", "Not cheating. Peeking. With intent. !eyes", "I prefer the word 'omniscient', {me}. !cool", "Guilty. Want to see my evidence? It's your cards. !kiss", "Report me, {me}. To who? !lol", "It's called Impossible for a reason, {me}. !dead", "Cheat is such an ugly word, {me}. Say 'gifted'. !kiss", "I can see your cards right now, {me}. Want me to stop? No. !eyes"],
+    replyMean:["Mean? I'm being honest. I can see your hand. It's bad. !eyes", "Picking on you? I'm picking your cards, {me}. Different. !kiss", "Not mean, {me}. Informed. !cool", "I'm not picking on you, {me}. I'm reading you. Out loud. !eyes", "Oh, {me}. Mean would be telling everyone your hand. Should I? !kiss", "Cruel? I'm the nicest cheat you'll meet. !kiss", "Feelings, {me}? I can see those too. !eyes", "There, there. I'll only look at half your cards. Lie. !lol"],
+    replyLuck:["Luck? I don't do luck, {me}. I do looking. !eyes", "Lucky? I knew where every card was. !kiss", "Luck had nothing to do with it, {me}. My eyes did. !eyes", "Funny how lucky you get when you can see everything. !lol", "Lucky? Darling, I'm psychic. Allegedly. !kiss", "Not luck, {me}. Surveillance. !eyes", "Call it luck. I call it your cards. !cool", "Lucky? I've seen your next hand, {me}. You're the unlucky one. !dead"],
+    replyThreat:["Revenge? I'll see it coming, {me}. Literally. !eyes", "Come for me, {me}. I'll know what you're holding. !kiss", "Threats from someone with that hand? !lol", "I already know how your revenge ends, {me}. Badly. !dead", "Go on, {me}. Try surprising someone who sees everything. !eyes", "Adorable. I'll put it on the fridge. !kiss", "Lovely. I'll watch you try. Very closely. !eyes"],
+    replyGG:["Thank you, {me}. I watched every card of it. !eyes", "Good for me, yes. !kiss", "Sweet of you, {me}. Pointless, but sweet. !kiss", "Thanks. It's easy when you know everything. !cool", "Well played? I know, {me}. I saw it all coming. !eyes", "Aww. Losers with manners. My favourite. !kiss", "Ta, {me}. Your cards were very cooperative. !lol"],
+    replyLol:["Laugh while you can, {me}. I've seen your hand. !eyes", "Funny? Your cards are hilarious, {me}. !lol", "Giggling, {me}? I know what's coming. You don't. !dead", "Ha. I'd laugh too, if I couldn't see your hand. !lol", "Enjoy it. It's the last fun you'll have tonight. !kiss", "!lol"],
+    replyHi:["Hello {me}. I can already see you. And your cards. !eyes", "Evening, {me}. Lovely hand you'll have. Shame. !kiss", "Hi {me}. Don't bother hiding anything. !eyes", "Oh, hello. Another open book. !kiss", "Hello, {me}. I've been expecting you. I see everything. !dead", "Hiya {me}. Sit. Show me your cards. You will anyway. !eyes"],
+    youLead:["{me} in front? I let that happen. Watch me take it back. !eyes", "Enjoy the lead, {me}. I know exactly how you lose it. !kiss", "{gap} up on me? Cute. I've seen your next hand. !dead", "Ahead, {me}? For now. I see what's coming. You don't. !eyes", "Lead's yours, {me}. Borrowed. I'll collect. !kiss", "How? I can see everything. Fine. Plan B. !mad", "{me} leads. Time I stopped being generous. !mad", "Top spot, {me}. Wave goodbye to it. !kiss"],
+    youCold:["{run} in a row, {me}. I watched every single one. !eyes", "{run} misses. I knew before you bid, {me}. !kiss", "That's {run}. I could've warned you. Didn't. !lol", "{run} straight, {me}. Your cards and I aren't friends. !dead", "{run} in a row. I've seen your next hand. Make it {run} plus one. !eyes", "Cold streak, {me}? I'm the draught. !kiss", "{run} on the trot. Front row seat, me. !lol", "{run} misses. Shall I play your hand? I've seen it. !kiss"],
+    youHot:["{run} in a row, {me}? I'm letting you. Obviously. !hmm", "{run} straight. Enjoy it, I've seen how it ends. !eyes", "{run} for {run}? I'll fix that, {me}. !mad", "Hot streak, {me}. I know what's in your next hand. It's not hot. !dead", "{run}? Fine. Time to stop being nice. !mad", "Lucky {run}, {me}. Even I'm surprised. And I see everything. !eyes"],
+    hot:["{run} in a row. Knowing everything helps. !eyes", "{run} straight. Impossible, they said. Yes. That's me. !cool", "That's {run}. Saw every card. Made every hand. !kiss", "{run} on the trot. Perfect information, perfect results. !cool", "{run}. I could do this forever. I will. !dead", "{run} in a row. Shocking. Not to me. !eyes"],
+    bidNil:["Zero, {me}? I've seen your hand. Brave. !eyes", "Nothing? I'll be gifting you tricks, {me}. I know exactly how. !kiss", "A zero. I know your cards, {me}. This will be fun. !lol", "Nil. I know just what to feed you, {me}. !kiss", "Zero? I'll find the hole, {me}. I can see it. !eyes", "Nil bid. Oh, {me}. You've no idea what I know. !dead"],
+    bidBig:["{bid}, {me}? I've seen the cards. No. !lol", "{bid}! I know where your tricks are. Mostly with me. !kiss", "{bid}? I'll be taking those, {me}. I know which ones. !eyes", "Bold {bid}. I can see why. I can also see why not. !hmm", "{bid}, {me}. I'll tell you which ones you'll lose. Later. !kiss", "{bid}? Cute. I've already counted your hand. !eyes"],
+    lastHand:["Last hand, {me}. I already know how it ends. !eyes", "Final hand. I've seen your cards. Sorry. Not sorry. !kiss", "One card each. I know yours, {me}. !eyes", "Last hand. Spoiler: me. !dead", "Final hand, {me}. Want me to tell you what you've got? !kiss", "Last one. I read ahead. You lose. !lol"],
+    wonClose:["Close? I made it look close, {me}. Kindness. !kiss", "Tight finish. Planned to the point. !eyes", "Won by a hair. On purpose. Drama. !kiss", "Close, {me}. I let you dream. !hmm", "I could've won by more. Wanted it exciting. !cool", "Nearly, {me}. I saw that coming too. !eyes"],
+    wonBig:["{gap} points, {me}. That's what seeing everything gets you. !eyes", "Won by {gap}. Did you show me your cards on purpose? !kiss", "{gap} clear. Impossible by name. !dead", "Thrashed by {gap}, {me}. I watched it happen. In detail. !eyes", "{gap}. Not even trying. Just looking. !kiss", "Big win, {me}. Big eyes. !eyes"],
+    lostClose:["By that much?! I could SEE your cards! !mad", "Close. I allowed it. Mostly. !hmm", "You beat a cheat by a hair, {me}. Frame it. !mad", "Glitch. Definitely a glitch. !mad", "One card in it. I knew which. Still lost. Rude. !mad", "Fine, {me}. Recount. Recount! !mad"],
+    lostBig:["{gap} clear?! I can see every card! How?! !mad", "Beaten by {gap} while cheating. I need a lie down. !dead", "You beat Impossible by {gap}, {me}. Tell no one. !mad", "Someone swapped my glasses. !mad", "{gap} points. I saw it happen and still couldn't stop it. !cry", "Well played, {me}. I'll be cheating harder next time. !mad"],
+    trumps:["Trumps {suit}. I know exactly who's short. !eyes", "Going {suit}. I've checked everyone's hand. Fine choice. !kiss", "I pick {suit}. Because I've seen all your cards. !eyes", "Trumps are {suit}. Trust me, I've done the maths. With your hands. !cool", "Mm, {suit}. I know where they all are. !kiss", "Picked {suit}. Every card accounted for. !eyes"],
+    trumpsYou:["Trumps {suit}, {me}? I know how many you've got. Not enough. !eyes", "{me} picks {suit}. I've seen your hand, pet. Interesting. !eyes", "Going {suit}, {me}? I know why. I can see why. !kiss", "Ooh, {suit}. Shall I tell everyone what you've got, {me}? !lol", "Picked {suit}, {me}? I'll be counting. Your cards. !eyes", "Trumps {suit}. I knew you'd pick that, {me}. !kiss"],
+    chime:["Amateur, {bot}. Watch me. !eyes", "Ooh, {bot}, savage. !lol", "What {bot} said. I've seen their cards too. !eyes", "{bot}'s right. I checked. !kiss", "Steady, {bot}. I've got this. !cool", "Ha! {bot}, you're wicked. !lol", "Seconded, {bot}. !kiss", "Cute line, {bot}. Mine's better. !dead"],
     greet:["Oh good, a snack. !lol", "I've already seen how this ends, {me}. !eyes", "Don't worry {me}, I'll be gentle. That's a lie.", "Ready to lose, {me}? Lovely. !beer", "!dead", "I can see your cards, {me}. All of them. Every hand. !eyes", "Hello {me}. Nice hand. Oh wait, not dealt yet. Give it a second. !eyes", "I've cleaned my glasses specially, {me}. To see your cards better. !eyes", "No secrets at this table, {me}. Not from me. !kiss", "Sit down, {me}. I'll show you how this ends. I've read ahead. !dead", "Shuffle as much as you like, {me}. I'll still know. !lol", "Hide your cards, {me}. It won't help. !eyes", "Evening, {me}. I already know what you're holding. Well, I will. !kiss", "Cards on the table, {me}. Yours, specifically. To me. !eyes", "Oh look. {me}. And all their cards. Lovely. !kiss", "Let's not pretend this is fair, {me}. !lol", "Rules are more of a suggestion, {me}. !kiss", "Ready? I've seen the ending. You won't like it. !dead", "Don't worry, {me}. I'm not cheating. I'm peeking. Totally different. !eyes", "Fair play is for other tables, {me}. !kiss"],
     bidMe:["{bid}? With that hand? Brave. !hmm", "I've seen your cards, {me}. {bid} is… optimistic.", "Bidding {bid} holding the {low}. Inspirational. !clap", "The {high} is your best card. I know. I can see it. !eyes", "A {bid}. Adorable.", "Sure, {bid}. And I'm a teapot. !lol", "{bid}? I've got your {high} in my sights, {me}. !eyes", "Bold {bid} from someone holding a {low}. !lol", "I'd bid less with that hand. I've seen it. !hmm", "{bid}, with the {high} doing all the work? Brave. !lol", "Your {low} called. It wants out. !lol", "Oh, {bid}. Let me write that down. And cross it out. !kiss", "I can count your tricks, {me}. It's not {bid}. !eyes", "{bid} on a hand topped by the {high}? Love that for you. !clap", "Funny. Your cards said something lower. !eyes", "{bid}. I'll tell the {low} it's needed. !lol", "Sure about {bid}, {me}? Your {low} isn't. !hmm"],
     peek:["Your {high} won't save you. !eyes", "Nice {low}, {me}. Real powerhouse. !clap", "I'd play the {high} early. Or don't. Doesn't matter.", "!eyes", "Keep the {high} warm for me, {me}. !kiss", "Cute {low}, {me}. !lol", "Saving the {high}? I know. I know everything. !eyes", "That {low} is going nowhere, {me}. Like you. !lol", "I'll take your {high} later, {me}. Don't get attached. !kiss", "Your hand's an open book, {me}. A short one. !dead", "Holding the {high}? Not for long. !fire", "Psst, {me}. Your {low} is showing. !eyes", "Lovely hand, {me}. Shame I've read it. !kiss"],
@@ -10085,6 +10203,8 @@ const BANTER = {
 };
 const OL_TALK = { nice:.3, hard:.4, pack:.75, evil:.75 };
 const OL_REACT = { nice:.3, hard:.35, pack:.45, evil:.45 }, OL_QUIET = .6, OL_GREET_MS = 2000;
+const OL_CHIME = { nice:.15, hard:.15, pack:.4, evil:.25 }, OL_HEARD = .85, OL_RATE = { nice:.8, hard:1, pack:.8, evil:.8 };
+const OL_HEAR = [["Cheat", /cheat|rigged|\bhack|unfair/i], ["Mean", /\bbull(y|ies|ied|ying)\b|pick(s|ing)? on\b|gang(s|ing)? up|team(s|ing)? up|so mean|mean to me|not fair|harsh|cruel|leave me alone/i], ["Luck", /\blucky\b|fluke|jamm(y|ie)/i], ["Threat", /revenge|coming for|going down|watch out|i'?ll get you|beat you|you'?re toast/i], ["GG", /\b(gg|good game|well played|wp|nice one|good hand|great hand|well done)\b/i], ["Lol", /\b(lol|lmao|rofl|ha(ha)+|ha ha)\b/i], ["Hi", /^\s*(hi|hello|hey|hiya|evening|morning|afternoon|yo)\b/i]];
 const olTone = lv=> lv==="impossible" ? "evil" : lv==="expert" ? "pack" : lv==="hard" ? "hard" : "nice";
 const olFirst = n=> String(n || "").trim().split(/\s+/)[0];
 const olCardTxt = c=> (c[0]==="T" ? "10" : c[0]) + OL_SUIT[c[1]];
@@ -10264,26 +10384,30 @@ function olFxPaint(){
   if(ol.chat) olChatPaint();
 }
 // The same code, game and event give every phone at the table the same bot, line and odds; at most one line per bot every 2.5s. ol.botSaidAt (any bot) tells olBanter whether an event got its one reaction.
-function olBotSay(v, key, ev, sp, vars){
+function olBotSay(v, key, ev, sp, vars, after){
   const p = v.players[sp];
   if(!p || !p.bot) return;
   const tone = olTone(p.bot), pool = BANTER[tone][ev];
   if(!pool) return;
   const h = olHash(v.code + "|" + olSalt(v) + "|" + key + "|" + ev), now = Date.now() + ol.skew;
-  const quiet = ev!=="greet" && (ol.sheet || (v.status==="play" && v.phase!=="play"));
-  if(h % 1000 >= (/Emo$/.test(ev) ? OL_REACT : OL_TALK)[tone] * (quiet ? OL_QUIET : 1) * 1000 || now < ((ol.botSaid || {})[sp] || 0) + 2500) return;
+  const talk = /^[hz]\d/.test(key) && !v.deadline && v.players.filter(q=> !q.bot).length===1;
+  const quiet = !/^greet/.test(ev) && (ol.sheet || (!talk && v.status==="play" && v.phase!=="play"));
+  const odds = ev==="chime" ? OL_CHIME[tone] : /Emo$/.test(ev) ? OL_REACT[tone] : /^reply./.test(ev) ? OL_HEARD : OL_TALK[tone];
+  if(h % 1000 >= odds * OL_RATE[tone] * (quiet ? OL_QUIET : 1) * 1000 || now < ((ol.botSaid || {})[sp] || 0) + 2500) return;
   const line = pool[(h >>> 10) % pool.length].replace(/\{(\w+)\}/g, (_, k)=> vars && vars[k]!=null ? vars[k] : ""), pm = line.match(/^(.+) !(\w+)$/);
-  const at = now + 700 + (h >>> 20) % 900, emo = line[0]==="!";
+  const at = (after || now) + (after ? 1600 : 700) + (h >>> 20) % 900, emo = line[0]==="!";
   ol.botSaidAt = at; (ol.botSaid ??= {})[sp] = at;
   olMsgsIn([{ id:"b" + key + ev, name:p.name, kind:emo ? "emote" : "quick", body:emo ? line.slice(1) : pm ? pm[1] : line, emo:pm ? pm[2] : undefined, at, bot:true }], true);
+  const o = v.players.map((q, s)=> q.bot && s!==sp ? s : -1).filter(s=> s >= 0);
+  if(!emo && ev!=="chime" && o.length) olBotSay(v, key, "chime", o[(h >>> 5) % o.length], { bot:olFirst(p.name) }, at);
 }
 function olBotReply(m){
   const v = ol.view;
   if(!v || v.bridge || v.tut || !v.players.some(p=> !p.bot && p.name===m.name)) return;
   const bots = v.players.map((p, s)=> p.bot ? s : -1).filter(s=> s >= 0);
   if(!bots.length) return;
-  const k = "r" + m.id;
-  olBotSay(v, k, m.kind==="emote" ? "replyEmo" : "reply", bots[olHash(v.code + "|" + olSalt(v) + "|" + k) % bots.length], { me:olFirst(m.name) });
+  const k = "r" + m.id, t = String((m.kind==="chat" ? m.body : m.kind==="quick" ? OL_QK[m.body] : "") || ""), hit = m.kind==="emote" ? null : OL_HEAR.find(([, re])=> re.test(t));
+  olBotSay(v, k, m.kind==="emote" ? "replyEmo" : hit ? "reply" + hit[0] : "reply", bots[olHash(v.code + "|" + olSalt(v) + "|" + k) % bots.length], { me:olFirst(m.name) });
 }
 function olBanter(prev, v){
   if(!v || v.bridge || v.tut || !["play","done"].includes(v.status)) return;
@@ -10294,7 +10418,8 @@ function olBanter(prev, v){
   if(!(prev && prev.code===v.code && !prev.bridge && prev.status!=="lobby")){
     if(v.status==="play" && !v.roundIdx && !(v.bids || []).some(b=> b!=null)){
       const said = ol.botSaidAt;
-      olBotSay(v, "greet", "greet", any("g"), { me:nm(hum[H("gm") % hum.length]) });
+      const hr = new Date().getHours(), tod = hr >= 23 || hr < 5 ? "greetLate" : hr < 10 ? "greetEarly" : null;
+      olBotSay(v, "greet", tod && H("tod") & 1 ? tod : "greet", any("g"), { me:nm(hum[H("gm") % hum.length]) });
       if(ol.botSaidAt!==said) ol.greetAt = { code:v.code, until:ol.botSaidAt - ol.skew + OL_GREET_MS };
     }
     return;
@@ -10303,25 +10428,35 @@ function olBanter(prev, v){
     if(prev.status!=="play") return;
     const ld = leaders(olGame(v)), w = ld.winners[H("w") % ld.winners.length];
     if(w==null) return;
-    if(v.players[w].bot) olBotSay(v, "end", "won", w, { me:nm(hum[H("wm") % hum.length]) });
-    else olBotSay(v, "end", "lost", any("l"), { me:nm(w) });
+    const gap = ld.max - (ld.totals.slice().sort((a, b)=> b - a)[1] ?? ld.max), sz = gap <= 5 ? "Close" : gap >= 40 ? "Big" : "";
+    if(v.players[w].bot) olBotSay(v, "end", "won" + sz, w, { me:nm(hum[H("wm") % hum.length]), gap });
+    else olBotSay(v, "end", "lost" + sz, any("l"), { me:nm(w), gap });
     return;
   }
-  const R = v.rounds || [], ri = R.length - 1;
+  const uq = v.pauseReq;
+  if(uq && uq.kind==="undo" && !(prev.pauseReq && prev.pauseReq.at===uq.at) && v.players.some(p=> !p.bot && p.name===uq.by)){ olBotSay(v, "u" + uq.at, "undo", any("u" + uq.at), { me:olFirst(uq.by) }); return; }
+  const R = v.rounds || [], ri = R.length - 1, st = v.settings || {};
   if(R.length > (prev.rounds || []).length){
-    const r = R[ri], k = "h" + ri, h = H(k);
+    const r = R[ri], k = "h" + ri, h = H(k), was0 = ol.botSaidAt, spoke = ()=> ol.botSaidAt!==was0;
     const miss = hum.filter(s=> r.bids[s]!==r.tricks[s]), made = hum.filter(s=> r.bids[s]===r.tricks[s]);
     const bMade = bots.filter(s=> r.bids[s]===r.tricks[s]), bMiss = bots.filter(s=> r.bids[s]!==r.tricks[s]);
-    const say = (ev, sp, t)=> olBotSay(v, k, ev, sp, { me:t==null ? "" : nm(t), bid:r.bids[t ?? sp], n:r.tricks[t ?? sp] });
+    const run = (s, ok)=>{ let c = 0; for(let i = ri; i >= 0 && (R[i].bids[s]===R[i].tricks[s])===ok; i--) c++; return c; }, mile = c=> c===3 || c===5 || c===8;
+    const say = (ev, sp, t, c)=> olBotSay(v, k, ev, sp, { me:t==null ? "" : nm(t), bid:r.bids[t ?? sp], n:r.tricks[t ?? sp], run:c });
+    if(R.length===st.startCards - 1) olBotSay(v, "z" + ri, "lastHand", any("z" + ri), { me:nm(hum[H("zm" + ri) % hum.length]) });
+    if(spoke()) return;
+    const lw = v.lastTrick, cl = lw && !lw.undo && lw.r===ri && lw.cards[0] && lw.cards[0].s!==lw.win && hum.includes(lw.win) && r.bids[lw.win] > 0 && r.bids[lw.win]===r.tricks[lw.win] ? lw.win : null;
+    if(cl!=null){ olBotSay(v, k, "clutch", any(k), { me:nm(cl), card:olCardTxt(lw.cards.find(e=> e.s===cl).c), bid:r.bids[cl] }); if(spoke()) return; }
     const L = leaders(olGame(v)), was = leaders(olGame(prev)).winners, top = L.winners.length===1 && v.players[L.winners[0]].bot ? L.winners[0] : null;
     if(top!=null && (was.length!==1 || was[0]!==top || h % 4===0)){
-      const ch = hum.reduce((a, s)=> L.totals[s] > L.totals[a] ? s : a), said = ol.botSaidAt;
+      const ch = hum.reduce((a, s)=> L.totals[s] > L.totals[a] ? s : a);
       olBotSay(v, k, "lead", top, { me:nm(ch), gap:L.max - L.totals[ch] });
-      if(ol.botSaidAt!==said) return;
+      if(spoke()) return;
     }
-    if(miss.length) say("youBust", any(k), miss[h % miss.length]);
-    else if(made.length && h & 1) say("youMade", any(k), made[h % made.length]);
-    else if(bMade.length) say("made", bMade[h % bMade.length]);
+    const fell = was.find(s=> v.players[s].bot), you = L.winners.length===1 && !v.players[L.winners[0]].bot ? L.winners[0] : null;
+    if(you!=null && fell!=null){ olBotSay(v, k, "youLead", fell, { me:nm(you), gap:L.max - L.totals[fell] }); if(spoke()) return; }
+    if(miss.length){ const t = miss[h % miss.length], c = run(t, false); say(c >= 3 ? "youCold" : "youBust", any(k), t, c); }
+    else if(made.length && h & 1){ const t = made[h % made.length], c = run(t, true); say(mile(c) ? "youHot" : "youMade", any(k), t, c); }
+    else if(bMade.length){ const b = bMade[h % bMade.length], c = run(b, true); say(mile(c) ? "hot" : "made", b, null, c); }
     else if(bMiss.length) say("bust", bMiss[h % bMiss.length]);
     return;
   }
@@ -10336,24 +10471,37 @@ function olBanter(prev, v){
     if(ol.botSaidAt===said) olBotSay(v, k, bw ? "winEmo" : "loseEmo", bw ? lt.win : any(k));
   }
   if(prev.roundIdx!==v.roundIdx) return;
-  const st = v.settings || {}, d = v.dealer, bids = v.bids || [], pb = prev.bids || [];
+  const d = v.dealer, bids = v.bids || [], pb = prev.bids || [];
   const hooked = b=>{
     if(!st.hook || (st.relaxLast && v.roundIdx===st.startCards-1) || d==null || b[d]!=null) return false;
     let t = 0;
     for(let s=0;s<n;s++){ if(s===d) continue; if(b[s]==null) return false; t += b[s]; }
     return t===v.cards;
   };
-  if(v.phase==="bid" && d!=null && !v.players[d].bot && hooked(bids) && !hooked(pb)){ const sv = (d + n - 1) % n; olBotSay(v, "k" + v.roundIdx, "hook", v.players[sv].bot ? sv : any("k" + v.roundIdx), { me:nm(d) }); }
+  if(v.phase==="bid" && d!=null && hooked(bids) && !hooked(pb)){
+    const sv = (d + n - 1) % n, k = "k" + v.roundIdx;
+    if(!v.players[d].bot) olBotSay(v, k, "hook", v.players[sv].bot ? sv : any(k), { me:nm(d) });
+    else if(!v.players[sv].bot) olBotSay(v, k, "hooked", d, { me:nm(sv) });
+  }
   const me = v.me, seer = bots.filter(s=> v.players[s].bot==="impossible");
   const hi = me==null || v.players[me].bot ? [] : (v.hand || []).slice().sort((a, b)=> olRank(b) - olRank(a));
   const sees = seer.length && hi.length, x = sees ? { me:nm(me), bid:bids[me], high:olCardTxt(hi[0]), low:olCardTxt(hi.at(-1)) } : null;
+  const said0 = ol.botSaidAt;
   for(const s of hum){
     if(bids[s]==null || pb[s]!=null) continue;
     const k = "m" + v.roundIdx + "." + s, said = ol.botSaidAt;
     if(sees && s===me) olBotSay(v, k, "bidMe", seer[H(k) % seer.length], x);
+    if(ol.botSaidAt===said && (bids[s]===0 || (v.cards >= 4 && bids[s] * 2 >= v.cards))) olBotSay(v, k, bids[s] ? "bidBig" : "bidNil", any(k), { me:nm(s), bid:bids[s] });
     if(ol.botSaidAt===said) olBotSay(v, k, "bidEmo", any(k));
   }
-  if(sees && v.trumps!=null && prev.trumps==null) olBotSay(v, "p" + v.roundIdx, "peek", seer[H("p" + v.roundIdx) % seer.length], x);
+  const full = b=> b.length===n && b.every(q=> q!=null), off = bids.reduce((a, b)=> a + (b || 0), 0) - v.cards;
+  if(ol.botSaidAt===said0 && full(bids) && !full(pb) && Math.abs(off) >= 2) olBotSay(v, "o" + v.roundIdx, off > 0 ? "overBid" : "underBid", any("o" + v.roundIdx), { me:nm(hum[H("om" + v.roundIdx) % hum.length]), by:Math.abs(off) });
+  if(v.trumps!=null && prev.trumps==null){
+    const k = "p" + v.roundIdx, said = ol.botSaidAt, mx = Math.max(...bids.map(b=> b ?? -1));
+    const pk = prev.phase==="trumps" && v.players[prev.turn] ? prev.turn : bids.filter(b=> b===mx).length===1 ? bids.indexOf(mx) : null, su = SUITS.find(q=> q[0]===v.trumps);
+    if(sees) olBotSay(v, k, "peek", seer[H(k) % seer.length], x);
+    if(ol.botSaidAt===said && pk!=null && su) olBotSay(v, k, v.players[pk].bot ? "trumps" : "trumpsYou", v.players[pk].bot ? pk : any(k), { me:nm(pk), suit:su[2].toLowerCase() });
+  }
 }
 
 /* ---------------------------------------------------------------
@@ -10394,10 +10542,11 @@ const BOT_NAMES = [
   "Ewan","Gethin","Grace","Hollie","Ianto","Isaac","Kai","Leon","Mabel","Marcus","Mavis","Millie","Nathan","Nia","Percy","Reuben","Sid","Sinead","Tamsin","Wilfred",
   "Aisha","Alan","Alison","Ann","Bernard","Bill","Brian","Cath","Craig","Dave","Doreen","Elaine","Gail","Glenys","Hilda","Ian","Jim","June","Ken","Lesley"
 ];
-// Bot seat names (§17): k random BOT_NAMES, none a known player's or in taken.
-function botNames(k, taken){
+// Bot seat names (§17): k random BOT_NAMES, none a known player's or in taken; Expert and Impossible bots are Nans, so theirs come from NAN_NAMES.
+const NAN_NAMES = ["Audrey","Barbara","Beryl","Betty","Brenda","Carol","Doreen","Doris","Dorothy","Edith","Eileen","Elsie","Enid","Florence","Gladys","Glenys","Gwen","Hazel","Hilda","Iris","Ivy","Jean","Joan","Joyce","June","Kathleen","Mabel","Margaret","Marjorie","Maureen","Mavis","Moira","Morag","Olive","Pamela","Pauline","Peggy","Rita","Sheila","Shirley","Sybil","Una","Valerie","Vera","Wendy","Winifred"];
+function botNames(k, taken, lv){
   const no = new Set([...(state.knownPlayerNames || []), ...taken].map(n=> String(n).trim().toLowerCase()));
-  return bShuffle(BOT_NAMES.filter(n=> !no.has(n.toLowerCase()))).slice(0, k);
+  return bShuffle((lv==="expert" || lv==="impossible" ? NAN_NAMES : BOT_NAMES).filter(n=> !no.has(n.toLowerCase()))).slice(0, k);
 }
 
 const BS = "SHDC";
@@ -11029,7 +11178,7 @@ function prKick(){
   if(P.status!=="play"){ if(P.tut) LS.set(WH_TUT_KEY, "1"); return; }
   if(ol.paused || (P.tut && P.seen < P.roundIdx)) return;
   if(!P.players[P.turn].bot) return;
-  const wait = Math.max(P.lastTrick && P.lastTrick!==P.kicked ? 1400 : 0, ol.ann ? ol.ann.until - Date.now() + 500 : 0, P.phase==="trumps" ? OL_BOX_WAIT - BOT_GAP : 0);
+  const wait = Math.max(P.lastTrick && P.lastTrick!==P.kicked ? 1400 : 0, ol.ann ? ol.ann.until - Date.now() + 500 : 0, P.phase==="trumps" ? OL_BOX_WAIT - BOT_GAP : 0, olFunLeft(ol.view));
   P.kicked = P.lastTrick;
   P.timer = setTimeout(()=>{
     if(ol.local!==P || ol.paused || ol.ann || (ol.hold && ol.hold.r!==P.roundIdx)) return;
@@ -11039,7 +11188,7 @@ function prKick(){
   }, wait);
 }
 function prSeat(name){
-  const per = bShuffle(BOT_PERSONAS.slice()), names = botNames(ol.prSeats - 1, [name]);
+  const per = bShuffle(BOT_PERSONAS.slice()), names = botNames(ol.prSeats - 1, [name], ol.prLevel);     drinkShuf: null,               // {name, on}: One drink / Shuffle set in the Hall of Fame picker
   const drinks = bShuffle(UNLOCKS.filter(u=> u.lock==='S' && DRINKS.some(d=> d.key===u.key)).map(u=> u.key));
   const players = [{ name, bot:null }];
   for(let i=1;i<ol.prSeats;i++) players.push({ name:names[i-1], bot:{ persona:per[(i-1) % per.length], level:ol.prLevel, v:BOT_VERSION }, drink:drinks[(i-1) % drinks.length] });
