@@ -3111,6 +3111,7 @@ average place, player-count round, sumt, EXPT, EXPTL, IMPNT, IMPNTL,
 strong lone seat, lone Impossible, long shards, short shards, run 6,
 EXTLR, EXTLR4, EXTLR8, V4PX8B, V4PX8SB, V4 bump, open version, v4,
 online bump, whist engine markers, p_admin, one person only, all, bots,
+IMPT32, IMPT32X, wider Impossible, ladder check, MED4, EASY4,
 V3, Bots V3, bCfg, v3, calibration, EXP, IMP,
 V4, V4.1, spread, later bidders spread, stochastic rounding, trick timing,
 V4.2, V4.3, V4.4, solo candidates, bSolo, max^n, solo exact, exact.solo, exact.nodes, reply, best reply, read, reading the play, k.seq,
@@ -3825,12 +3826,13 @@ Practice, online every move under cw-bot's 2s CPU cap.
 V4 bump, page (Dec 2026): BOT_VERSION 4. Each level's winners sit in its
 BOT_CFG v4 object, which bCfg merges over the level (and its v3) for a
 seat at k.v >= 4, so a V3 seat plays V3 exactly (engine check --upto 3):
-Hard V4PX8 (plain, samples 1920), Expert EXPTL (sumt 1, last 1, exact
-endings kept until the combination run), Impossible IMPNT (sumt 1, exact
+Hard V4PX8 (plain, samples 1920), Expert EXTLR4 (sumt 1, last 1, no
+exact endings, samples 960, bid samples 864; EXPTL until the Mac
+combination check), Impossible IMPNT (sumt 1, exact
 from 28 cards on 2M nodes). Easy and Medium take the V4 engine (bRoll4)
 with no new settings; Medium at V4 is unmeasured. botlab.mjs leaves v4
 out of every variant, so a variant stays its cfg over the flagless level
-and V4PX8, EXPTL and IMPNT are the shipped bots. V4 stays open (Bot
+and V4PX8, EXTLR4 and IMPNT are the shipped bots. V4 stays open (Bot
 version, above).
 Online bump (Dec 2026): cw-bot plays V4 at every level, its engine
 written by tools/cwbot.mjs (Server bots, below), with k.until 1.5s after
@@ -3841,8 +3843,17 @@ cw_ol_join, §3). A table with them never reaches the Hall of Fame
 (splitOnline keeps only Hard bots) and rates only its people. cw-bot's
 budgets are the page's: the deadline, not a smaller BOT_CFG, keeps a
 move inside the 2s cap, and tools/cwbot.mjs prints each level's slowest
-move on the Mac (a lower bound for Supabase). Still to do: BOT_ELO from
-a lab run in place of the 1700 / 1850 guesses, then the player-count
+move on the Mac (a lower bound for Supabase): easy 0, medium 2, hard 20,
+expert 37, impossible 658 ms, Bridge 37 ms. Its test seats a Hard bot in
+seat 0 for the person, since four bots of one team level have no one to
+beat and time near zero. Its grab reads function* too (Bridge's
+brSearchGen, missing from cw-bot until this run, so Bridge bots were
+behind the page until then). Live check (Dec 2026): Play the bots
+tables at Hard and Impossible stamped bot.v 4, every bot move a 'bot'
+event, no timeouts, no CPU-limit or play-safe warnings in cw-bot's
+logs. Still to do: the ladder check (MED4, EASY4 against V4PX8, Medium
+near the midpoint of Easy and Hard), BOT_ELO from the page lab once V4
+is on main in place of the 1700 / 1850 guesses, then the player-count
 round.
 Mac player-count checks (Dec 2026, 20 min each, lone V2 for teams): Hard
 V4P against V2 +0.3 ±0.2 at 3 players, +0.4 ±0.2 at 6 (and +0.3 at 4), so
@@ -3943,6 +3954,24 @@ EXTLR8 (EXPTL on rollouts at ×1, ×4, ×8). Keep V4PX8 unless a blend
 leads it by more than 0.1; Expert's winner by fewer lone makes, bots
 made, then lone last, the slower on a tie, goes into BOT_CFG.expert.v4
 (V4 is open).
+Mac combination check (Dec 2026, 4 players, lone V2, about 1,000 pairs a
+match-up): Expert against EXPTL: EXTLR4 +5.5 ±1.7 margin, +2.6 ±1.4
+fewer lone makes, bots made 59% against 56%, lone last 72% against 61%,
+at 7.9 ms a move; EXTLR8 +3.9 / +0.6 at 15.6 ms; EXTLR +1.9 ±0.9 / +0.9
+±0.7 at 2.0 ms. EXTLR4 replaced EXPTL in BOT_CFG.expert.v4, online too;
+the Actions run still reads EXTLR4 against EXTLR8. Hard (2,273 pairs):
+V4PX8B +0.4 ±0.3 points a game, −0.2 ±1.2 win share at ×1.4 ms; Hard
+stays V4PX8 until the Actions run reads V4PX8B and V4PX8SB. Ladder check
+next: MED4 and EASY4 (the shipped Medium and Easy) against V4PX8.
+Wider Impossible (Dec 2026, candidates): exact.cards is a card total
+over all hands, so 32 covers a 3-player game from its first bid (30
+cards) and a 4-player game from the hand of 8. IMPT32 (IMPNT from 32
+cards on 5M nodes) and IMPT32X (10M), against IMPNT at 3 and 4 players:
+read lone makes and bots made, then ms a move and the fall-back rate.
+IMPX (32 cards on 600k nodes) trailed IMPN in run 4, so nodes, not
+cards, were its limit. Online the 1.5s deadline caps a move, and a bid
+cut off falls back to one play-out, so a winner's slowest move is timed
+by tools/cwbot.mjs before it ships.
 Practice bots think on the phone, online bots on the server, so the two
 budgets differ. Stronger and slower beats quicker and weaker: Hard may
 think up to about a second on a phone, bids longest (one a hand against
@@ -4817,11 +4846,12 @@ Player PINs).
 §22  CHAT & EMOTES
 KEYWORDS: chat, emotes, reactions, quick chat, banter, trash talk, evil bots,
 mute, mute chat, mute emotes, public chat, cw_ol_msgs, cw_ol_say,
-cw_ol__msgs, p_msg, OL_EMOTES, OL_QUICK, OL_QK, BANTER, OL_TALK,
+cw_ol__msgs, p_msg, OL_EMOTES, OL_QUICK, OL_QK, OL_QUICK_ON, BANTER, OL_TALK, OL_REACT, OL_QUIET, winEmo, loseEmo, bidEmo, ruff, youTrick,
+olFloat, ol-float, data-fs, ol.greetAt, OL_GREET_MS,
 olTone, olHash, olSalt, olSay, olMsgsIn, olHears, olMuted, olMuteGet,
 olMuteSet, cw_ol_mute, olChatOK, olChatBtn, olChatLink, olChatOpen,
 olChatClose, olChatPaint, olChatReset, olFxPaint, olDock, olBotSay,
-olBotReply, olBanter, ol.msgs, ol.msgId, ol.unread, ol.chat, ol.botSaidAt,
+olBotReply, olBanter, ol.msgs, ol.msgId, ol.unread, ol.chat, ol.botSaidAt, ol.botSaid,
 lead, brag, gap, paired emote, m.emo,
 data-sn, ol-bub, olEmo, ol-dock, ol-chatb, ol-chatl, olChatBox, emote art,
 OL_EMO_KIT, olEmoArt, ol-emo, ema, emHalo, emDefs, d.face, drink faces,
@@ -4836,11 +4866,14 @@ and Practice. Not Bridge or tutorials; the table screen shows bubbles but
 can't send, and a plain spectator gets no messages (bot banter still
 shows: it is worked out on the phone). Server side: §3 (Chat).
 - Kinds: emote (a key from OL_EMOTES, 12 drawn emotes), quick (a key from
-  OL_QUICK, 18 set lines) and chat (typed, 120 characters). cw_ol_say
-  holds the same key lists: change both together, SQL before the page.
-  A stale page draws a key in its own wording, so a reworded key keeps
-  its meaning. History: 12 lines until Dec 2026, when they were reworded
-  and luck, brb, bid, mine, trump and close were added.
+  OL_QUICK, 18 set lines, of which the sheet offers the 6 in OL_QUICK_ON:
+  hi, luck, wp, unl, oops, gg) and chat (typed, 120 characters). cw_ol_say
+  holds the same 18 keys: change both together, SQL before the page. The
+  other 12 stay in OL_QUICK so an older page's message still draws. A
+  stale page draws a key in its own wording, so a reworded key keeps its
+  meaning. History: 12 lines until Dec 2026, when they were reworded and
+  luck, brb, bid, mine, trump and close were added; the sheet cut to 6
+  the same month.
 - Transport: rides the 1s poll (§16 Online Play). olPoll sends p_msg
   (ol.msgId, the highest server id seen); cw_ol_state returns msgs on every
   answer, {same} included, so a message needs no version bump and never
@@ -4857,10 +4890,17 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   with their name: a phone at a table-mode game, the done screen, and any
   seat covered by the scores sheet, an announcement card (.ol-ann) or your
   full-felt bid pad, so a reaction to a hand result isn't hidden under it.
-  A bubble sent to the dock stays there; one copy per message, page-wide.
+  An emote from a covered seat floats instead, full size, in .ol-float
+  (olFloat, fixed on body above every cover, taps pass through) centred
+  on that seat's own box (data-fs keeps one per seat), unless the chat
+  sheet is open or the seat has no box on screen; text still goes to the
+  dock, so words never sit on your bid buttons. History: covered emotes
+  went to the dock at 40px until Dec 2026.
+  A bubble sent to the dock or the float stays there; one copy per
+  message, page-wide.
   A seat holding a bubble lifts to z-index 3 so the bubble clears the seat
   below it (two neighbours emoting at once still overlap). Emotes are 76px
-  at a seat (40 in the dock, 58 in the picker) and pop in at 1.35x for
+  at a seat (64 in the dock, 40 until Dec 2026; 58 in the picker) and pop in at 1.35x for
   half a second before settling (olEmo; a plain fade under reduced
   motion). Emotes last 2.6s; text 3s plus 50ms a character, capped at 8s
   (olLife; a flat 4.2s until Dec 2026). A negative animation delay means
@@ -4890,7 +4930,7 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   Peeking over a card, a drink each (sherry, rum punch, chai, sangria,
   zivania), Flaming trumps, Ta-ra (a wave). A thumbs up draws the thumb at
   the fist's side, never centred: a centred digit reads as a middle
-  finger. Online bots stop at Hard, so the Nans are Practice only.
+  finger. The Nans sit online too since the V4 online bump (§17).
   olNanIdx says whether a sender is a Nan; olEmoLabel names the emote for
   screen readers, with OL_NAN_EMO giving a Nan's set its own names (Tiny
   violin, Peeking, Bored stiff…), shared with the emote gallery. The Nans
@@ -4926,27 +4966,49 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   hides typed chat and your text box at public tables; Emotes off is every
   table's default emote mute. Your own messages always show.
 - Bot banter: worked out on each phone from the views it sees (olBanter in
-  olApply, olBotReply in olMsgsIn), never sent to the server. olBotSay
-  hashes code, game id (a random salt in Practice) and the event, so every
-  phone at a table picks the same bot, line and odds (OL_TALK: nice .3,
-  hard .4, evil .75); a line lands 0.7–1.6s after its event, at most one
-  every 2.5s, timed on each phone's own clock, so two phones can disagree
-  on whether a line lands. Events: greet (first deal), a hand's result
-  (a bot leading alone on points brags first, lead with {gap} its margin
+  olApply, olBotReply in olMsgsIn), never sent to the server, by the same
+  code in Practice and online at every level. olBotSay hashes code, game
+  id (a random salt in Practice) and the event, so every phone at a table
+  picks the same bot, line and odds (OL_TALK for lines: nice .3, hard .4,
+  evil .75; OL_REACT for emote-only events, any ending Emo: nice .3, hard
+  .35, evil .45; either times OL_QUIET .6 while your scores sheet is open
+  or the hand is out of play, bidding, trumps or a hand's result, when
+  bubbles go to the dock, so most talk lands on the seats mid-hand; a
+  game's end keeps full odds); a line lands 0.7–1.6s after its event, at most one every
+  2.5s per bot (ol.botSaid, by seat, reset by olChatReset), since a seat
+  shows one bubble and a newer one would cut it short; ol.botSaidAt, the
+  last landing by any bot, only tells olBanter whether an event got its
+  one reaction. History: one gap for the whole table until Dec 2026.
+  Timed on each phone's own clock, so two phones can disagree on
+  whether a line lands; a line the gap refuses is dropped, never queued.
+  Events: greet (first deal; it ignores OL_QUIET, and when it lands your
+  first bid pad waits until OL_GREET_MS, 2s, after it lands, ol.greetAt,
+  through the OL_BOX_WAIT hold in olTableHTML), a hand's result (a
+  bot leading alone on points brags first, lead with {gap} its margin
   over the best person, when it has just taken the lead or one hand in
   four while it holds it; if it speaks, that is the hand's line;
   otherwise a person missing first, then a person making it, a bot making
-  it, a bot missing), a bot taking a trick off a person's Q or better,
-  the hook on a person dealing, the game's end, and replies to a
-  person's message. Tone by level (olTone): Easy and Medium nice, Hard
-  cocky (brags about itself, never insults you), Expert and Impossible
-  evil (the Nans). Evil adds bidMe and peek, Practice only and spoken by
-  an Impossible bot only, reading your dealt hand (P.cur.dealt) to name
-  your best and worst cards, as Impossible sees every hand anyway. An
-  Expert Nan's "I can see your cards" greeting is a bluff. BANTER lines
-  are never offered to people and carry no emoji. A line starting "!" is
-  an emote; a line ending " !key" (about half the text lines, picked by
-  hand to suit the line) carries that emote small inside its text bubble
-  (m.emo, local only, never sent), since two bubbles on one seat would
-  overlap. Mute emotes drops the paired emote and keeps the text; Mute
-  chat hides both.
+  it, a bot missing), every trick but a hand's last (one text line at
+  most: a bot taking it off a person's Q or better says trick, else a bot
+  trumping a person's lead says ruff, else a bot whose Q or better a
+  person beat says youTrick; if no line lands, the winning bot pulls
+  winEmo, or a bot pulls loseEmo when a person takes it), every
+  person's bid (bidEmo from a bot), the hook on a person dealing, the
+  game's end, and replies to a person's message (replyEmo to an emote).
+  Tone by level (olTone): Easy and Medium nice, Hard cocky (brags about
+  itself, never insults you), Expert and Impossible evil (the Nans). Evil
+  adds bidMe (on your bid, bidEmo standing in when it doesn't land) and
+  peek (trumps shown), spoken by an Impossible bot only, reading your own
+  hand (v.hand) to name your best and worst cards, as Impossible sees
+  every hand anyway. They are worked out on your phone alone, so at a
+  table with two people each hears only the lines aimed at them. An
+  Expert Nan's "I can see your cards" greeting is a bluff. While your bid
+  pad covers the felt every bubble goes to the dock (Bubbles, above), so
+  bid-time banter shows there. BANTER lines are never offered to people
+  and carry no emoji. A line starting "!" is an emote; a line ending
+  " !key" (about half the text lines, picked by hand to suit the line)
+  carries that emote small inside its text bubble (m.emo, local only,
+  never sent), since two bubbles on one seat would overlap. Mute emotes
+  drops the paired emote and keeps the text; Mute chat hides both.
+  History: bidMe and peek were Practice only, from P.cur.dealt, and the
+  Emo reactions were added, both Dec 2026.

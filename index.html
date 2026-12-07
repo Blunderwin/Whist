@@ -1064,8 +1064,10 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-dock .ol-bub{position:static;translate:none;max-width:100%}
 .ol-dock .ol-bub.emo{display:flex;align-items:center;gap:8px;padding:3px 10px;background:#fff;box-shadow:0 6px 16px -6px rgba(0,0,0,.6);line-height:1.25;transform-origin:50% 50%;animation-name:olBub}
 .ol-dock .ol-emo,.ol-clog .ol-emo,.ol-emos .ol-emo{filter:none}
-.ol-dock .ol-emo{width:40px;height:40px}
+.ol-dock .ol-emo{width:64px;height:64px}
 .ol-dock .ol-bub b{font-size:13.5px}
+.ol-float{position:fixed;inset:0;z-index:47;pointer-events:none}
+.ol-float .ol-bub{position:fixed;translate:-50% -50%;transform-origin:50% 50%}
 .ol-chat .ol-clog{list-style:none;margin:10px 0;padding:0;max-height:34svh;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
 .ol-clog li{font-size:15px;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
 .ol-clog li b{margin-right:6px;font-weight:600}
@@ -9416,7 +9418,7 @@ function olTableHTML(v, fb){
     const ban = olForbidden(v), m = v.cards + 1;
     if(mine){
       say = "Your bid";
-      const seen = bids.reduce((t, b, s)=> s!==me && b!=null ? Math.max(t, ol.bidAt.t[s] || 0) : t, 0), wait = seen + OL_BOX_WAIT - Date.now();
+      const seen = bids.reduce((t, b, s)=> s!==me && b!=null ? Math.max(t, ol.bidAt.t[s] || 0) : t, 0), g = ol.greetAt && ol.greetAt.code===v.code && !v.roundIdx ? ol.greetAt.until : 0, wait = Math.max(seen + OL_BOX_WAIT, g) - Date.now();
       clearTimeout(ol.boxT);
       if(wait > 0) ol.boxT = setTimeout(()=>{ if(state.tab==="online") render(); }, wait);
       else {
@@ -9872,6 +9874,7 @@ const OL_EMOTES = [["lol","Laughing"],["cry","Crying"],["mad","Fuming"],["up","T
 const OL_NAN_EMO = { lol:"Cackling", cry:"Tiny violin", up:"Well done dear", clap:"Slow clap", hmm:"Judging", cool:"Shades", dead:"Bored stiff", eyes:"Peeking", fire:"Flaming trumps", kiss:"Ta-ra" };
 const OL_QUICK = [["hi","Evening all!"],["luck","Good luck, all"],["gg","Good game, all"],["wp","Well played"],["nice","Ooh, nice one"],["unl","Unlucky, that"],["oops","Oops, my bad"],["sorry","Sorry about that"],["thx","Cheers!"],["think","Hang on, thinking…"],["hurry","Any time today…"],["brb","Back in a sec"],["bid","Bold bid…"],["mine","That one's mine"],["trump","Who picked these trumps?"],["hook","Hooked again!"],["close","Too close to call"],["rev","Revenge is coming"]];
 const OL_QK = Object.fromEntries(OL_QUICK);
+const OL_QUICK_ON = ["hi","luck","wp","unl","oops","gg"];
 const OL_CHAT_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z"/></svg>`;
 // Emote art (§22): people and Easy–Hard bots pull faces as their own drink; Expert and Impossible bots are the Nans.
 const OL_EMO_KIT = (()=>{
@@ -9993,7 +9996,7 @@ function olEmoArt(name, k){
   const art = i >= 0 ? OL_EMO_KIT.nan(olNanOrder(ol.view)[i % 5], Math.floor(i / 5) % 3, k) : OL_EMO_KIT.drink(p && DRINKS.some(d=> d.key===p.drink) ? p.drink : drinkFor(name), k);
   return `<svg viewBox="0 0 120 120" class="ol-emo" aria-hidden="true">${art}</svg>`;
 }
-// Bot banter (§22): tone by level, lines people can't send. "!key" alone is an emote; a line ending " !key" carries that emote in its bubble. {me} the person it's aimed at, {bot}, {bid}, {n} tricks taken, {gap} a leading bot's margin in points, {card}/{theirs} a trick's cards, {high}/{low} your dealt hand (Practice, Impossible only).
+// Bot banter (§22): tone by level, lines people can't send. "!key" alone is an emote; a line ending " !key" carries that emote in its bubble. {me} the person it's aimed at, {bot}, {bid}, {n} tricks taken, {gap} a leading bot's margin in points, {card}/{theirs} a trick's cards, {high}/{low} your own hand (Impossible only, worked out on your phone). Events ending Emo are emote-only reactions at OL_REACT odds.
 const BANTER = {
   nice:{
     greet:["Hello all! Good luck.", "Evening! Shuffle up. !beer", "!beer", "Hiya {me}, go easy on me", "Ooh, cards. Lovely. !up"],
@@ -10007,7 +10010,12 @@ const BANTER = {
     won:["Good game everyone! !beer", "Well, that was fun.", "!beer", "GG! Same again? !up"],
     lost:["Well played {me}, good game! !clap", "!clap", "GG {me}, you earned that."],
     reply:["Ha! !lol", "Fair enough!", "!up", "Agreed.", "!lol"],
-    replyEmo:["!lol", "!up", "!beer", "!cool"]
+    replyEmo:["!lol", "!up", "!beer", "!cool"],
+    winEmo:["!up", "!cool", "!beer", "!clap"],
+    loseEmo:["!clap", "!up", "!cry", "!hmm"],
+    bidEmo:["!up", "!hmm", "!eyes", "!beer"],
+    ruff:["Sorry {me}, had to trump that! !eyes", "A little trump! !cool", "!eyes"],
+    youTrick:["Well taken, {me}! !clap", "Your {theirs} beats my {card}. Fair enough. !up", "!clap"]
   },
   hard:{
     greet:["Let's see what you've got, {me}. !cool", "!cool", "Cards up. No mercy.", "Hope you stretched, {me}. !hmm"],
@@ -10021,7 +10029,12 @@ const BANTER = {
     won:["GG. As expected. !cool", "!cool", "Rematch? You'll need it.", "Good game. Well, for me. !beer", "Never really close, was it {me}?"],
     lost:["Well played, {me}. I'll be back. !mad", "!mad", "GG {me}. Enjoy it."],
     reply:["Less typing, more playing. !hmm", "!hmm", "Bold talk.", "We'll see. !eyes", "Concentrate, {me}."],
-    replyEmo:["!lol", "!cool", "!eyes", "!hmm"]
+    replyEmo:["!lol", "!cool", "!eyes", "!hmm"],
+    winEmo:["!cool", "!fire", "!eyes", "!lol"],
+    loseEmo:["!mad", "!hmm", "!eyes"],
+    bidEmo:["!hmm", "!eyes", "!lol", "!cool"],
+    ruff:["Trumped. Next. !cool", "Void. Shame for you, {me}. !eyes", "!fire", "Counting the suits, {me}?"],
+    youTrick:["Enjoy it, {me}. !hmm", "One trick. Don't get used to it.", "!mad", "Lucky {theirs}, {me}."]
   },
   evil:{
     greet:["Oh good, a snack. !lol", "I've already seen how this ends, {me}. !eyes", "Don't worry {me}, I'll be gentle. That's a lie.", "Ready to lose, {me}? Lovely. !beer", "!dead", "I can see your cards, {me}. All of them. Every hand. !eyes"],
@@ -10037,10 +10050,16 @@ const BANTER = {
     won:["GG {me}. Well, G for me. !kiss", "Was that your best? Genuinely asking. !hmm", "Rematch? I'll still be here. I'm always here.", "!dead", "Go practise on Easy, {me}. They're nice there. !kiss"],
     lost:["…I let you win. Obviously. !hmm", "Lag. !mad", "Screenshot it {me}. It won't happen again.", "!mad"],
     reply:["Typing won't help you, {me}. !lol", "Cute.", "Is that meant to scare me? !dead", "Keep chatting. I'll keep winning.", "Did you say something? I was busy winning. !hmm", "!lol"],
-    replyEmo:["!lol", "!kiss", "!dead", "!eyes"]
+    replyEmo:["!lol", "!kiss", "!dead", "!eyes"],
+    winEmo:["!kiss", "!fire", "!lol", "!cool", "!dead"],
+    loseEmo:["!mad", "!hmm", "!eyes", "!dead"],
+    bidEmo:["!lol", "!eyes", "!hmm", "!dead", "!clap"],
+    ruff:["Void, darling. Knew you'd lead that. !kiss", "Trumped. Saw it coming, {me}. I see everything. !eyes", "!fire", "Out of that suit. Planned it. Obviously. !cool"],
+    youTrick:["Take it, {me}. I gave it you. !kiss", "Your {theirs} over my {card}. Savour it. !hmm", "!mad", "Pity trick, {me}. You looked sad.", "Enjoy that. Last one you'll see. !dead"]
   }
 };
 const OL_TALK = { nice:.3, hard:.4, evil:.75 };
+const OL_REACT = { nice:.3, hard:.35, evil:.45 }, OL_QUIET = .6, OL_GREET_MS = 2000;
 const olTone = lv=> lv==="impossible" || lv==="expert" ? "evil" : lv==="hard" ? "hard" : "nice";
 const olCardTxt = c=> (c[0]==="T" ? "10" : c[0]) + OL_SUIT[c[1]];
 function olHash(s){ let h = 2166136261; for(const ch of String(s)){ h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -10084,6 +10103,11 @@ function olDock(){
   if(!d){ d = document.createElement("div"); d.id = "olDock"; d.className = "ol-dock"; d.setAttribute("aria-live", "polite"); document.body.appendChild(d); }
   return d;
 }
+function olFloat(){
+  let d = $("#olFloat");
+  if(!d){ d = document.createElement("div"); d.id = "olFloat"; d.className = "ol-float"; document.body.appendChild(d); }
+  return d;
+}
 function olSR(t){
   let r = $("#olSR");
   if(!r){ r = document.createElement("div"); r.id = "olSR"; r.setAttribute("aria-live", "polite"); r.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"; document.body.appendChild(r); }
@@ -10099,9 +10123,10 @@ function olChatClose(){
 }
 function olChatReset(){
   olChatClose();
-  ol.msgs = []; ol.msgId = null; ol.unread = 0; ol.botSaidAt = 0; ol.msgSeen = false; ol.srSaid = null;
+  ol.msgs = []; ol.msgId = null; ol.unread = 0; ol.botSaidAt = 0; ol.botSaid = null; ol.msgSeen = false; ol.srSaid = null;
   clearTimeout(ol.fxT);
   const d = $("#olDock"); if(d) d.remove();
+  const f = $("#olFloat"); if(f) f.remove();
 }
 function olChatOpen(){
   const v = ol.view;
@@ -10112,7 +10137,7 @@ function olChatOpen(){
   ol.chat = true; ol.unread = 0;
   const text = !(v.public && myPrefs().pubChat===false), box = document.createElement("div");
   box.id = "olChatBox";
-  box.innerHTML = `<button type="button" class="ol-shade" data-olchatx aria-label="Close chat"></button><div class="ol-sheet ol-chat" role="dialog" aria-modal="true" aria-label="Chat and emotes"><div class="sh-hd"><div><h3>Table talk</h3><small id="olChatSub">${ol.local ? "The bots are listening" : v.public ? "Public table" : "Private table"}</small></div><button type="button" class="ol-x" data-olchatx aria-label="Close chat">&times;</button></div><div class="seg sp-mode" role="group" aria-label="Show">${[["emo","Emotes"],["chat","Chat"]].map(([k, l])=> `<button type="button" class="btn sm ghost segbtn" data-oltab="${k}" aria-pressed="${tab===k}">${l}</button>`).join("")}</div><div data-olpane="emo"${tab==="emo" ? "" : " hidden"}><div class="ol-emos">${OL_EMOTES.map(([k, l])=> `<button type="button" data-olemo="${k}" aria-label="Send ${l}">${olEmoArt(v.meName, k)}</button>`).join("")}</div></div><div data-olpane="chat"${tab==="chat" ? "" : " hidden"}><ul class="ol-clog" id="olChatLog"></ul><div class="ol-quick">${OL_QUICK.map(([k, l])=> `<button type="button" data-olquick="${k}">${esc(l)}</button>`).join("")}</div>${text ? `<form class="ol-cin" id="olChatForm"><input id="olChatIn" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Say something" aria-label="Message"><button type="submit" class="btn sm">Send</button></form>` : `<div class="picker-hint">Public chat is off in your settings. Emotes and quick chat still work.</div>`}</div><div class="ol-mute" id="olChatMute"></div></div>`;
+  box.innerHTML = `<button type="button" class="ol-shade" data-olchatx aria-label="Close chat"></button><div class="ol-sheet ol-chat" role="dialog" aria-modal="true" aria-label="Chat and emotes"><div class="sh-hd"><div><h3>Table talk</h3><small id="olChatSub">${ol.local ? "The bots are listening" : v.public ? "Public table" : "Private table"}</small></div><button type="button" class="ol-x" data-olchatx aria-label="Close chat">&times;</button></div><div class="seg sp-mode" role="group" aria-label="Show">${[["emo","Emotes"],["chat","Chat"]].map(([k, l])=> `<button type="button" class="btn sm ghost segbtn" data-oltab="${k}" aria-pressed="${tab===k}">${l}</button>`).join("")}</div><div data-olpane="emo"${tab==="emo" ? "" : " hidden"}><div class="ol-emos">${OL_EMOTES.map(([k, l])=> `<button type="button" data-olemo="${k}" aria-label="Send ${l}">${olEmoArt(v.meName, k)}</button>`).join("")}</div></div><div data-olpane="chat"${tab==="chat" ? "" : " hidden"}><ul class="ol-clog" id="olChatLog"></ul><div class="ol-quick">${OL_QUICK_ON.map(k=> [k, OL_QK[k]]).map(([k, l])=> `<button type="button" data-olquick="${k}">${esc(l)}</button>`).join("")}</div>${text ? `<form class="ol-cin" id="olChatForm"><input id="olChatIn" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Say something" aria-label="Message"><button type="submit" class="btn sm">Send</button></form>` : `<div class="picker-hint">Public chat is off in your settings. Emotes and quick chat still work.</div>`}</div><div class="ol-mute" id="olChatMute"></div></div>`;
   document.body.appendChild(box);
   const sh = box.querySelector(".ol-sheet");
   sh.tabIndex = -1; sh.style.outline = "none"; sh.focus({ preventScroll:true });
@@ -10187,13 +10212,16 @@ function olFxPaint(){
     if(age >= life || !olHears(m)) continue;
     if(document.querySelector(`[data-mid="${m.id}"]`)) continue;
     const s = v.players.findIndex(p=> p.name===m.name), sn = s < 0 ? null : $(`#app [data-sn="${s}"]`);
-    const seat = sn && !ol.sheet && !sn.closest(".ol-felt")?.querySelector(":scope > .ol-ann, :scope > .ol-box .ol-bid[data-olbid]") ? sn : null, host = seat || olDock();
+    const open = sn && !ol.sheet && !sn.closest(".ol-felt")?.querySelector(":scope > .ol-ann, :scope > .ol-box .ol-bid[data-olbid]");
+    const r = sn && !open && !ol.chat && m.kind==="emote" ? sn.getBoundingClientRect() : null, fl = r && r.width && r.bottom > 0 && r.top < innerHeight ? r : null;
+    const seat = open ? sn : fl ? olFloat() : null, host = seat || olDock();
     if(seat && last[m.name]!==m) continue;
-    if(seat) seat.querySelectorAll(":scope > .ol-bub").forEach(b=> b.remove());
+    if(seat) seat.querySelectorAll(fl ? `:scope > [data-fs="${s}"]` : ":scope > .ol-bub").forEach(b=> b.remove());
     const el = document.createElement("span");
     el.className = "ol-bub" + (m.kind==="emote" ? " emo" : "");
     el.dataset.mid = m.id;
-    el.style.cssText = `--bd:-${age}ms;--bl:${life}ms`;
+    el.style.cssText = `--bd:-${age}ms;--bl:${life}ms` + (fl ? `;left:${Math.round(fl.left + fl.width / 2)}px;top:${Math.round(fl.top + fl.height / 2)}px` : "");
+    if(fl) el.dataset.fs = s;
     el.innerHTML = (seat ? "" : `<b>${esc(m.name)}</b> `) + olMsgHTML(m);
     host.appendChild(el);
     if(seat && !(ol.srSaid ??= new Set()).has(m.id)){ ol.srSaid.add(m.id); olSR(m.name + ": " + (m.kind==="emote" ? olEmoLabel(m.name, m.body) : m.bot ? m.body : m.kind==="quick" ? OL_QK[m.body] || "" : m.body) + (m.emo && !olMuted("emo") ? ", " + olEmoLabel(m.name, m.emo) : "")); }
@@ -10204,17 +10232,18 @@ function olFxPaint(){
   const dot = $("#olChat .dot"); if(dot) dot.hidden = !ol.unread;
   if(ol.chat) olChatPaint();
 }
-// The same code, game and event give every phone at the table the same bot, line and odds; at most one line every 2.5s.
+// The same code, game and event give every phone at the table the same bot, line and odds; at most one line per bot every 2.5s. ol.botSaidAt (any bot) tells olBanter whether an event got its one reaction.
 function olBotSay(v, key, ev, sp, vars){
   const p = v.players[sp];
   if(!p || !p.bot) return;
   const tone = olTone(p.bot), pool = BANTER[tone][ev];
   if(!pool) return;
   const h = olHash(v.code + "|" + olSalt(v) + "|" + key + "|" + ev), now = Date.now() + ol.skew;
-  if(h % 1000 >= OL_TALK[tone] * 1000 || now < (ol.botSaidAt || 0) + 2500) return;
+  const quiet = ev!=="greet" && (ol.sheet || (v.status==="play" && v.phase!=="play"));
+  if(h % 1000 >= (/Emo$/.test(ev) ? OL_REACT : OL_TALK)[tone] * (quiet ? OL_QUIET : 1) * 1000 || now < ((ol.botSaid || {})[sp] || 0) + 2500) return;
   const line = pool[(h >>> 10) % pool.length].replace(/\{(\w+)\}/g, (_, k)=> vars && vars[k]!=null ? vars[k] : ""), pm = line.match(/^(.+) !(\w+)$/);
   const at = now + 700 + (h >>> 20) % 900, emo = line[0]==="!";
-  ol.botSaidAt = at;
+  ol.botSaidAt = at; (ol.botSaid ??= {})[sp] = at;
   olMsgsIn([{ id:"b" + key + ev, name:p.name, kind:emo ? "emote" : "quick", body:emo ? line.slice(1) : pm ? pm[1] : line, emo:pm ? pm[2] : undefined, at, bot:true }], true);
 }
 function olBotReply(m){
@@ -10232,7 +10261,11 @@ function olBanter(prev, v){
   if(!bots.length || !hum.length) return;
   const H = k=> olHash(v.code + "|" + olSalt(v) + "|" + k), nm = s=> v.players[s].name, any = k=> bots[H(k) % bots.length];
   if(!(prev && prev.code===v.code && !prev.bridge && prev.status!=="lobby")){
-    if(v.status==="play" && !v.roundIdx && !(v.bids || []).some(b=> b!=null)) olBotSay(v, "greet", "greet", any("g"), { me:nm(hum[H("gm") % hum.length]) });
+    if(v.status==="play" && !v.roundIdx && !(v.bids || []).some(b=> b!=null)){
+      const said = ol.botSaidAt;
+      olBotSay(v, "greet", "greet", any("g"), { me:nm(hum[H("gm") % hum.length]) });
+      if(ol.botSaidAt!==said) ol.greetAt = { code:v.code, until:ol.botSaidAt - ol.skew + OL_GREET_MS };
+    }
     return;
   }
   if(v.status==="done"){
@@ -10262,9 +10295,14 @@ function olBanter(prev, v){
     return;
   }
   const lt = v.lastTrick, pt = prev.lastTrick;
-  if(lt && !lt.undo && (!pt || pt.r!==lt.r || pt.no!==lt.no) && v.players[lt.win] && v.players[lt.win].bot){
-    const hc = lt.cards.filter(e=> !v.players[e.s].bot && olRank(e.c) >= 10).sort((a, b)=> olRank(b.c) - olRank(a.c))[0], wc = lt.cards.find(e=> e.s===lt.win);
-    if(hc && wc) olBotSay(v, "t" + lt.r + "." + lt.no, "trick", lt.win, { me:nm(hc.s), card:olCardTxt(hc.c), theirs:olCardTxt(wc.c) });
+  if(lt && !lt.undo && (!pt || pt.r!==lt.r || pt.no!==lt.no) && v.players[lt.win]){
+    const k = "t" + lt.r + "." + lt.no, bw = !!v.players[lt.win].bot, said = ol.botSaidAt;
+    const wc = lt.cards.find(e=> e.s===lt.win), ld = lt.cards[0], best = person=> lt.cards.filter(e=> !v.players[e.s].bot===person && olRank(e.c) >= 10).sort((a, b)=> olRank(b.c) - olRank(a.c))[0];
+    const hc = bw && best(true), bc = !bw && best(false);
+    if(hc) olBotSay(v, k, "trick", lt.win, { me:nm(hc.s), card:olCardTxt(hc.c), theirs:olCardTxt(wc.c) });
+    else if(bw && ld && !v.players[ld.s].bot && wc.c[1]===v.trumps && ld.c[1]!==v.trumps) olBotSay(v, k, "ruff", lt.win, { me:nm(ld.s) });
+    else if(bc) olBotSay(v, k, "youTrick", bc.s, { me:nm(lt.win), card:olCardTxt(bc.c), theirs:olCardTxt(wc.c) });
+    if(ol.botSaidAt===said) olBotSay(v, k, bw ? "winEmo" : "loseEmo", bw ? lt.win : any(k));
   }
   if(prev.roundIdx!==v.roundIdx) return;
   const st = v.settings || {}, d = v.dealer, bids = v.bids || [], pb = prev.bids || [];
@@ -10275,14 +10313,16 @@ function olBanter(prev, v){
     return t===v.cards;
   };
   if(v.phase==="bid" && d!=null && !v.players[d].bot && hooked(bids) && !hooked(pb)){ const sv = (d + n - 1) % n; olBotSay(v, "k" + v.roundIdx, "hook", v.players[sv].bot ? sv : any("k" + v.roundIdx), { me:nm(d) }); }
-  const P = ol.local, seer = bots.filter(s=> v.players[s].bot==="impossible");
-  if(!P || !P.cur || !seer.length) return;
+  const me = v.me, seer = bots.filter(s=> v.players[s].bot==="impossible");
+  const hi = me==null || v.players[me].bot ? [] : (v.hand || []).slice().sort((a, b)=> olRank(b) - olRank(a));
+  const sees = seer.length && hi.length, x = sees ? { me:nm(me), bid:bids[me], high:olCardTxt(hi[0]), low:olCardTxt(hi.at(-1)) } : null;
   for(const s of hum){
-    const hi = ((P.cur.dealt || [])[s] || []).slice().sort((a, b)=> olRank(b) - olRank(a));
-    const x = { me:nm(s), bid:bids[s], high:hi.length ? olCardTxt(hi[0]) : "", low:hi.length ? olCardTxt(hi.at(-1)) : "" };
-    if(bids[s]!=null && pb[s]==null) olBotSay(v, "m" + v.roundIdx, "bidMe", seer[H("m" + v.roundIdx) % seer.length], x);
-    if(v.trumps!=null && prev.trumps==null) olBotSay(v, "p" + v.roundIdx, "peek", seer[H("p" + v.roundIdx) % seer.length], x);
+    if(bids[s]==null || pb[s]!=null) continue;
+    const k = "m" + v.roundIdx + "." + s, said = ol.botSaidAt;
+    if(sees && s===me) olBotSay(v, k, "bidMe", seer[H(k) % seer.length], x);
+    if(ol.botSaidAt===said) olBotSay(v, k, "bidEmo", any(k));
   }
+  if(sees && v.trumps!=null && prev.trumps==null) olBotSay(v, "p" + v.roundIdx, "peek", seer[H("p" + v.roundIdx) % seer.length], x);
 }
 
 /* ---------------------------------------------------------------
@@ -10300,7 +10340,7 @@ const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,   bidSamples:0,   voids:false, weigh:false, temp:0 },
   medium: { eps:0,   bidNoise:0, samples:12,  bidSamples:12,  voids:true,  weigh:false, temp:1, v3:{ samples:30, bidSamples:30, weigh:true, temp:0.5 } },
   hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true, v4:{ plain:true, samples:1920 } },
-  expert:     { eps:0, bidNoise:0, samples:240, bidSamples:216, voids:true, weigh:true,  temp:0, own:true, team:true, exact:{ cards:16, samples:40 }, v4:{ sumt:1, last:1 } },
+  expert:     { eps:0, bidNoise:0, samples:240, bidSamples:216, voids:true, weigh:true,  temp:0, own:true, team:true, exact:{ cards:16, samples:40 }, v4:{ sumt:1, last:1, exact:null, samples:960, bidSamples:864 } },
   impossible: { eps:0, bidNoise:0, samples:1,   bidSamples:1,   voids:true, weigh:false, temp:0, own:true, team:true, peek:true, exact:{ cards:28, samples:1 }, v4:{ sumt:1, exact:{ cards:28, samples:1, nodes:2000000 } } }
 };
 const BOT_PERSONAS = [

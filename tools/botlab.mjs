@@ -48,6 +48,8 @@ const VARIANTS = [
   { key:"V4PB8", level:"hard", v:4, cfg:{ plain:true, bidSamples:1728 }, what:"V4P, eight times the bid samples" },
   { key:"V4PB20", level:"hard", v:4, cfg:{ plain:true, bidSamples:4320 }, what:"V4P, twenty times the bid samples" },
   { key:"MED", level:"medium", v:3, cfg:{}, what:"Medium (V3): a lone seat standing in for a typical person" },
+  { key:"MED4", level:"medium", v:4, cfg:{}, what:"Medium at v 4: the shipped Medium" },
+  { key:"EASY4", level:"easy", v:4, cfg:{}, what:"Easy at v 4: the shipped Easy" },
   { key:"EXP", level:"expert", v:3, cfg:{}, what:"Expert: team play, exact endings" },
   { key:"EXP4", level:"expert", v:4, cfg:{}, what:"Expert at v 4, no flags" },
   { key:"EXPS1", level:"expert", v:4, cfg:{ sum:1 }, what:"Expert: team points less everyone else's" },
@@ -86,7 +88,9 @@ const VARIANTS = [
   { key:"IMPNL", level:"impossible", v:4, cfg:{ sum:3, last:1, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: IMPNS3, each bot's chance of finishing above you" },
   { key:"IMPNL3", level:"impossible", v:4, cfg:{ sum:3, last:3, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: IMPNS3, each bot's chance of finishing above you ×3" },
   { key:"IMPNT", level:"impossible", v:4, cfg:{ sumt:1, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: exact from 28 cards, sum = the team's seats" },
-  { key:"IMPNTL", level:"impossible", v:4, cfg:{ sumt:1, last:1, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: IMPNT, each bot's chance of finishing above you" }
+  { key:"IMPNTL", level:"impossible", v:4, cfg:{ sumt:1, last:1, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: IMPNT, each bot's chance of finishing above you" },
+  { key:"IMPT32", level:"impossible", v:4, cfg:{ sumt:1, exact:{ cards:32, samples:1, nodes:5000000 } }, what:"Impossible: IMPNT, exact from 32 cards, 5M nodes" },
+  { key:"IMPT32X", level:"impossible", v:4, cfg:{ sumt:1, exact:{ cards:32, samples:1, nodes:10000000 } }, what:"Impossible: IMPNT, exact from 32 cards, 10M nodes" }
 ];
 
 const shuffle = a=>{ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
