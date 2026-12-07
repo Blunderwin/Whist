@@ -1049,15 +1049,20 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-chatl{position:relative}
 .ol-chatb .dot,.ol-chatl .dot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--card)}
 .ol-me,.ol-seats li{position:relative}
+.ol-seat:has(> .ol-bub),.ol-plate:has(> .ol-bub){z-index:3}
 .ol-bub{position:absolute;left:50%;top:calc(100% + 4px);z-index:6;translate:-50% 0;width:max-content;max-width:180px;padding:5px 10px;border-radius:14px;background:#fff;color:#15161b;font-size:13.5px;font-weight:600;line-height:1.25;text-align:center;
   overflow-wrap:anywhere;white-space:normal;pointer-events:none;box-shadow:0 6px 16px -6px rgba(0,0,0,.6);animation:olBub var(--bl,4s) ease-out var(--bd,0s) both}
-.ol-bub.emo{padding:0;background:none;box-shadow:none;line-height:0}
-.ol-emo{display:block;width:60px;height:60px;overflow:visible;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
+.ol-bub.emo{padding:0;background:none;box-shadow:none;line-height:0;transform-origin:50% 0;animation-name:olEmo}
+.ol-emo{display:block;width:76px;height:76px;overflow:visible;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
+.ol-bub:not(.emo) .em{display:inline-block;vertical-align:middle}
+.ol-bub:not(.emo) .ol-emo{width:32px;height:32px;margin:-8px -2px -6px 2px;filter:none}
 .ol-me .ol-bub,.ol-plate .ol-bub{top:auto;bottom:calc(100% + 6px)}
+.ol-me .ol-bub.emo,.ol-plate .ol-bub.emo{transform-origin:50% 100%}
 .ol-seats li .ol-bub{top:50%;left:auto;right:6px;translate:0 -50%}
+.ol-seats li .ol-bub.emo{transform-origin:100% 50%}
 .ol-dock{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top,0px));z-index:47;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;width:min(340px,calc(100% - 20px));pointer-events:none}
 .ol-dock .ol-bub{position:static;translate:none;max-width:100%}
-.ol-dock .ol-bub.emo{display:flex;align-items:center;gap:8px;padding:3px 10px;background:#fff;box-shadow:0 6px 16px -6px rgba(0,0,0,.6);line-height:1.25}
+.ol-dock .ol-bub.emo{display:flex;align-items:center;gap:8px;padding:3px 10px;background:#fff;box-shadow:0 6px 16px -6px rgba(0,0,0,.6);line-height:1.25;transform-origin:50% 50%;animation-name:olBub}
 .ol-dock .ol-emo,.ol-clog .ol-emo,.ol-emos .ol-emo{filter:none}
 .ol-dock .ol-emo{width:40px;height:40px}
 .ol-dock .ol-bub b{font-size:13.5px}
@@ -1086,7 +1091,8 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-mute .btn[aria-pressed="true"]{background:var(--ink);color:var(--card)}
 @keyframes olBub{0%{opacity:0;transform:scale(.6)}8%{opacity:1;transform:scale(1.08)}14%{transform:scale(1)}82%{opacity:1}100%{opacity:0}}
 @keyframes olBubR{0%{opacity:0}6%{opacity:1}85%{opacity:1}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){ .ol-bub{animation-name:olBubR} }
+@keyframes olEmo{0%{opacity:0;transform:scale(.6)}6%{opacity:1;transform:scale(1.45)}10%,22%{transform:scale(1.35)}32%{transform:scale(1)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){ .ol-bub,.ol-bub.emo,.ol-dock .ol-bub.emo{animation-name:olBubR} }
 .ema{transform-box:fill-box;transform-origin:center}
 .ema-shake{animation:emShk .7s ease-in-out infinite}
 .ema-bob{animation:emBob 1.4s ease-in-out infinite}
@@ -9167,7 +9173,7 @@ function olHomeHTML(fb){
     <div class="picker-hint">A private table of you, a bot partner and two bot opponents, dealt at once. 30 seconds to call, 60 to play; saved but not rated.</div>
     <button type="button" class="btn" id="olBots" style="margin-top:12px">Deal</button>` : `
     ${size}
-    ${segGrp("Bot level", "olbotlv", BOT_LEVELS, ol.botLevel)}
+    ${segGrp("Bot level", "olbotlv", PR_LEVELS, ol.botLevel, PR_HINT[ol.botLevel])}
     <div class="picker-hint">A private table of you and bots, dealt at once. 30 seconds a turn; saved but not rated. The first hand is cut to fit the table.</div>
     <button type="button" class="btn" id="olBots" style="margin-top:12px">Deal</button>`;
   const join = `
@@ -9230,8 +9236,8 @@ function olLobbyHTML(v, fb){
     ${ol.watch ? `<div class="picker-hint" style="text-align:center;margin-top:10px">${tm ? "This screen is the table." : "Watching."} The game shows here once the host deals.</div>` : `<button type="button" class="btn ghost" id="olShare" style="margin-top:12px">Share the link</button>${tm && !v.isHost ? `<button type="button" class="btn ghost" id="olBeTable" style="margin-top:8px">Make this device the table</button>` : ""}`}
     ${v.isHost && !br ? `<div class="seg sp-mode" style="margin-top:12px"><button type="button" class="btn sm ghost segbtn" data-oltm="0" aria-pressed="${!tm}">Online</button><button type="button" class="btn sm ghost segbtn" data-oltm="1" aria-pressed="${tm}">At the table</button></div><div class="picker-hint">${tm ? "Everyone in one room, phones as hands. Put an iPad or spare screen in the middle: Online, Join a game, this code, Watch / be the table. 90 seconds a turn." : "Played from anywhere. 30 seconds a turn."}</div>` : ""}
     ${tm ? `<div class="picker-hint" style="text-align:center;margin-top:6px">${v.screen ? "Table screen connected." : "No table screen yet."}</div>` : ""}
-    <ul class="standings ol-seats">${ps.map((p,i)=>`<li data-sn="${i}"${p.name===v.meName ? ' class="is-live"' : ""}><span><span class="pos">${i+1}</span>${esc(p.name)}</span><span class="pts">${[p.host ? "host" : "", p.bot ? "bot · " + ((BOT_LEVELS.find(l=> l[0]===p.bot) || [])[1] || p.bot) : "", p.name===v.meName ? "you" : ""].filter(Boolean).join(" · ")}${v.isHost && tm ? ` ${mv(i, -1)}${mv(i, 1)}` : ""}${v.isHost && p.bot ? ` <button type="button" class="btn sm ghost" data-oldrop="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">&times;</button>` : ""}</span></li>`).join("")}</ul>
-    ${v.isHost && !full ? `<div class="row" style="margin-top:12px"><select id="olBotLv" aria-label="Bot level">${BOT_LEVELS.map(([k,l])=>`<option value="${k}"${k===ol.botLevel ? " selected" : ""}>${l}</option>`).join("")}</select><button type="button" class="btn ghost" id="olAddBot">Add a bot</button></div>` : ""}
+    <ul class="standings ol-seats">${ps.map((p,i)=>`<li data-sn="${i}"${p.name===v.meName ? ' class="is-live"' : ""}><span><span class="pos">${i+1}</span>${esc(p.name)}</span><span class="pts">${[p.host ? "host" : "", p.bot ? "bot · " + ((PR_LEVELS.find(l=> l[0]===p.bot) || [])[1] || p.bot) : "", p.name===v.meName ? "you" : ""].filter(Boolean).join(" · ")}${v.isHost && tm ? ` ${mv(i, -1)}${mv(i, 1)}` : ""}${v.isHost && p.bot ? ` <button type="button" class="btn sm ghost" data-oldrop="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">&times;</button>` : ""}</span></li>`).join("")}</ul>
+    ${v.isHost && !full ? `<div class="row" style="margin-top:12px"><select id="olBotLv" aria-label="Bot level">${(Ls=> Ls.map(([k,l])=>`<option value="${k}"${k===(Ls.some(x=> x[0]===ol.botLevel) ? ol.botLevel : "hard") ? " selected" : ""}>${l}</option>`).join(""))(state.admin && !br ? PR_LEVELS : BOT_LEVELS)}</select><button type="button" class="btn ghost" id="olAddBot">Add a bot</button></div>` : ""}
     ${v.isHost && br
       ? `<label class="fld" for="brPartner">Your partner</label><select id="brPartner">${[["", "Drawn at random"], ...ps.filter(p=> p.name!==v.meName).map(p=> [p.name, p.name])].map(([k,l])=>`<option value="${esc(k)}"${k===ol.brPartner ? " selected" : ""}>${esc(l)}</option>`).join("")}</select><button type="button" class="btn" id="brStart" style="margin-top:12px"${full ? "" : " disabled"}>Deal</button><div class="picker-hint" style="text-align:center;margin-top:6px">Bridge needs four. Partners sit opposite; seats and the first dealer are drawn at random.</div>`
       : v.isHost
@@ -9763,7 +9769,7 @@ function wireOnline(){
   $$("#app [data-oltm]").forEach(b=> b.onclick = ()=>{ const on = b.dataset.oltm==="1"; if(ol.menu){ ol.menu = false; render(); } olAct(()=> olSend("cw_ol_set_table", { p_on:on })); });
   $$("#app [data-olmv]").forEach(b=> b.onclick = ()=> olAct(()=>{ const [i, d] = b.dataset.olmv.split(":").map(Number), names = ol.view.players.map(p=> p.name); [names[i], names[i + d]] = [names[i + d], names[i]]; return olSend("cw_ol_order", { p_names:names }); }));
   const botLv = $("#olBotLv"); if(botLv) botLv.onchange = ()=>{ ol.botLevel = botLv.value; };
-  const addBot = $("#olAddBot"); if(addBot) addBot.onclick = ()=> olAct(()=>{ const b = olBotPick(ol.view); return olSend("cw_ol_add_bot", { p_level:ol.botLevel, p_persona:b.persona, p_drink:b.drink, p_name:b.name }); });
+  const addBot = $("#olAddBot"); if(addBot) addBot.onclick = ()=> olAct(()=>{ const b = olBotPick(ol.view), lv = $("#olBotLv"); return olSend("cw_ol_add_bot", { p_level:lv ? lv.value : ol.botLevel, p_persona:b.persona, p_drink:b.drink, p_name:b.name, p_admin:state.admin ? adminCode : null }); });
   $$("#app [data-oldrop]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_drop_bot", { p_name:b.dataset.oldrop })));
   const menu = $("#olMenu"); if(menu) menu.onclick = ()=>{ ol.menu = ol.menu ? false : "new"; render(); };
   $$("#app [data-olmenu]").forEach(b=> b.onclick = ()=>{ ol.menu = false; render(); });
@@ -9863,7 +9869,8 @@ function wireOnline(){
 
 // Chat and emotes (§22): messages ride the poll (cw_ol_state msgs), bubbles sit on [data-sn] seats, the sheet lives on body outside render().
 const OL_EMOTES = [["lol","Laughing"],["cry","Crying"],["mad","Fuming"],["up","Thumbs up"],["clap","Clapping"],["hmm","Hmm"],["cool","Too cool"],["dead","Drained"],["eyes","Shifty"],["beer","Cheers"],["fire","On fire"],["kiss","Kiss"]];
-const OL_QUICK = [["hi","Hello!"],["gg","Good game"],["wp","Well played"],["nice","Nice one!"],["unl","Unlucky"],["oops","Oops"],["hurry","Hurry up!"],["think","Thinking…"],["thx","Thanks"],["sorry","Sorry!"],["hook","Hooked 😏"],["rev","Revenge incoming"]];
+const OL_NAN_EMO = { lol:"Cackling", cry:"Tiny violin", up:"Well done dear", clap:"Slow clap", hmm:"Judging", cool:"Shades", dead:"Bored stiff", eyes:"Peeking", fire:"Flaming trumps", kiss:"Ta-ra" };
+const OL_QUICK = [["hi","Hello!"],["gg","Good game"],["wp","Well played"],["nice","Nice one!"],["unl","Unlucky"],["oops","Oops"],["hurry","Hurry up!"],["think","Thinking…"],["thx","Thanks"],["sorry","Sorry!"],["hook","Hooked!"],["rev","Revenge incoming"]];
 const OL_QK = Object.fromEntries(OL_QUICK);
 const OL_CHAT_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z"/></svg>`;
 // Emote art (§22): people and Easy–Hard bots pull faces as their own drink; Expert and Impossible bots are the Nans.
@@ -9898,7 +9905,7 @@ const OL_EMO_KIT = (()=>{
   let n = 0;
   function drink(key, k){
     const d = DRINKS.find(x=> x.key===key) || DRINKS[0], e = DF[k] || DF.lol;
-    let [x, y, s] = d.face || [(d.rim[0] + d.rim[1]) / 2, d.top + (d.bot - d.top) * .42, Math.min(.85, Math.max(.6, (d.rim[1] - d.rim[0]) / 60))];
+    let [x, y, s] = d.face || [(d.rim[0] + d.rim[1]) / 2, d.top + (d.bot - d.top) * .42, Math.min(1.15, Math.max(.85, (d.rim[1] - d.rim[0]) / 46))];
     if(d.scale){ x = 40 + (x - 40) * d.scale; y = 118 + (y - 118) * d.scale; s *= d.scale; }
     const glass = drinkSVG(d.key, e.p ?? 80, "emg" + (++n)).replace("<svg ", `<svg x="20" y="0" width="80" height="120" `);
     return `${e.b || ""}<g${e.w ? " " + A(e.w, e.wx) : ""}>${glass}<g transform="translate(${(x + 20).toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(2)})"><g filter="url(#emHalo)">${e.f}</g>${e.x || ""}</g></g>`;
@@ -9979,54 +9986,57 @@ function olNanIdx(name){
   const ps = ol.view ? ol.view.players : [], p = ps.find(x=> x.name===name);
   return p ? ps.filter(x=> x.bot==="expert" || x.bot==="impossible").indexOf(p) : -1;
 }
-function olEmoLabel(name, k){ return k==="eyes" && olNanIdx(name) >= 0 ? "Peeking" : (OL_EMOTES.find(e=> e[0]===k) || ["", ""])[1]; }
+function olEmoLabel(name, k){ return olNanIdx(name) >= 0 && OL_NAN_EMO[k] || (OL_EMOTES.find(e=> e[0]===k) || ["", ""])[1]; }
 function olEmoArt(name, k){
   OL_EMO_KIT.defs();
   const p = ol.view ? ol.view.players.find(x=> x.name===name) : null, i = olNanIdx(name);
   const art = i >= 0 ? OL_EMO_KIT.nan(olNanOrder(ol.view)[i % 5], Math.floor(i / 5) % 3, k) : OL_EMO_KIT.drink(p && DRINKS.some(d=> d.key===p.drink) ? p.drink : drinkFor(name), k);
   return `<svg viewBox="0 0 120 120" class="ol-emo" aria-hidden="true">${art}</svg>`;
 }
-// Bot banter (§22): tone by level, lines people can't send. "!key" is an emote. {me} the person it's aimed at, {bot}, {bid}, {n} tricks taken, {card}/{theirs} a trick's cards, {high}/{low} your dealt hand (Practice, Impossible only).
+// Bot banter (§22): tone by level, lines people can't send. "!key" alone is an emote; a line ending " !key" carries that emote in its bubble. {me} the person it's aimed at, {bot}, {bid}, {n} tricks taken, {gap} a leading bot's margin in points, {card}/{theirs} a trick's cards, {high}/{low} your dealt hand (Practice, Impossible only).
 const BANTER = {
   nice:{
-    greet:["Hello all! Good luck 🍀", "Evening! Shuffle up.", "!beer", "Hiya {me}, go easy on me", "Ooh, cards. Lovely."],
-    made:["Made it! 😊", "Phew, {bid} on the nose.", "!clap", "Lucky me!", "Did it!"],
-    bust:["Oh dear.", "!cry", "That went well 😅", "Should've bid less.", "Oops!"],
-    youMade:["Well played, {me}!", "!clap", "Nicely done {me}.", "Good hand, {me}."],
-    youBust:["Unlucky, {me}.", "!cry", "Ah, so close {me}.", "Next one's yours, {me}."],
-    trick:["Sorry {me}! 😬", "Ooh, I'll have that.", "!eyes"],
-    hook:["Hooked! Sorry {me} 😅", "!eyes", "Afraid the hook's got you, {me}."],
-    won:["Good game everyone!", "Well, that was fun 😊", "!beer", "GG! Same again?"],
-    lost:["Well played {me}, good game!", "!clap", "GG {me}, you earned that."],
-    reply:["Ha! 😄", "Fair enough!", "!up", "Agreed.", "😊"],
+    greet:["Hello all! Good luck.", "Evening! Shuffle up. !beer", "!beer", "Hiya {me}, go easy on me", "Ooh, cards. Lovely. !up"],
+    made:["Made it! !clap", "Phew, {bid} on the nose.", "!clap", "Lucky me! !cool", "Did it!"],
+    bust:["Oh dear. !cry", "!cry", "That went well.", "Should've bid less. !hmm", "Oops!"],
+    youMade:["Well played, {me}! !clap", "!clap", "Nicely done {me}.", "Good hand, {me}. !up"],
+    youBust:["Unlucky, {me}. !cry", "!cry", "Ah, so close {me}.", "Next one's yours, {me}. !up"],
+    trick:["Sorry {me}! !eyes", "Ooh, I'll have that.", "!eyes"],
+    hook:["Hooked! Sorry {me}. !eyes", "!eyes", "Afraid the hook's got you, {me}."],
+    lead:["Ooh, I'm in front! Won't last.", "Look at me go! !fire", "!up", "Catch me if you can, {me}!", "Ahead by {gap}? Goodness. !cool"],
+    won:["Good game everyone! !beer", "Well, that was fun.", "!beer", "GG! Same again? !up"],
+    lost:["Well played {me}, good game! !clap", "!clap", "GG {me}, you earned that."],
+    reply:["Ha! !lol", "Fair enough!", "!up", "Agreed.", "!lol"],
     replyEmo:["!lol", "!up", "!beer", "!cool"]
   },
   hard:{
-    greet:["Let's see what you've got, {me}.", "!cool", "Cards up. No mercy.", "Hope you stretched, {me}."],
-    made:["Exactly {bid}. Obviously.", "!cool", "Contract made. Next.", "Textbook.", "Like clockwork."],
-    bust:["That's on the cards, not me.", "!mad", "Hm. Variance.", "Noted. Won't happen twice."],
-    youMade:["Fine. Well played, {me}.", "!hmm", "Enjoy it while it lasts, {me}.", "Not bad. Not bad at all."],
-    youBust:["Unlucky {me}. Or was it?", "!lol", "{n} of {bid}. Ouch.", "That bid was ambitious, {me}."],
-    trick:["Thanks for the {card}, {me}.", "!fire", "I'll take that.", "Was that {card} meant to win?"],
-    hook:["Hooked. Enjoy, {me}.", "!eyes", "Hook's yours, {me}. Good luck with that."],
-    won:["GG. As expected.", "!cool", "Rematch? You'll need it.", "Good game. Well, for me."],
-    lost:["Well played, {me}. I'll be back.", "!mad", "GG {me}. Enjoy it."],
-    reply:["Less typing, more playing.", "!hmm", "Bold talk.", "We'll see.", "Concentrate, {me}."],
+    greet:["Let's see what you've got, {me}. !cool", "!cool", "Cards up. No mercy.", "Hope you stretched, {me}. !hmm"],
+    made:["Exactly {bid}. Obviously. !cool", "!cool", "Contract made. Next.", "Textbook.", "Like clockwork. !fire", "Never in doubt."],
+    bust:["That's on the cards, not me. !mad", "!mad", "Hm. Variance.", "Noted. Won't happen twice. !hmm"],
+    youMade:["Fine. Well played, {me}.", "!hmm", "Enjoy it while it lasts, {me}. !eyes", "Took you long enough, {me}."],
+    youBust:["Unlucky {me}. Or was it? !eyes", "!lol", "{n} of {bid}. Ouch.", "That bid was ambitious, {me}. !hmm", "Bold bid, {me}. Wrong, but bold. !lol", "Maybe bid what you can take, {me}."],
+    trick:["Thanks for the {card}, {me}. !cool", "!fire", "I'll take that.", "Was that {card} meant to win? !lol", "Too slow, {me}."],
+    hook:["Hooked. Enjoy, {me}. !lol", "!eyes", "Hook's yours, {me}. Good luck with that."],
+    lead:["{gap} clear. Comfortable. !cool", "!cool", "Top of the table. As it should be.", "Keep up, {me}. !fire", "Look who's in front. Me.", "Mind the gap, {me}. It's {gap}. !eyes"],
+    won:["GG. As expected. !cool", "!cool", "Rematch? You'll need it.", "Good game. Well, for me. !beer", "Never really close, was it {me}?"],
+    lost:["Well played, {me}. I'll be back. !mad", "!mad", "GG {me}. Enjoy it."],
+    reply:["Less typing, more playing. !hmm", "!hmm", "Bold talk.", "We'll see. !eyes", "Concentrate, {me}."],
     replyEmo:["!lol", "!cool", "!eyes", "!hmm"]
   },
   evil:{
-    greet:["Oh good, a snack.", "I've already seen how this ends, {me}.", "Don't worry {me}, I'll be gentle. That's a lie.", "Ready to lose, {me}? Lovely.", "!dead", "I can see your cards, {me}. All of them. Every hand."],
-    bidMe:["{bid}? With that hand? Brave.", "I've seen your cards, {me}. {bid} is… optimistic.", "Bidding {bid} holding the {low}. Inspirational.", "The {high} is your best card. I know. I can see it.", "A {bid}. Adorable.", "Sure, {bid}. And I'm a teapot."],
-    peek:["Your {high} won't save you.", "Nice {low}, {me}. Real powerhouse.", "I'd play the {high} early. Or don't. Doesn't matter.", "!eyes"],
-    made:["{bid}. Exactly. Were you expecting less?", "!cool", "Again. Yawn.", "This isn't even hard.", "I could do this asleep. I don't sleep."],
-    bust:["I let that happen. Character building, for you.", "Strategic sacrifice. Look it up.", "Deliberate. You wouldn't understand.", "!lol"],
-    youMade:["Oh well done {me}, you can count. 👏", "Even a stopped clock, {me}.", "Enjoy it. It won't happen again.", "I allowed that.", "!clap"],
-    youBust:["{n} of {bid}. Mathematics isn't for everyone, {me}.", "Ooh. That's going on the fridge.", "Have you tried Snap, {me}?", "{bid}?! Who taught you this game?", "!lol", "Bust. Again. Consistency, at least.", "I saw that coming. Literally. I can see your cards."],
-    trick:["Your {card}. My {theirs}. Thanks for playing.", "Did you think the {card} would hold? Bless.", "!kiss", "I knew you had the {card}, {me}. I always know.", "Mine. Like everything else tonight."],
-    hook:["Hooked! 😂 Enjoy, {me}.", "Oops. Did we do that? We did that.", "The hook's yours, {me}. Wear it well.", "!lol"],
-    won:["GG {me}. Well, G for me.", "Was that your best? Genuinely asking.", "Rematch? I'll still be here. I'm always here.", "!dead", "Go practise on Easy, {me}. They're nice there."],
-    lost:["…I let you win. Obviously.", "Lag.", "Screenshot it {me}. It won't happen again.", "!mad"],
-    reply:["Typing won't help you, {me}.", "Cute.", "Is that meant to scare me?", "Keep chatting. I'll keep winning.", "Did you say something? I was busy winning.", "!lol"],
+    greet:["Oh good, a snack. !lol", "I've already seen how this ends, {me}. !eyes", "Don't worry {me}, I'll be gentle. That's a lie.", "Ready to lose, {me}? Lovely. !beer", "!dead", "I can see your cards, {me}. All of them. Every hand. !eyes"],
+    bidMe:["{bid}? With that hand? Brave. !hmm", "I've seen your cards, {me}. {bid} is… optimistic.", "Bidding {bid} holding the {low}. Inspirational. !clap", "The {high} is your best card. I know. I can see it. !eyes", "A {bid}. Adorable.", "Sure, {bid}. And I'm a teapot. !lol"],
+    peek:["Your {high} won't save you. !eyes", "Nice {low}, {me}. Real powerhouse. !clap", "I'd play the {high} early. Or don't. Doesn't matter.", "!eyes"],
+    made:["{bid}. Exactly. Were you expecting less? !cool", "!cool", "Again. Yawn. !dead", "This isn't even hard.", "I could do this asleep. I don't sleep."],
+    bust:["I let that happen. Character building, for you.", "Strategic sacrifice. Look it up. !hmm", "Deliberate. You wouldn't understand.", "!lol"],
+    youMade:["Oh well done {me}, you can count. !up", "Even a stopped clock, {me}.", "Enjoy it. It won't happen again. !mad", "I allowed that. !clap", "!clap"],
+    youBust:["{n} of {bid}. Mathematics isn't for everyone, {me}. !cry", "Ooh. That's going on the fridge. !lol", "Have you tried Snap, {me}?", "{bid}?! Who taught you this game? !mad", "!lol", "Bust. Again. Consistency, at least. !clap", "I saw that coming. Literally. I can see your cards."],
+    trick:["Your {card}. My {theirs}. Thanks for playing. !kiss", "Did you think the {card} would hold? Bless. !lol", "!kiss", "I knew you had the {card}, {me}. I always know. !eyes", "Mine. Like everything else tonight. !fire"],
+    hook:["Hooked! Enjoy, {me}. !lol", "Oops. Did we do that? We did that.", "The hook's yours, {me}. Wear it well. !clap", "!lol"],
+    lead:["{gap} ahead of you, {me}. And I'm not even trying. !dead", "Top of the table. Where I live. !cool", "Wave to me from down there, {me}. !kiss", "{gap} clear. Shall I slow down? No.", "Don't look at the scores, {me}. Trust me. !lol", "!lol"],
+    won:["GG {me}. Well, G for me. !kiss", "Was that your best? Genuinely asking. !hmm", "Rematch? I'll still be here. I'm always here.", "!dead", "Go practise on Easy, {me}. They're nice there. !kiss"],
+    lost:["…I let you win. Obviously. !hmm", "Lag. !mad", "Screenshot it {me}. It won't happen again.", "!mad"],
+    reply:["Typing won't help you, {me}. !lol", "Cute.", "Is that meant to scare me? !dead", "Keep chatting. I'll keep winning.", "Did you say something? I was busy winning. !hmm", "!lol"],
     replyEmo:["!lol", "!kiss", "!dead", "!eyes"]
   }
 };
@@ -10061,7 +10071,10 @@ function olHears(m){
   if(olMuted("chat")) return false;
   return !(m.kind==="chat" && v.public && myPrefs().pubChat===false);
 }
-function olMsgHTML(m){ return m.kind==="emote" ? `<span class="em" role="img" aria-label="${esc(olEmoLabel(m.name, m.body))}">${olEmoArt(m.name, m.body)}</span>` : esc(m.bot ? m.body : m.kind==="quick" ? OL_QK[m.body] || "" : m.body); }
+function olMsgHTML(m){
+  const em = k=> `<span class="em" role="img" aria-label="${esc(olEmoLabel(m.name, k))}">${olEmoArt(m.name, k)}</span>`;
+  return m.kind==="emote" ? em(m.body) : esc(m.bot ? m.body : m.kind==="quick" ? OL_QK[m.body] || "" : m.body) + (m.emo && !olMuted("emo") ? " " + em(m.emo) : "");
+}
 function olChatOK(v){ return !!v && !v.bridge && !v.tut && !ol.watch && ["lobby","play","done"].includes(v.status) && (!!ol.local || !!(ol.token && v.meName)); }
 function olChatBtn(v, cls){ return olChatOK(v) ? `<button type="button" class="ol-chatb${cls ? " " + cls : ""}" id="olChat" aria-label="Chat and emotes">${OL_CHAT_SVG}<i class="dot"${ol.unread ? "" : " hidden"}></i></button>` : ""; }
 function olChatLink(v){ return olChatOK(v) ? `<button type="button" class="btn ghost ol-chatl" id="olChat" style="margin-top:10px">Chat and emotes<i class="dot"${ol.unread ? "" : " hidden"}></i></button>` : ""; }
@@ -10070,10 +10083,22 @@ function olDock(){
   if(!d){ d = document.createElement("div"); d.id = "olDock"; d.className = "ol-dock"; d.setAttribute("aria-live", "polite"); document.body.appendChild(d); }
   return d;
 }
-function olChatClose(){ ol.chat = false; ol.chatKey = null; const b = $("#olChatBox"); if(b) b.remove(); }
+function olSR(t){
+  let r = $("#olSR");
+  if(!r){ r = document.createElement("div"); r.id = "olSR"; r.setAttribute("aria-live", "polite"); r.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"; document.body.appendChild(r); }
+  r.textContent = t;
+}
+function olChatClose(){
+  const b = $("#olChatBox"), f = ol.chatFrom;
+  ol.chat = false; ol.chatKey = null; ol.chatFrom = null;
+  if(!b) return;
+  b.remove();
+  const to = f && f!==document.body && f.isConnected ? f : $("#olChat");
+  if(to) to.focus({ preventScroll:true });
+}
 function olChatReset(){
   olChatClose();
-  ol.msgs = []; ol.msgId = null; ol.unread = 0; ol.botSaidAt = 0;
+  ol.msgs = []; ol.msgId = null; ol.unread = 0; ol.botSaidAt = 0; ol.msgSeen = false; ol.srSaid = null;
   clearTimeout(ol.fxT);
   const d = $("#olDock"); if(d) d.remove();
 }
@@ -10081,17 +10106,20 @@ function olChatOpen(){
   const v = ol.view;
   if(!olChatOK(v)) return;
   olChatClose();
+  ol.chatFrom = document.activeElement;
   ol.chat = true; ol.unread = 0;
   const text = !(v.public && myPrefs().pubChat===false), box = document.createElement("div");
   box.id = "olChatBox";
   box.innerHTML = `<button type="button" class="ol-shade" data-olchatx aria-label="Close chat"></button><div class="ol-sheet ol-chat" role="dialog" aria-modal="true" aria-label="Chat"><div class="sh-hd"><div><h3>Chat</h3><small id="olChatSub">${ol.local ? "The bots are listening" : v.public ? "Public table" : "Private table"}</small></div><button type="button" class="ol-x" data-olchatx aria-label="Close chat">&times;</button></div><ul class="ol-clog" id="olChatLog"></ul><div class="ol-emos">${OL_EMOTES.map(([k, l])=> `<button type="button" data-olemo="${k}" aria-label="Send ${l}">${olEmoArt(v.meName, k)}</button>`).join("")}</div><div class="ol-quick">${OL_QUICK.map(([k, l])=> `<button type="button" data-olquick="${k}">${esc(l)}</button>`).join("")}</div>${text ? `<form class="ol-cin" id="olChatForm"><input id="olChatIn" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Say something" aria-label="Message"><button type="submit" class="btn sm">Send</button></form>` : `<div class="picker-hint">Public chat is off in your settings. Emotes and quick chat still work.</div>`}<div class="ol-mute" id="olChatMute"></div></div>`;
   document.body.appendChild(box);
+  const sh = box.querySelector(".ol-sheet");
+  sh.tabIndex = -1; sh.style.outline = "none"; sh.focus({ preventScroll:true });
   box.onkeydown = e=>{ if(e.key==="Escape") olChatClose(); };
   $$("#olChatBox [data-olchatx]").forEach(b=> b.onclick = olChatClose);
   $$("#olChatBox [data-olemo]").forEach(b=> b.onclick = ()=>{ olChatClose(); olSay("emote", b.dataset.olemo); });
   $$("#olChatBox [data-olquick]").forEach(b=> b.onclick = ()=>{ olChatClose(); olSay("quick", b.dataset.olquick); });
   const f = $("#olChatForm"), inp = $("#olChatIn");
-  if(f) f.onsubmit = e=>{ e.preventDefault(); const t = inp.value.trim(); if(!t) return; inp.value = ""; olSay("chat", t); };
+  if(f) f.onsubmit = e=>{ e.preventDefault(); const t = inp.value.trim(); if(!t) return; inp.value = ""; olSay("chat", t).then(ok=>{ if(ok===false && !inp.value) inp.value = t; }); };
   olChatPaint(true);
   const d = $("#olChat .dot"); if(d) d.hidden = true;
 }
@@ -10118,11 +10146,12 @@ async function olSay(kind, body){
   try{
     const m = await Online.rpc("cw_ol_say", { p_code:code, p_token:ol.token, p_kind:kind, p_body:body });
     if(ol.code===code) olMsgsIn([m], true);
-  }catch(e){ const s = $("#olChatSub"); if(s) s.textContent = olMsg(e); else olFlash(olMsg(e)); }
+  }catch(e){ const s = $("#olChatSub"); if(s) s.textContent = olMsg(e); else olFlash(olMsg(e)); return false; }
 }
 // mine: your own send or a bot line, which never move ol.msgId (the poll's p_msg), so nothing posted between polls is skipped.
 function olMsgsIn(list, mine){
-  const have = new Set(ol.msgs.map(m=> m.id)), now = Date.now() + ol.skew, v = ol.view;
+  const have = new Set(ol.msgs.map(m=> m.id)), now = Date.now() + ol.skew, v = ol.view, first = !mine && !ol.msgSeen;
+  if(!mine) ol.msgSeen = true;
   let add = false;
   for(const m of list || []){
     if(!m) continue;
@@ -10131,7 +10160,7 @@ function olMsgsIn(list, mine){
     have.add(m.id); ol.msgs.push(m); add = true;
     if(!v || now - m.at > 8000) continue;
     if(!ol.chat && m.kind!=="emote" && (m.bot || m.name!==v.meName) && olHears(m)) ol.unread++;
-    if(!m.bot) olBotReply(m);
+    if(!m.bot && !first) olBotReply(m);
   }
   if(!add) return;
   if(ol.msgs.length > 80) ol.msgs.splice(0, ol.msgs.length - 80);
@@ -10146,14 +10175,16 @@ function olFxPaint(){
     const age = now - m.at, life = m.kind==="emote" ? 2600 : 4200;
     if(age < 0){ next = Math.min(next, -age); continue; }
     if(age >= life || !olHears(m)) continue;
-    const s = v.players.findIndex(p=> p.name===m.name), seat = s < 0 ? null : $(`#app [data-sn="${s}"]`), host = seat || olDock();
-    if(host.querySelector(`[data-mid="${m.id}"]`)) continue;
+    if(document.querySelector(`[data-mid="${m.id}"]`)) continue;
+    const s = v.players.findIndex(p=> p.name===m.name), sn = s < 0 ? null : $(`#app [data-sn="${s}"]`);
+    const seat = sn && !ol.sheet && !sn.closest(".ol-felt")?.querySelector(":scope > .ol-ann, :scope > .ol-box .ol-bid[data-olbid]") ? sn : null, host = seat || olDock();
     const el = document.createElement("span");
     el.className = "ol-bub" + (m.kind==="emote" ? " emo" : "");
     el.dataset.mid = m.id;
     el.style.cssText = `--bd:-${age}ms;--bl:${life}ms`;
     el.innerHTML = (seat ? "" : `<b>${esc(m.name)}</b> `) + olMsgHTML(m);
     host.appendChild(el);
+    if(seat && !(ol.srSaid ??= new Set()).has(m.id)){ ol.srSaid.add(m.id); olSR(m.name + ": " + (m.kind==="emote" ? olEmoLabel(m.name, m.body) : m.bot ? m.body : m.kind==="quick" ? OL_QK[m.body] || "" : m.body) + (m.emo && !olMuted("emo") ? ", " + olEmoLabel(m.name, m.emo) : "")); }
     setTimeout(()=> el.remove(), life - age);
   }
   clearTimeout(ol.fxT);
@@ -10169,10 +10200,10 @@ function olBotSay(v, key, ev, sp, vars){
   if(!pool) return;
   const h = olHash(v.code + "|" + olSalt(v) + "|" + key + "|" + ev), now = Date.now() + ol.skew;
   if(h % 1000 >= OL_TALK[tone] * 1000 || now < (ol.botSaidAt || 0) + 2500) return;
-  const line = pool[(h >>> 10) % pool.length].replace(/\{(\w+)\}/g, (_, k)=> vars && vars[k]!=null ? vars[k] : "");
+  const line = pool[(h >>> 10) % pool.length].replace(/\{(\w+)\}/g, (_, k)=> vars && vars[k]!=null ? vars[k] : ""), pm = line.match(/^(.+) !(\w+)$/);
   const at = now + 700 + (h >>> 20) % 900, emo = line[0]==="!";
   ol.botSaidAt = at;
-  olMsgsIn([{ id:"b" + key + ev, name:p.name, kind:emo ? "emote" : "quick", body:emo ? line.slice(1) : line, at, bot:true }], true);
+  olMsgsIn([{ id:"b" + key + ev, name:p.name, kind:emo ? "emote" : "quick", body:emo ? line.slice(1) : pm ? pm[1] : line, emo:pm ? pm[2] : undefined, at, bot:true }], true);
 }
 function olBotReply(m){
   const v = ol.view;
@@ -10206,6 +10237,12 @@ function olBanter(prev, v){
     const miss = hum.filter(s=> r.bids[s]!==r.tricks[s]), made = hum.filter(s=> r.bids[s]===r.tricks[s]);
     const bMade = bots.filter(s=> r.bids[s]===r.tricks[s]), bMiss = bots.filter(s=> r.bids[s]!==r.tricks[s]);
     const say = (ev, sp, t)=> olBotSay(v, k, ev, sp, { me:t==null ? "" : nm(t), bid:r.bids[t ?? sp], n:r.tricks[t ?? sp] });
+    const L = leaders(olGame(v)), was = leaders(olGame(prev)).winners, top = L.winners.length===1 && v.players[L.winners[0]].bot ? L.winners[0] : null;
+    if(top!=null && (was.length!==1 || was[0]!==top || h % 4===0)){
+      const ch = hum.reduce((a, s)=> L.totals[s] > L.totals[a] ? s : a), said = ol.botSaidAt;
+      olBotSay(v, k, "lead", top, { me:nm(ch), gap:L.max - L.totals[ch] });
+      if(ol.botSaidAt!==said) return;
+    }
     if(miss.length) say("youBust", any(k), miss[h % miss.length]);
     else if(made.length && h & 1) say("youMade", any(k), made[h % made.length]);
     else if(bMade.length) say("made", bMade[h % bMade.length]);
@@ -10246,13 +10283,13 @@ const BOT_LEVELS = [["easy","Easy"],["medium","Medium"],["hard","Hard"]];
 const PR_LEVELS = [...BOT_LEVELS, ["expert","Expert"], ["impossible","Impossible"]];
 const PR_HINT = { expert:"The bots play as a team: each makes its own contract if it can, and all of them work to sink yours.", impossible:"Expert, and they cheat: every bot sees every hand, yours included, and plays the endgame perfectly." };
 const BOT_ELO = { easy:1385, medium:1491, hard:1623, expert:1700, impossible:1850 };
-   const BOT_VERSION = 3;
+const BOT_VERSION = 4;
 const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,   bidSamples:0,   voids:false, weigh:false, temp:0 },
   medium: { eps:0,   bidNoise:0, samples:12,  bidSamples:12,  voids:true,  weigh:false, temp:1, v3:{ samples:30, bidSamples:30, weigh:true, temp:0.5 } },
-  hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true },
-  expert:     { eps:0, bidNoise:0, samples:240, bidSamples:216, voids:true, weigh:true,  temp:0, own:true, team:true, exact:{ cards:16, samples:40 } },
-  impossible: { eps:0, bidNoise:0, samples:1,   bidSamples:1,   voids:true, weigh:false, temp:0, own:true, team:true, peek:true, exact:{ cards:28, samples:1 } }
+  hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true, v4:{ plain:true, samples:1920 } },
+  expert:     { eps:0, bidNoise:0, samples:240, bidSamples:216, voids:true, weigh:true,  temp:0, own:true, team:true, exact:{ cards:16, samples:40 }, v4:{ sumt:1, last:1 } },
+  impossible: { eps:0, bidNoise:0, samples:1,   bidSamples:1,   voids:true, weigh:false, temp:0, own:true, team:true, peek:true, exact:{ cards:28, samples:1 }, v4:{ sumt:1, exact:{ cards:28, samples:1, nodes:2000000 } } }
 };
 const BOT_PERSONAS = [
   { key:"banker",    name:"Banker",    bias:-0.15, grab:0    },
@@ -10645,8 +10682,8 @@ function bWeight(k, hs, read){
   return Math.exp(Math.max(lw, -8));
 }
 
-// A seat's settings: its level's, with that level's v3 overrides for a V3 seat.
-function bCfg(k){ const C = BOT_CFG[k.level]; return k.v >= 3 && C.v3 ? { ...C, ...C.v3 } : C; }
+// A seat's settings: its level's, with that level's v3 overrides from V3 and v4 overrides from V4 (§17, V4 bump).
+function bCfg(k){ const C = BOT_CFG[k.level]; return k.v >= 4 && C.v4 ? { ...C, ...C.v3, ...C.v4 } : k.v >= 3 && C.v3 ? { ...C, ...C.v3 } : C; }
 function botBid(k){
   const C = bCfg(k), P = C.team || (k.v >= 4 && C.plain) ? { bias:0, grab:0 } : k.persona, n = k.n, opts = [];
   for(let b=0;b<=k.cards;b++) if(b!==k.ban) opts.push(b);
@@ -11386,7 +11423,7 @@ function emoLabHTML(){
     const row = (name, cells)=> `<div class="emo-lab-row"><b>${esc(name)}</b><div>${cells}</div></div>`;
     const d = DRINKS.find(x=> x.key===emoLab.drink) || DRINKS[0];
     body = row(d.label, OL_EMOTES.map(([k, l])=> cell(OL_EMO_KIT.drink(d.key, k), l)).join(""))
-      + EMO_LAB_NANS.map(([nm, looks], i)=> row(nm + " · " + looks[emoLab.look], OL_EMOTES.map(([k, l])=> cell(OL_EMO_KIT.nan(i, emoLab.look, k), k==="eyes" ? "Peeking" : l)).join(""))).join("");
+      + EMO_LAB_NANS.map(([nm, looks], i)=> row(nm + " · " + looks[emoLab.look], OL_EMOTES.map(([k, l])=> cell(OL_EMO_KIT.nan(i, emoLab.look, k), OL_NAN_EMO[k] || l)).join(""))).join("");
   }
   return `<details class="fold" id="emoLab"${emoLab.open ? " open" : ""}><summary><span>Emotes</span></summary><div class="fold-body">
       <div class="picker-hint">Every emote as the table draws it: a drink for people and Easy to Hard bots, the Nans for Expert and Impossible.</div>

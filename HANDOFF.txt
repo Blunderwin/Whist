@@ -215,6 +215,14 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   granted to anon. Added Dec 2026 (§17, Server bots). cw_ol_add_bot takes
   the bot's seat name as p_name (default null, seated as "Bot"); until the
   hidden-persona change (Dec 2026) it named the bot for its persona.
+  cw_ol_add_bot also takes p_admin (default null: the admin code, checked
+  against its hash as cw_lock_reset does) and seats expert and impossible,
+  Whist only, with the admin code (the bot then carries admin true) or
+  while the host is the table's only person; cw_ol_join refuses a table
+  holding an Expert or Impossible bot without admin true. cw_ol__know also
+  sends bots (each seat's bot level, null for a person) and, for an
+  Impossible seat only, all (every seat's hand). Added Dec 2026 (§17,
+  Online bump); the six-argument cw_ol_add_bot was dropped.
   cw_ol_tables.game ('whist' | 'bridge', not null, default 'whist') marks a
   Bridge table (§18 Server), whose rounds hold finished deals and whose
   phase is auction or play; the phase check allows 'auction'. Added Dec 2026.
@@ -331,14 +339,16 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   'chat', body (1–120 chars: an emote or quick key, or the typed text), at.
   RLS on, no policies, table and sequence grants revoked from anon and
   authenticated. cw_ol_say(code, token, kind, body) checks the seat (seated,
-  not left), the table (lobby, play or done), the key lists or the text
+  not left), the table (Whist only, lobby, play or done), the key lists or the text
   (control characters squashed, 120 max) and at most 5 messages a seat in
   10s; returns {id, name, kind, body, at}. Granted to anon and
   authenticated, revoked from public. cw_ol__msgs(table, since), internal:
   up to 40 messages after id since, or from the last 2h when null.
   cw_ol_state takes p_msg (bigint, default null) and adds msgs to every
-  answer, {same} included; the old three-argument signature was dropped so
-  PostgREST has one candidate.
+  answer, {same} included. msgs is [] unless the caller holds a seat or the
+  table is in table mode, and always [] at Bridge (Dec 2026; before, anyone
+  with a code read a table's chat). The old three-argument signature was
+  dropped so PostgREST has one candidate.
 - cw_player_locks — player_id (uuid pk → cw_players.id, on delete
   cascade), pass_hash (pgcrypto bcrypt of a 4-digit PIN), fails, fail_at,
   set_at. RLS on, no anon policies, grants revoked from anon and
@@ -1877,10 +1887,13 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   alone. Strength against people is unmeasured; online games with bots
   will show it.
 - Chat (§22): no report (pinned for later), kick or word filter; muting
-  is per phone. Nothing sweeps cw_ol_msgs. Bridge has no chat; the table
-  screen shows bubbles but can't send. Bot banter is worked out on each
-  phone, so a phone that missed a poll can miss a line. Impossible's evil
-  lines are Practice only: online bots top out at Hard.
+  is per phone and stored by table code, so a reused code inherits it.
+  Nothing sweeps cw_ol_msgs. Bridge has no chat (cw_ol_say refuses it);
+  the table screen shows bubbles but can't send. cw_ol_say's 5-in-10s
+  limit counts then inserts, so parallel calls can slip past it. Bot
+  banter is worked out on each phone, so a phone that missed a poll, or
+  whose own clock ran the 2.5s gap differently, can miss a line.
+  Impossible's evil lines are Practice only: online bots top out at Hard.
 - Online strikes aren't built. A forfeit (§16) costs rating only. Proposed:
   3 forfeits in a rolling 20 games bar public tables for 24 hours, shown on
   the player page, rather than costing extra Elo. Needs strikes counted by
@@ -3095,7 +3108,9 @@ V4PS, V4PSB, EXS2R, IMPNS3, run 4, combination round, V4PX2, V4PX4, EXR4,
 IMPNB, compute, made, IMPNM, EXS3M, IMPW, V4PX8, V4PB8, EXR8, make rate,
 last, lone last, IMPNL, IMPNL3, EXPL, V4PB20, deadline, k.until, seat line,
 average place, player-count round, sumt, EXPT, EXPTL, IMPNT, IMPNTL,
-strong lone seat, lone Impossible, long shards, short shards,
+strong lone seat, lone Impossible, long shards, short shards, run 6,
+EXTLR, EXTLR4, EXTLR8, V4PX8B, V4PX8SB, V4 bump, open version, v4,
+online bump, whist engine markers, p_admin, one person only, all, bots,
 V3, Bots V3, bCfg, v3, calibration, EXP, IMP,
 V4, V4.1, spread, later bidders spread, stochastic rounding, trick timing,
 V4.2, V4.3, V4.4, solo candidates, bSolo, max^n, solo exact, exact.solo, exact.nodes, reply, best reply, read, reading the play, k.seq,
@@ -3114,7 +3129,7 @@ Practice fold, pr-fold, Expert, Impossible, PR_LEVELS, PR_HINT, team, peek,
 k.team, k.all, collusion, cheating, ol.prMore, more levels, g4, bExact,
 bOut, bTry, bFoil, B_MADE, B_EXACT, BOT_CFG exact, endgame search, double dummy, hive mind, B_STATS, team win chance
 ════════════════════════════════════════════════════════════
-Status: built Dec 2026, page bots and cw-bot at V3 (BOT_VERSION 3, final); open to all, Bot lab admin only (§14). Practice games are
+Status: built Dec 2026, page bots and cw-bot at V4 (BOT_VERSION 4, kept open: Bot version, below), Expert and Impossible online; open to all, Bot lab admin only (§14). Practice games are
 dealt and refereed on the phone and never saved. Online games with bots
 (Server bots, below) are saved; online Elo rates the people at them
 against each other, ignoring bot seats (§10), and nothing else reads
@@ -3322,8 +3337,7 @@ that level's exact.cards first.
   Bids and trumps use the same search.
 No BOT_VERSION bump: Easy to Hard play exactly as before (no team, no
 budget), and the new branches run only when k.team or k.all is set,
-which neither cw-bot nor the lab does. Online would need cw-bot's engine
-re-copied and, for Impossible, cw_ol__know returning every hand. BOT_ELO
+which cw-bot does since the online bump (Server bots, below). BOT_ELO
 expert 1700 and impossible 1850 are unmeasured guesses for the rating
 card. The page lab can't seat a team; the local lab can (EXP, IMP; Dec 2026,
 198 games against V2, 4 players, first hand 10): Expert +5.0 ±2.1 points
@@ -3430,8 +3444,10 @@ sizes and first hands.
 Online bots (Play online's third form, ol.form "bots", With bots until Dec 2026; prOnline at Whist,
 brOnline at Bridge, §18 Online bots): opens a
 private table (cw_ol_create at ol.seats and ol.cards, shared with Host),
-adds a bot for every other seat at ol.botLevel (Hard by default, shared
-with the lobby's Add a bot) (cw_ol_add_bot; name, persona and drink by
+adds a bot for every other seat at ol.botLevel (any of PR_LEVELS, Hard by
+default, PR_HINT under Expert and Impossible; shared with the lobby's Add
+a bot, whose picker offers Expert and Impossible only in admin mode and
+only at Whist) (cw_ol_add_bot; name, persona and drink by
 olBotPick), deals (cw_ol_start) and enters it (olEnter, in a finally, so
 a failure partway lands you in that table's lobby to finish by hand).
 From there it is an ordinary online game (§16) with server bots (Server
@@ -3453,6 +3469,10 @@ Practice keep nothing, and bot seats are never rated. prKnow passes the
 seat's version (k.v); each change gates on it (k.v >= 2) and on a BOT_CFG
 flag, so a V1 seat plays V1 exactly. The lab's A/B picker offers every
 earlier version back to V1. Easy and Medium are tuned only after Hard.
+V4 is open (decided Dec 2026): BOT_CFG v4 may change without a bump,
+online included, so bot.v names the engine generation, not exact
+settings; each such change re-runs tools/cwbot.mjs and redeploys cw-bot.
+A new BOT_VERSION is for an engine change that needs a gate.
 Bots V1 (Dec 2026): the engine above, renumbered from lab version 9 when
 it was finalised; the gates and code of lab versions 1–10 are gone. No
 saved game carried any of them (Practice is unsaved, Solo had none, online
@@ -3741,10 +3761,8 @@ bumping BOT_VERSION to 4 once V4 against V2 is flat, and re-copy cw-bot
 (its engine then needs bFoilC, bRoll4 and bPick4). Next: dealing, which
 can be made faster without changing play.
 Candidates on V4 (Dec 2026, lab only): BOT_CFG flags gated by k.v >= 4,
-none in BOT_CFG, so they change no page or cw-bot play. The page is
-still V3, so winners go into BOT_CFG with the bump to BOT_VERSION 4
-(bit-pattern play-outs, above), V3 seats keeping V3's play; V4P
-(play-outs and plain) is that bump's candidate. Measure each
+none at BOT_CFG's top level; since the bump the winners sit in each
+level's v4 object (V4 bump, below), and cw-bot still plays V3. Measure each
 against its own level's flagless v 4 variant (V4, EXP4, IMP4), team
 levels in a lone run.
 - sum (team levels): bUtil scores a team by its hand points (B_MADE for
@@ -3804,15 +3822,28 @@ last, margin only as tie-break; at Impossible lone last sits near 100%, so
 the make rates decide. Stronger and slower wins within budget: Hard about
 1s a move on a phone (bids may take longest), Impossible unbounded in
 Practice, online every move under cw-bot's 2s CPU cap.
-Bump checklist: winners into BOT_CFG; BOT_VERSION 4; engine check with
---upto 3 (V3 seats play as before); re-copy cw-bot's engine (now with
-bRoll4, bPick4, bFoilC, bRand4) and set k.until in its know; cw-bot's
-BOT_CFG budgets sized to the cap by the slowest move, not the average (the
-lab prints only the average, so time the worst first); Expert and
-Impossible online: both in ol.botLevel's picker, cw-bot's know building
-k.team (every bot seat) and, for Impossible, k.all, with cw_ol__know
-returning every hand for an Impossible seat (SQL, §3); BOT_ELO from a lab
-run in place of the 1700 / 1850 guesses. Then the player-count round.
+V4 bump, page (Dec 2026): BOT_VERSION 4. Each level's winners sit in its
+BOT_CFG v4 object, which bCfg merges over the level (and its v3) for a
+seat at k.v >= 4, so a V3 seat plays V3 exactly (engine check --upto 3):
+Hard V4PX8 (plain, samples 1920), Expert EXPTL (sumt 1, last 1, exact
+endings kept until the combination run), Impossible IMPNT (sumt 1, exact
+from 28 cards on 2M nodes). Easy and Medium take the V4 engine (bRoll4)
+with no new settings; Medium at V4 is unmeasured. botlab.mjs leaves v4
+out of every variant, so a variant stays its cfg over the flagless level
+and V4PX8, EXPTL and IMPNT are the shipped bots. V4 stays open (Bot
+version, above).
+Online bump (Dec 2026): cw-bot plays V4 at every level, its engine
+written by tools/cwbot.mjs (Server bots, below), with k.until 1.5s after
+its know is built. Expert and Impossible are online: Play the bots
+offers all five levels; a lobby's Add a bot offers them only in admin
+mode, and the server enforces it (cw_ol_add_bot's p_admin and
+cw_ol_join, §3). A table with them never reaches the Hall of Fame
+(splitOnline keeps only Hard bots) and rates only its people. cw-bot's
+budgets are the page's: the deadline, not a smaller BOT_CFG, keeps a
+move inside the 2s cap, and tools/cwbot.mjs prints each level's slowest
+move on the Mac (a lower bound for Supabase). Still to do: BOT_ELO from
+a lab run in place of the 1700 / 1850 guesses, then the player-count
+round.
 Mac player-count checks (Dec 2026, 20 min each, lone V2 for teams): Hard
 V4P against V2 +0.3 ±0.2 at 3 players, +0.4 ±0.2 at 6 (and +0.3 at 4), so
 it holds at every size. Impossible at 6: IMPNS3 against IMP4 +4.3 ±0.8
@@ -3858,10 +3889,12 @@ bot) gained nothing on lone won or lone last. 3 players, two Experts
 against IMPNT (about 1,070 games): the lone seat wins, 62–66 a game
 against 56, won 37–44%; EXPTL +1.3 ±1.0 fewer lone makes, margin +1.2
 ±1.3 (not clear), lone last up 4 to 7 points, but lone won also up 4 in
-both runs (borderline). Open: at small tables sumt with last may trade
-the lone seat's last place for its wins. Test: EXP,EXPTL,EXPT,EXP4
-against a lone IMPNT at 3 players, 30 min. If EXP4 holds lone won down,
-try a blend flag: sumt plus a win-chance term.
+both runs (borderline). The 30-minute check (about 540 pairs a
+match-up, against EXP) settles it: EXPTL +3.6 ±1.5 margin and +2.4 ±1.3
+fewer lone makes (clear), EXPT +3.2 / +1.4, EXP4 flat; lone won 39%
+against EXPTL, 41% EXP, 44% EXPT, 39% EXP4, lone last 28%, 18%, 26%,
+19%. sumt with last doesn't hand a strong lone seat its wins, so no
+blend flag.
 Mac sweep (Dec 2026, search 0.25, about 412 pairs each against V4): SH1
 −1.5 ±0.9, a clear loss, dropped; SH.5 −0.5 ±0.9, BID4 +0.7 ±0.9, SPR1.4
 +0.3 ±0.7, SPR.7 −0.1 ±0.6 and FOIL −0.3 ±0.8 went on to full runs. FOIL
@@ -3884,6 +3917,32 @@ IMPNS3, IMPNS5), and compute on the faster engine: V4PX2 and V4PX4 (Hard's
 play-outs ×2, ×4), EXR4 (EXS2R with ×4 play-outs and bid samples), IMPNB
 (IMPNS3 with 24 jittered play-outs for bids and tricks above exact). Bots
 V1's flat twelve-fold search was about 1000 games, too few to see +0.3.
+Run 6 (Actions, Dec 2026, commit 4908d3d, 100 minutes a run): Hard
+against V4P, about 13,700 pairs a match-up: V4PX8 +0.6 ±0.1 at 13 ms a
+move (×4.4), V4PX4 and V4PSB +0.5, V4PB8 and V4PB20 +0.4, V4PX2 and
+V4PB +0.2, V4PS2 +0.2 but −0.6 win share, V4PS flat, V2 −0.5. Play-outs
+flatten past ×4 (under 1% of 71 points a game: more search won't make
+Hard much harder), and spread helps only with bid samples (V4PS 0, V4PB
++0.2, V4PSB +0.5). Expert against EXPS2, lone V2: EXS3R +3.9 ±0.4 fewer
+lone makes and +2.1 margin at ×0.4 ms, EXPS3 +3.8 and +1.1, EXPL +3.0,
+EXR8 and EXR4 +3.2 / +2.9 margin with bots made 62% (EXPS2 60%) but
+only +0.8 / +0.7 fewer lone makes, EXS2R +1.0 margin, EXS3M flat, EXP4
+−1.5. Exact endings cost Expert at sums 2 and 3: solving each sampled
+deal as if seen whole over-trusts the samples, where Impossible's deal
+is the true one. Impossible against IMPNS3 (IMPNT at 4 players), lone
+V2: IMPNL3 +1.0 ±0.6 margin but flat on lone makes, IMPNL, IMPNS5 and
+IMPNB flat, IMPNM −0.6, IMPN −2.5, IMPS3, IMPS4 and IMPS6 about −4; lone
+won 0%, last 100%. IMPW (300 minutes) +3.2 ±0.3 margin, +0.3 ±0.2 fewer
+lone makes, bots made 86% against 84%, at 1.56 s a move (×15): never
+online, and low priority for Practice, since its gain is mostly margin.
+Picks: Hard V4PX8, Impossible IMPNT, Expert EXPTL until the combination
+run. Combination run (Actions, 10 shards each): Hard V4PX8 against V4P,
+V4PX4, V4PX8B (×4 bid samples) and V4PX8SB (with spread ×1.4); Expert
+EXPTL against EXS3R (EXTLR without last at 4 players) and EXTLR, EXTLR4,
+EXTLR8 (EXPTL on rollouts at ×1, ×4, ×8). Keep V4PX8 unless a blend
+leads it by more than 0.1; Expert's winner by fewer lone makes, bots
+made, then lone last, the slower on a tie, goes into BOT_CFG.expert.v4
+(V4 is open).
 Practice bots think on the phone, online bots on the server, so the two
 budgets differ. Stronger and slower beats quicker and weaker: Hard may
 think up to about a second on a phone, bids longest (one a hand against
@@ -3944,9 +4003,11 @@ readings from that span are void; Easy was unaffected.
 Server bots (Dec 2026): bots sit at online tables and think on Supabase,
 in the cw-bot Edge Function (supabase/functions/cw-bot/index.ts, deployed
 from the dashboard's Edge Functions editor, Verify JWT on). Decisions:
-the engine is copied into the function by hand (BOT_VERSION through
-botPlay, plus roundScore and OL_RANKS; at V3, bCfg included), so
-every bump re-copies it and redeploys; the page triggers moves; online
+the engine is written into the function by tools/cwbot.mjs (by name,
+between the whist engine markers; by hand until V3), which first plays a
+game at each level through the copy and prints each level's slowest
+move, so every engine or BOT_CFG change re-runs it and redeploys; the
+page triggers moves; online
 games with 2+ people and only Hard bots count in the Hall of Fame without their bot seats; every table with 2+ people rates only its people (§10); Solo wasgame; splitOnline (boot, olApply) keeps finished games with 2+ people and
 no bot below Hard in state.games.online, and puts drawn, bots-only and
 Easy or Medium bot tables in state.games.onlineBots, which only the rating
@@ -3962,9 +4023,11 @@ bot's, else cw_ol__know for that seat. It claims nothing (bot_claim is
 unused, §3), so each phone's ping searches and cw_ol_bot_move keeps all but
 the first move out. cw_ol__know gives: its own hand, settings, version,
 bids, tricks, trumps, this hand's plays, the trick, card counts and each
-finished hand's bids and tricks, never another hand or the deck. cw-bot
-builds prKnow's object from it (lead is left of the dealer, as before
-trumps it isn't stored), runs botBid / botTrumps / botPlay at its own
+finished hand's bids and tricks, and bots (each seat's bot level); never
+another hand or the deck, except all (every hand) for an Impossible
+seat. cw-bot builds prKnow's object from it (lead is left of the dealer,
+as before trumps it isn't stored; team from bots, all, seq, and until
+1.5s on), runs botBid / botTrumps / botPlay at its own
 BOT_VERSION and sends cw_ol_bot_move(code, version, seat, move, bv). That
 locks the table and returns false unless the version, the turn and a bot
 seat still match, so duplicate pings are harmless; else it stamps bot.v,
@@ -3975,7 +4038,7 @@ if cw-bot never comes while someone watches, cw_ol__tick's auto-move
 covers it, counting a timeout but never marking a bot away, so a bot is
 never a forfeit; unwatched, the clock restarts instead (§16 Turn timer). The
 view sends bot (its level) and live true for a bot seat. cw_ol_add_bot
-(code, token, level, persona key, drink, name) seats the bot under the
+(code, token, level, persona key, drink, name, admin) seats the bot under the
 page's name (trimmed to 24, "Bot" if blank, " II" if taken);
 cw_ol_drop_bot (code, token, name) removes one; both are host only, lobby
 only, and return the host's view.
@@ -4759,16 +4822,18 @@ olTone, olHash, olSalt, olSay, olMsgsIn, olHears, olMuted, olMuteGet,
 olMuteSet, cw_ol_mute, olChatOK, olChatBtn, olChatLink, olChatOpen,
 olChatClose, olChatPaint, olChatReset, olFxPaint, olDock, olBotSay,
 olBotReply, olBanter, ol.msgs, ol.msgId, ol.unread, ol.chat, ol.botSaidAt,
-data-sn, ol-bub, ol-dock, ol-chatb, ol-chatl, olChatBox, emote art,
+lead, brag, gap, paired emote, m.emo,
+data-sn, ol-bub, olEmo, ol-dock, ol-chatb, ol-chatl, olChatBox, emote art,
 OL_EMO_KIT, olEmoArt, ol-emo, ema, emHalo, emDefs, d.face, drink faces,
 Nans, Bunny, Gloria, Kamala, Abuela, Yiayia, outfits, olNanOrder, peek,
-Lefkara, zivania, olNanIdx, olEmoLabel, emote gallery, emoLab,
-emoLabHTML, EMO_LAB_NANS
+Lefkara, zivania, olNanIdx, olEmoLabel, OL_NAN_EMO, emote gallery, emoLab,
+emoLabHTML, EMO_LAB_NANS, olSR, ol.srSaid, ol.msgSeen, ol.chatFrom
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. Emoji were swapped for drawn emotes later the same month.
 Whist online tables (lobby, play, done)
 and Practice. Not Bridge or tutorials; the table screen shows bubbles but
-can't send. Server side: §3 (Chat).
+can't send, and a plain spectator gets no messages (bot banter still
+shows: it is worked out on the phone). Server side: §3 (Chat).
 - Kinds: emote (a key from OL_EMOTES, 12 drawn emotes), quick (a key from
   OL_QUICK, 12 set lines) and chat (typed, 120 characters). cw_ol_say
   holds the same key lists: change both together.
@@ -4776,20 +4841,34 @@ can't send. Server side: §3 (Chat).
   (ol.msgId, the highest server id seen); cw_ol_state returns msgs on every
   answer, {same} included, so a message needs no version bump and never
   redraws the table. olApply hands them to olMsgsIn, which drops repeats
-  by id, keeps the last 80, counts unread and paints. Your own send is
+  by id, keeps the last 80, counts unread and paints. The first answer
+  after entering (ol.msgSeen) gets no bot replies, so a rejoin doesn't
+  repeat one. Your own send is
   added from cw_ol_say's answer without moving ol.msgId, so a message
   posted between polls isn't skipped. The SQL goes in before the page: a
   page sending p_msg to the old function fails every poll.
 - Bubbles: olFxPaint, after every render and on new messages, drops an
   .ol-bub into the sender's [data-sn] element (opponents' seats, your
   .ol-me, the board's plates, lobby rows), else into the fixed .ol-dock
-  with their name (a phone at a table-mode game). Emotes last 2.6s, text
-  4.2s, with a negative animation delay so a redraw doesn't restart them.
+  with their name: a phone at a table-mode game, the done screen, and any
+  seat covered by the scores sheet, an announcement card (.ol-ann) or your
+  full-felt bid pad, so a reaction to a hand result isn't hidden under it.
+  A bubble sent to the dock stays there; one copy per message, page-wide.
+  A seat holding a bubble lifts to z-index 3 so the bubble clears the seat
+  below it (two neighbours emoting at once still overlap). Emotes are 76px
+  at a seat (40 in the dock, 42 in the picker) and pop in at 1.35x for
+  half a second before settling (olEmo; a plain fade under reduced
+  motion). Emotes last 2.6s, text 4.2s, with a negative animation delay so
+  a redraw doesn't restart them.
+  A seat bubble is read out once through a hidden live region (olSR,
+  ol.srSaid); the dock is a live region itself.
 - Emote art (OL_EMO_KIT, olEmoArt): drawn SVG, worked out from the
   sender, so every phone draws the same thing. People and Easy, Medium and
   Hard bots pull faces as their own drink (the seat's drink, else
   drinkFor): one set of 12 faces placed on any glass from its rim and fill
-  line, with a white halo (emHalo) so it reads on stout. A drink's
+  line, scaled rim width / 46 within .85–1.15, with a white halo (emHalo)
+  so it reads on stout. On a flute the face spills past the glass by
+  design. (Was .6–.85 until Dec 2026: unreadable at seat size.) A drink's
   face:[x, y, scale] overrides the spot; none is set yet. Drained draws
   the glass empty and On fire puts flames behind it. Expert and Impossible
   bots are the Nans: Bunny, Abuela and Yiayia weigh 3 each (the regulars'
@@ -4807,7 +4886,8 @@ can't send. Server side: §3 (Chat).
   the fist's side, never centred: a centred digit reads as a middle
   finger. Online bots stop at Hard, so the Nans are Practice only.
   olNanIdx says whether a sender is a Nan; olEmoLabel names the emote for
-  screen readers (a Nan's eyes is Peeking, a drink's is Shifty). The Nans
+  screen readers, with OL_NAN_EMO giving a Nan's set its own names (Tiny
+  violin, Peeking, Bored stiff…), shared with the emote gallery. The Nans
   have nothing to do with the "nan" persona (§17 Bots & Practice), a
   playing style named only in the Bot lab: a Nan-persona bot at Easy to
   Hard pulls drink faces like any other. The symbols and the halo filter
@@ -4818,13 +4898,22 @@ can't send. Server side: §3 (Chat).
   Practice panel (emoLabHTML, wired in prWire). It shows one chosen drink's
   12 emotes, then each Nan's 12 in a chosen outfit, with a pause switch to
   check the reduced-motion stills. The tiles are only built while the fold
-  is open (emoLab.open). Outfit names live in EMO_LAB_NANS; keep it in
+  is open (emoLab.open). Outfit names live in EMO_LAB_    made:["Exactly {bid}. Obviously.", "!cool", "Contract made. Next.", "Textbook.", "Like clockwork.", "Never in doubt."],
+    bust:["That's on the cards, not me.", "!mad", "Hm. Variance.", "Noted. Won't happen twice."],
+    youMade:["Fine. Well played, {me}.", "!hmm", "Enjoy it while it lasts, {me}.", "Took you long enough, {me}."],
+    youBust:["Unlucky {me}. Or was it?", "!lol", "{n} of {bid}. Ouch.", "That bid was ambitious, {me}.", "Bold bid, {me}. Wrong, but bold.", "Maybe bid what you can take, {me}."],
+    trick:["Thanks for the {card}, {me}.", "!fire", "I'll take that.", "Was that {card} meant to win?", "Too slow, {me}."],
+    hook:["Hooked. Enjoy, {me}.", "!eyes", "Hook's yours, {me}. Good luck with that."],
+    won:["GG. As expected.", "!cool", "Rematch? You'll need it.", "Good game. Well, for me.", "Never really close, was it {me}?"],; keep it in
   step with the Nan order in OL_EMO_KIT.
 - Chat sheet: the chat button (felt bottom right; the tray at a table-mode
   game; a Chat and emotes button in the lobby and on the done screen) opens
   #olChatBox on body, outside render(), so polls never wipe what you're
   typing. An emote or quick line sends and closes; typed chat stays open.
-  olChatReset clears it all on olEnter, olForget and prBegin.
+  Opening moves focus into the sheet and closing gives it back
+  (ol.chatFrom, else the chat button), so Escape works. A typed line that
+  fails to send goes back in the box. olChatReset clears it all on
+  olEnter, olForget and prBegin.
 - Muting, on your phone only: per table in localStorage cw_ol_mute (last
   20 codes). Mute chat hides quick and typed lines, bots' included; Mute
   emotes hides emotes. Settings (§21 Player Settings): Public chat off
@@ -4835,13 +4924,23 @@ can't send. Server side: §3 (Chat).
   hashes code, game id (a random salt in Practice) and the event, so every
   phone at a table picks the same bot, line and odds (OL_TALK: nice .3,
   hard .4, evil .75); a line lands 0.7–1.6s after its event, at most one
-  every 2.5s. Events: greet (first deal), a hand's result (a person
-  missing first, then a person making it, a bot making it, a bot missing),
-  a bot taking a trick off a person's Q or better, the hook on a person
-  dealing, the game's end, and replies to a person's message. Tone by
-  level (olTone): Easy and Medium nice, Hard cheeky, Expert and Impossible
+  every 2.5s, timed on each phone's own clock, so two phones can disagree
+  on whether a line lands. Events: greet (first deal), a hand's result
+  (a bot leading alone on points brags first, lead with {gap} its margin
+  over the best person, when it has just taken the lead or one hand in
+  four while it holds it; if it speaks, that is the hand's line;
+  otherwise a person missing first, then a person making it, a bot making
+  it, a bot missing), a bot taking a trick off a person's Q or better,
+  the hook on a person dealing, the game's end, and replies to a
+  person's message. Tone by level (olTone): Easy and Medium nice, Hard
+  cocky (brags about itself, never insults you), Expert and Impossible
   evil (the Nans). Evil adds bidMe and peek, Practice only and spoken by
   an Impossible bot only, reading your dealt hand (P.cur.dealt) to name
   your best and worst cards, as Impossible sees every hand anyway. An
   Expert Nan's "I can see your cards" greeting is a bluff. BANTER lines
-  are never offered to people. A line starting "!" is an emote.
+  are never offered to people and carry no emoji. A line starting "!" is
+  an emote; a line ending " !key" (about half the text lines, picked by
+  hand to suit the line) carries that emote small inside its text bubble
+  (m.emo, local only, never sent), since two bubbles on one seat would
+  overlap. Mute emotes drops the paired emote and keeps the text; Mute
+  chat hides both.

@@ -1,21 +1,27 @@
-// cw-bot's Bridge engine (§18 Online bots): copies index.html's Bridge bidding, referee and bot functions, by name, into
-// supabase/functions/cw-bot/index.ts between its bridge engine markers, after playing bot deals through the copy from what
-// cw_br__know sends. Writes nothing if a move fails. Node 18+ on the Mac. Run after any br* change, then redeploy cw-bot.
+// cw-bot's engines (§17 Server bots, §18 Online bots): copies index.html's Whist bot engine and its Bridge bidding, referee and
+// bot functions, by name, into supabase/functions/cw-bot/index.ts between their engine markers, after playing a Whist game at
+// each level and Bridge deals from what cw_br__know sends through the copies. Writes nothing if a move fails. Node 18+ on the
+// Mac. Run after any bot engine, BOT_CFG or br* change, then redeploy cw-bot.
 // node tools/cwbot.mjs
 import { readFileSync, writeFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
+import { engineSource } from "./labengine.mjs";
+
+const WHIST = ["OL_RANKS", "roundScore", "bidOrder", "highestBidder", "BOT_VERSION", "BOT_CFG", "BOT_PERSONAS", "BS", "bcInt", "bcStr", "bSuit", "bRank",
+  "B_EXACT", "B_MADE", "B_STATS", "bShuffle", "bBeats", "bLegal", "bPolicy", "bPick", "bRollout", "bFoil", "bFoilC", "bRoll4", "bPick4", "bRand4", "bExact",
+  "bSolo", "bOut", "bTry", "bEst", "bBestTrump", "bChoose", "bUtil", "bDeal", "bSample", "bWeight", "bCfg", "botBid", "botTrumps", "botPlay"];
 
 const NAMES = ["OL_SUIT", "BR_NAMES", "brIsBid", "brRankOf", "brStrainHTML", "brCallHTML", "brLastBid", "brCalls", "BR_HCP", "brEval", "brSup", "brKeys",
   "brLen", "brUp", "brLegal", "brCheap", "brQStep", "brOpenIs", "brNat1", "brS2", "brPre", "brB1", "brBGen", "brRkEnd", "brNewSuits", "brLongest", "brFitLow",
   "brNewG", "brShown", "brCtx", "brRk", "brMissing", "brDown", "brFits", "brSuitToShow", "BR_RULES", "brWhen", "brCallsOf", "brOwner", "brMemo", "brExplain",
   "brBook", "brShowsHTML", "brWhyHTML", "brTrickPts", "brUnder", "brParts", "brDealScore", "brHonours", "brChicagoVul", "brVul", "brSheet",
   "OL_RANKS", "olRank", "BS", "prDeck", "prMs", "olTop", "brNew", "brDeal", "brCall", "brPlay", "brEnd",
-  "BR_BOT", "brKnow", "brPolicy", "brBotCall", "brBotCard", "BR_DBL", "brSample", "brWeight", "brRoll", "brDD", "brDDAfter", "brSearch",
+  "BR_BOT", "brKnow", "brPolicy", "brBotCall", "brBotCard", "BR_DBL", "brSample", "brWeight", "brRoll", "brDD", "brDDAfter", "brSearchGen", "brSearch",
   "bShuffle", "bDeal", "bcStr", "bSuit", "bChoose"];
 
 // One top-level definition from index.html, by name, as tools/bridgetest.mjs reads it.
 function grab(html, name){
-  const hits = [...html.matchAll(new RegExp(`^[ \\t]*(const|function)\\s+${name}\\b`, "gm"))];
+  const hits = [...html.matchAll(new RegExp(`^[ \\t]*(const|function)\\*?\\s+${name}\\b`, "gm"))];
   if(hits.length!==1) throw new Error(`index.html has ${hits.length} top-level definitions of ${name}`);
   const fn = hits[0][1]==="function", start = hits[0].index, st = [];
   for(let i=start; i<html.length; i++){
@@ -53,10 +59,14 @@ return { think, safe, brNew, brCall, brPlay };`;
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const file = new URL("../supabase/functions/cw-bot/index.ts", import.meta.url);
 const ts = readFileSync(file, "utf8");
-const START = "// >>> bridge engine", END = "// <<< bridge engine";
-const a = ts.indexOf(START), b = ts.indexOf(END);
-if(a < 0 || b < a) throw new Error("cw-bot/index.ts has no bridge engine markers");
+const START = "// >>> bridge engine", END = "// <<< bridge engine", WSTART = "// >>> whist engine", WEND = "// <<< whist engine";
+const put = (s, start, end, text)=>{
+  const a = s.indexOf(start), b = s.indexOf(end);
+  if(a < 0 || b < a) throw new Error(`cw-bot/index.ts has no ${start.slice(7)} markers`);
+  return s.slice(0, a) + text + s.slice(b);
+};
 const block = `${START}: written by tools/cwbot.mjs from index.html; don't edit by hand.\nconst BRIDGE = (()=>{\n${NAMES.map(x=> grab(html, x)).join("\n")}\n${SERVER}\n})();\n`;
+const wblock = `${WSTART}: written by tools/cwbot.mjs from index.html; don't edit by hand.\n${WHIST.map(x=> grab(html, x)).join("\n")}\n`;
 
 // What cw_br__know sends for the seat to play: its own hand, declarer's and dummy's to declarer, dummy after the opening lead.
 function know(T){
@@ -83,5 +93,21 @@ for(const [lv, want] of [["easy", 4], ["medium", 2], ["hard", 2]]){
     deals++;
   }
 }
-writeFileSync(file, ts.slice(0, a) + block + ts.slice(b));
-console.log(`cw-bot's Bridge engine written: ${NAMES.length} definitions; ${deals} bot deals from server views; slowest move ${worst.toFixed(0)}ms (cap 2000). Redeploy cw-bot.`);
+// Whist: a game at each level through the copy, every seat that level, from prKnow's view (cw-bot's know builds the same) with cw-bot's deadline.
+const W = new Function("crypto", `${wblock}\nreturn { BOT_VERSION, botBid, botTrumps, botPlay, bcStr };`)(webcrypto);
+const L = new Function("crypto", `${engineSource(html)}\nreturn { BOT_PERSONAS, prNew, prDeck, prKnow, prBid, prTrumps, prPlay };`)(webcrypto);
+const slow = {};
+for(const lv of ["easy", "medium", "hard", "expert", "impossible"]){
+  const P = L.prNew([0, 1, 2, 3].map(i=> ({ name:"Bot " + i, bot:{ persona:L.BOT_PERSONAS[i], level:i ? lv : "hard", v:W.BOT_VERSION } })), 10, { dealer:0, decks:Array.from({length:10}, ()=> L.prDeck()) });
+  slow[lv] = 0;
+  for(let m = 0; P.status==="play" && m < 1000; m++){
+    const s = P.turn, k = L.prKnow(P, s), t0 = performance.now();
+    k.until = t0 + 1500;
+    const x = P.phase==="bid" ? W.botBid(k) : P.phase==="trumps" ? W.botTrumps(k) : W.bcStr(W.botPlay(k));
+    if(s) slow[lv] = Math.max(slow[lv], performance.now() - t0);
+    if(P.phase==="bid") L.prBid(P, s, x); else if(P.phase==="trumps") L.prTrumps(P, s, x); else L.prPlay(P, s, x);
+  }
+  if(P.status==="play") throw new Error(`${lv}: the Whist game didn't finish`);
+}
+writeFileSync(file, put(put(ts, WSTART, WEND, wblock), START, END, block));
+console.log(`cw-bot's engines written. Whist v${W.BOT_VERSION}: ${WHIST.length} definitions, slowest move ${Object.entries(slow).map(([k, v])=> `${k} ${v.toFixed(0)}ms`).join(", ")}. Bridge: ${NAMES.length} definitions, ${deals} bot deals from server views, slowest move ${worst.toFixed(0)}ms. Cap 2000ms, Whist deadline 1500ms. Redeploy cw-bot.`);
