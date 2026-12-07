@@ -3116,6 +3116,9 @@ strong lone seat, lone Impossible, long shards, short shards, run 6,
 EXTLR, EXTLR4, EXTLR8, V4PX8B, V4PX8SB, V4 bump, open version, v4,
 online bump, whist engine markers, p_admin, one person only, all, bots,
 IMPT32, IMPT32X, wider Impossible, ladder check, MED4, EASY4,
+Hard overnight candidates, V4PR, V4PRB, V4PE8, wq, V4PQ1, V4PQ5, hjit,
+V4PJ5, V4PJ15, otr, V4PO, est2, bEst2, bFeat, B_EST2, estfit.mjs,
+tools/estfit.mjs, V4PE, V4PEW, fitted bid model, V4PJ25, V4PEJ,
 V3, Bots V3, bCfg, v3, calibration, EXP, IMP,
 V4, V4.1, spread, later bidders spread, stochastic rounding, trick timing,
 V4.2, V4.3, V4.4, solo candidates, bSolo, max^n, solo exact, exact.solo, exact.nodes, reply, best reply, read, reading the play, k.seq,
@@ -3976,6 +3979,55 @@ IMPX (32 cards on 600k nodes) trailed IMPN in run 4, so nodes, not
 cards, were its limit. Online the 1.5s deadline caps a move, and a bid
 cut off falls back to one play-out, so a winner's slowest move is timed
 by tools/cwbot.mjs before it ships.
+Hard overnight candidates (Dec 2026, lab only): every compute lever has
+flattened (V4PX8 +0.6 against V4P, at about 1% of a phone's budget), so
+these change the model instead. Each is a BOT_CFG flag gated by
+k.v >= 4, none in BOT_CFG.hard, measured on V4P (four times cheaper than
+V4PX8); winners are stacked on V4PX8 afterwards.
+- reply (V4.3, settings only): never measured; the 105000-game run left
+  it out. V4PR, V4PRB (with ×4 bid samples).
+- Solo exact endings from 8 cards (settings only; V4.2 lost at 12): V4PE8.
+- wq: hand points' share of the alone score in bUtil, 0.25 by default,
+  win chance taking the rest. V4PQ1 (0.1), V4PQ5 (0.5).
+- hjit: in Hard's bRoll4 play-outs every seat but the bot's own (bRoll4's
+  me, passed by bOut and the bid search) plays a random legal card
+  (bRand4) with chance hjit, so the forecast stops treating rivals' play
+  as certain. V4PJ5 (0.05), V4PJ15 (0.15).
+- otr: in the bid search a rival who picks trumps takes the call best for
+  its own score on the sampled deal, of all five, not bBestTrump. It sees
+  the sampled deal whole, so it overrates a rival's call; aimed at the
+  snipe calls the bid search can't see (Tactics, above). About ×4 a bid's
+  cost. V4PO.
+- est2: a fitted bid model. bFeat describes a hand before trumps
+  (constant, cards, aces, kings bare and guarded, queens and jacks short
+  and long, cards past four in a suit, voids, singletons, longest suit).
+  tools/estfit.mjs plays V4P games at each table size, fits each bid on
+  its dealt hand by least squares and writes B_EST2 (weights, wd = twice
+  the residual variance, residual sd, old bEst's sd, bids) into
+  index.html between its markers; sizes it doesn't fit keep theirs.
+  bEst2 replaces bEst(hand, null) for later bidders' guesses in the bid
+  search and for every seat in bWeight (bids are made before trumps); a
+  size with no fit falls back to bEst. est2 1 keeps wd 4 (V4PE), est2 2
+  takes the fit's wd (V4PEW). Fitted on Hard's own bids, so it models the
+  lab's opponents; a fit on people's online bids is the follow-up.
+With its flag off none plays differently (engine check). The page lab
+and the local lab read bFeat, bEst2 and B_EST2 (labWorkerURL;
+labengine's engineSource takes B_EST2 only where the page has it, so the
+engine check reads older pages); tools/cwbot.mjs's WHIST list needs all
+three only when a winner ships.
+Fit (Mac, Dec 2026, 4 players, 1503 V4P games, 60120 bids): residual sd
+0.96 against old bEst's 1.46 on the same bids, wd 1.86; an ace about 1.1
+tricks, a guarded king 0.9, a bare king 0.7, each card past four 0.7.
+Only 4 players is fitted; other sizes fall back to bEst.
+Mac filter (search 0.25, about 365 pairs each against V4P): clear losses,
+dropped: V4PO −3.4 ±0.9 (a rival picking its best call of five makes the
+bid search too pessimistic), V4PR −1.6 ±0.9 (reply, so the bid-reading
+candidate is settled), V4PEW −1.1 ±0.9 (the fit's tighter wd hurts, as
+TIGHT did; wd stays 4). Flat, on to Actions: V4PE +0.4, V4PJ15 +0.2,
+V4PQ1, V4PQ5, V4PJ5, V4PE8, V4PRB (×4.6 ms). Added: V4PJ25 (hjit 0.25)
+and V4PEJ (est2 1 with hjit 0.15). Runs (Actions, 300 minutes): every
+survivor against V4P (12 shards), and again with a lone MED (8 shards)
+for Hard against a typical person. Results: pending.
 Practice bots think on the phone, online bots on the server, so the two
 budgets differ. Stronger and slower beats quicker and weaker: Hard may
 think up to about a second on a phone, bids longest (one a hand against
@@ -4041,12 +4093,11 @@ between the whist engine markers; by hand until V3), which first plays a
 game at each level through the copy and prints each level's slowest
 move, so every engine or BOT_CFG change re-runs it and redeploys; the
 page triggers moves; online
-games with 2+ people and only Hard bots count in the Hall of Fame without their bot seats; every table with 2+ people rates only its people (§10); Solo wasgame; splitOnline (boot, olApply) keeps finished games with 2+ people and
+games with 2+ people and only Hard bots count in the Hall of Fame without their bot seats; every table with 2+ people rates only its people (§10); splitOnline (boot, olApply) keeps finished games with 2+ people and
 no bot below Hard in state.games.online, and puts drawn, bots-only and
 Easy or Medium bot tables in state.games.onlineBots, which only the rating
 reads (§10): weaker bots would inflate scores, wins and records. Hard is
-rated 1623 (BOT_ELO), so a Hard table never flatters anyone. linkGame names
-removed and folded into online play (Play online, above); timed-out
+rated 1623 (BOT_ELO), so a Hard table never flatters anyone. Timed-out
 people keep the dumb auto-move; only the host
 adds bots, in the lobby. Bridge tables use the same function and
 cw_ol_bot_* entry points, with an engine tools/cwbot.mjs writes (§18
@@ -4855,7 +4906,7 @@ Player PINs).
 
 ════════════════════════════════════════════════════════════
 §22  CHAT & EMOTES
-KEYWORDS: chat, emotes, reactions, quick chat, banter, trash talk, evil bots,
+KEYWORDS: chat, emotes, reactions, quick chat, banter, trash talk, evil bots, pack, ganging up,
 mute, mute chat, mute emotes, public chat, cw_ol_msgs, cw_ol_say,
 cw_ol__msgs, p_msg, OL_EMOTES, OL_QUICK, OL_QK, OL_QUICK_ON, BANTER, OL_TALK, OL_REACT, OL_QUIET, winEmo, loseEmo, bidEmo, ruff, youTrick,
 olFloat, ol-float, data-fs, ol.greetAt, OL_GREET_MS,
@@ -4985,8 +5036,9 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   code in Practice and online at every level. olBotSay hashes code, game
   id (a random salt in Practice) and the event, so every phone at a table
   picks the same bot, line and odds (OL_TALK for lines: nice .3, hard .4,
-  evil .75; OL_REACT for emote-only events, any ending Emo: nice .3, hard
-  .35, evil .45; either times OL_QUIET .6 while your scores sheet is open
+  pack and evil .75; OL_REACT for emote-only events, any ending Emo: nice
+  .3, hard .35, pack and evil .45; either times OL_QUIET .6 while your
+  scores sheet is open
   or the hand is out of play, bidding, trumps or a hand's result, when
   bubbles go to the dock, so most talk lands on the seats mid-hand; a
   game's end keeps full odds); a line lands 0.7–1.6s after its event, at most one every
@@ -5011,13 +5063,17 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   person's bid (bidEmo from a bot), the hook on a person dealing, the
   game's end, and replies to a person's message (replyEmo to an emote).
   Tone by level (olTone): Easy and Medium nice, Hard cocky (brags about
-  itself, never insults you), Expert and Impossible evil (the Nans). Evil
+  itself, never insults you), Expert pack and Impossible evil (both the
+  Nans). Pack is the Nans ganging up on you, as Expert bots play as a
+  team ("what do you mean we're picking on you"), and never claims to see
+  cards, since Expert doesn't. Evil gloats that it sees your hand, and
   adds bidMe (on your bid, bidEmo standing in when it doesn't land) and
   peek (trumps shown), spoken by an Impossible bot only, reading your own
   hand (v.hand) to name your best and worst cards, as Impossible sees
   every hand anyway. They are worked out on your phone alone, so at a
-  table with two people each hears only the lines aimed at them. An
-  Expert Nan's "I can see your cards" greeting is a bluff. While your bid
+  table with two people each hears only the lines aimed at them. Pools
+  run 10–25 lines per text event so they don't go stale. History: Expert
+  shared the evil pool, cheating lines included, until Dec 2026. While your bid
   pad covers the felt every bubble goes to the dock (Bubbles, above), so
   bid-time banter shows there. BANTER lines are never offered to people
   and carry no emoji. A name in a line ({me}) is the first word of the

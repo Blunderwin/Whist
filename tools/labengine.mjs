@@ -22,11 +22,13 @@ export function grab(html, name){
 
 export const readPage = ()=> readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
-// The engine as the page lab's workers get it (labWorkerURL's list), plus the deal (prNew) and the constants it reads.
+// The engine as the page lab's workers get it (labWorkerURL's list), plus the deal (prNew) and the constants it reads. B_EST2 only where the
+// page has it, so the engine check can still read an older page.
 export function engineSource(html){
   const m = html.match(/function labWorkerURL\(\)[\s\S]*?const fns = \[([^\]]*)\]/);
   if(!m) throw new Error("labWorkerURL's list of functions isn't in index.html");
   const names = ["OL_RANKS", "olRank", "BS", "bcInt", "bcStr", "bSuit", "bRank", "BOT_VERSION", "BOT_CFG", "BOT_PERSONAS", "DEFAULTS", "MAX_START_CARDS", "startCap", "B_EXACT", "B_MADE", "B_STATS", "prNew",
+    ...["B_EST2"].filter(x=> html.includes(`\nconst ${x} =`)),
     ...m[1].split(",").map(s=> s.trim()).filter(Boolean)];
   return names.map(x=> grab(html, x)).join("\n");
 }
