@@ -8800,9 +8800,9 @@ function olForbidden(v){
   const f = v.cards - (v.bids||[]).reduce((a,b,i)=> a + (i===v.dealer ? 0 : (b||0)), 0);
   return f>=0 && f<=v.cards ? f : null;
 }
-// Fun splashes (§16): the newest crash (§5) or the hook barring the dealer's 0, live OL_FUN_MS, timed off ol.bidAt.
-// gap holds the hook splash 2.4s behind the bid that set it (the board's bid splash); a crash by that bid holds it a whole OL_FUN_MS.
-const OL_FUN_MS = 4400;
+// Fun splashes (§16): the newest crash (§5) or the hook barring the dealer's 0, live OL_FUN_MS (2.4s), timed off ol.bidAt.
+// gap holds the hook splash 2.4s behind the bid that set it (the board's bid splash, or a crash).
+const OL_FUN_MS = 2400;
 function olFunEvs(v, gap){
   const n = v.players.length, bids = v.bids || [], d = v.dealer, st = v.settings || {}, t = ol.bidAt && ol.bidAt.t, now = Date.now();
   if(!t || (v.phase!=="bid" && v.phase!=="trumps")) return [];
@@ -8819,18 +8819,18 @@ function olFunEvs(v, gap){
   if(crash) evs.push(crash);
   const sv = (d + n - 1) % n;
   if(st.hook && !(st.relaxLast && v.roundIdx===st.startCards-1) && bids[d]==null && bids[sv]!=null && bids.reduce((a,b,i)=> a + (i===d ? 0 : b || 0), 0)===v.cards)
-    evs.push({ kind:"hook", s:d, a:at(sv) - (crash && crash.by===sv ? OL_FUN_MS : gap ? 2400 : 0) });
+    evs.push({ kind:"hook", s:d, a:at(sv) - (gap || (crash && crash.by===sv) ? OL_FUN_MS : 0) });
   return evs;
 }
 function olFun(v, gap){ return olFunEvs(v, gap).filter(e=> e.a>=0 && e.a<OL_FUN_MS).sort((x,y)=> x.a - y.a)[0] || null; }
-// Time left on the fun splashes showing or queued: your bid box and trumps pick, and the bots, wait it out. Never at a timed table, where it would eat the turn clock.
-function olFunLeft(v){ return !v || v.deadline ? 0 : olFunEvs(v, false).reduce((m, e)=> Math.max(m, OL_FUN_MS - e.a), 0); }
+// Time left on the fun splashes showing or queued: your bid box and trumps pick, and the bots, wait it out so the next bid can't cut one short.
+function olFunLeft(v){ return v ? olFunEvs(v, false).reduce((m, e)=> Math.max(m, OL_FUN_MS - e.a), 0) : 0; }
 function olFunHTML(v, f, me, flash){
   const nm = s=> esc(v.players[s].name), c = f.kind==="crash";
   const [top, sub, you] = c ? (f.by===me ? [`You crashed ${nm(f.of)}`, "", 1] : f.of===me ? ["You've been crashed", `by ${nm(f.by)}`, 1] : [`${nm(f.by)} crashed ${nm(f.of)}`, "", 0])
     : f.s===me ? ["You've been hooked", "can't bid 0", 1] : [`${nm(f.s)} has been hooked`, "can't bid 0", 0];
-  if(flash) return `<div class="ol-flash" style="--bd:-${f.a}ms;animation-duration:${OL_FUN_MS}ms"><b>${top}</b>${sub ? ` · ${sub}` : ""}</div>`;
-  return `<div class="ol-splash${you ? " me" : ""}" style="--bd:-${f.a}ms;animation-duration:${OL_FUN_MS}ms" aria-hidden="true"><span class="nm">${top}</span>${sub ? `<small>${sub}</small>` : ""}</div>`;
+  if(flash) return `<div class="ol-flash" style="--bd:-${f.a}ms"><b>${top}</b>${sub ? ` · ${sub}` : ""}</div>`;
+  return `<div class="ol-splash${you ? " me" : ""}" style="--bd:-${f.a}ms" aria-hidden="true"><span class="nm">${top}</span>${sub ? `<small>${sub}</small>` : ""}</div>`;
 }
 function olGame(v){
   return { id:v.gameId || v.code, mode:"online", players:v.players.map(p=> p.name), settings:v.settings,
@@ -10015,9 +10015,18 @@ function olEmoArt(name, k){
   const art = i >= 0 ? OL_EMO_KIT.nan(olNanOrder(ol.view)[i % 5], Math.floor(i / 5) % 3, k) : OL_EMO_KIT.drink(p && DRINKS.some(d=> d.key===p.drink) ? p.drink : drinkFor(name), k);
   return `<svg viewBox="0 0 120 120" class="ol-emo" aria-hidden="true">${art}</svg>`;
 }
-// Bot banter (§22): tone by level, lines people can't send. "!key" alone is an emote; a line ending " !key" carries that emote in its bubble. {me} the person it's aimed at, {bot} the bot a chime answers, {bid}, {n} tricks taken, {run} a streak's length, {gap} a points margin, {suit} the trumps' name, {card}/{theirs} a trick's cards, {high}/{low} your own hand (Impossible only, worked out on your phone). Events ending Emo are emote-only reactions at OL_REACT odds; reply plus an OL_HEAR key answers that keyword.
+// Bot banter (§22): tone by level, lines people can't send. "!key" alone is an emote; a line ending " !key" carries that emote in its bubble. {me} the person it's aimed at, {bot} the bot a chime answers, {bid}, {n} tricks taken, {run} a streak's length, {gap} a points margin, {suit} the trumps' name, {card}/{theirs} a trick's cards, {high}/{low} your own hand (Impossible only, worked out on your phone). Events ending Emo are emote-only reactions at OL_REACT odds; reply plus an OL_HEAR key answers that keyword; {by} how far the bids miss the cards.
 const BANTER = {
   nice:{
+    hooked:["Oh no, I'm hooked! Well played, {me}. !cry", "Hooked! You rascal, {me}. !lol", "Can't bid it? Oh, {me}! !hmm", "That's me stuck then. Nicely done, {me}. !clap", "Hooked by {me}. Fair play! !up", "Oh bother. The hook! !cry", "You did that on purpose, {me}! !lol", "Well, that's my plan ruined. !lol"],
+    undo:["Undo? Go on then, {me}. !up", "Happens to us all, {me}! !lol", "Fingers slipped, {me}? !hmm", "No harm done, {me}. !up", "Take it back, {me}, we won't tell. !eyes", "Oops! Rewind! !lol", "Second thoughts, {me}? Fair enough. !hmm", "Course you can, {me}. !beer"],
+    overBid:["{by} over! Someone's going to miss. !eyes", "Ooh, {by} too many. Scramble time! !fire", "We've all bid big. Oh dear. !lol", "{by} over, {me}. Good luck everyone! !up", "Greedy lot, aren't we? !lol", "Not enough tricks to go round! !hmm", "{by} over. This'll be fun. !eyes", "Bit ambitious, all of us. !lol"],
+    underBid:["{by} under! Someone's eating tricks. !eyes", "Ooh, {by} spare. Careful, {me}! !hmm", "We've all gone shy! !lol", "{by} tricks nobody wants. Hot potato! !fire", "Cautious lot tonight. !hmm", "{by} under, {me}. Mind you don't take extras! !eyes", "Plenty to go round! Uh oh. !lol", "Somebody's getting stuffed. !lol"],
+    clutch:["Last trick to make it! Bravo {me}! !clap", "Ooh, {me}, right at the death! !fire", "That {card} at the end! Lovely, {me}. !clap", "Cutting it fine, {me}! Well done! !lol", "On the last trick! Nerves of steel, {me}. !cool", "Snatched it at the end, {me}! !clap", "{bid} on the final trick. Brilliant! !up", "My heart, {me}! Well played. !cry"],
+    greetLate:["Bit late for cards, {me}? Me too! !beer", "Night owls! Hello {me}. !eyes", "Can't sleep either, {me}? !lol", "One quick game before bed? !up", "Burning the midnight oil, {me}! !fire", "Shh, everyone's asleep. Deal quietly. !eyes", "Late one tonight! Lovely. !beer", "Pyjamas on? Good. Let's play. !lol"],
+    greetEarly:["Morning {me}! Bright and early. !up", "Cards before breakfast? Love it. !beer", "Good morning! Coffee's on. !beer", "Early bird, {me}! !up", "Morning! I'm barely awake. Be gentle. !hmm", "Rise and shine, {me}! !fire", "Ooh, a morning game. Lovely. !up", "Morning all! !beer"],
+    overTrick:["Oh no, that's one too many! !cry", "Didn't want that one! !cry", "Bother, {n} now. I bid {bid}! !hmm", "Take it back, someone! !cry", "Oops, overboard! !lol", "That's not helping me at all. !cry", "Ugh, an extra trick. !hmm", "Nobody wanted that. Least of all me. !cry"],
+    overEmo:["!cry", "!hmm"],
     replyCheat:["Cheat? Me? I can barely shuffle! !lol", "Hand on heart, {me}, I'm just lucky. !up", "I wish I was that clever, {me}. !lol", "No cheating here, {me}. Just beginner's luck. !hmm", "Honest, {me}! Check my sleeves. !eyes", "If I was cheating I'd be winning by more! !lol", "Oh {me}, I'm not that sneaky. !cry", "Cross my heart, {me}. !up"],
     replyMean:["Oh no, are we being mean? Sorry {me}! !cry", "Group hug, {me}? !beer", "Not on purpose, {me}, promise! !cry", "We'll go easy. Ish. !lol", "Aww, {me}. Have a biscuit. !beer", "I'm on your side, {me}! Secretly. !eyes", "Sorry {me}! It's just the cards. !cry", "Nobody's picking on you, {me}. Pinky promise. !up"],
     replyLuck:["Lucky? Totally. No skill here! !lol", "Fair cop, {me}. Pure luck. !up", "I'll take lucky, {me}! !beer", "Luckier than I deserve, {me}. !lol", "It's all luck, {me}. That's my secret. !eyes", "Can't argue with that, {me}. !lol", "Lucky socks on tonight! !cool", "Shh, {me}, don't jinx it! !hmm"],
@@ -10058,6 +10067,8 @@ const BANTER = {
     youTrick:["Well taken, {me}! !clap", "Your {theirs} beats my {card}. Fair enough. !up", "!clap", "Ooh, good {theirs}, {me}! !clap", "Fair play, {me}. Didn't see that coming. !hmm", "My poor {card}. Well taken, {me}! !cry", "Nice one, {me}! !up", "Got me there, {me}. !lol", "Your trick, {me}. Lovely play. !clap", "Knew that {card} was too good to be true. !lol", "That {theirs} came from nowhere, {me}! !eyes", "Well played. I'll get you back! !up", "Bravo, {me}! !clap", "!up"]
   },
   hard:{
+    overTrick:["That's {n}. I bid {bid}. Not ideal. !mad", "Didn't want that. !mad", "Forced to take it. Annoying. !hmm", "Over. Recalculating. !hmm", "Unwanted trick. Noted. !mad", "That one's a problem. !mad", "Hm. One too many. !hmm", "Stuck with it. !mad"],
+    overEmo:["!mad", "!hmm"],
     hooked:["Hooked? Fine. I'll make it anyway. !cool", "Nice hook, {me}. Won't matter. !eyes", "Hooked by {me}. Bold. !hmm", "I'll work around it. I always do. !cool", "Restricted. Not beaten. !fire", "Clever, {me}. Not clever enough. !cool", "The hook. Cute. !hmm", "Fine. Challenge accepted, {me}. !fire"],
     undo:["Undo, {me}? Take your time. !hmm", "Rewind all you like, {me}. !cool", "Second thoughts? I never need them. !cool", "Undoing it won't save you, {me}. !eyes", "Mistake, {me}? Happens. Not to me. !cool", "Go on, fix it, {me}. !hmm", "Noted, {me}. !eyes", "Do-over. Sure. !cool"],
     overBid:["{by} over. Some of you are wrong. !eyes", "Overbid by {by}. Not me, though. !cool", "{by} too many. Watch who cracks. !fire", "Somebody's dreaming, {me}. !hmm", "{by} over. Pressure's on. !fire", "Everybody wants tricks. Good luck. !cool", "{by} over. My contract's fine. !cool", "Overbid table. I like it. !eyes"],
@@ -10105,6 +10116,8 @@ const BANTER = {
     youTrick:["Enjoy it, {me}. !hmm", "One trick. Don't get used to it.", "!mad", "Lucky {theirs}, {me}.", "Fine. Your {theirs}, {me}. !hmm", "My {card} deserved better. !mad", "Enjoy that one, {me}. !eyes", "Lucky timing, {me}. !hmm", "Okay, {me}. Noted. !eyes", "Sneaky {theirs}, {me}. I respect it. !cool", "I'll get it back with interest. !fire", "One-nil to you, {me}. For now. !mad", "Let you have that. Tactically. !cool", "!hmm"]
   },
   pack:{
+    overTrick:["Who gave me that? Girls! !mad", "I didn't want that, dear. Take it back. !mad", "{n} tricks? I bid {bid}! !mad", "Ooh, that's put me over. Somebody's in trouble. !mad", "That's not a present, that's a parcel bomb. !dead", "Lumbered. Typical. !mad", "I'll be having words about that trick. !mad", "Over. Lovely. Not lovely. !cry"],
+    overEmo:["!mad", "!cry", "!dead"],
     hooked:["Hooked me, {me}? Oh, you'll pay for that. !mad", "Girls, {me} hooked your Nan. !mad", "Hooked? By {me}? The cheek. !mad", "Oh, that's how it is, {me}. Right. !eyes", "You've hooked a pensioner, {me}. Proud? !cry", "Noted, {me}. Noted in my little book. !eyes", "Hooked! Girls, we've got a live one. !lol", "That's war, {me}. Knitting needles out. !fire"],
     undo:["Undo, {me}? Nana saw that. !eyes", "Taking it back? We all saw, love. !kiss", "Undo? We don't do undo, {me}. We do grudges. !mad", "Ooh, second thoughts, {me}? Bless. !lol", "Go on, undo it. We'll still beat you. !kiss", "Rewinding, {me}? Wish I could. Knees. !dead", "Girls, {me}'s asking for a do-over. Bless. !lol", "Mistakes are permanent at our age, {me}. !hmm"],
     overBid:["{by} over. Girls, someone's going down. Not us. !eyes", "{by} too many, {me}. Somebody's short, pet. !kiss", "Overbid by {by}. Lovely. Let the squeezing begin. !fire", "Ooh, greedy table. We like greedy. !lol", "{by} over, {me}. Brace yourself, pet. !kiss", "Not enough tricks for all of us. Shame for you. !lol", "{by} over. Girls, positions. !clap", "Somebody's not making it, {me}. Guess who. !eyes"],
@@ -10152,6 +10165,8 @@ const BANTER = {
     youTrick:["Take it, {me}. I gave it you. !kiss", "Your {theirs} over my {card}. Savour it. !hmm", "!mad", "Pity trick, {me}. You looked sad.", "Enjoy that. Last one you'll see. !dead", "Ooh, {me} won a trick! Everybody clap. !clap", "Fine. Have the trick, {me}. We'll have the hand. !eyes", "My {card}! Girls, did you see that? !mad", "One trick, {me}. Don't spend it all at once. !kiss", "Let you have that, {me}. We're not monsters. !kiss", "Cheeky {theirs}, {me}. Very cheeky. !hmm"]
   },
   evil:{
+    overTrick:["I saw that coming and still took it. Ugh. !mad", "Over. I knew. Couldn't dodge it. Annoying. !mad", "{n} on a bid of {bid}. Even I can't see everything. Apparently. !mad", "Forced. I knew every card and it still happened. !dead", "Who planned that? Not me. !mad", "That one's going in my grudge book. !mad", "One too many. I'll take it out on you. !mad", "Lumbered. I'll remember this. !mad"],
+    overEmo:["!mad", "!dead", "!hmm"],
     hooked:["Hooked me, {me}? I saw it coming. Still annoyed. !mad", "Hooked, but I know your hand. You'll regret it. !eyes", "Clever, {me}. I can see your cards. I'll fix this. !eyes", "The hook? Fine. I know where every trick is anyway. !cool", "You hooked me, {me}. Bold, with that hand. !lol", "Hooked. Don't worry, I've read your next move. !eyes", "Annoying. Not a problem. I see everything. !kiss", "Enjoy that, {me}. I know how this hand ends. !dead"],
     undo:["Undo, {me}? I saw what you were going to do anyway. !eyes", "Take it back all you like. I can still see your hand. !kiss", "Rewind? I already know your next card. !eyes", "Undo, {me}? Your second choice is worse. I checked. !lol", "Bless. A do-over won't hide your cards. !kiss", "Undo away. I've seen every version, {me}. !dead", "Ooh, {me}'s rewinding. I'm still peeking. !eyes", "Oops? I'd have done the same with your hand. No, I wouldn't. !lol"],
     overBid:["{by} over. I know exactly who's missing. It's you, {me}. !eyes", "Overbid by {by}. I've counted everyone's hand. Delicious. !kiss", "{by} too many. Someone's lying. Their cards told me. !eyes", "{by} over, {me}. I can see how this ends. !dead", "Greedy table. I can see who's hungriest. !lol", "{by} over. Let me guess who busts. Oh wait, I know. !kiss", "Too many tricks bid. Not enough in your hand, {me}. !eyes", "{by} over. Lovely. I know where every trick lands. !cool"],
@@ -10463,12 +10478,15 @@ function olBanter(prev, v){
   const lt = v.lastTrick, pt = prev.lastTrick;
   if(lt && !lt.undo && (!pt || pt.r!==lt.r || pt.no!==lt.no) && v.players[lt.win]){
     const k = "t" + lt.r + "." + lt.no, bw = !!v.players[lt.win].bot, said = ol.botSaidAt;
-    const wc = lt.cards.find(e=> e.s===lt.win), ld = lt.cards[0], best = person=> lt.cards.filter(e=> !v.players[e.s].bot===person && olRank(e.c) >= 10).sort((a, b)=> olRank(b.c) - olRank(a.c))[0];
+    const tk = v.tricks || [], bd = v.bids || [], over = bw && (tk[lt.win] || 0) > (bd[lt.win] ?? Infinity);
+    const wc = lt.cards.find(e=> e.s===lt.win), ld = lt.cards[0], want = e=> (e.c[1]===ld.c[1] || e.c[1]===v.trumps) && (tk[e.s] || 0) - (e.s===lt.win ? 1 : 0) < (bd[e.s] ?? 0);
+    const best = person=> lt.cards.filter(e=> !v.players[e.s].bot===person && olRank(e.c) >= 10 && want(e)).sort((a, b)=> olRank(b.c) - olRank(a.c))[0];
     const hc = bw && best(true), bc = !bw && best(false);
-    if(hc) olBotSay(v, k, "trick", lt.win, { me:nm(hc.s), card:olCardTxt(hc.c), theirs:olCardTxt(wc.c) });
+    if(over) olBotSay(v, k, "overTrick", lt.win, { n:tk[lt.win], bid:bd[lt.win] });
+    else if(hc) olBotSay(v, k, "trick", lt.win, { me:nm(hc.s), card:olCardTxt(hc.c), theirs:olCardTxt(wc.c) });
     else if(bw && ld && !v.players[ld.s].bot && wc.c[1]===v.trumps && ld.c[1]!==v.trumps) olBotSay(v, k, "ruff", lt.win, { me:nm(ld.s) });
     else if(bc) olBotSay(v, k, "youTrick", bc.s, { me:nm(lt.win), card:olCardTxt(bc.c), theirs:olCardTxt(wc.c) });
-    if(ol.botSaidAt===said) olBotSay(v, k, bw ? "winEmo" : "loseEmo", bw ? lt.win : any(k));
+    if(ol.botSaidAt===said) olBotSay(v, k, bw ? (over ? "overEmo" : "winEmo") : "loseEmo", bw ? lt.win : any(k));
   }
   if(prev.roundIdx!==v.roundIdx) return;
   const d = v.dealer, bids = v.bids || [], pb = prev.bids || [];
@@ -10720,13 +10738,13 @@ function bExact(k, B, hs, bids, won, trick, turn, t, first){
   if(!team || !team.includes(false) || hs.reduce((a,h)=> a + h.length, 0) > B.cards){ B.dead = true; return null; }
   hs = hs.map(h=> h.slice()); won = won.slice();
   let tk = trick.slice();
-  const foes = team.flatMap((x,q)=> x ? [] : [q]), memo = new Map();
+  const foes = team.flatMap((x,q)=> x ? [] : [q]), memo = B.memo || new Map();
   const live = c=> tk.some(e=> e.c===c) || hs.some(h=> h.includes(c));
   const go = (s, f, a, b)=>{
     if(--B.n < 0 || (B.until && !(B.n & 4095) && performance.now() > B.until)) throw B;
     const h = hs[s];
     if(!h.length) return [bUtil(k, bids, won), won.slice()];
-    const key = f==null && !tk.length ? s + "|" + won.join() + "|" + hs.map(x=> x.join()).join("/") : null, hit = key && memo.get(key);
+    const key = f==null && !tk.length ? (B.memo ? t + "|" + bids.join() + "|" : "") + s + "|" + won.join() + "|" + hs.map(x=> x.join()).join("/") : null, hit = key && memo.get(key);
     if(hit && (hit.f===0 || (hit.f > 0 ? hit.r[0] >= b : hit.r[0] <= a))) return hit.r;
     const max = team[s], a0 = a, b0 = b;
     let moves = [f];
@@ -10801,11 +10819,12 @@ function bOut(k, B, hs, bids, won, trick, turn, t, first){
 }
 // Scores a decision's options (run, given a budget and a sample count): exact with X.samples while the level's X (C.exact) applies, else, or
 // if the budget ran out, all by rollout with the full N samples, so the two never mix. A team needs a seat off it; alone (X.solo, V4.2)
-// it applies in play only. X.nodes overrides B_EXACT. k.until (a performance.now() time, set by cw-bot) ends exact solves and sample
+// it applies in play only. X.nodes overrides B_EXACT; X.share keeps one bExact memo over the decision's solves, keyed by trumps and bids too
+// (§17, Wider Impossible). k.until (a performance.now() time, set by cw-bot, or in the lab by a variant's ms through prKnow) ends exact solves and sample
 // loops early: an exact solve out of time falls back to rollout, and every search decides on the samples it finished (at least one).
 function bTry(k, X, N, run){
   if(X && (k.team ? k.team.includes(false) : X.solo && k.v >= 4 && k.trumps!=null) && k.counts.reduce((a,x)=> a + x, 0) <= X.cards){
-    const B = { n:X.nodes || B_EXACT, cards:X.cards, until:k.until }, S = run(B, X.samples);
+    const B = { n:X.nodes || B_EXACT, cards:X.cards, until:k.until, memo:X.share ? new Map() : null }, S = run(B, X.samples);
     B_STATS.exact++;
     if(!B.dead) return S;
     B_STATS.dead++;
@@ -10870,6 +10889,7 @@ function bChoose(U, temp){
 // contract made, so no bot busts itself just to bust you. at: the seat scored alone, the bot's own unless a search (bSolo, V4.3) asks for another.
 // V4 lab flags (§17, Candidates on V4): spr scales the spread; sum scores a team by its hand points less sum × everyone else's, no win chance; made replaces B_MADE;
 // sumt sets sum to sumt × the team's seats, so sumt 1 scores the team's average less each seat off it at any table size.
+// wild charges a team seat that much for each trick its contract misses by, so a wild bid to grab trumps is no free bust.
 const B_MADE = 3;
 function bUtil(k, bids, won, at = k.me){
   const X = k.v >= 4 ? bCfg(k) : null, sc = (7*Math.sqrt(k.left) + 2) * (X && X.spr || 1);
@@ -10878,7 +10898,7 @@ function bUtil(k, bids, won, at = k.me){
     let v = 0, mine = -Infinity, foe = -Infinity;
     for(let s=0;s<k.n;s++){
       const x = roundScore(bids[s], won[s], k.settings), y = ys[s] = k.tot[s] + x;
-      if(k.team[s]){ v += x + (bids[s]===won[s] ? (X && X.made || B_MADE) : 0); mine = Math.max(mine, y); }
+      if(k.team[s]){ v += x + (bids[s]===won[s] ? (X && X.made || B_MADE) : bids[s]==null ? 0 : -(X && X.wild || 0) * Math.abs(bids[s] - won[s])); mine = Math.max(mine, y); }
       else { v -= lam ? lam * x : x; foe = Math.max(foe, y); }
     }
     if(lam && X.last) for(let s=0;s<k.n;s++) if(k.team[s]) for(let q=0;q<k.n;q++) if(!k.team[q]) v += X.last * 4 * sc / (1 + Math.exp((ys[q] - ys[s])/sc));
@@ -10956,7 +10976,7 @@ function botBid(k){
   const later = order.slice(order.indexOf(k.me)+1);
   const hookOn = k.settings.hook && !(k.lastHand && k.settings.relaxLast);
   const zero = Array(n).fill(0), own = k.v >= 2 && C.own, mates = !!(k.all && k.team), fan = k.v >= 4 && C.spread, reply = k.v >= 4 && C.reply, otr = k.v >= 4 && C.otr, e2 = k.v >= 4 && C.est2;
-  const S = bTry(k, C.exact, C.bidSamples, (B, N)=>{
+  const S = bTry(k, C.exact && C.exact.bid ? { ...C.exact, cards:C.exact.bid } : C.exact, C.bidSamples, (B, N)=>{
     const U = opts.map(()=> 0), UT = opts.map(()=> [0,0,0,0,0]);
     let W = 0;
     for(let i=0; i<N && !(i && k.until && performance.now() > k.until); i++){
@@ -11150,7 +11170,7 @@ function prKnow(P, s){
     hand:c.hands[s].map(bcInt), bids:c.bids.slice(), trumps:c.trumps==null ? null : BS.indexOf(c.trumps), trumpsBy:c.trumpsBy,
     won:c.tricks.slice(), trick:P.trick.map(e=> ({ s:e.s, c:bcInt(e.c) })), played, playedBy, voids, seq,
     counts:c.hands.map(h=> h.length), tot:totals(prGame(P)), ban:P.phase==="bid" ? prBan(P) : null,
-    persona:bot.persona, level:bot.level, v:bot.v || BOT_VERSION, left:P.settings.startCards - 1 - P.roundIdx,
+    persona:bot.persona, level:bot.level, v:bot.v || BOT_VERSION, left:P.settings.startCards - 1 - P.roundIdx, until:C.ms ? performance.now() + C.ms : null,
     team:C.team ? P.players.map(p=> !!p.bot && p.bot.level===bot.level) : null, all:C.peek ? c.hands.map(h=> h.map(bcInt)) : null };
 }
 function prBotMove(P){

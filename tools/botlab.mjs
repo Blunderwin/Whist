@@ -88,6 +88,16 @@ const VARIANTS = [
   { key:"EXTM15", level:"expert", v:4, cfg:{ sumt:1, last:1, exact:null, samples:960, bidSamples:864, made:15 }, what:"Expert: shipped (EXTLR4), 15 for each team contract made" },
   { key:"E20X8", level:"expert", v:4, cfg:{ sumt:1, last:1, exact:null, samples:1920, bidSamples:1728, made:20 }, what:"Expert: EXTM20, eight times the play-outs" },
   { key:"E20L2", level:"expert", v:4, cfg:{ sumt:1, last:2, exact:null, samples:960, bidSamples:864, made:20 }, what:"Expert: EXTM20, twice the weight on finishing above you" },
+  { key:"EXTW2", level:"expert", v:4, cfg:{ sumt:1, last:1, exact:null, samples:960, bidSamples:864, wild:2 }, what:"Expert: shipped (EXTLR4), a team miss costs 2 a trick it misses by" },
+  { key:"EXTW4", level:"expert", v:4, cfg:{ sumt:1, last:1, exact:null, samples:960, bidSamples:864, wild:4 }, what:"Expert: shipped (EXTLR4), a team miss costs 4 a trick it misses by" },
+  { key:"E10W4", level:"expert", v:4, cfg:{ sumt:1, last:1, exact:null, samples:960, bidSamples:864, made:10, wild:4 }, what:"Expert: EXTM10, a team miss costs 4 a trick it misses by" },
+  { key:"E20W2", level:"expert", v:4, cfg:{ sumt:1, last:1, exact:null, samples:960, bidSamples:864, made:20, wild:2 }, what:"Expert: EXTM20, a team miss costs 2 a trick it misses by" },
+  { key:"E20LW2", level:"expert", v:4, cfg:{ sumt:1, last:2, exact:null, samples:960, bidSamples:864, made:20, wild:2 }, what:"Expert: E20L2, a team miss costs 2 a trick it misses by" },
+  { key:"E20W4", level:"expert", v:4, cfg:{ sumt:1, last:1, exact:null, samples:960, bidSamples:864, made:20, wild:4 }, what:"Expert: EXTM20, a team miss costs 4 a trick it misses by" },
+  { key:"E20LW4", level:"expert", v:4, cfg:{ sumt:1, last:2, exact:null, samples:960, bidSamples:864, made:20, wild:4 }, what:"Expert: E20L2, a team miss costs 4 a trick it misses by" },
+  { key:"E15LW2", level:"expert", v:4, cfg:{ sumt:1, last:2, exact:null, samples:960, bidSamples:864, made:15, wild:2 }, what:"Expert: 15 a make, twice the weight on finishing above you, a team miss costs 2 a trick" },
+  { key:"E20L3W2", level:"expert", v:4, cfg:{ sumt:1, last:3, exact:null, samples:960, bidSamples:864, made:20, wild:2 }, what:"Expert: 20 a make, three times the weight on finishing above you, a team miss costs 2 a trick" },
+  { key:"E20L3W4", level:"expert", v:4, cfg:{ sumt:1, last:3, exact:null, samples:960, bidSamples:864, made:20, wild:4 }, what:"Expert: 20 a make, three times the weight on finishing above you, a team miss costs 4 a trick" },
   { key:"IMP", level:"impossible", v:3, cfg:{}, what:"Impossible: sees every hand" },
   { key:"IMP4", level:"impossible", v:4, cfg:{}, what:"Impossible at v 4, no flags" },
   { key:"IMPS1", level:"impossible", v:4, cfg:{ sum:1 }, what:"Impossible: team points less everyone else's" },
@@ -108,16 +118,24 @@ const VARIANTS = [
   { key:"IMPNT", level:"impossible", v:4, cfg:{ sumt:1, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: exact from 28 cards, sum = the team's seats" },
   { key:"IMPNTL", level:"impossible", v:4, cfg:{ sumt:1, last:1, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: IMPNT, each bot's chance of finishing above you" },
   { key:"IMPT32", level:"impossible", v:4, cfg:{ sumt:1, exact:{ cards:32, samples:1, nodes:5000000 } }, what:"Impossible: IMPNT, exact from 32 cards, 5M nodes" },
-  { key:"IMPT32X", level:"impossible", v:4, cfg:{ sumt:1, exact:{ cards:32, samples:1, nodes:10000000 } }, what:"Impossible: IMPNT, exact from 32 cards, 10M nodes" }
+  { key:"IMPT32X", level:"impossible", v:4, cfg:{ sumt:1, exact:{ cards:32, samples:1, nodes:10000000 } }, what:"Impossible: IMPNT, exact from 32 cards, 10M nodes" },
+  { key:"IMPT32S", level:"impossible", v:4, cfg:{ sumt:1, exact:{ cards:32, samples:1, nodes:5000000, share:true } }, what:"Impossible: IMPT32, one memo per decision" },
+  { key:"IMPT32B", level:"impossible", v:4, cfg:{ sumt:1, exact:{ cards:32, samples:1, nodes:5000000, share:true, bid:28 } }, what:"Impossible: IMPT32S, bids exact from 28 cards" },
+  { key:"IMPNTD", level:"impossible", v:4, cfg:{ sumt:1, ms:1500, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: IMPNT under a 1.5s deadline, as cw-bot plays it" },
+  { key:"IMPT32D", level:"impossible", v:4, cfg:{ sumt:1, ms:1500, exact:{ cards:32, samples:1, nodes:5000000 } }, what:"Impossible: IMPT32 under a 1.5s deadline" },
+  { key:"IMPT32SD", level:"impossible", v:4, cfg:{ sumt:1, ms:1500, exact:{ cards:32, samples:1, nodes:5000000, share:true } }, what:"Impossible: IMPT32S under a 1.5s deadline" },
+  { key:"IMPT32BD", level:"impossible", v:4, cfg:{ sumt:1, ms:1500, exact:{ cards:32, samples:1, nodes:5000000, share:true, bid:28 } }, what:"Impossible: IMPT32B under a 1.5s deadline" },
+  { key:"IMPT32BH", level:"impossible", v:4, cfg:{ sumt:1, ms:750, exact:{ cards:32, samples:1, nodes:5000000, share:true, bid:28 } }, what:"Impossible: IMPT32B under a 0.75s deadline (a server twice the Mac's time)" }
 ];
 
 const shuffle = a=>{ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
 const mean = a=> a.reduce((x,y)=> x+y, 0) / a.length;
 const sdev = a=>{ const m = mean(a); return Math.sqrt(a.reduce((x,y)=> x + (y-m)**2, 0) / (a.length-1)); };
 // Per-variant counts a worker returns: cost, and in a lone run each team variant's games (g), bots' and lone points (bp, lp), contracts made and held by bots (bm, bh) and the lone seat (lm, lh), lone wins (lw), lone below every bot (ll),
-// and the bots by place from the lone seat, left (l), across (c, every seat between) and right (r): seat-games (sl, sc, sr), points (pl, pc, pr), contracts made and held (ml, mc, mr, al, ac, ar);
+// and the bots by place from the lone seat, left (l), across (c, every seat between) and right (r): seat-games (sl, sc, sr), points (pl, pc, pr), contracts made and held (ml, mc, mr, al, ac, ar),
+// and bot contracts missed by 3 or more tricks (wb);
 // else each variant's seats (hg), their points (ht), places (hp, 1 is first, ties shared), wins (hw), contracts made and held (hm, hh).
-const COST = ["ms", "moves", "errs", "exact", "dead", "g", "bp", "lp", "bm", "bh", "lm", "lh", "lw", "ll", "sl", "sc", "sr", "pl", "pc", "pr", "ml", "mc", "mr", "al", "ac", "ar", "hg", "ht", "hp", "hw", "hm", "hh"];
+const COST = ["ms", "moves", "errs", "exact", "dead", "g", "bp", "lp", "bm", "bh", "lm", "lh", "lw", "ll", "sl", "sc", "sr", "pl", "pc", "pr", "ml", "mc", "mr", "al", "ac", "ar", "wb", "hg", "ht", "hp", "hw", "hm", "hh"];
 
 function opts(){
   const o = { games:15000, players:4, first:10, threads:Math.max(1, cpus().length - 1), only:VARIANTS.map(x=> x.key).join(","), vs:"first", look:1000, min:0.5, search:1, crn:1, save:1, out:"", merge:"", lone:"", minutes:0 };
@@ -264,6 +282,8 @@ function report({ o, vs, ref, star, ups, res, cost, cards, ms, planned, shards }
     lines.push("", `Bots by place from the lone ${VARIANTS[lone].key}, points and contracts made a game:`);
     const at = (i, p)=> (cost["s"+p] || [])[i] ? `${pad((cost["p"+p][i]/cost["s"+p][i]).toFixed(1), 6)} ${pad(pc(cost["m"+p][i], cost["a"+p][i]), 5)}` : pad("–", 12);
     for(const i of vs) if(cost.g[i]) lines.push(`  ${pad(VARIANTS[i].key, 6)} left ${at(i, "l")} across ${at(i, "c")} right ${at(i, "r")}`);
+    lines.push("", "Wild busts, bot contracts missed by 3 or more tricks, a game:");
+    for(const i of vs) if(cost.g[i] && cost.wb) lines.push(`  ${pad(VARIANTS[i].key, 6)} ${(cost.wb[i]/cost.g[i]).toFixed(2)}`);
   }
   if(lone < 0){
     lines.push("", "Each variant's own seats, a game (raw: read against the reference in the same run):");
@@ -326,6 +346,7 @@ function worker(){
         const at = i=> i===(L+1) % n ? "l" : i===(L+n-1) % n ? "r" : "c";
         tot.forEach((x,i)=>{ if(i!==L){ S["s"+at(i)][j]++; S["p"+at(i)][j] += x; } });
         for(const r of P.rounds) r.bids.forEach((x,i)=>{ const m = x===r.tricks[i] ? 1 : 0; if(i===L){ S.lh[j]++; S.lm[j] += m; } else { S.bh[j]++; S.bm[j] += m; S["a"+at(i)][j]++; S["m"+at(i)][j] += m; } });
+        for(const r of P.rounds) r.bids.forEach((x,i)=>{ if(i!==L && Math.abs(x - r.tricks[i]) >= 3) S.wb[j]++; });
         continue;
       }
       const side = f=>{ const s = [0, 0], c = [0, 0]; seat.forEach((x,i)=>{ const j = x===a ? 0 : 1; s[j] += f(i); c[j]++; }); return s[0]/c[0] - s[1]/c[1]; };
