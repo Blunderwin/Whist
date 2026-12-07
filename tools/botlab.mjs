@@ -59,6 +59,10 @@ const VARIANTS = [
   { key:"EXR8", level:"expert", v:4, cfg:{ sum:2, exact:null, samples:1920, bidSamples:1728 }, what:"Expert: sum 2, rollouts only, eight times the play-outs and bid samples" },
   { key:"EXS3M", level:"expert", v:4, cfg:{ sum:3, exact:null, made:10 }, what:"Expert: sum 3, rollouts only, 10 for each team contract made" },
   { key:"EXPL", level:"expert", v:4, cfg:{ sum:2, last:1 }, what:"Expert: sum 2, each bot's chance of finishing above you" },
+  { key:"EXPS5", level:"expert", v:4, cfg:{ sum:5 }, what:"Expert: team points less five times everyone else's" },
+  { key:"EXPS8", level:"expert", v:4, cfg:{ sum:8 }, what:"Expert: team points less eight times everyone else's" },
+  { key:"EXPT", level:"expert", v:4, cfg:{ sumt:1 }, what:"Expert: sum = the team's seats" },
+  { key:"EXPTL", level:"expert", v:4, cfg:{ sumt:1, last:1 }, what:"Expert: sum = the team's seats, each bot's chance of finishing above you" },
   { key:"IMP", level:"impossible", v:3, cfg:{}, what:"Impossible: sees every hand" },
   { key:"IMP4", level:"impossible", v:4, cfg:{}, what:"Impossible at v 4, no flags" },
   { key:"IMPS1", level:"impossible", v:4, cfg:{ sum:1 }, what:"Impossible: team points less everyone else's" },
@@ -75,7 +79,9 @@ const VARIANTS = [
   { key:"IMPNM", level:"impossible", v:4, cfg:{ sum:3, made:10, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: IMPNS3, 10 for each team contract made" },
   { key:"IMPW", level:"impossible", v:4, cfg:{ sum:3, exact:{ cards:40, samples:1, nodes:10000000 } }, what:"Impossible: sum 3, exact from 40 cards (bids too), 10M nodes" },
   { key:"IMPNL", level:"impossible", v:4, cfg:{ sum:3, last:1, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: IMPNS3, each bot's chance of finishing above you" },
-  { key:"IMPNL3", level:"impossible", v:4, cfg:{ sum:3, last:3, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: IMPNS3, each bot's chance of finishing above you ×3" }
+  { key:"IMPNL3", level:"impossible", v:4, cfg:{ sum:3, last:3, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: IMPNS3, each bot's chance of finishing above you ×3" },
+  { key:"IMPNT", level:"impossible", v:4, cfg:{ sumt:1, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: exact from 28 cards, sum = the team's seats" },
+  { key:"IMPNTL", level:"impossible", v:4, cfg:{ sumt:1, last:1, exact:{ cards:28, samples:1, nodes:2000000 } }, what:"Impossible: IMPNT, each bot's chance of finishing above you" }
 ];
 
 const shuffle = a=>{ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };

@@ -347,7 +347,8 @@ capped value, so a rematch of an older 13-card game at 3+ deals 10.
 KEYWORDS: bidOrder, hook rule, relaxLast, trumps, highestBidder, roundScore,
 totals, leaders, losers, Championship, CHAMPIONSHIP, isChampionship,
 difficulty, difficultyRank, tableTag, gameTag, champMark, CHAMP_ICON, duel,
-isDuel, DUEL_START_CARDS, startCap, 2-player
+isDuel, DUEL_START_CARDS, startCap, 2-player, crashed, crashed the bid,
+crash, crashes
 ════════════════════════════════════════════════════════════
 - Rounds run from startCards down to 1 card.
 - bidOrder: left of the dealer first, dealer last.
@@ -355,6 +356,17 @@ isDuel, DUEL_START_CARDS, startCap, 2-player
   relaxLast loosens it on the 1-card round. Enforced in wireEntry.
 - Trumps (Whist): highestBidder picks; a tie goes to whoever reached that
   bid first in bid order. Stored as a SUITS code (N/S/H/D/C) for stats.
+- Crash: an overbid r over the top bid v on n cards, where v > n/3 and
+  v + r > n, so the two contracts can't both be made. Whist only, no duels,
+  no 2-card round (a 1-card round can't produce one). Only the overbid top
+  bid is crashed, and the overbid needn't win trumps. Any overbid on a bid of
+  half the cards or more is a crash. On 9 cards: 6 over 4 is, 9 over 1 and
+  7 over 3 are not. Cousin of the spite raise (an overbid of exactly one that
+  takes trumps). Not the car crash award (§10, average miss). Online, a
+  crash plays a splash as the overbid lands (olFun, §16 Online Play). crashes(g, r)
+  lists a hand's crashes in bid order as [crasher, victim] seats; §10 (Hall
+  of Fame — Stats) has the Crasher and Crashed stats and the double crash
+  record.
 - roundScore: made = bonus + tricks (if addTricks); missed = tricks (if
   failTricks), else 0.
 - totals sums recorded rounds only. leaders/losers return every tied slot.
@@ -832,8 +844,12 @@ Entry is bids, then tricks. focusAdvance cuts a value over the hand size down
 to it in the box, moves to the next field once a value can't take another
 digit, then falls through to the action button. Abandon game shows only until
 the game finishes; a finished game is already in the Hall of Fame. The Whist
-entry carries the trumps picker; the Twist entry makes rows tappable for
-hand-offs (§6).
+entry carries the trumps picker (each suit named for screen readers); the
+Twist entry makes rows tappable for hand-offs (§6). Recording Whist tricks,
+once one box is left its placeholder shows the tricks remaining (a hint,
+never a value). The scorepad's Cards column shows each hand's trumps when
+picked, red suits red (.pad .rh .r); cells stay "bid b/t", matching the
+entry's Bid then Won.
 Pace (Dec 2026), against games typed in rather than played. The first
 Record of a hand stamps r.at; re-edits keep it. paceAt averages the seconds
 per hand over the last 3 hands (fewer at the start, the first timed from
@@ -878,7 +894,8 @@ gnav, Older, Newer, opts.go, opts.keep, seating, Seating, neighbours,
 Neighbours, seatOverviewHTML, SEAT_GROUPS, SEAT_SLOTS, SEAT_MIN, NB_MIN,
 st.slots, bid position, p.nb, p.nbD, seatSd, thorn in the side, good
 neighbour, hook setter, hooked, hookSet, nil denied, nilDenied, pMid,
-pBefore, spitedBy, Raised, hand sizes, handSizesHTML, st.handSizes, By hand
+pBefore, spitedBy, Raised, crashedBy, Crashed, crasher, crashN, crashedN,
+double crash, rec:dbl, hand sizes, handSizesHTML, st.handSizes, By hand
 size, hs1–hs10, best and worst, bestWorstHTML, usualDef, vs their usual,
 vs usual, posFirst, posMid, posBefore, posDeal, a.desc, dim, cellDef,
 cell boards, tapc, p.cells, boardOK, tile key, li.me, CELL_MIN, cellTD,
@@ -1212,9 +1229,12 @@ Not levelled: big talker, sandbagger, dealer's curse, suit specialist
 the four table-size ones under Records (tightest, widest, sharpest,
 bloodbath). (Until Nov 2026 rates mixed sizes raw with a note saying so;
 before that awards ranked raw counts.)
-Whist Stats (36): Bidding (bold bidder = share of the cards bid, ghost =
+Whist Stats (38): Bidding (bold bidder = share of the cards bid, ghost =
 bids zero, greedy = bids every card on 2+ card hands, most overbids, spite
-raises, big talker, sandbagger), Trumps (trump hog, wallflower, trump
+raises, crasher / crashed = crashes made / suffered (§5 House Rules &
+Scoring) a bid on hands of 3+ cards at 3+ tables, tal 'crasher' /
+'crashed', 8+ such hands; the player page's Bidding tiles add Crashes, big
+talker, sandbagger), Trumps (trump hog, wallflower, trump
 closer, suit specialist), Contracts (sharpest, accurate, bust-prone, near
 miss = missed by one, car crash = average miss, nil merchant, trick
 hoover), Situations (dealer's curse, hook dodger = made while dealing,
@@ -1401,10 +1421,13 @@ RECORD_GROUPS sub-headings; a tile only shows once its list has an entry.
   dead heats (shared wins).
 - Single hands: best hand, biggest miss, carnage hand (most busts),
   overbooked / underbooked (bids over / under the cards dealt; the hook
-  means only a final hand can be level), thirstiest hand (T), and three
+  means only a final hand can be level), thirstiest hand (T), and four
   tallies: last to first and first to last (3+ tables; judged as the
-  lamborghini and drpepper unlocks judge them) and last one standing (the
-  only one to make a hand at a table of 5+).
+  lamborghini and drpepper unlocks judge them), last one standing (the
+  only one to make a hand at a table of 5+) and double crash (Whist,
+  rec.dbl: a crash (§5) on a player who had crashed someone earlier in the
+  hand and still held the top bid; a longer chain is one entry, named
+  "X crashed Y, who crashed Z", with the bids in order).
 (T) = Twist only: a game is Twist if g.mode is twist or settings.missMult
 is set. Records have no games gate and carry their table tag. Tightest,
 widest, sharpest and bloodbath depend on table size, so level() in
@@ -1459,7 +1482,8 @@ plays after them. Only 3+ tables count.
   (p.nb, 3+ tables, a figure from SEAT_MIN = 3 games, faded unless
   |mean − 1| ≥ 2 × seatSd ÷ √games, seatSd = spread of all their v); and
   Raised (p.spitedBy[raiser]: spite raises, by the spite award's rule,
-  made on them). Then their made % by bid position (tal 'open', 'pMid',
+  made on them) and Crashed (p.crashedBy[crasher]: crashes (§5) made on
+  them). Then their made % by bid position (tal 'open', 'pMid',
   'pBefore', 'hook'), vs avg and vs usual.
 - Hand sizes fold: made % per cards dealt, per table size (st.handSizes,
   6+ pooled; a cell's title gives made of hands), then Best and worst for
@@ -2352,7 +2376,8 @@ Bridge switch, ol.hostGame, cw_ol_game, OL_GAME_KEY, Games in progress,
 olLiveHTML, ol.live, ol.liveOpen, ol-live, rejoin, olRejoin, olKept, olKeep,
 cw_ol_kept, cw_ol_live, cw_ol_rejoin, undo, olUndoWhat, cw_ol__undo,
 cw_ol__undo_what, rematch, cw_ol_rematch, nextDealer, ol.endHold, OL_END_MS,
-Your lead, ol.leadAt, ol-bc, ol-bb, olTurned, rotate
+Your lead, ol.leadAt, ol-bc, ol-bb, olTurned, rotate, olDocTitle, tab title, hidTick,
+olFun, olFunHTML, fun splash, crash splash, hooked splash, crashed, hooked
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, first version. Whist only; no Twist online. Open
 to everyone since Dec 2026 (admin only before, §14). Practice against bots (§17) draws on this table view.
@@ -2450,7 +2475,10 @@ Page:
   (nameEntered, §8 Setup & Player Directory); Host, Join and With bots run
   confirmNewPlayers as a backstop, and declining stops the action before
   any server call.
-- olPoll runs every OL_POLL_MS while the tab is visible. With no table it
+- olPoll runs every OL_POLL_MS while the tab is visible, and every third
+  tick (ol.hidTick) while it is hidden during a Whist game you are seated
+  in, so a computer player on another tab still sees their turn (Turn and
+  timer) and counts as seen. Phones freeze hidden pages anyway. With no table it
   refreshes Open tables every 5s, into #olLobbies only, so typing survives.
   Open tables lists lobby tables only; a dealt table leaves it.
 - Games in progress (olLiveHTML, Dec 2026): a fold under Open tables in
@@ -2485,7 +2513,7 @@ Page:
 - Table view (olTableHTML), one screen top to bottom: a bar (.ol-bar.wh:
   four cells, .ol-bc, each a small label over a big value and a note: Hand
   n/N and cards; Bids, the running total of the cards, then +n over or −n
-  under once all are in; You, your bid, then won/bid, blue made, red bust;
+  under once all are in; You, your bid, then won/bid over "need N", blue made, red bust;
   Trumps, the card and who called it; until Dec 2026 small unlabelled text
   and no You), Scores, and the menu button (≡,
   #olMenu, .ol-quit, olMenuHTML; in table mode it sits in the tray, at the
@@ -2508,7 +2536,9 @@ Page:
   re-renders through ol.sheetY): the shelf (§9 Game Screen; each seat's
   drink: its pick at join online, a bot's drink for the game, §17), then
   the scorepad (.ol-ledger: a column per seat from you, a row per finished
-  hand as on the Whist scorepad, the hand in play highlighted with its live
+  hand, its cards and trumps over the points and tricks/bid, as on the board's
+  scorepad (until Dec 2026 bid/tricks and no trumps, so the live row read the
+  other way round), the hand in play highlighted with its live
   contracts, totals underneath, the leader gold). The shelf shows in the
   sheet and the hand-done overlay, never both at once: its glasses' clip
   ids (gc<slot>) must be unique on the page.
@@ -2584,10 +2614,24 @@ Page:
   for the whole turn, pulsing once per new turn (ol.turnKey), and its words
   are larger. On the first trick of a hand, a Your lead splash
   (.ol-splash.me; .ol-flash on a table-mode phone; ol.leadAt) covers the
-  felt for 2.4s once the trumps overlay clears. olClock sets --t (time left, 0–1)
+  felt for 2.4s once the trumps overlay clears. Fun splashes (olFun,
+  olFunHTML) work the same way while bidding, timed off ol.bidAt: a crash
+  (§5) as the overbid lands: the overbidder sees "You crashed Sam", the
+  crashed player "You've been crashed" ("by Dave"), everyone else "Dave
+  crashed Sam"; and when the hook bars the dealer's 0, "You've been hooked"
+  or "Name has been hooked" ("can't bid 0") until the dealer bids. Only a
+  barred 0 counts; this is not the Hooked stat (§10 Hall of Fame — Stats),
+  which is the dealer taking exactly the barred number. The newest wins; a
+  hook set by a crashing bid waits 2.4s behind it. .ol-splash (.me when
+  it's about you), .ol-flash on a table-mode phone. olClock sets --t (time left, 0–1)
   on .tbl, which drives a bar on the active seat or your tray, red in the
   last 27% (.low); olTurnLeft scales by 30s, an away seat's first sight of its deadline, 10s for a bot.
   Practice has no deadline, so no bar.
+  Tab title (olDocTitle, run by render): "● Your turn", "Your bid", "Pick
+  trumps" or "Vote" ahead of the page title while a Whist table waits on
+  you; the page title otherwise. Red trump suits in every scorepad
+  (.pad .rh .r); until Dec 2026 they drew black. Hand cards read as "Queen
+  of Hearts", and those you can't play on your turn are aria-disabled.
 - Trick: cards land between the centre and their player with a small fixed
   tilt; the led card wears a small led tag and the card winning so far is
   ringed (olTop, display only). On your turn a dashed outline marks where
@@ -2849,7 +2893,9 @@ Page:
   bidding each plate shows its bid, a "bids N" chip growing out toward the
   middle and shrinking away as it lands (.ol-say, ol.bidAt), each new bid
   takes over the felt for 2.4s as a splash ("Name bids", a huge number,
-  "tricks"; .ol-splash, the newest bid wins, under the trumps call), and
+  "tricks"; .ol-splash, the newest bid wins, under the trumps call; a crash
+  replaces the splash of the bid that made it, and a hooked dealer's splash
+  follows 2.4s after the bid that set it, olFun), and
   the middle shows the running total; after bidding the middle is empty (no trumps
   card: the hands show trumps). Played cards are large (38vmin, at most
   200px), land in front of their player, turned to them, stay 2.8s once a
@@ -3548,8 +3594,12 @@ the reference first), games (15000, in all), shards (20), players (4),
 first (10), search (1), lone (none), minutes (0, none; 320 at most). Several runs go in one run.txt,
 separated by a blank line: one workflow shards them all (256 shards at
 most), and each run gets its own merge, report (named actions-N, N its
-place in run.txt) and commit, once every shard of every run is done; the
-merges retry their push, as they commit at once. Each shard is a 4-vCPU runner playing games ÷
+place in run.txt) and commit. A run over 120 minutes a shard is long:
+long shards and short shards are separate jobs, each merging once its
+own shards are done, so short runs report hours before a long one; short
+shards are held to 20 less the long shards' count (the 20-job cap below),
+so long shards start at once beside them. minutes 0 counts as short. The
+merges retry their push, as they may commit at once. Each shard is a 4-vCPU runner playing games ÷
 shards with --look 0 and writing its pairs (--out); the last job merges
 them (--merge DIR, which refuses shards of different setups), shows the
 report on the run's summary page and commits it to lab/reports on that
@@ -3558,7 +3608,9 @@ free account runs 20 jobs at once across all its runs and a job at most
 6 hours, so more than 20 shards, or a second run, queue rather than
 speed up. 20 shards at full strength measured about 1,700 games a minute
 (15000 in 9 min). History: until Dec 2026 it started only from the Run
-workflow form and reports stayed on the summary page.
+workflow form and reports stayed on the summary page; until the long and
+short split (Dec 2026) every merge waited for every shard, and GitHub
+could queue long shards behind short ones.
 Engine check (tools/enginecheck.mjs, Dec 2026): plays the same seeded
 games on two copies of the engine (--base: a file, or a git ref, HEAD by
 default, against the working index.html), cycling Easy to Impossible and
@@ -3644,6 +3696,57 @@ fall back to rollout, so a bot out of time plays its best on what it
 finished instead of being killed at the 2s CPU cap and timing out onto
 the auto-move. Unset (page, lab), nothing changes. At the bump, cw-bot's
 think sets it about 1.5s after the engine starts (know's k.until).
+Picking winners (Dec 2026): Hard by same-deals points a game, then win
+share; its seat line (made %, average place) explains a result, never
+decides it. Expert and Impossible by fewer lone makes, bots made and lone
+last, margin only as tie-break; at Impossible lone last sits near 100%, so
+the make rates decide. Stronger and slower wins within budget: Hard about
+1s a move on a phone (bids may take longest), Impossible unbounded in
+Practice, online every move under cw-bot's 2s CPU cap.
+Bump checklist: winners into BOT_CFG; BOT_VERSION 4; engine check with
+--upto 3 (V3 seats play as before); re-copy cw-bot's engine (now with
+bRoll4, bPick4, bFoilC, bRand4) and set k.until in its know; cw-bot's
+BOT_CFG budgets sized to the cap by the slowest move, not the average (the
+lab prints only the average, so time the worst first); Expert and
+Impossible online: both in ol.botLevel's picker, cw-bot's know building
+k.team (every bot seat) and, for Impossible, k.all, with cw_ol__know
+returning every hand for an Impossible seat (SQL, §3); BOT_ELO from a lab
+run in place of the 1700 / 1850 guesses. Then the player-count round.
+Mac player-count checks (Dec 2026, 20 min each, lone V2 for teams): Hard
+V4P against V2 +0.3 ±0.2 at 3 players, +0.4 ±0.2 at 6 (and +0.3 at 4), so
+it holds at every size. Impossible at 6: IMPNS3 against IMP4 +4.3 ±0.8
+margin and +4.3 ±0.8 fewer lone makes (lone made 13% against 17%), more
+than at 4; exact never fell back. Expert at 6: EXPS2 against EXP4 margin
+flat, and EXP4 cut lone makes more (+1.5 ±0.5), the reverse of 4 players,
+though EXPS2's bots made more (73% against 71%) and the lone seat finished
+last more (46% against 42%). Expert at 6 is weak: lone made 57%, last
+46%. Likely cause: sum weighs one person against the whole team's points,
+so a fixed sum weakens as the team grows (sum 2 at 6 is about 1.2 at 4,
+and sum 1 lost). Follow-up (Mac, 20 min, against EXPS2): at 6 players
+EXPS5 +9.9 ±1.6 fewer lone makes, EXPL +5.9 ±1.2, EXPS3 +4.0 ±1.1, but
+bots made fell with the sum (73% at 2, 66% at 5: bots giving up contracts
+to bust the person) while EXPL kept 69% and had the lone seat last most
+(51%); at 3 players EXPS1 −7.4 ±1.5, EXPS3 +1.3 ±1.0, EXP4 −1.2 ±1.0;
+Impossible at 3, IMPNS3 against IMP4 +5.2 ±1.7 margin. The best sum
+tracks the team's seats (2 at 3 players, 3 at 4, 5 or more at 6), not
+(n−1)/3: with sum equal to the team's seats a decision maximises the
+bots' average less the person, the margin itself. sumt sets sum to sumt ×
+the team's seats (EXPT, EXPTL, IMPNT, IMPNTL); EXPS8 looks for 6
+players' peak. Second follow-up (Mac, 20 min): at 6 players against
+EXPS5, EXPS8 +2.9 ±1.7 fewer lone makes but −3.8 ±1.3 margin, bots made
+58% and lone last 36% against 47% (overshoot: the bots tank), EXPS3
+−4.6 ±0.8, EXPTL +0.5 ±0.7 (flat); at 5 players against EXPT, EXPS5
++1.5 ±1.0 but −1.3 ±1.2 margin, EXPS3 −2.6 ±1.1, EXPS2 −6.9 ±1.2, EXPTL
++1.3 ±1.1 at flat margin. sum = the team's seats is the peak: above it
+the lone seat makes less, but the bots lose margin and the person is last
+less often. Bots made sits at 61–66% at 5 and 6 players whatever the
+sum, so the gap there is search, not objective. The Expert candidate is
+sumt 1 with last (a small gain at 5 players, flat at 6). Impossible at 6
+players (Mac, 20 min, against IMPNT): IMPNS3 −0.5 ±0.3 margin, −0.6 ±0.3
+fewer lone makes; IMPNTL −0.7 ±0.4 margin, −0.1 ±0.3 (flat). The lone
+seat was last in every game (made 12%, 16 a game, bots made 88%), so
+last has nothing to add there. The Impossible candidate is sumt 1 alone
+(IMPNT); run 4's IMPNL against IMPNS3 is the same test at 4 players.
 Mac sweep (Dec 2026, search 0.25, about 412 pairs each against V4): SH1
 −1.5 ±0.9, a clear loss, dropped; SH.5 −0.5 ±0.9, BID4 +0.7 ±0.9, SPR1.4
 +0.3 ±0.7, SPR.7 −0.1 ±0.6 and FOIL −0.3 ±0.8 went on to full runs. FOIL
@@ -3802,7 +3905,9 @@ B.coach, br-lesson, ol.brLearn, cw_br_course, br-auc, br-cs, ol.brBest,
 brIntroHTML, B.seen, brCoGo, course.up, cards up,
 most points, bidding table, stop, snippet, Bridge panel, Mode, Scoring,
 Bot level, Your hand, Declarer, Always you, ol.brAlways, B.always,
-brOnline, segGrp, p_best, p_always, settings.best, settings.always
+brOnline, segGrp, p_best, p_always, settings.best, settings.always,
+contract overlay, deal overlay, olAnnounce, Your lead, ol.leadAt, pulse,
+.ol-bar.wh, ace panel
 ════════════════════════════════════════════════════════════
 Status: phases 1–6 of briefs/bridge.md, Dec 2026: the scoring core
 (pure functions at the end of index.html's game logic), a practice
@@ -3891,9 +3996,13 @@ stays put: brView sends pos 2 and brTableHTML lays the seats out from
 pos (online, which sends none, from eye), so North is always at the top
 and South's chip at the bottom; the hand below is eye's, labelled
 "East's hand" (.br-who) when it isn't South's. Until Dec 2026 the table
-turned to the seat to act. The bar shows the deal (n/4 at Chicago), declarer's side's
-tricks against tricks needed (blue once made), or Bidding and who is
-vulnerable, and the contract. Seat chips and the tray's own column show
+turned to the seat to act. The bar is Whist's labelled cells (.ol-bar.wh,
+.ol-bc): Deal (n/4 at Chicago), Tricks (declarer's side's against tricks
+needed, blue once made, red once beaten; below, what's left to make or
+to beat it from your side), Vul (red when your side is) and Contract
+(strain, then level, doubling and declarer; "?" and the highest bid so
+far during the auction). History: until Dec 2026 an unlabelled deal,
+meter and contract (.ol-bar .hd, .ol-meter, now gone). Seat chips and the tray's own column show
 every call that seat has made during the auction (.br-cs: in order, the
 latest bold, in brCallShort's notation: – for No bid, X, XX), then
 declarer or dummy, and vul. X is never used for No bid: it is Double.
@@ -3911,9 +4020,21 @@ History: until Dec 2026 they showed only the last call. Dummy goes face up
 after the opening lead as a strip above the felt (.br-dummy); on
 dummy's turn its cards are the playable ones and the hand below is
 declarer's own. Bidding box (.br-box in .ol-box): levels 1–7 (ol.brLv,
-starting at the lowest legal), the five strains, and No bid / Double /
-Redouble, each disabled when illegal. The tray shows the auction so far
+starting at the lowest legal), the five strains in rank order (♣ ♦ ♥ ♠
+NT, each with how many of that suit you hold, as Whist's trumps picker)
+and No bid / Double / Redouble, each disabled when illegal; its header
+names the bid to beat and your vulnerability. The tray shows the auction so far
 as a bidding table (§18 Bidding).
+Overlays and cues, as Whist's (§16; Dec 2026): when the auction ends a
+contract card covers the felt (olAnnounce "contract": contract, declarer,
+tricks to make, who leads, who is dummy); after a deal's last trick, or
+an agreed claim, a deal card (olAnnounce "deal": result, each pair's
+tricks, points that deal, running total, games or deals played). Each
+clears itself or on a tap; bots wait for it (brKick, olBotKick). The
+game's last deal goes straight to Done. On your opening lead the "Your
+lead" splash plays (ol.leadAt keyed "b" + dealNo); the tray pulses when
+your turn comes (ol.turnKey); your own seat reads "You" in trick calls
+and overlays, and the slot reads Your card or Dummy's card.
 Pre-move (ol.brPre, olPreSet, olPreSeat, brPreCheck; Dec 2026): Whist's
 (§16) with one queued card per hand you play, keyed by seat: your own, and
 dummy's too when you declare (once dummy is face up), so both can wait at
@@ -4031,9 +4152,11 @@ Online page (phase 3, Dec 2026):
   shows the claimer and declarer's hand; a defender gets Accept or Play
   on, others wait. Not in Practice.
 - Scores sheet: brSheetHTML adds a fold with all four hands of the last
-  deal (brHandsHTML). Done (brDoneHTML): the winning pair by name, both
-  totals, "Table CODE · saved" online, Back to the lobby; Deal again in
-  Practice only.
+  deal (brHandsHTML). Done (brDoneHTML) is Whist's ace panel (§16): the
+  winning pair by name, your result, form, deals and "Table CODE · saved"
+  online, both pairs as standings (total, contracts made of declared),
+  the sheet, Back to the lobby; Deal again in Practice only. (Until Dec
+  2026 a plain panel with both totals in one line.)
 Bidding (phase 4, Dec 2026): the family system (briefs/bridge.md, its
 settled and intuited rules) as BR_RULES, one ordered table in index.html.
 - A rule has an id, a role (open, resp, rebid, over; none for the
@@ -4372,7 +4495,8 @@ cw_prefs_cache, state.prefs, prefsWho, myPrefs, applyPrefs, setPref,
 prefsFoldHTML, pprefs, data-prefsunlock, pftheme, pffelt, pfbot, pfsuits,
 pftr, pfhook, pfauto, FELTS, SUIT_ORDERS, olSuitSeq, olAuto, theme, felt,
 bot level, suit order, trumps on the left, hook warning, auto-play,
-pfbid, bidTap, bid method, tap twice, flick to bid, ol.bidSel, olBidDrag
+pfbid, bidTap, bid method, tap twice, flick to bid, ol.bidSel, olBidDrag,
+ol.brSel
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. Per-player settings, only for a player with a PIN (§20
 Player PINs).
@@ -4390,7 +4514,7 @@ Player PINs).
   (unlockPlayer, edit). Each tap is setPref: saved, applied, re-rendered.
 - Keys (missing = default): theme system|light|dark (system); felt
   green|blue|claret|charcoal|purple (green, FELTS); bot easy|medium|hard;
-  suits one of SUIT_ORDERS (SHCD); trumpsLeft (true); hook (true);
+  suits one of SUIT_ORDERS (DCHS; SHCD until Dec 2026); trumpsLeft (true); hook (true);
   bidTap tap|double|flick (tap); autoPlay (false).
 - Theme and felt: applyPrefs toggles th-dark (§11) and sets
   html[data-felt], whose --felt-a/--felt-b feed every .ol-felt gradient.
@@ -4401,13 +4525,17 @@ Player PINs).
   or when that setting is saved, so a pick at a table lasts until reload.
 - Suit order: olSuitSeq feeds olSortHand (Whist, Practice, Bridge hands
   and dummy). With trumps on the left, trumps lead and an alternating
-  base still alternates (the default reads as before Dec 2026); a
+  base still alternates (the default ♦ ♣ ♥ ♠ does: hearts trumps read
+  ♥ ♣ ♦ ♠); a
   non-alternating base (bridge order SHDC) just moves trumps to the
   front. No trumps or trumps off: the base order.
 - Hook warning: off hides only the "hook bars N" line in your bid box;
   the barred bid stays disabled (the server refuses it anyway).
 - Bid method (Bidding): how a Whist bid box takes a bid (§16 Bid box),
-  Practice and table mode included; Bridge calls keep a single tap.
+  Practice and table mode included. Tap twice also covers Bridge calls
+  (§18): the first tap primes the call (ol.brSel, keyed by table code,
+  deal and auction length; a level tap clears it), drawn gold with "1♥?
+  Tap it again". At Bridge Flick up is a single tap.
   Tap bids at once. Tap twice: the first tap primes the bid (ol.bidSel,
   that table's code and hand only), drawn gold with "Bid N? Tap it
   again"; the same bid again sends it, another re-primes. Flick up:
@@ -4416,7 +4544,9 @@ Player PINs).
   error redraws it. A plain tap only says to flick, and .ol-bids.fl turns
   off touch scrolling on the bids. A redraw mid-drag drops the drag
   (no olDragPaint for bids).
-- Auto-play: olAuto runs from olPreCheck when nothing is queued: Whist
-  only (Bridge goes to brPreCheck), not tutorials, not while a trick is
-  held. With exactly one legal card it plays it after 300ms, the same way
-  a queued card is played.
+- Auto-play: olAuto runs from olPreCheck when nothing is queued, and at
+  Bridge from brPreCheck for the hand you play now (yours, or dummy's when
+  you declare) when that hand has nothing queued; not tutorials, the
+  course or hot seat, not while a trick is held. With exactly one legal
+  card it plays it after 300ms, the same way a queued card is played.
+  (Until Dec 2026 Whist only.)
