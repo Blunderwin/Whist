@@ -11692,7 +11692,7 @@ const nm = s=> s===v.seat ? "You" : esc(names[s] || BR_NAMES[s]), dbl = myPrefs(
     const def = seat!=null && (seat & 1)!==(v.declarer & 1), agreed = def && (cl.ok || []).includes(seat);
     ctl = `<div class="ol-box br-box"><h3>${esc(names[cl.by])} claims ${cl.rest} trick${cl.rest===1 ? "" : "s"}</h3><p>${def ? (agreed ? "You accept. Waiting for your partner." : "Declarer's hand is shown. Accept, or play on.") : "Waiting for the defenders."}</p><div class="br-strip" style="--gaps:${Math.max(1, (v.claimHand || []).length - 1)}">${olSortHand(v.claimHand || [], trOf).map(c=> `<span class="olc${olRed(c) ? " r" : ""}${c[1]===trOf ? " tr" : ""}">${olFace(c)}</span>`).join("")}</div>${def && !agreed ? `<div class="br-calls two"><button type="button" class="btn sm" data-brclaim="accept">Accept</button><button type="button" class="btn sm ghost" data-brclaim="reject">Play on</button></div>` : ""}</div>`;
   }
-  const canClaim = !ol.local && !v.paused && seat!=null && seat===v.declarer && v.phase==="play" && !between && !cl && !v.trick.length && v.turn!=null && (v.turn & 1)===(v.declarer & 1);
+  const canClaim = !ol.local && !v.paused && seat!=null && seat===v.declarer && v.phase==="play" && !between && !cl && !v.trick.length && v.turn!=null && (v.turn & 1)===(v.declarer & 1) && ![(v.declarer + 1) & 3, (v.declarer + 3) & 3].every(s=> (v.players[s] || {}).bot);
   const claimBtn = canClaim ? `<button type="button" class="ol-peek br-claim" data-brclaim="claim">Claim</button>` : "";
   const peekBtn = hold || lg || ctl ? "" : `<button type="button" class="ol-peek" id="olPeek" aria-pressed="${!!peek}"${v.lastTrick ? "" : " disabled"}>Last</button>`;
   const ann = !between && ol.ann ? ol.ann : null, dd = ann && ann.kind==="deal" ? v.deals[ann.r] : null;
