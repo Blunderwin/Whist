@@ -824,6 +824,9 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-bsf .wait{border-style:dashed}
 .ol-bsf .wait i,.ol-bsf .wait b{color:var(--ash)}
 .ol-box .ol-hook{margin-top:6px;font-size:13px;color:var(--red)}
+.ol-bok{display:block;flex:0 0 auto;width:72px;height:52px;margin:10px 0 0 auto;padding:0;border-radius:12px;border:1px solid var(--gold);background:var(--gold);color:#3d2a00;font-size:28px;font-weight:700;line-height:1;touch-action:manipulation;transition:transform .1s}
+.ol-bok:active{transform:scale(.93)}
+.ol-bok[disabled]{background:transparent;border:1px dashed var(--line-2);color:var(--ash)}
 @media (orientation:landscape){ .ol-box:has(.ol-bid[data-olbid]) .ol-bids{grid-template-columns:repeat(var(--colw,var(--cols)),minmax(0,1fr))} }
 @media (hover:hover) and (pointer:fine){
   .ol-box:has(.ol-bid[data-olbid]){max-width:560px;max-height:380px;margin:auto}
@@ -2454,7 +2457,7 @@ function brSheet(deals, form){
      playerMode: "whist",           // dataset behind the Players page, player page and compare (statDataset)
      playerSort: "wins",            // Players page order (PLAYER_SORTS)
      drinkEdit: null,               // name whose drink picker is open on the Players page
-     drinkShuf: null,               // {name, on}: One drink / Shuffle set in the Hall of Fame picker
+     drinkShuf: null,               // {name, on}: One drink / Shuffle set / Felt (on 'felt') in the Hall of Fame picker
      shufDraft: null,               // {name, keys}: shuffle tiles tapped but not yet saved
      setupDrink: null,              // {mode, i, shuf}: the Setup row whose drink picker is open
      playerY: 0,                    // scroll position Back from a player returns to
@@ -2792,7 +2795,7 @@ function prefsFoldHTML(nm){
       + segGrp("Suit order", "pfsuits", SUIT_ORDERS.map(o=> [o, [...o].map(s=> OL_SUIT[s]).join("")]), SUIT_ORDERS.includes(p.suits) ? p.suits : "DCHS")
       + segGrp("Trumps", "pftr", [["on","On the left"],["off","In suit order"]], p.trumpsLeft===false ? "off" : "on")
       + segGrp("Hook warning", "pfhook", [["on","Show"],["off","Hide"]], p.hook===false ? "off" : "on", "The line in your bid box when you deal. The barred bid stays greyed out either way.")
-      + segGrp("Bidding", "pfbid", [["tap","Tap"],["double","Tap twice"],["flick","Flick up"]], p.bidTap || "tap", "Tap twice picks a bid, then the same bid again makes it; Bridge calls too. Flick up: flick a bid like a card, or tap it twice.")
+      + segGrp("Bidding", "pfbid", [["tap","Tap"],["double","Tap twice"],["confirm","Tap + ✓"],["flick","Flick up"]], p.bidTap || "tap", "Tap twice picks a bid, then the same bid again makes it; Bridge calls too. Tap + ✓: pick a bid, then the ✓ makes it. Flick up: flick a bid like a card, or tap it twice.")
       + segGrp("Auto-play", "pfauto", [["off","Off"],["on","On"]], p.autoPlay ? "on" : "off", "Plays your card for you when it's the only one you can play; at Bridge, dummy's too when you declare.")
       + segGrp("Public chat", "pfchat", [["on","On"],["off","Off"]], p.pubChat===false ? "off" : "on", "Typed chat at public tables. Off hides other people's messages and your text box there; emotes and quick chat still work.")
       + segGrp("Emotes", "pfemo", [["on","Show"],["off","Mute"]], p.emotes===false ? "off" : "on", "Emotes and reactions at every table, bots' included. To mute one table only, use its chat.")
@@ -3118,19 +3121,20 @@ function wireSetup(mode){
     b.innerHTML = t ? glassFace(t, "sg"+i) : "";
     const c = $(`#app [data-sc="${i}"]`); if(c) c.innerHTML = eloChipHTML(eloRatings(state.games.whist), setupName(t));
   }
-  function setupPickHTML(name, shuf){
+  function setupPickHTML(name, shuf, felt){
     const team = name.includes("+"), on = shuffleRec(name).on, keys = shuffleKeys(name), set = shuffleDraft(name), un = unlockedFor(name);
     const dirty = set.length!==keys.length || set.some(d=> !keys.includes(d)), live = on && keys.length>=2;
     const tiles = unlockRows().filter(u=> un.has(u.key)).map(u=> `<button type="button" class="drink-opt" data-shuf="${u.key}" aria-pressed="${set.includes(u.key)}"><span class="dg">${drinkSVG(u.key, 70, "ps-"+u.key)}</span>${esc(drinkName(u.key))}${drinkInfoHTML(u)}</button>`).join("");
-    const seg = team ? "" : `<div class="seg sp-mode"><button type="button" class="btn sm ghost segbtn" data-spmode="one" aria-pressed="${!shuf}">One drink</button><button type="button" class="btn sm ghost segbtn" data-spmode="shuffle" aria-pressed="${shuf}">Shuffle set</button></div>`;
+    const tab = (m, l, p)=> `<button type="button" class="btn sm ghost segbtn" data-spmode="${m}" aria-pressed="${p}">${l}</button>`;
+    const seg = team && felt===undefined ? "" : `<div class="seg sp-mode">${tab("one", "One drink", !shuf && !felt)}${team ? "" : tab("shuffle", "Shuffle set", !!shuf && !felt)}${felt===undefined ? "" : tab("felt", "Felt", !!felt)}</div>`;
     const hint = dirty ? "Not saved yet. Tap Save to keep this set."
       : live ? `${keys.length} in the set: a random one each game, never the same twice running.`
       : keys.length>=2 ? "Saved, but off while you're on one drink. Tap Use this set to switch back."
       : "Tap two or more you've unlocked, then Save. Each game deals one at random.";
     const label = dirty ? "Save shuffle set" : live ? "Saved" : "Use this set";
     const save = `<div class="shuf-save"><button type="button" class="btn sm" data-shufsave ${set.length<2 || (!dirty && live) ? "disabled" : ""}>${label}</button></div>`;
-    const body = shuf && !team
-      ? `<div class="picker-hint">${hint}</div>${save}<div class="drink-pick">${tiles}</div>`
+    const body = felt ? feltPickHTML(name)
+      : shuf && !team ? `<div class="picker-hint">${hint}</div>${save}<div class="drink-pick">${tiles}</div>`
       : drinkPickerHTML(name);
     return `<div class="setup-pick" data-for="${esc(name)}">${seg}${body}</div>`;
   }
@@ -6854,7 +6858,7 @@ function playerAwardsHTML(defs, name){
      return `<div class="drink-pick" data-for="${esc(name)}">${UNLOCK_GROUPS.map(gr=>{ const us = rows.filter(u=> u.group===gr); return us.length ? `<div class="dp-h">${gr}</div>${us.map(tile).join('')}` : ''; }).join('')}</div>`;
    }
    const drinkLabel = name=>{ const n = shuffleSet(name).length; return (DRINKS.find(d=>d.key===drinkFor(name)) || DRINKS[0]).label + (n>=2 ? ` · shuffle of ${n}` : ''); };
-   const hofPickHTML = name=>{ const ds = state.drinkShuf; return setupPickHTML(name, ds && ds.name===name ? ds.on : shuffleSet(name).length>=2); };
+   const hofPickHTML = (name, felt)=>{ const ds = state.drinkShuf, m = ds && ds.name===name ? ds.on : shuffleSet(name).length>=2; return setupPickHTML(name, m===true, felt ? m==='felt' : undefined); };
 
    // Players page: everyone in the dataset showing (statDataset), grouped
    // ranked / under HOF_MIN_GAMES / roster names with no games here, each with
@@ -6918,7 +6922,7 @@ function playerAwardsHTML(defs, name){
      const twist = mode==='twist', nm = state.playerDetail;
      const pm = state.statMode==='players' ? pmSelHTML(true) : '', side = state.pdTab==='settings' ? 'settings' : 'stats';
      const pdSeg = `<div class="seg sp-mode" role="group" aria-label="Player page">${[['stats','Stats'],['settings','Settings']].map(([k,l])=> `<button type="button" class="btn sm ghost segbtn" data-pdtab="${k}" aria-pressed="${side===k}">${l}</button>`).join('')}</div>`;
-     const drinkFold = pd ? foldHTML('pdrink', 'Drinks', `${lockOpen(nm, true) ? hofPickHTML(nm) : `<div class="row"><button type="button" class="btn ghost sm" data-lockedit>Unlock to change drink and felt</button></div>`}${feltPickHTML(nm)}<h3 class="sec">Favourite drink</h3>${favDrinkBody(nm)}${unlockBody(nm)}`, esc(drinkLabel(nm))) : foldHTML('pdrink', 'Drinks', feltPickHTML(nm));
+     const drinkFold = pd ? foldHTML('pdrink', 'Drinks', `${lockOpen(nm, true) ? hofPickHTML(nm, true) : `<div class="row"><button type="button" class="btn ghost sm" data-lockedit>Unlock to change drink and felt</button></div>${feltPickHTML(nm)}`}<h3 class="sec">Favourite drink</h3>${favDrinkBody(nm)}${unlockBody(nm)}`, esc(drinkLabel(nm))) : foldHTML('pdrink', 'Drinks', feltPickHTML(nm));
      const head = `<div class="drill-head"><button class="btn ghost sm" id="closeDetail">&larr; Back</button><h2>${esc(nm)}</h2>${pd ? `<button type="button" class="pl-glass pd-glass${shuffleSet(nm).length>=2 ? ' shuf' : ''}" data-jump="pdrink" aria-label="Drink of choice: ${esc(drinkLabel(nm))}">${glassFace(nm, 'pdg')}</button>` : ''}</div>`;
      const sub = sizeSel ? `<div class="pl-tools">${pm || `<div class="sub">${twist ? 'Twist' : 'Whist'}</div>`}${sizeSel}</div>` : `<div class="sub">${twist ? 'Twist' : 'Whist'} · ${esc(scope)}</div>${pm ? `<div class="pl-tools">${pm}</div>` : ''}`;
      if(side==='settings') return `<section class="panel" id="playerDetail">${head}${pdSeg}${drinkFold}${lockFoldHTML(nm)}${prefsFoldHTML(nm)}</section>`;
@@ -7621,7 +7625,7 @@ function pmSegHTML(){ const s = pmSelHTML(); return s ? `<div class="pl-tools">$
        + (secret ? `<li><span><b>??</b><br><small>${secret} secret drink${secret===1?'':'s'}</small></span></li>` : '');
      return `<h3 class="sec">Unlocked &middot; ${rows.length-shut.length} of ${rows.length}</h3><ul class="dlist">${open}</ul>${locked ? `<h3 class="sec">Still locked</h3><ul class="dlist dl-locked">${locked}</ul>` : ''}`;
    }
-   // Felt colour, design and rank (§21) live in the Drinks fold; each swatch previews the current felt with that one option swapped.
+   // Felt colour, design and rank (§21) live in the Drinks fold's Felt tab (read-only under Unlock while locked); each swatch previews the current felt with that one option swapped.
    function feltPickHTML(name){
      const un = unlockedFor(name), p = state.prefs[String(name).trim().toLowerCase()] || {}, can = isLocked(name) && lockOpen(name, true);
      const cur = { felt:p.felt || 'green', fdesign:p.fdesign || 'hatch', frank:p.frank || 'none' };
@@ -8655,7 +8659,7 @@ function wireStats(){
     render();
   }; });
   $$('#app [data-drinkedit]').forEach(b=> b.onclick = async e=>{ e.stopPropagation(); if(Date.now()-drinkPickedAt<500) return; const nm = b.dataset.drinkedit; if(state.drinkEdit!==nm && !await unlockPlayer(nm, `${nm} has a PIN. Enter it to change their drink and felt.`, false, true)) return; state.drinkEdit = state.drinkEdit===nm ? null : nm; state.drinkShuf = null; state.shufDraft = null; render(); });
-  $$('#app [data-spmode]').forEach(b=> b.onclick = ()=>{ const box = b.closest('[data-for]'); if(!box) return; state.drinkShuf = { name: box.dataset.for, on: b.dataset.spmode==='shuffle' }; render(); });
+  $$('#app [data-spmode]').forEach(b=> b.onclick = ()=>{ const box = b.closest('[data-for]'); if(!box) return; const m = b.dataset.spmode; state.drinkShuf = { name: box.dataset.for, on: m==='felt' ? 'felt' : m==='shuffle' }; render(); });
   $$('#app [data-shuf]').forEach(b=> b.onclick = ()=> toggleShuffle(b.closest('[data-for]'), b.dataset.shuf));
   $$('#app [data-shufsave]').forEach(b=> b.onclick = ()=>{ saveShuffle(b.closest('[data-for]')); state.drinkEdit = null; render(); });
   $$('#app [data-lock]').forEach(b=> b.onclick = ()=> lockAction(b.dataset.lock, state.playerDetail));
@@ -9422,8 +9426,8 @@ function olTableHTML(v, fb){
       clearTimeout(ol.boxT);
       if(wait > 0) ol.boxT = setTimeout(()=>{ if(state.tab==="online") render(); }, wait);
       else {
-        const order = Array.from({length:n}, (_,k)=> (v.dealer + 1 + k) % n), bm = myPrefs().bidTap || "tap", bs = (bm==="double" || bm==="flick") && ol.bidSel && ol.bidSel.code===v.code && ol.bidSel.r===v.roundIdx ? ol.bidSel.k : null;
-        ctl = `<div class="ol-bhd"><h3>${bs!=null ? `Bid ${bs}? Tap it again` : bm==="flick" ? "Flick up or tap twice" : "Your bid"}</h3><span class="ol-bm"><b>${bidSum}</b> of ${v.cards} bid · ${bidSum<v.cards ? `${v.cards - bidSum} left` : bidSum===v.cards ? "none left" : `${bidSum - v.cards} over`}</span></div><div class="ol-bsf" style="--n:${n}">${order.map(s=> `<span${s===me ? ' class="me"' : bids[s]==null ? ' class="wait"' : ""}>${s===v.dealer ? "<em>D</em>" : ""}<i>${nameOf(s)}</i><b>${s===me ? "?" : bids[s] ?? "–"}</b></span>`).join("")}</div>${ban!=null && myPrefs().hook!==false ? `<p class="ol-hook">You deal, so the hook bars ${ban}</p>` : ""}<div class="ol-bids${bm==="flick" ? " fl" : ""}" style="--cols:${m<=3 ? m : m===4 ? 2 : m<=9 ? 3 : 4};--colw:${m<=9 ? m : Math.ceil(m/2)}">${Array.from({length:m}, (_,k)=>`<button type="button" class="ol-bid${String(k)===bs ? " sel" : ""}" data-olbid="${k}"${k===ban ? ' disabled title="Barred by the hook"' : ""}>${k}</button>`).join("")}</div>`;
+        const order = Array.from({length:n}, (_,k)=> (v.dealer + 1 + k) % n), bm = myPrefs().bidTap || "tap", bs = bm!=="tap" && ol.bidSel && ol.bidSel.code===v.code && ol.bidSel.r===v.roundIdx ? ol.bidSel.k : null;
+        ctl = `<div class="ol-bhd"><h3>${bs!=null ? `Bid ${bs}? ${bm==="confirm" ? "Tap ✓" : "Tap it again"}` : bm==="flick" ? "Flick up or tap twice" : "Your bid"}</h3><span class="ol-bm"><b>${bidSum}</b> of ${v.cards} bid · ${bidSum<v.cards ? `${v.cards - bidSum} left` : bidSum===v.cards ? "none left" : `${bidSum - v.cards} over`}</span></div><div class="ol-bsf" style="--n:${n}">${order.map(s=> `<span${s===me ? ' class="me"' : bids[s]==null ? ' class="wait"' : ""}>${s===v.dealer ? "<em>D</em>" : ""}<i>${nameOf(s)}</i><b>${s===me ? "?" : bids[s] ?? "–"}</b></span>`).join("")}</div>${ban!=null && myPrefs().hook!==false ? `<p class="ol-hook">You deal, so the hook bars ${ban}</p>` : ""}<div class="ol-bids${bm==="flick" ? " fl" : ""}" style="--cols:${m<=3 ? m : m===4 ? 2 : m<=9 ? 3 : 4};--colw:${m<=9 ? m : Math.ceil(m/2)}">${Array.from({length:m}, (_,k)=>`<button type="button" class="ol-bid${String(k)===bs ? " sel" : ""}" data-olbid="${k}"${k===ban ? ' disabled title="Barred by the hook"' : ""}>${k}</button>`).join("")}</div>${bm==="confirm" ? `<button type="button" class="ol-bok" data-olbok${bs==null ? " disabled" : ""} aria-label="Confirm bid">✓</button>` : ""}`;
       }
     } else say = `${who} is bidding…`;
   } else if(v.phase==="trumps"){
@@ -9806,7 +9810,8 @@ function wireOnline(){
   const appEl = $("#app"), bidMode = myPrefs().bidTap || "tap", bidNow = b=> olAct(()=> olSend("cw_ol_bid", { p_bid:+b.dataset.olbid }));
   const bidTap = b=>{
     const v = ol.view || {};
-    if((bidMode==="double" || bidMode==="flick") && !(ol.bidSel && ol.bidSel.k===b.dataset.olbid && ol.bidSel.code===v.code && ol.bidSel.r===v.roundIdx)){ ol.bidSel = { k:b.dataset.olbid, code:v.code, r:v.roundIdx }; olBuzz(8); return render(); }
+    if(bidMode!=="tap" && !(ol.bidSel && ol.bidSel.k===b.dataset.olbid && ol.bidSel.code===v.code && ol.bidSel.r===v.roundIdx)){ ol.bidSel = { k:b.dataset.olbid, code:v.code, r:v.roundIdx }; olBuzz(8); return render(); }
+    if(bidMode==="confirm") return;
     ol.bidSel = null; bidNow(b);
   };
   appEl.onpointerdown = e=>{
@@ -9823,6 +9828,7 @@ function wireOnline(){
     bidTap(b);
   };
   $$("#app [data-olbid]").forEach(b=> b.onclick = ()=>{ if(Date.now() - (ol.bidUp || 0) > 600) bidTap(b); });
+  const bok = $("#app [data-olbok]"); if(bok) bok.onclick = ()=>{ const v = ol.view || {}, s = ol.bidSel; if(!s || s.code!==v.code || s.r!==v.roundIdx) return; ol.bidSel = null; olAct(()=> olSend("cw_ol_bid", { p_bid:+s.k })); };
   $$("#app [data-olsuit]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_trumps", { p_suit:b.dataset.olsuit })));
   const annB = $("#olAnn"); if(annB) annB.onclick = olAnnEnd;
   $$("#app [data-olcard]").forEach(b=> b.onpointerdown = e=>{ ol.ptr = e.pointerType; olDrag(e, b); });
@@ -10061,6 +10067,7 @@ const BANTER = {
 const OL_TALK = { nice:.3, hard:.4, evil:.75 };
 const OL_REACT = { nice:.3, hard:.35, evil:.45 }, OL_QUIET = .6, OL_GREET_MS = 2000;
 const olTone = lv=> lv==="impossible" || lv==="expert" ? "evil" : lv==="hard" ? "hard" : "nice";
+const olFirst = n=> String(n || "").trim().split(/\s+/)[0];
 const olCardTxt = c=> (c[0]==="T" ? "10" : c[0]) + OL_SUIT[c[1]];
 function olHash(s){ let h = 2166136261; for(const ch of String(s)){ h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 const olSalt = v=> ol.local ? (ol.local.salt ??= Math.random().toString(36).slice(2)) : (v.gameId || "");
@@ -10224,6 +10231,11 @@ function olFxPaint(){
     if(fl) el.dataset.fs = s;
     el.innerHTML = (seat ? "" : `<b>${esc(m.name)}</b> `) + olMsgHTML(m);
     host.appendChild(el);
+    if(seat===sn && !sn.matches(".ol-plate, .ol-seats li")){
+      const r = sn.getBoundingClientRect(), c = r.left + r.width / 2, w = el.offsetWidth / 2;
+      const dx = Math.max(0, 8 - (c - w)) + Math.min(0, innerWidth - 8 - (c + w));
+      if(dx) el.style.marginLeft = Math.round(dx) + "px";
+    }
     if(seat && !(ol.srSaid ??= new Set()).has(m.id)){ ol.srSaid.add(m.id); olSR(m.name + ": " + (m.kind==="emote" ? olEmoLabel(m.name, m.body) : m.bot ? m.body : m.kind==="quick" ? OL_QK[m.body] || "" : m.body) + (m.emo && !olMuted("emo") ? ", " + olEmoLabel(m.name, m.emo) : "")); }
     setTimeout(()=> el.remove(), life - age);
   }
@@ -10252,14 +10264,14 @@ function olBotReply(m){
   const bots = v.players.map((p, s)=> p.bot ? s : -1).filter(s=> s >= 0);
   if(!bots.length) return;
   const k = "r" + m.id;
-  olBotSay(v, k, m.kind==="emote" ? "replyEmo" : "reply", bots[olHash(v.code + "|" + olSalt(v) + "|" + k) % bots.length], { me:m.name });
+  olBotSay(v, k, m.kind==="emote" ? "replyEmo" : "reply", bots[olHash(v.code + "|" + olSalt(v) + "|" + k) % bots.length], { me:olFirst(m.name) });
 }
 function olBanter(prev, v){
   if(!v || v.bridge || v.tut || !["play","done"].includes(v.status)) return;
   const n = v.players.length, bots = [], hum = [];
   v.players.forEach((p, s)=> (p.bot ? bots : hum).push(s));
   if(!bots.length || !hum.length) return;
-  const H = k=> olHash(v.code + "|" + olSalt(v) + "|" + k), nm = s=> v.players[s].name, any = k=> bots[H(k) % bots.length];
+  const H = k=> olHash(v.code + "|" + olSalt(v) + "|" + k), nm = s=> olFirst(v.players[s].name), any = k=> bots[H(k) % bots.length];
   if(!(prev && prev.code===v.code && !prev.bridge && prev.status!=="lobby")){
     if(v.status==="play" && !v.roundIdx && !(v.bids || []).some(b=> b!=null)){
       const said = ol.botSaidAt;
@@ -12266,7 +12278,7 @@ function brSheetHTML(v){
 }
 function brTableHTML(v, fb){
 const eye = v.eye, pos = v.pos ?? eye, names = v.players.map(p=> p.name), rel = s=> (s - pos + 4) % 4, pc = ([x, y])=> [x + "%", y + "%"];
-const nm = s=> s===v.seat ? "You" : esc(names[s] || BR_NAMES[s]), dbl = ["double", "flick"].includes(myPrefs().bidTap);
+const nm = s=> s===v.seat ? "You" : esc(names[s] || BR_NAMES[s]), dbl = ["double", "confirm", "flick"].includes(myPrefs().bidTap);
   const seatAt = s=> pc(rel(s) ? OL_SEATS[3][rel(s) - 1] : [50, 115]);
   const cardAt = s=> pc(rel(s) ? [[37,55.5],[50,43],[63,55.5]][rel(s) - 1] : [50, 68]);
   const hold = ol.hold, lg = olLinger(v), peek = !hold && !lg && ol.peek && v.lastTrick ? v.lastTrick : null, held = hold || lg || peek;
@@ -12529,7 +12541,7 @@ function brWire(){
   $$("#app [data-brlv]").forEach(b=> b.onclick = ()=>{ ol.brLv = +b.dataset.brlv; ol.brSel = null; render(); });
   $$("#app [data-brcall]").forEach(b=> b.onclick = ()=>{
     const v = ol.view, call = b.dataset.brcall, k = v ? "b" + v.dealNo + ":" + v.auction.length : null;
-    if(v && ["double", "flick"].includes(myPrefs().bidTap) && !(ol.brSel && ol.brSel.k===k && ol.brSel.code===v.code && ol.brSel.call===call)){ ol.brSel = { k, code:v.code, call }; olBuzz(8); return render(); }
+    if(v && ["double", "confirm", "flick"].includes(myPrefs().bidTap) && !(ol.brSel && ol.brSel.k===k && ol.brSel.code===v.code && ol.brSel.call===call)){ ol.brSel = { k, code:v.code, call }; olBuzz(8); return render(); }
     Object.assign(ol, { brSel:null, brLv:null, brHint:false, brWhy:null }); olAct(()=> olSend("cw_br_call", { p_call:call }));
   });
   $$("#app [data-brwhy]").forEach(b=> b.onclick = ()=>{ const i = +b.dataset.brwhy; ol.brWhy = ol.brWhy===i ? null : i; render(); });

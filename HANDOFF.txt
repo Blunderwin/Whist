@@ -467,8 +467,9 @@ editing, setupPlayers, stat filters, statMode (whist / twist / players),
 playerMode and playerSort (Players page, §10), knownPlayerNames, drinks
 (drink of choice per lower-cased name, §9), shuffles (saved shuffle set per
 lower-cased name, §8), drinkEdit (the Players page row whose drink picker
-is open), drinkShuf ({name, on}: One drink or Shuffle set in the Hall of
-Fame picker, §8), shufDraft ({name, keys}: shuffle tiles not yet saved, §8),
+is open), drinkShuf ({name, on}: One drink, Shuffle set or, on the player
+page, Felt (on 'felt') in the Hall of Fame picker, §8), shufDraft ({name,
+keys}: shuffle tiles not yet saved, §8),
 setupDrink ({mode, i, shuf}: the Setup row whose drink picker is
 open, §8), recentShown and histShown (§10), and the drill-down fields
 (playerDetail, playerY, gameDetail, awardDetail, h2hPair, compareOn,
@@ -511,7 +512,7 @@ KEYWORDS: viewSetup, wireSetup, PlayerDirectory, autocomplete, reorder,
 dealer, cw_players_cache, EXAMPLE_NAMES, starting cards, updateRoundsHint,
 setup drinks, shuffle set, shuffleSet, rollShuffles, setupPickHTML,
 paintSetupGlass, setupName, wireSetupDrinks, setShuffle, cw_shuffle_cache,
-toggleShuffle, hofPickHTML, drinkShuf, Hall of Fame shuffle, shuffleRec,
+toggleShuffle, hofPickHTML, drinkShuf, Hall of Fame shuffle, Felt tab, shuffleRec,
 shuffleKeys, shuffleDraft, shufDraft, saveShuffle, shuffleOff, glassFace,
 Save shuffle set, shuffle icon, setupOpts, wireSuggest, confirmNewPlayers,
 new player prompt, askNew, nameEntered, nameOk, namePending,
@@ -583,10 +584,13 @@ one they just had, saved as their drink of choice so the shelf follows; the
 shelf always shows the real drink. Team names ("+") get no shuffle. The set
 is stored like the drink: cw_shuffle_cache first, then cw_players.shuffle
 via PlayerDirectory.setShuffle (§3).
-Hall of Fame: the Players page row picker and the player page's Drink of
-choice fold (§10) show the same picker through hofPickHTML. Its mode is
+Hall of Fame: the Players page row picker and the player page's Drinks
+fold (§10) show the same picker through hofPickHTML. Its mode is
 state.drinkShuf, defaulting to Shuffle set when the set is live; opening a
 row's picker resets it. toggleShuffle and saveShuffle serve both places.
+The player page adds a third tab, Felt (hofPickHTML(nm, true); on 'felt'),
+holding feltPickHTML (§21). The row picker and Setup have none: setPref
+needs state.playerDetail. Teams get One drink and Felt only.
 glassFace draws the glass at Setup, on the Players page and in the player
 page header; drinkLabel adds "shuffle of N" (Players page and player page
 only; the shelf's .dname shows the plain name).
@@ -4764,6 +4768,7 @@ data-frank, --fd-bg, --fd-rgb, --fr-c, --fr-ring, felt design, felt crest,
 SUIT_ORDERS, olSuitSeq, olAuto, theme, felt,
 bot level, suit order, trumps on the left, hook warning, auto-play,
 pfbid, bidTap, bid method, tap twice, flick to bid, ol.bidSel, olBidDrag,
+tap and tick, confirm bid, ol-bok, data-olbok,
 ol.brSel, pfchat, pfemo, pubChat, emotes, public chat
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. Per-player settings, only for a player with a PIN (§20
@@ -4783,8 +4788,9 @@ Player PINs).
   one-line note to set one (until Dec 2026 it was left out). Changing it needs
   lockOpen(nm, true); otherwise Unlock to change settings asks for the PIN
   (unlockPlayer, edit). Each tap is setPref: saved, applied, re-rendered.
-  Felt is the exception: colour, design and rank are picked in the Drinks
-  fold (feltPickHTML; also on the empty page), not Settings. Each .fsw
+  Felt is the exception: colour, design and rank are picked in the Felt
+  tab of the Drinks fold (feltPickHTML via hofPickHTML, §8; read-only under
+  Unlock while locked; alone on the empty page), not Settings. Each .fsw
   swatch is a mini felt with data-sw/sd/sr, previewing the current felt
   with that one option swapped. Locked options show their drink's how
   text; setPref refuses a value not in feltsFor(nm, key). applyPrefs
@@ -4796,7 +4802,7 @@ Player PINs).
   settings wiring turns into false). Felt options past the free ones
   unlock with a Ratings drink (§15 Drink Unlocks); bot easy|medium|hard;
   suits one of SUIT_ORDERS (DCHS; SHCD until Dec 2026); trumpsLeft (true); hook (true);
-  bidTap tap|double|flick (tap); autoPlay (false); pubChat (true) and
+  bidTap tap|double|confirm|flick (tap); autoPlay (false); pubChat (true) and
   emotes (true), §22 Chat & Emotes.
 - Theme and felt: applyPrefs toggles th-dark (§11) and sets
   html[data-felt], whose --felt-a/--felt-b feed every .ol-felt gradient;
@@ -4825,7 +4831,7 @@ Player PINs).
   Practice and table mode included. Tap twice also covers Bridge calls
   (§18): the first tap primes the call (ol.brSel, keyed by table code,
   deal and auction length; a level tap clears it), drawn gold with "1♥?
-  Tap it again". At Bridge Flick up is Tap twice.
+  Tap it again". At Bridge Flick up and Tap + ✓ are Tap twice.
   Tap bids at once. Tap twice: the first tap primes the bid (ol.bidSel,
   that table's code and hand only), drawn gold with "Bid N? Tap it
   again"; the same bid again sends it, another re-primes. Flick up:
@@ -4835,6 +4841,11 @@ Player PINs).
   twice; .ol-bids.fl turns off touch scrolling on the bids. A redraw
   mid-drag drops the drag (no olDragPaint for bids). History: Flick up
   was flick-only; a tap just said to flick.
+- Tap + ✓ (bidTap confirm): a tap primes the bid as Tap twice does
+  (ol.bidSel), headed "Bid N? Tap ✓"; the same bid again does nothing,
+  another re-primes. The ✓ (.ol-bok, data-olbok) at the bid box's bottom
+  right sends the primed bid. It is disabled until a bid is primed and
+  clears ol.bidSel as it sends, so a double tap on it sends once.
 - Auto-play: olAuto runs from olPreCheck when nothing is queued, and at
   Bridge from brPreCheck for the hand you play now (yours, or dummy's when
   you declare) when that hand has nothing queued; not tutorials, the
@@ -4851,7 +4862,7 @@ olFloat, ol-float, data-fs, ol.greetAt, OL_GREET_MS,
 olTone, olHash, olSalt, olSay, olMsgsIn, olHears, olMuted, olMuteGet,
 olMuteSet, cw_ol_mute, olChatOK, olChatBtn, olChatLink, olChatOpen,
 olChatClose, olChatPaint, olChatReset, olFxPaint, olDock, olBotSay,
-olBotReply, olBanter, ol.msgs, ol.msgId, ol.unread, ol.chat, ol.botSaidAt, ol.botSaid,
+olBotReply, olBanter, olFirst, ol.msgs, ol.msgId, ol.unread, ol.chat, ol.botSaidAt, ol.botSaid,
 lead, brag, gap, paired emote, m.emo,
 data-sn, ol-bub, olEmo, ol-dock, ol-chatb, ol-chatl, olChatBox, emote art,
 OL_EMO_KIT, olEmoArt, ol-emo, ema, emHalo, emDefs, d.face, drink faces,
@@ -4899,7 +4910,11 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   A bubble sent to the dock or the float stays there; one copy per
   message, page-wide.
   A seat holding a bubble lifts to z-index 3 so the bubble clears the seat
-  below it (two neighbours emoting at once still overlap). Emotes are 76px
+  below it (two neighbours emoting at once still overlap). A seat bubble
+  that would run off the side of the screen is nudged in to 8px from the
+  edge (seats and your own box; not the board's rotated plates or lobby
+  rows). History: side seats' bubbles were cut off until Dec 2026.
+  Emotes are 76px
   at a seat (64 in the dock, 40 until Dec 2026; 58 in the picker) and pop in at 1.35x for
   half a second before settling (olEmo; a plain fade under reduced
   motion). Emotes last 2.6s; text 3s plus 50ms a character, capped at 8s
@@ -5005,7 +5020,8 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   Expert Nan's "I can see your cards" greeting is a bluff. While your bid
   pad covers the felt every bubble goes to the dock (Bubbles, above), so
   bid-time banter shows there. BANTER lines are never offered to people
-  and carry no emoji. A line starting "!" is an emote; a line ending
+  and carry no emoji. A name in a line ({me}) is the first word of the
+  person's name (olFirst); full names until Dec 2026. A line starting "!" is an emote; a line ending
   " !key" (about half the text lines, picked by hand to suit the line)
   carries that emote small inside its text bubble (m.emo, local only,
   never sent), since two bubbles on one seat would overlap. Mute emotes
