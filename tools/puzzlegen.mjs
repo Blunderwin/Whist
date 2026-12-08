@@ -1,9 +1,10 @@
 // Daily puzzles (HANDOFF §25 Daily Puzzles): finds one-hand decisions worth a puzzle, grades every answer by playing it out with the
 // page's own bots, and writes the list into index.html between the PZ:BEGIN and PZ:END lines.
-// node tools/puzzlegen.mjs --days 30   fills the next 30 days from today that have no puzzle, saving after each one.
+// node tools/puzzlegen.mjs --days 30   fills the next 30 days from today that have no puzzle, saving after each one; --redo 1 first
+// drops every puzzle after today.
 // Options: --days N, --k N (sampled deals each answer is played on), --real N (replays of the real deal), --level hard|medium|easy (the
 // bots that play the answers out), --gap N (tenths of a point the best answer must beat the rest by), --tries N (deals tried a day),
-// --workers N.
+// --fit N (deals drawn for each one kept, weighed by the bids), --redo 1, --workers N.
 import { readFileSync, writeFileSync } from "node:fs";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { availableParallelism } from "node:os";
@@ -12,10 +13,11 @@ import { fileURLToPath } from "node:url";
 import { readPage, engineSource, grab, seeded, seed } from "./labengine.mjs";
 
 const PAGE = fileURLToPath(new URL("../index.html", import.meta.url));
-const O = { days:14, k:48, real:12, level:"hard", gap:10, tries:400, workers:Math.max(1, availableParallelism() - 1) };
+const O = { days:14, k:48, real:12, level:"hard", gap:10, tries:400, fit:8, redo:0, workers:Math.max(1, availableParallelism() - 1) };
 const SUITS = "SHDC", RANKS = "23456789TJQKA";
 
-// Scripted puzzles: your hand and the bids are fixed, the other hands dealt at random. Each goes into the first free day once (sid).
+// Scripted puzzles: your hand and the bids are fixed, the other hands dealt at random. Each goes into the first free day once (sid), held to
+// the same test as the rest; one with nothing clear in 3 deals gives its day to a generated puzzle and waits for the next run.
 // t "bid": b holds the bids before yours (null for seats still to bid). t "trumps": b holds every bid, and you (s) must be the top bidder.
 const SCRIPTS = [
   { sid:"nt79", t:"trumps", n:4, c:9, d:3, s:0, h:"ASKSQSJS4HADKDQD6C", b:[7, 1, 0, 0], q:"Seven of nine, and you lead. Which trumps get you exactly there?" }
@@ -27,7 +29,7 @@ const rand = { fn:Math.random };
 function parse(a){
   for(let i=0;i<a.length;i+=2){
     const k = a[i].replace(/^--/, "");
-    if(!(k in O) || a[i+1]==null) throw new Error("Options: --days N --k N --real N --level hard|medium|easy --gap N --tries N --workers N");
+    if(!(k in O) || a[i+1]==null) throw new Error("Options: --days N --k N --real N --level hard|medium|easy --gap N --tries N --fit N --redo 1 --workers N");
     O[k] = k==="level" ? a[i+1] : Number(a[i+1]);
   }
   if(!["hard", "medium", "easy"].includes(O.level)) throw new Error("--level is hard, medium or easy");
@@ -46,15 +48,17 @@ function writeList(list){
   writeFileSync(PAGE, html.replace(/(\/\/ PZ:BEGIN[^\n]*\nconst PZ = )\[[\s\S]*?\](;\n\/\/ PZ:END)/, (_, a, b)=> a + body + b));
 }
 
-// Types rotate by day; Friday to Sunday deal bigger hands.
+// Types rotate by day. The table is drawn fresh: 3 to 7 players, 2 cards up to the most that table deals, 4 at least for a play puzzle.
 function specFor(day){
-  const t = Date.parse(day + "T12:00:00Z"), dow = new Date(t).getUTCDay();
-  return { t:["bid", "trumps", "play"][Math.round(t / 864e5) % 3], big:dow===0 || dow===5 || dow===6 };
+  const t = ["bid", "trumps", "play"][Math.round(Date.parse(day + "T12:00:00Z") / 864e5) % 3], n = 3 + Math.floor(R()*5);
+  const lo = t==="play" ? 4 : 2, hi = Math.min(10, Math.floor(52 / n));
+  return { t, n, c:lo + Math.floor(R()*(hi - lo + 1)) };
 }
 
 async function main(){
   parse(process.argv.slice(2));
   let list = readList(readPage());
+  if(O.redo){ const today = londonDay(Date.now()); list = list.filter(p=> p.day <= today); }
   const have = new Set(list.map(p=> p.day)), used = new Set(list.map(p=> p.sid).filter(Boolean)), days = [];
   for(let d = londonDay(Date.now()); days.length < O.days; d = nextDay(d)) if(!have.has(d)) days.push(d);
   const scripts = SCRIPTS.filter(x=> !used.has(x.sid));
@@ -81,7 +85,7 @@ function worker(){
   Object.assign(O, workerData.o);
   const html = readPage(), quiet = { warn:()=>{ errs++; }, error:()=>{ errs++; }, log(){} }, M = Object.create(Math);
   M.random = ()=> rand.fn();
-  E = new Function("crypto", "console", "Math", `${engineSource(html)}\nreturn { BOT_PERSONAS, prNew, prDeck, prBotMove, prBid, prTrumps, prPlay, prBan, prKnow, botBid, botTrumps, botPlay, bcStr };`)(webcrypto, quiet, M);
+  E = new Function("crypto", "console", "Math", `${engineSource(html)}\nreturn { BOT_PERSONAS, prNew, prDeck, prBotMove, prBid, prTrumps, prPlay, prBan, prKnow, botBid, botTrumps, botPlay, bcStr, bcInt, bCfg, bWeight };`)(webcrypto, quiet, M);
   NAMES = new Function(`${grab(html, "BOT_NAMES")}\nreturn BOT_NAMES;`)();
   parentPort.on("message", job=>{
     const t = Date.now(), e0 = errs, r = find(job);
@@ -91,8 +95,16 @@ function worker(){
 
 function find(job){
   R = seeded(...seed());
-  const max = job.spec.script ? 3 : O.tries;
-  for(let i=1;i<=max;i++){ const p = attempt(job.spec); if(p) return { p, tries:i }; }
+  let spec = job.spec, tries = 0;
+  if(spec.script){
+    for(let i=0;i<3;i++){ const p = attempt(spec); tries++; if(p) return { p, tries }; }
+    spec = specFor(job.day);
+  }
+  for(let i=1;i<=O.tries;i++){
+    if(i % 50===0) spec = specFor(job.day);
+    const p = attempt(spec); tries++;
+    if(p) return { p, tries };
+  }
   return null;
 }
 
@@ -141,6 +153,19 @@ function sample(P, you){
   }
 }
 
+// The k deals answers are graded on: fit times as many drawn by sample, then k kept in proportion to how well each fits what every seat has
+// bid and played (the bots' own bWeight), so a seat that bid 6 holds a hand worth 6.
+function fit(P, you, k){
+  const K = E.prKnow(P, you), read = E.bCfg(K).read, pool = Array.from({length:k*O.fit}, ()=> sample(P, you));
+  const w = pool.map(h=> E.bWeight(K, h.map(x=> x ? x.map(E.bcInt) : []), read)), tot = w.reduce((a, b)=> a + b, 0), out = [];
+  for(let j=0, i=0, acc=w[0], u=R(); j<k; j++){
+    const x = (j + u) / k * tot;
+    while(acc < x && i < pool.length - 1) acc += w[++i];
+    out.push(pool[i]);
+  }
+  return out;
+}
+
 // One answer played to the end of the hand on one deal (hands null: the real one), every later move the bots'. Scored as the page does.
 function play(P, hands, you, t, o, sd){
   const Q = structuredClone(P);
@@ -166,7 +191,7 @@ function keep(g, mid, gap){
 
 function attempt(spec){
   const sc = spec.script, t = spec.t;
-  const n = sc ? sc.n : spec.big && R() < 0.5 ? 5 : 4, cards = sc ? sc.c : spec.big ? 8 + rnd(3) : 5 + rnd(3), dealer = sc ? sc.d : rnd(n);
+  const n = sc ? sc.n : spec.n, cards = sc ? sc.c : spec.c, dealer = sc ? sc.d : rnd(n);
   let you = sc ? sc.s : t==="trumps" ? null : rnd(n);
   const trick = t==="play" ? 1 + rnd(cards - 3) : -1;
   const players = Array.from({length:n}, (_, s)=> ({ name:"Seat " + s, bot:{ persona:s===you ? prof() : E.BOT_PERSONAS[rnd(E.BOT_PERSONAS.length)], level:O.level } }));
@@ -189,10 +214,11 @@ function attempt(spec){
   if(t==="play"){ const need = c.bids[you] - c.tricks[you]; if(opts.length < 3 || need < 0 || need > c.hands[you].length) return null; }
   const pick = lv=>{ const k = E.prKnow(lv ? relevel(P, lv) : P, you); return t==="bid" ? E.botBid(k) : t==="trumps" ? E.botTrumps(k) : E.bcStr(E.botPlay(k)); };
   const mid = sc ? null : pick("medium"), hard = pick(null);
-  const deals = Array.from({length:O.k}, ()=> sample(P, you)), seeds = deals.map(()=> seed());
-  if(!sc && !keep(grade(relevel(P, "medium"), you, t, opts, deals.slice(0, 16), seeds), mid, O.gap * 0.6)) return null;
-  const g = grade(P, you, t, opts, deals, seeds);
-  if(!sc && !keep(g, mid, O.gap)) return null;
+  const deals = fit(P, you, O.k), seeds = deals.map(()=> seed());
+  if(!keep(grade(relevel(P, "medium"), you, t, opts, deals.slice(0, 16), seeds), mid, O.gap * 0.6)) return null;
+  if(!keep(grade(P, you, t, opts, deals, seeds), mid, O.gap)) return null;
+  const fresh = fit(P, you, O.k), g = grade(P, you, t, opts, fresh, fresh.map(()=> seed()));
+  if(!keep(g, mid, O.gap)) return null;
   const real = grade(P, you, t, opts, Array(O.real).fill(null), Array.from({length:O.real}, ()=> seed()));
   const nm = bShuf(NAMES.slice()).slice(0, n);
   nm[you] = "You";
