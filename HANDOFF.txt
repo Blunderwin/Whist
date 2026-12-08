@@ -34,6 +34,14 @@ SECTION INDEX
 §19  OTT — Bridge Over the Table
 §20  Player PINs
 §21  Player Settings
+§22  Chat & Emotes
+§23  Black Maria
+§24  Challenges
+§25  Daily Puzzles
+§26  Cribbage
+§27  Last Orders
+§28  President
+§29  Shithead
 
 ════════════════════════════════════════════════════════════
 §0  GLOBAL INVARIANTS
@@ -49,7 +57,10 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
    by the page: tools/labengine.mjs (the engine loader the lab tools
    share), tools/botlab.mjs (the local lab, §17), tools/enginecheck.mjs
    (§17, Local lab), tools/tuttest.mjs (§17), tools/bridgetest.mjs (the
-   Bridge scoring check, §18) and tools/cwbot.mjs (§18 Online bots).
+   Bridge scoring check, §18), tools/cribbagetest.mjs (the Cribbage
+   scoring check, §26), tools/cwbot.mjs (§18 Online bots),
+   tools/puzzlegen.mjs (§25 Daily Puzzles), tools/pdtest.mjs (the
+   President check, §28) and tools/shtest.mjs (the Shithead check, §29).
    .github/workflows/botlab.yml runs the local lab on GitHub's runners;
    lab/run.txt is its request and lab/reports holds every lab report.
 2. All game persistence goes through `Storage`. Views never call fetch or
@@ -73,7 +84,10 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
 8. The repo is public. Only the anon key belongs in the file.
 9. 2-player is its own game (isDuel, §5). Duels stay out of every rating,
    stat, record, unlock and comparison; only the table-size filter's
-   2-player option shows them, on their own.
+   2-player option shows them, on their own. Exception (Dec 2026): a game
+   built for two (Cribbage at 2, briefs/future-games.md decision 1) gets
+   its own 2-player Elo and Hall of Fame, apart from the same game at 3+
+   and never mixed with Whist or Twist duels, which stay out as above.
 
 ════════════════════════════════════════════════════════════
 §1  PRODUCT & DEPLOY
@@ -130,7 +144,8 @@ deleted once its work lands.
 ════════════════════════════════════════════════════════════
 §3  STORAGE ADAPTER & SUPABASE
 KEYWORDS: Storage, LocalAdapter, SupabaseAdapter, CONFIG.backend, cw_games,
-cw_twist_games, cw_players, cw_devices, cw_touch_device, cw_label_device, RLS,
+cw_twist_games, cw_ott_games, cw_players, cw_devices, cw_touch_device,
+cw_label_device, RLS,
 offline cache, shared project, fetchT, timeout, _push, resend, storeBadge,
 netBadge, netSeen
 ════════════════════════════════════════════════════════════
@@ -202,6 +217,23 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   gamesKey("online") route Storage.getGames to it, done and drawn games;
   splitOnline puts drawn, bots-only and Easy or Medium bot tables in
   state.games.onlineBots, which only the rating reads (§17, §16 Votes).
+- Challenges (§24), Dec 2026. cw_daily — day date pk, decks jsonb (ten
+  shuffled 52-card decks, one a hand), dealer int, created_at; made by the
+  day's first cw_dd_start. cw_dd_runs — table_id uuid pk (the cw_ol_tables
+  row), mode 'daily' | 'expert' | 'impossible', day date, name, norm
+  (lower(name)), device, created_at; partial unique index (day, norm)
+  where mode = 'daily' (one go a day). Both: RLS on, no policies, grants
+  revoked from anon and authenticated. cw_dd__today() (STABLE, executable
+  by anon: the read policy below calls it) is the London date 6 hours
+  back, so a day runs 6am to 6am. cw_dd__tot(rounds, settings, n) is
+  cw_ol__close's score loop as a function, execute revoked from public,
+  anon and authenticated. cw_dd_start and cw_dd_board are SECURITY
+  DEFINER, granted to anon and authenticated, revoked from public.
+  cw_ol__deal deals a daily table's deck from cw_daily (by its cw_dd_runs
+  row), any other table at random as before. cw_online_games' "anon
+  read" policy is now settings->>'daily' < cw_dd__today(): today's daily
+  games stay hidden until 6am so nobody can read the day's cards early
+  (was "true").
 - cw_ol_tables, cw_ol_seats, cw_ol_events — live online tables, seats
   (hands, seat-token hashes) and the action log. RLS on, no anon policies,
   table and sequence grants revoked from anon: reached only through the
@@ -339,7 +371,9 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   'chat', body (1–120 chars: an emote or quick key, or the typed text), at.
   RLS on, no policies, table and sequence grants revoked from anon and
   authenticated. cw_ol_say(code, token, kind, body) checks the seat (seated,
-  not left), the table (Whist only, lobby, play or done), the key lists or the text
+  not left), the table (Whist only, lobby, play or done), the emote list,
+  the quick keys (the 18 old keys, or a tone-line key matching
+  ^[a-z]{3}[0-9]{1,2}(\.[0-9]{1,2}){0,2}$, §22) or the text
   (control characters squashed, 120 max) and at most 5 messages a seat in
   10s; returns {id, name, kind, body, at}. Granted to anon and
   authenticated, revoked from public. cw_ol__msgs(table, since), internal:
@@ -349,6 +383,37 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   table is in table mode, and always [] at Bridge (Dec 2026; before, anyone
   with a code read a table's chat). The old three-argument signature was
   dropped so PostgREST has one candidate.
+- cw_cb_games — closed online Cribbage games (§26 Saved), Dec 2026: id
+  uuid pk, created_at, started_at, finished_at, code, n, players, drinks,
+  bots (levels by seat, null for a person; the column is null when no bot
+  sat), devices, timeouts, forfeits (all jsonb by seat), settings (the
+  table's, o the options included), start_dealer, cuts (the cut for deal
+  by seat), sides (seats per side: [[0,2],[1,3]] at four, else one each),
+  deals (every deal's record, the last marked partial when the game ended
+  in it), scores (by side), winner (side index, null unless done), status
+  'done' | 'abandoned' | 'drawn'. Anon RLS: select only ("anon read";
+  table grants revoked, select granted); written by cw_cb__close, never
+  the page. Nothing rates from it yet.
+  Cribbage tables, Dec 2026: cw_ol_tables' game check allows 'cribbage'
+  and its phase check 'discard', 'peg' and 'show'; a Cribbage table's cur
+  is the whole game as jsonb and cw_ol_seats.hand stays empty. cw_cb_create,
+  cw_cb_start and cw_cb_move granted to anon and authenticated; every
+  cw_cb__* function internal. cw_ol_state, cw_ol__sweep, cw_ol__draw,
+  cw_ol__resume (a Cribbage resume always gets a deadline; cw_cb__save
+  clears it again if no one is due), cw_ol_vote, cw_ol_add_bot,
+  cw_ol_drop_bot, cw_ol_bot_know and cw_ol_bot_move branch on it;
+  cw_ol_play and cw_ol_start refuse it; cw_ol_set_table and cw_ol_add_bot's
+  Expert and Impossible are Whist only.
+- cw_ott_games — finished Bridge score cards from Real cards (§19 OTT),
+  Dec 2026: id uuid pk (made on the page), created_at, started_at,
+  finished_at, form 'rubber' | 'chicago', players (jsonb, the four typed
+  names N E S W, "" where a seat kept its name), first_dealer int, deals
+  (jsonb, each {dealer, c {level, strain, dbl, by} or null when passed
+  out, tricks, hon [ns, ew]}), totals [N-S, E-W], winner 'NS' | 'EW' (null
+  on a tie), device (the scorer's deviceId), v (OTT_V, the scoring version
+  the page used). Anon RLS as cw_games: select, insert, update, no delete.
+  Written through Storage under mode "ott" (tableName cw_ott_games,
+  gamesKey cw_games_ott).
 - cw_player_locks — player_id (uuid pk → cw_players.id, on delete
   cascade), pass_hash (pgcrypto bcrypt of a 4-digit PIN), fails, fail_at,
   set_at. RLS on, no anon policies, grants revoked from anon and
@@ -957,7 +1022,16 @@ OVER_LBL, Trump suits, suitHTML, st.suitGrid, suitName, Everyone v
 everyone, h2hGridHTML, .cmp.vs, vs-wrap, lucky table, fair share,
 big-hand master, awardHowHTML, info
 button, awardInfo, awardHow, dialog.how, how it's worked out,
-Player-only games, people filter, hasBots
+Player-only games, people filter, hasBots, luck, Luck fold, luckStats,
+luckFoldsHTML, luckPlayerHTML, luckVerdict, luckShort, LUCK_MIN_HANDS,
+LUCK_MIN_HOOK, LUCK_HCP, LUCK_EXPLAIN, lPct, lSec, grievance, cards dealt,
+trumps held, bad beats, luck trail, luckTrailHTML, Speed demon, Agoniser,
+Optimist, Pessimist, Clairvoyant, Maverick, Thinking time, think, tell,
+pluck, Bids v the
+bots, bb, bbRun, bbSend, bbDone, bbStop, bbStats, bbBids, bbP, bbData,
+bbSave, bbVer, bbFoldHTML, bbPlayerHTML, bbNanHTML, BB_NAN, BB_KEY,
+cw_botbids, BB_MIN, BB_WORKER, bbSeed, bbProg, lab.src, vbots, pbots,
+bot-like, lean, hindsight, overruled, misleading hands, Nan's verdict
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
 (statFilter / statFilterTwist → countFilter). "All tables (3+)" leaves duels
@@ -1666,6 +1740,90 @@ eloRatings log entries the player is in, one per hist entry.
 Neither graph is capped: the most games for one player was 46 in Dec 2026.
 Revisit around 150, when dots get too close to pick; a "last 50" toggle,
 not a hard cap, is the idea then.
+Luck (Dec 2026; luckStats, luckFoldsHTML, luckPlayerHTML): figures set
+against chance so a grievance can be tested. Derived like everything
+else, from st.recent, so the table-size filter applies; bot seats
+(g.bots, isBotName) and team names never count.
+- Cards dealt: high-card points (LUCK_HCP, A 4 K 3 Q 2 J 1) against
+  c × 10/13 for a c-card hand, variance c × σ² × (52 − c)/51 with σ² =
+  30/13 − (10/13)² (dealt without replacement). Online games only: their
+  rounds carry hands; real-card games don't.
+- Trumps held: hands someone else called (trumpsBy) with a suit, not no
+  trumps. Expected is a fair share of the trumps the caller didn't hold,
+  c × (13 − caller's trumps)/(52 − c), hypergeometric variance; a plain
+  c/4 would read everyone short, since callers pick their long suit.
+- Hooked: §10's Hooked (the dealer, hook in force and not relaxed, took
+  exactly the banned number) against the whole table's rate, binomial.
+  The one figure real-card games have.
+- Bad beats: hands of 3+ cards at least one standard deviation above
+  average points, missed, against the table's rate. Shown, but not luck:
+  missing is partly skill, so it stays out of the verdict.
+- Verdicts (luckVerdict): z ≤ −2 Grievance upheld, ≤ −1 Hard done by but
+  could be chance, < 1 Grievance dismissed, < 2 Doing nicely, else Blessed;
+  positive is lucky (Hooked's sign is flipped). The headline combines the
+  figures shown as Σz/√k. A figure needs LUCK_MIN_HANDS (20) hands, or
+  LUCK_MIN_HOOK (10) deals under the hook.
+- Thinking time: the median bidMs and card ms from the card record, auto
+  moves left out; online only. The tell is the median bid time over
+  missed contracts against made ones, from 8 of each; the list mentions it
+  at 20% or more either way. With 2+ players listed, the quickest is
+  labelled Speed demon and the slowest Agoniser.
+- Luck trail (luckTrailHTML, player page, online, from LUCK_MIN_HANDS):
+  card points minus chance as a running total, hand by hand in finish
+  order (p.trail), drawn inside the ±2σ band (19 in 20 players). Line
+  outside the band: real luck.
+- Where: Breakdowns gains a Luck fold (both scopes; Real cards shows
+  Hooked only and says why) and, On phones, a Thinking time fold, quickest
+  bidder first; rows open the player page (data-player). The player page
+  gains a Luck fold (pluck) after By hand size, with Thinking time online.
+  Whist only, not duels (Breakdowns hides in the duel view).
+Bids v the bots (Dec 2026; bbRun, bbStats, bbFoldHTML, bbPlayerHTML): each
+person's bid in a finished online game (state.games.online; bot seats and
+bidAuto timeouts left out; bbBids) beside what Hard and Impossible would
+have bid there.
+- Verdicts: bbP rebuilds the practice table at that seat's bid (earlier
+  bids only, the seat a plain-persona bot of the level, nobody else a bot,
+  so Impossible's team is itself) and the worker runs botBid(prKnow(...)),
+  exactly what a live bot would know: Hard the seat's own cards and the
+  bids so far, Impossible every hand (peek).
+- Workers: up to 2 (bb.pool), six bids a message, Hard for every bid
+  before any Impossible. The script is the Bot lab's own engine source
+  (labWorkerURL now keeps it in lab.src; its function list stays where
+  tools/labengine.mjs reads it) plus BB_WORKER, which swaps the worker's
+  Math.random for a seeded sfc32 stream (bbSeed, keyed "id|hand|seat|level")
+  so every phone gets the same answer. Rare cross-browser rounding in
+  Math.exp and friends can still flip a borderline bid.
+- Cache: localStorage cw_botbids, {v, d}: d["id|hand|seat"] = [hard,
+  impossible], −1 for an engine error (not retried). v is BOT_VERSION plus
+  a hash of BOT_CFG.hard and .impossible (bbVer), so any change to either
+  bot discards it and the bids are worked out again. Derived, never sent:
+  invariant 5 holds.
+- Running: wireStats calls bbRun on every On phones Stats render; it
+  queues whatever is missing and returns at once when nothing is. #bbProg
+  counts down in place ("The bots are still looking at N bids…"); the page
+  re-renders once when the queue empties. No Worker, or a worker error,
+  stops it for the session (bb.dead). The first run worked through 465
+  bids (Dec 2026); Impossible's exact search is the slow part.
+- Figures (bbStats, from BB_MIN = 20 looked-at bids; Impossible's from 20
+  of its own): Bot-like (bid = Hard's), Lean (mean bid − Hard's), Hindsight
+  (mean |bid − Impossible's| beside Hard's own on the same hands), Overruled
+  (made rate when the bid wasn't Hard's, beside the rate when it was; from 8
+  such bids), Misleading hands (Hard's mean miss against Impossible on the
+  player's cards, beside the table's).
+- Where: On phones Breakdowns, a Bids v the bots fold (vbots) after Luck
+  and Thinking time, most bot-like first, rows open the player page; the
+  player page's own fold (pbots) after Luck.
+- Titles in the vbots list, from 2 listed players: Most and Least bot-like
+  (Bot-like), Optimist and Pessimist (the highest Lean above 0, the lowest
+  below 0), Clairvoyant (the lowest Hindsight) and Maverick (the best
+  Overruled rate, from 8 such bids). One player can hold several.
+- Nan's verdict (bbNanHTML): one line from BB_NAN by the strongest trait,
+  first that fits: seer (Hindsight beats Hard by 0.15), maverick good or
+  bad (overruled made rate 5 points above, or 15 below, the matched rate),
+  optimist or pessimist (Lean ±0.3), robot (65%+ bot-like), misleading
+  hands (0.2 over the table), else plain. The Nan's name and the line come
+  from olHash of the player's name, so they stay put. Lines speak to the
+  player directly ({me}, first name), never about them.
 
 ════════════════════════════════════════════════════════════
 §11  LOOK & FEEL
@@ -1897,7 +2055,7 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   limit counts then inserts, so parallel calls can slip past it. Bot
   banter is worked out on each phone, so a phone that missed a poll, or
   whose own clock ran the 2.5s gap differently, can miss a line.
-  Impossible's evil lines are Practice only: online bots top out at Hard.
+  Impossible's evil lines run wherever an Impossible bot sits, online included (§17).
 - Online strikes aren't built. A forfeit (§16) costs rating only. Proposed:
   3 forfeits in a rolling 20 games bar public tables for 24 hours, shown on
   the player page, rather than costing extra Elo. Needs strikes counted by
@@ -1926,6 +2084,16 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   game tables never check them, so the console gets round them. Setup's
   drink picker and Rematch don't ask; offline, Setup skips the prompt. No
   email reset.
+- Future games: briefs/future-games.md plans Black Maria, President,
+  Shithead, Cribbage and Last Orders on the Bridge model (§18). Black Maria (§23),
+  Last Orders (§27), President (§28) and Shithead (§29) are at phase 2,
+  Practice with bots, admin only, never saved. Cribbage (§26) is at phase
+  4, online with server bots, admin only, every online game saved to
+  cw_cb_games and none rated yet. Settled
+  Dec 2026: 2-player games built for two get their own ladder (§0,
+  invariant 9). Ratings and Hall of Fame wait, but every finished game is
+  stored from its server phase on with enough to backdate them (brief,
+  decision 2).
 
 ════════════════════════════════════════════════════════════
 §14  ADMIN MODE
@@ -1986,6 +2154,10 @@ Gated features:
   Online switch were admin only; then Bridge (§18: the Bridge panel, the
   Host form's Whist / Bridge switch, olHost's bridge tables and the Hall
   of Fame's Online › Bridge button) was, until it opened to everyone.
+- Black Maria (§23), Cribbage (§26), Last Orders (§27), President (§28)
+  and Shithead (§29). Their folds in the Bridge panel
+  show only in admin mode, as every game from briefs/future-games.md will
+  until it opens on Other games.
 - Pace flag (§9 Pace). Hall of Fame Recent games rows of a flagged game get a
   red "⚑ fast", and the game page shows paceHTML: total, per hand and the
   quickest run, in red when flagged.
@@ -3112,7 +3284,7 @@ carries its deviceId so admin links (§14) can tie seats to players later.
 §17  Bots & Practice
 KEYWORDS: bot, bots, practice, With bots, ol.botLevel, Play online, prOnline,
 BOT_ELO, BOT_VERSION, bot version, server bots, cw-bot, olBotKick,
-olBotPick, cw_ol_add_bot, cw_ol_bot_move, botMs, BOT_NAMES, botNames, NAN_NAMES,
+olBotPick, cw_ol_add_bot, cw_ol_bot_move, botMs, BOT_NAMES, botNames, NAN_NAMES, OL_CAST,
 bot names, hidden persona, BOT_TAG, isBotName, hasBots, splitOnline,
 prSeat, prBegin, prMs, persona, BOT_PERSONAS, BOT_LEVELS, BOT_CFG, easy,
 medium, hard, botBid, botTrumps, botPlay, bPolicy, bRollout, bSample,
@@ -3426,8 +3598,10 @@ and Shark a little, Professor is neutral. Personas are hidden: a bot sits
 under a random British first name (BOT_NAMES, 200 of them, via botNames,
 never a seated name or one in the player roster, state.knownPlayerNames;
 an Expert or Impossible bot, drawn as a Nan, takes a woman's name from
-NAN_NAMES instead, by botNames' level argument from olBotPick, prSeat and
-the lobby's Add a bot),
+NAN_NAMES instead, and an Easy, Medium or Hard bot one of its level's
+cast names (OL_CAST, §22), a member not yet seated first, by botNames'
+level argument from
+olBotPick, prSeat and the lobby's Add a bot),
 and only the Bot lab names personas. History: until Dec 2026 bots were
 named for their persona and the panel listed each one's blurb.
 Check: on a 1000-game run every
@@ -4184,6 +4358,14 @@ reply, otr, wd, shade, wq, foil, bPolicy rules, exact endings. If people
 find the busts silly, Expert's wild (team branch of bUtil only) could
 move to the alone score as a feel lever, not a strength one. est2 would
 likely help Expert's bid search too.
+Unbuilt (Dec 2026): a per-phase ceiling, Hard given peek (k.all) at bids
+only, trumps only or play only on the same deals, to price each phase
+before building for it (an upper bound only: nothing is fitted on peeked
+play, as otr and solo exact endings lost by trusting the whole deal); and
+a fitted play-out policy, a conditional logit on Hard's own searched
+cards in place of bPolicy for rival seats, since bPolicy picks Hard's
+card 54% of the time (People fit, below) and every lab rival is Hard.
+V4PEHP prices a person's play model, not this one.
 Hard model levers (Dec 2026, lab only): BOT_CFG flags gated by k.v >= 4,
 none in BOT_CFG.hard, measured against V4PE.
 - est3: bFeat3 adds to bFeat the seat's place in the bid order, the room
@@ -4284,7 +4466,29 @@ the est2 ship decision is read too. Parked: the Impossible runs
 against V4PX8EB, unless wds or wdp pays. The Mac is the smoke test, not
 the screen: twenty shards outrun it at full search, but a short run of
 every new key shows a throw (engine errors) or a dead flag before a day
-goes on it. Results: pending.
+goes on it. Results, first tier (reports 2026-12-08-1340, actions-1 to
+-3; 27,000 pairs a match-up in the first, 73,000 and 64,000 in the lone
+runs; all against V4PE): V4PERS +0.3 ±0.1 at ×1.7 the time, V4PETRS
++0.5 ±0.1 at ×1.9, so rs pays and ftw adds about 0.2 on top (indirect:
+±0.14). V4PEWP −0.4 ±0.1 and V4PEWPRS +0.1 ±0.1, 0.2 under V4PERS:
+tighter weights lose in play even with four times the deals behind
+them, so wdp is dropped and V4PX8EBW with it. ftw sharpens the weights
+with new information and gains; wd 2 sharpens them with none and
+loses. V4PEHO +0.0 ±0.1 margin against a lone PUND: a right offset for
+an underbidder pays nothing, so hoff is dropped, per person included.
+V4PEHP +0.2 ±0.1 margin against a lone PHOLD, the lone seat's makes
+unchanged: the most a right play model pays against a rival who is the
+rule, and people match no rule better than plain (People fit, below),
+so hpol is parked until there is data for a fitted play model. A rule
+seat is no person either: PHOLD scores 66.9 to the bots' 73.2. Model
+variants: pending. Next: rs at 2 and 8 (V4PERS2, V4PERS8), and on the
+×8 base V4PX8ERS and V4PX8ETRS against V4PX8E, with V4PX20E (4800
+play-outs) as the same-cost control: on that base rs costs ×2.2, not
+the ×1.7 it costs on V4PE, bids being a smaller share of the time
+(Mac smoke, quarter search). Before rs ships anywhere a clock
+runs (k.until: cw-bot's 1.5s, the page's ms), its deal loop needs a
+share of the budget: as written a slow move can spend it all dealing
+and choose from one play-out.
 People against Hard (Dec 2026, cw_online_games, one person and Hard
 bots, 192 human bids at 4 players): raw, people bid lower than Hard in
 every hand-size band at 3 and 4 players (4 players: 0.40 / 0.54 on 1 to
@@ -4979,7 +5183,8 @@ Professor bots elsewhere, nobody vulnerable.
 §19  OTT — BRIDGE OVER THE TABLE
 KEYWORDS: OTT, over the table, bridge score card, real cards, ott,
 ott.on, cw_ott_on, cw_active_ott, OTT_HON, ottViewHTML, ottWire,
-ottSwitchHTML, ottWireSwitch, ottDealer, ottEnd, typed honours, hon
+ottSwitchHTML, ottWireSwitch, ottDealer, ottEnd, typed honours, hon,
+ottFinish, OTT_V, cw_ott_games, cw_games_ott, state.games.ott
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. A score card for Rubber or Chicago played with real
 cards. The phone deals nothing and only keeps the score.
@@ -5003,9 +5208,16 @@ cards. The phone deals nothing and only keeps the score.
 - Undo pops the last deal and refills the form with it (confirmed), so it
   also corrects a wrong deal. When done: winner, sheet, Undo, New game
   (keeps the names and form). Abandon (confirmed) clears the card.
-- Storage: device-local through Storage under "ott" (activeKey
-  cw_active_ott). Never sent to Supabase and never in the Hall of Fame.
-  Saving finished games and Hall of Fame stats are open.
+- Storage: the card in play is device-local through Storage under "ott"
+  (activeKey cw_active_ott). When a deal finishes the card, ottFinish
+  stamps id, device, createdAt, finishedAt, totals, winner and v (OTT_V)
+  and saves it with Storage.saveGame("ott") to cw_ott_games (§3): local
+  first, resent by boot's getGames("ott") if the push failed. Undo on a
+  finished card reopens it; finishing again upserts the same id with a
+  new finishedAt. Abandon after such an undo leaves the earlier finished
+  row on the server. Boot loads finished cards into state.games.ott; no
+  Hall of Fame reads them yet. Bump OTT_V whenever brSheet's scoring
+  changes. (Until Dec 2026 nothing was saved.)
 - Check: tools/bridgetest.mjs checks typed honours.
 
 ════════════════════════════════════════════════════════════
@@ -5105,8 +5317,7 @@ an admin reset.
   locked.
 
 ════════════════════════════════════════════════════════════
-§21  Player Settings
-§22  Chat & Emotes
+§21  PLAYER SETTINGS
 KEYWORDS: settings, prefs, player settings, cw_players.prefs, PREFS_CACHE_KEY,
 cw_prefs_cache, state.prefs, prefsWho, myPrefs, applyPrefs, setPref,
 prefsFoldHTML, pprefs, pfelt, Felt fold, data-prefsunlock, pftheme, pffelt, pfbot, pfsuits,
@@ -5211,10 +5422,15 @@ Player PINs).
 ════════════════════════════════════════════════════════════
 §22  CHAT & EMOTES
 KEYWORDS: chat, emotes, reactions, quick chat, banter, trash talk, evil bots, pack, ganging up,
-keyword replies, OL_HEAR, OL_HEARD, chime, OL_CHIME, streaks, youCold, youHot, youLead, lastHand, bidNil, bidBig, trumpsYou,
+keyword replies, OL_HEAR, OL_HEARD, chime, chimeSad, OL_DOWN, OL_CHIME, streaks, youCold, youHot, youLead, lastHand, bidNil, bidBig, trumpsYou,
 OL_RATE, olTalkWait, OL_TALK_MS, OL_TALK_MAX, talk hold, clutch, overBid, underBid, hooked, greetLate, greetEarly, undo banter, overTrick, overEmo, thrown cards,
+bustOver, youBustOver, bidMeNil, BANTER_MORE, BANTER_HARD, olTod, tod, greeting by clock,
+BANTER_EXTRA, halfway, allMade, allBust, youNil, bottom, youClimb, comeback, tie, aceRuffed,
+trumpLead, hurry, ol.hurried, away, back, replyThanks, replySorry, replySlow, replyBot, replyCard, replyAgain, BANTER_DEEP,
+Hard cast, OL_CAST, olCastOf, olCastByName, olCastName, emCastS, emSpecsT, mum lines,
+family cast, grandkids, babies, shark onesie, OL_BABY_SAY, emKidS, emBabyB, emSpecsR, nice emotes,
 mute, mute chat, mute emotes, public chat, cw_ol_msgs, cw_ol_say,
-cw_ol__msgs, p_msg, OL_EMOTES, OL_QUICK, OL_QK, OL_QUICK_ON, BANTER, OL_TALK, OL_REACT, OL_QUIET, winEmo, loseEmo, bidEmo, ruff, youTrick,
+cw_ol__msgs, p_msg, OL_EMOTES, OL_QUICK, OL_QK, OL_TONES, tone lines, olToneOf, olQuickText, olToneSits, olTonePick, ol.toneUsed, data-oltone, ol-tones, BANTER, OL_TALK, OL_REACT, OL_QUIET, winEmo, loseEmo, bidEmo, ruff, youTrick,
 olFloat, ol-float, data-fs, ol.greetAt, OL_GREET_MS,
 olTone, olHash, olSalt, olSay, olMsgsIn, olHears, olMuted, olMuteGet,
 olMuteSet, cw_ol_mute, olChatOK, olChatBtn, olChatLink, olChatOpen,
@@ -5224,7 +5440,7 @@ lead, brag, gap, paired emote, m.emo,
 data-sn, ol-bub, olEmo, ol-dock, ol-chatb, ol-chatl, olChatBox, emote art,
 OL_EMO_KIT, olEmoArt, ol-emo, ema, emHalo, emDefs, d.face, drink faces,
 Nans, Bunny, Gloria, Kamala, Abuela, Yiayia, outfits, olNanOrder, peek,
-Lefkara, zivania, olNanIdx, olEmoLabel, OL_NAN_EMO, emote gallery, emoLab,
+Lefkara, zivania, olNanIdx, olNanOf, olNanName, olEmoLabel, OL_NAN_EMO, OL_NAN_OWN, OL_NAN_EVIL, evil Nans, horns, lit, emote gallery, emoLab, emoLab.evil,
 emoLabHTML, EMO_LAB_NANS, olSR, ol.srSaid, ol.msgSeen, ol.chatFrom, olLife,
 ol.chatTab, data-oltab, data-olpane, Table talk
 ════════════════════════════════════════════════════════════
@@ -5233,15 +5449,41 @@ Whist online tables (lobby, play, done)
 and Practice. Not Bridge or tutorials; the table screen shows bubbles but
 can't send, and a plain spectator gets no messages (bot banter still
 shows: it is worked out on the phone). Server side: §3 (Chat).
-- Kinds: emote (a key from OL_EMOTES, 12 drawn emotes), quick (a key from
-  OL_QUICK, 18 set lines, of which the sheet offers the 6 in OL_QUICK_ON:
-  hi, luck, wp, unl, oops, gg) and chat (typed, 120 characters). cw_ol_say
-  holds the same 18 keys: change both together, SQL before the page. The
-  other 12 stay in OL_QUICK so an older page's message still draws. A
-  stale page draws a key in its own wording, so a reworded key keeps its
-  meaning. History: 12 lines until Dec 2026, when they were reworded and
-  luck, brb, bid, mine, trump and close were added; the sheet cut to 6
-  the same month.
+- Kinds: emote (a key from OL_EMOTES, 12 drawn emotes), quick (a quick
+  key, below) and chat (typed, 120 characters).
+- Tone lines (Dec 2026): the Chat pane's 12 mood buttons (OL_TONES:
+  Hello, Well played, Happy, Smug, Sad, Excuse, Sorry, Mean, Hurry,
+  Revenge, Good game, Thinking; each drawn with its emote as your own
+  drink), about 350 lines in all, at least about 30 a tone (Sorry, Hurry,
+  Good game and Thinking topped up, Dec 2026; new lines always go on the
+  end of a list so old keys keep their text). A tap (olTonePick) picks a
+  line for the
+  moment and sends it as one quick message, line and paired emote
+  together. OL_TONES[tone].say maps a situation (olToneSits: a any, p game
+  start, b bidding, k hooked, m made the last hand, x missed it, o over
+  your bid, l leading, z alone last, w won, f lost, t someone else's turn,
+  Hurry only) to lines written "text !emote". A situation that fits is
+  used three times in four, else a. {s} is a seat's first name (Hurry:
+  whose turn it is; else the last trick's winner during play, else a
+  leader, else anyone), {n} your bid this hand; a line needing one that
+  doesn't exist is skipped, and {s} lines never run in the lobby, where
+  seats move. The key is tone + situation + index, then .seat and .n when
+  the line uses them (hia3, mna12.2, sdo4.0.3); every phone resolves it
+  (olToneOf), so the words match everywhere and nothing typed rides
+  along. A phone skips lines it has sent from that pool until it has sent
+  them all (ol.toneUsed, per session). Append only: a line's index is its
+  key, so never reorder or delete one; reword freely. olQuickText gives
+  any quick message's words (a bot's own text, a tone line, or an old
+  key's OL_QUICK text); olMsgsIn sets m.emo from a tone line, so it draws
+  as a paired emote like a bot's. Tone lines are quick messages, so
+  Public chat off doesn't hide them; muting the table's chat does.
+- Old quick keys: OL_QUICK's 18 set lines still draw, so an older page's
+  message reads; the sheet no longer offers them. cw_ol_say accepts those
+  18 keys or the tone pattern (§3), so new lines need no SQL; the SQL went
+  in before the page. A page older than tone lines draws a tone key as an
+  empty bubble. History: 12 lines until Dec 2026, when they were reworded
+  and six added; the sheet showed 6 of them (OL_QUICK_ON) until tone lines
+  replaced it the same month.
 - Transport: rides the 1s poll (§16 Online Play). olPoll sends p_msg
   (ol.msgId, the highest server id seen); cw_ol_state returns msgs on every
   answer, {same} included, so a message needs no version bump and never
@@ -5281,14 +5523,23 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   A seat bubble is read out once through a hidden live region (olSR,
   ol.srSaid); the dock is a live region itself.
 - Emote art (OL_EMO_KIT, olEmoArt): drawn SVG, worked out from the
-  sender, so every phone draws the same thing. People and Easy, Medium and
-  Hard bots pull faces as their own drink (the seat's drink, else
+  sender, so every phone draws the same thing. People (and bots named
+  before Dec 2026) pull faces as their own drink (the seat's drink, else
   drinkFor): one set of 12 faces placed on any glass from its rim and fill
   line, scaled rim width / 46 within .85–1.15, with a white halo (emHalo)
   so it reads on stout. On a flute the face spills past the glass by
   design. (Was .6–.85 until Dec 2026: unreadable at seat size.) A drink's
-  face:[x, y, scale] overrides the spot; none is set yet. Drained draws
-  the glass empty and On fire puts flames behind it. Expert and Impossible
+  face:[x, y, scale] overrides the spot: set on 99 Cone (onto the scoop),
+  Amber Ale (centred on the mug body, not the handle) and The Cup, the
+  only glasses where a prop still crossed the 120 box edge. Drained draws
+  the glass empty and On fire puts flames behind it. Cheers clinks a
+  tankard against the glass and Clapping claps beside it. History: until
+  Dec 2026 Cheers was bare bubbles (it read as Laughing) and the clap sat
+  under the face (it read as a moustache). Props sit beside the face, not
+  above it, so they stay inside the 120 box on tall glasses: the picker
+  clips at its edge. History: until Dec 2026 Fuming's steam, Hmm's ?, the
+  ghost, hearts and stars sat high and were cut off there on most
+  glasses. Expert and Impossible
   bots are the Nans: Bunny, Abuela and Yiayia weigh 3 each (the regulars'
   own grandmothers, who taught them cards) and Gloria and Kamala 1.
   olNanOrder draws a weighted order per table from the code and olSalt,
@@ -5296,28 +5547,85 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   6th to 10th Nan wear a second outfit and any after that a third (--c1 to
   --c3 on the <use>). Yiayia is Cypriot: flowered kerchief tied at the
   back, Lefkara lace collar, evil-eye charm. Their set mocks you: Points
-  and cackles, Tiny violin (the bow saws), a weapon each swung from the
-  hand (handbag, rolled-up paper, rolling pin, slipper, wooden spoon),
-  Well done dear, Slow clap, Judging, Shades (a smug nod), Bored stiff,
-  Peeking over a card, a drink each (sherry, rum punch, chai, sangria,
-  zivania), Flaming trumps, Ta-ra (a wave). A thumbs up draws the thumb at
-  the fist's side, never centred: a centred digit reads as a middle
-  finger. The Nans sit online too since the V4 online bump (§17).
-  olNanIdx says whether a sender is a Nan; olEmoLabel names the emote for
-  screen readers, with OL_NAN_EMO giving a Nan's set its own names (Tiny
-  violin, Peeking, Bored stiff…), shared with the emote gallery. The Nans
-  have nothing to do with the "nan" persona (§17 Bots & Practice), a
-  playing style named only in the Bot lab: a Nan-persona bot at Easy to
-  Hard pulls drink faces like any other. The symbols and the halo filter
-  go into #emDefs on body on first use; the animations are .ema classes,
-  off under reduced motion. Pinned: a shocked Nan set for when you're
-  beating them.
+  and cackles (a drawn finger pointing out), Tiny violin (light wood, dark
+  neck and scroll, a two-tone bow that saws; a brown blob until Dec 2026), a
+  weapon each swung from the hand (handbag, rolled-up paper, rolling pin,
+  slipper, wooden spoon), Well done dear, Slow clap (at the right
+  shoulder; under the chin it read as a bow tie until Dec 2026), Judging,
+  Shades (a smug nod), Bored stiff, Peeking over a card, a drink each
+  (sherry, rum punch, chai, sangria, zivania), Flaming trumps, Ta-ra (a
+  wave). A thumbs up draws the thumb at the fist's side, never centred: a
+  centred digit reads as a middle finger. On the darker skins (Gloria,
+  Kamala: halo in NANS) closed and sad eyes get a soft white under-stroke
+  (lit) so they read at seat size, and Kamala's gold frames carry no lens
+  tint (it muddied her eyes until Dec 2026). Yiayia's zivania is a
+  blue-tinted shot glass so it shows on white. The Nans sit online too since the V4
+  online bump (§17). The Nans have nothing to do with the "nan" persona
+  (§17 Bots & Practice), a playing style named only in the Bot lab: a
+  Nan-persona bot is drawn by its level like any other. The
+  symbols and the halo filter go into #emDefs on body on first use; the
+  animations are .ema classes, off under reduced motion. Pinned: a shocked
+  Nan set for when you're beating them.
+- Evil Nans (Dec 2026): an Impossible bot draws as the same Nan in the same
+  outfit, plus evil (OL_EMO_KIT.nan's 4th argument, memoised apart): red
+  horns drawn under the body symbol, so only the tips show over any hair
+  or hat; a dark aura; glowing red pupils; sharp V brows on faces that had
+  none; and Peeking swapped for a face-up fan of your cards (Seen your
+  hand), as Impossible sees every hand. Nothing is recoloured: a filter on
+  the body left the skin-coloured lids and hands mismatched. Expert and
+  Impossible bots share one Nan order, so at a mixed table the horns are
+  the only difference. olNanIdx says whether a sender is a Nan; olNanOf
+  gives which of the five, the outfit, and evil (bot "impossible").
+  olEmoLabel names the emote for screen readers through olNanName:
+  OL_NAN_EVIL (the evil Nans' own names) over OL_NAN_OWN (each Nan's
+  weapon and drink, in NANS order) over OL_NAN_EMO (the Nans' shared names:
+  Tiny violin, Peeking, Bored stiff…), all shared with the emote gallery.
+  History: until Dec 2026 Expert and Impossible looked the same, and a
+  Nan's weapon and drink were read out as Fuming and Cheers.
+- The family cast (Dec 2026): Easy, Medium and Hard bots are the Nans'
+  family, so "you should see my mum play" is literally true. OL_CAST and
+  OL_EMO_KIT's CAST hold them in the same order, each with lv (default
+  "hard"). Hard, the most played level, is the Nans' grown-up children
+  and in-laws: a surgeon (Yiayia's son: scrub cap, mask under the chin,
+  Bleeped pager, frappé), a GP and golfer (Bunny's daughter: visor,
+  stethoscope, nine iron, G&T), a finance director (Abuela's daughter:
+  Spanish, four languages, a law degree, futures trading in the nineties;
+  chignon, blazer, briefcase, cava), a CEO (Abuela's British son-in-law:
+  silver hair, gilet, a tablet with a falling Share price, whisky), a maths
+  teacher (Gloria's daughter: puff with a pencil, thick frames, lanyard,
+  board rubber, staffroom tea) and an ex-cruise-ship dealer (Kamala's son:
+  waistcoat, bow tie, card spray, cocktail). Two couples: the surgeon and
+  the GP, the CEO and the finance director; each has lines about the other
+  and about their mother-in-law. Medium is their children, keen and nerdy
+  in different ways: the CEO and finance director's son, a card shark in
+  a shark onesie (52 pickup, squash); the surgeon and GP's daughter, a
+  science nerd (goggles, lab coat, experiment, juice box); the maths
+  teacher's son, a gamer (headset, hoodie, rage quit, fizzy pop); the
+  dealer's daughter, a bookworm (plaits, red round frames, hardback, mango
+  lassi). Easy is three babies (bunny hat, bow, puffs) with a rattle, a
+  bottle, Tantrum and Nap time, sharing OL_BABY_SAY. All reuse nanSet's 12
+  faces on their own symbols (emCast*, emKid*, emBaby*, emSpecsT,
+  emSpecsR) and are never evil; nice (kids and babies) swaps the three
+  mocking faces for genuine ones: a plain laugh, real tears, a quick clap.
+  The seat name says who a bot is: each member owns four names (none in
+  BOT_NAMES or NAN_NAMES; men's and women's kept to the right character),
+  botNames deals a seat a member of its level not yet at the table first,
+  and olCastByName maps a name back, so phones agree with no SQL.
+  olCastOf counts a seat only if its level matches the member's; a bot
+  named before Dec 2026 still pulls drink faces. olEmoLabel reads a
+  member's own emote names (mad, beer, and the babies' cry and dead)
+  through olCastName; other emotes keep their usual names. Banter: say
+  holds a member's lines on greet, take, made, bust, wonBig and lostBig,
+  and olBotSay picks from them a third of the time on those events, with
+  a no-repeat list per bot. The emote gallery lists them under the Nans.
 - Emote gallery (admin only): an Emotes fold under the Bot lab in the
   Practice panel (emoLabHTML, wired in prWire). It shows one chosen drink's
   12 emotes, then each Nan's 12 in a chosen outfit, with a pause switch to
-  check the reduced-motion stills. The tiles are only built while the fold
-  is open (emoLab.open). Outfit names live in EMO_LAB_NANS; keep it in
-  step with the Nan order in OL_EMO_KIT.
+  check the reduced-motion stills and an Impossible switch (emoLab.evil)
+  for the evil Nans and their names. The tiles are only built while the
+  fold is open (emoLab.open). Outfit names live in EMO_LAB_NANS and weapon
+  and drink names in OL_NAN_OWN; keep both in step with the Nan order in
+  OL_EMO_KIT.
 - Chat sheet: the chat button (felt bottom right; the tray at a table-mode
   game; a Chat and emotes button in the lobby and on the done screen) opens
   #olChatBox on body, outside render(), so polls never wipe what you're
@@ -5349,8 +5657,10 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   trick's winEmo, loseEmo and overEmo, which take OL_TRICK_EMO: nice .08,
   hard .06, pack and evil .12 (Hard .4 / .35 until Dec 2026, too many bare
   emotes; trick emotes took OL_REACT until Dec 2026, when play was mostly
-  bare emotes); on a bad-news event (OL_SAD) a happy emote (OL_GLAD) is
-  dropped from a line, and a lone one becomes !hmm; a person's trick that
+  bare emotes); on a bot's own bad news (OL_SAD: bust, bustOver,
+  overTrick, overEmo) a happy emote (OL_GLAD) is dropped from a line, and
+  a lone one becomes !hmm, while a bot losing to you keeps its clap (lost,
+  youTrick and loseEmo left OL_SAD Dec 2026); a person's trick that
   puts them over their bid draws winEmo, not loseEmo; OL_HEARD .85 for a keyword reply;
   OL_CHIME for a chime: nice and hard .15, pack .4, evil .25; all of them
   times OL_RATE by tone, .8 but Hard 1 (all 1 until Dec 2026), and times
@@ -5378,10 +5688,12 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   margin over the best person, when it has just taken the lead or one
   hand in four while it holds it; youLead, a person taking the lead alone
   from a bot that led or shared it, said by that bot with {gap} the
-  person's margin over it; otherwise one by priority: a person missing,
-  youCold instead at three or more misses in a row; a person making it,
-  youHot at exactly 3, 5 or 8 in a row; a bot making it, hot at 3, 5 or
-  8; a bot missing; {run} the streak), every trick but a hand's last
+  person's margin over it; otherwise one by priority: a person missing
+  (youBust short of the bid, youBustOver past it, so a 0 that took a
+  trick is always Over), youCold instead at three or more misses in a
+  row; a person making it, youHot at exactly 3, 5 or 8 in a row; a bot
+  making it, hot at 3, 5 or 8; a bot missing (bust, or bustOver past its
+  bid); {run} the streak), every trick but a hand's last
   (one text line at most: a bot whose trick takes it past its bid says
   overTrick, else a bot taking it off a person's Q or better says trick,
   else a bot trumping a person's lead says ruff, else a bot whose Q or
@@ -5402,7 +5714,8 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   or for a bot's trick the person whose best live card it beat); if still no
   line lands, the winning bot pulls winEmo, overEmo when it went past its
   bid, or a bot pulls loseEmo when a person takes it), every
-  person's bid (after bidMe, bidNil on 0 or bidBig on at least half the
+  person's bid (after bidMe, or bidMeNil on a 0; bidNil on 0 or bidBig on
+  at least half the
   hand's cards in a hand of 4 or more, else bidEmo), trumps chosen
   (trumps from a bot that picked, trumpsYou about a person who did,
   {suit} its SUITS name in lower case; the picker is whoever had the turn
@@ -5410,11 +5723,19 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   goes first), the hook on a person dealing, the game's end (won or
   lost, plus Close on a margin over second of 5 or less, Big on 40 or
   more, {gap} that margin), and replies to a person's message: replyEmo
-  to an emote; to chat or quick chat (its OL_QK text) the first OL_HEAR
+  to an emote; to chat or quick chat (its words, olQuickText) the first OL_HEAR
   set that matches, as reply plus its key (replyCheat, replyMean,
-  replyLuck, replyThreat, replyGG, replyLol, replyHi), else reply. Any
+  replyLuck, replyThreat, replyGG, replyLol, replyHi, replyThanks,
+  replySorry, replySlow, replyBot, replyCard, replyAgain), else reply. Any
   text line can draw a chime: another bot answering it 1.6–2.5s after it
-  lands, {bot} the first bot's first name; a chime never draws another.
+  lands, {bot} the first bot's first name; chimeSad instead when that
+  line was the speaker's own bad news (OL_DOWN: a miss, an over trick, a
+  hopeless hand, being hooked, losing the lead, a trick or the game); a
+  nice chime only ever agrees, as nice lines are never cheeky; a chime
+  never draws another. {tod} (olTod: Morning, Afternoon, Evening, or
+  Hello 23:00–05:00, by the phone's clock) is set for greet and replyHi
+  only. History: chimes followed sad lines too, and greetings said
+  Evening at any hour, until Dec 2026.
   More events: greetLate (23:00–05:00) or greetEarly (05:00–10:00) in
   place of greet half the time, by each phone's own clock; clutch, a
   person making a bid of 1 or more by winning the hand's last trick
@@ -5424,8 +5745,36 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   total is 2 or more off the cards ({by} how far), when no line answered
   the last bid; undo, a bot answering a person's undo ask (§16 Votes, so
   only with another person at the table).
+  New moments (Dec 2026, BANTER_EXTRA, every tone, 8–12 lines a pool;
+  BANTER_DEEP takes the ones that fire most, hurry and trumpLead to 20 a
+  tone, 28 on Hard, and replyThanks, replySorry and replyBot to 14, 25 on
+  Hard). In
+  a hand's result: halfway in lastHand's slot (the hand that ends the first
+  half, startCards / 2 rounded down, games of 6+ cards; key z, so the talk
+  hold covers it); after clutch, allMade or allBust (every seat made, or
+  every seat missed; 3+ players, hands of 2+ cards); comeback before lead
+  (a person sole last at halfway taking the lead alone); tie after youLead
+  (a new top shared by a bot and a person, said by the tied bot); then
+  bottom (a bot newly sole last, from the third hand, 3+ players, {me} the
+  best person, {gap} their margin over it) or youClimb (a person who was
+  sole last no longer is and another person now is); then youNil (a person
+  making 0 in a hand of 3+ cards, two hands in three by hash, {n} the
+  hand's cards) before the usual miss/made line. At trick time aceRuffed
+  (a bot's live ace of the led suit trumped by a person not sunk by it,
+  said by that bot, {card} the ace, {theirs} the trump) goes before
+  youTrick, and trumpLead (a person leading a trump, one trick in three by
+  hash, {card} the lead) goes last. hurry comes from olClock (every
+  250ms), once per deadline (ol.hurried), when a person not away has under
+  6s left, keyed on the deadline so every phone picks the same bot. away
+  and back fire when a person's away flag turns on or off (on when the
+  server plays a timed-out turn for them, off when they act). bottom,
+  aceRuffed and allBust are in OL_DOWN. OL_HEAR gained Thanks, Sorry, Slow,
+  Bot, Card (nice card, good play) and Again (rematch), after Hi. Talk at
+  hand changes stays in the hand's result: a line per new deal was
+  dropped, as it would compete with that result line.
   Tone by level (olTone): Easy and Medium nice, Hard cocky (brags about
-  itself and mocks a person's bidding and play, by design, but only when
+  itself and mocks a person's bidding and play, by design, but never
+  cruelly (cruel is Expert's and Impossible's job) and only when
   it has the standing to: Context, below), Expert pack and Impossible evil (both the
   Nans). Pack is the Nans ganging up on you, as Expert bots play as a
   team ("what do you mean we're picking on you"), and never claims to see
@@ -5435,10 +5784,15 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   hand (v.hand) to name your best and worst cards, as Impossible sees
   every hand anyway. They are worked out on your phone alone, so at a
   table with two people each hears only the lines aimed at them. Pools
-  run 6–34 lines per text event (take and taken, the most frequent, 32–34;
-  takeMade, takenMade and youOver 16–17) so they don't go stale, and a
-  pool never repeats one of its last 8 picks, or half the pool if smaller
-  (ol.botUsed by tone and event, per phone, for the session; a phone that
+  run 8–44 lines per text event (take and taken, the most frequent, 36–44;
+  bustOver, youBustOver, chimeSad and bidMeNil 5–10), and Hard, by far
+  the most played level, has the deepest pools on purpose: 16–71 (take
+  and taken about 70). The Dec 2026 expansion sits in BANTER_MORE (about
+  950 lines, every tone) and BANTER_HARD (about 700, Hard only), appended
+  to BANTER's pools at load, to fold in later, so they don't go stale; a
+  pool never repeats one of its last 8 picks, or half the pool if
+  smaller, or a quarter of it if that is more (never more than 8 until
+  Dec 2026; ol.botUsed by tone and event, per phone, for the session; a phone that
   rejoined may briefly pick differently from the others). A lone Expert
   bot, with no other Nan to gang up with (a 2-player Practice game, one
   Expert bot online), skips pack lines naming the group (OL_GANG: girls,
@@ -5469,5 +5823,574 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   when the trick sinks the person (youOver gloats instead). A bot's take
   names ({me}) only a person who really contested the trick (want:
   followed suit or trumped, was winning when played, still needed tricks);
-  if no person did, it says takeFree, a free trick, not a win. History:
-  until Dec 2026 a bot that had just missed its own bid could mock yours.
+  if no person did, it says takeFree, a free trick, not a win. A miss is
+  told by its direction (bust/youBust short, bustOver/youBustOver over),
+  so nobody who took too many is told to bid less. hook and hooked lines
+  may say "zero": they fire only when the other bids already fill the
+  hand, so the dealer can't bid 0. Impossible's bidMe never says which
+  way a bid is wrong, since it doesn't actually judge the hand. History:
+  until Dec 2026 a bot that had just missed its own bid could mock yours,
+  and a miss either way drew the same pool.
+
+════════════════════════════════════════════════════════════
+§24  CHALLENGES
+KEYWORDS: challenges, Daily deal, daily, duplicate, Experts, Impossible,
+challenge board, cw_daily, cw_dd_runs, cw_dd_start, cw_dd_board,
+cw_dd__today, cw_dd__tot, ddPanelHTML, ddWire, ddPaint, ddLoad, ddStart,
+ddOrd, DD_MODES, DD_LEVEL, DD_HINT, ol.dd, ddPanel, ddGo, data-ddtab,
+nextDealer, settings.daily, settings.challenge, one go a day, quit is
+fourth, 6am, hand viewer, replay, hvOpen, hvPaint, hvHTML, hvGo, hvFind,
+hvDaily, hvDailyHTML, hvBox, data-hv, data-hvg, data-hvg0, hand of the week,
+howPicks, howHTML, HOW_HCP, HOW_DAYS, data-how, howk, Crash of the week,
+Perfect game
+════════════════════════════════════════════════════════════
+Status: Dec 2026. Schema and grants: §3 (Challenges).
+- Hand viewer: a sheet (hvBox) that replays a finished online hand card by
+  card from the stored round (hands = dealt hands, plays = tricks of
+  {win, lead, cards[{c,s,ms,auto}]}). Page only, no schema. Ways in: a row
+  of the game detail's Hand by hand table (Stats, any round with hands and
+  plays), and the Daily tab's "Yesterday's deal, hand by hand" buttons.
+  In a daily game, a strip lists the same deal's other players at the same
+  hand; tapping one swaps the game and keeps the hand. The daily player is
+  the first seat not in bots. Keys: arrows step a card, Home/End jump, Esc
+  closes. A trick ends where the stored plays say, not every n cards.
+- Hand of the week (Stats, online scope, a fold above Recent games, open
+  until closed): online games finished in the last 7 days (HOW_DAYS),
+  people's seats only, rounds with hands and plays. Points are A 4, K 3,
+  Q 2, J 1 (HOW_HCP), as a share of every hand dealt that round; expected
+  tricks = share × cards. Picks: Daylight robbery (a made bid of 1+ with
+  the most tricks over expected), Big call (the made bid of 3+ nearest
+  every trick, bigger hands first), Bottled it (a short miss with the
+  most tricks under expected), Crash of the week (crashes() with a person
+  as crasher or victim; most crashes in one hand, then crasher made and
+  victim missed, then the bigger hand) and Perfect game (a person who made
+  every contract in a game of 5+ hands; the longest wins, and Replay
+  opens at its first hand). Each has Replay (data-how) into the viewer.
+  People here: no bot seat, no bot name, no "+" pair name.
+  A rolling week, not Monday to Sunday; the size filter doesn't apply.
+- Daily deal: the day's ten hands, the same for everyone (a duplicate
+  game against bots): you against three Hard bots, 4 players, 10 cards.
+  One go a day by name, or by device. Ranked by place, then score.
+- Experts and Impossible: three Expert, or three Impossible, bots on new
+  cards each time; the board keeps each name's best go (Experts: best
+  place, then score; Impossible: best score, then place) with games
+  played and, for Impossible, games not finished last.
+- Start (cw_dd_start(mode, name, drink, device, bots)): cw_ol_create a
+  private 4-seat, 10-card table; settings gain nextDealer (the day's dealer
+  from cw_daily for the Daily deal, else random) and daily (the date) or
+  challenge (the mode); the host's ord is 0 and the three bots (page-picked
+  names and drinks via olBotPick, persona professor, which v4 plain and
+  team play ignore) take ord 1–3; then the cw_dd_runs row and cw_ol_start,
+  which keeps the ord order because nextDealer is set. So the person sits
+  in seat 0 with the same dealer every Daily deal, and cw_ol__deal hands
+  out the same deck per hand to the same seats.
+- Fairness: a quit counts as last at the score reached (status drawn after
+  Leave or a draw vote, abandoned after the 6-hour sweep); undo needs a
+  second person, so there is none against bots. The deck is tied to the
+  table's cw_dd_runs row, not its settings: a rematch copies settings.daily
+  but deals at random, and its game only stays hidden till 6am. Today's
+  daily games are hidden from anon reads (§3); the board shows names,
+  places and scores only.
+- Board (cw_dd_board(mode)): runs joined to their table and, once closed,
+  to the cw_online_games row; totals by cw_dd__tot over the closed game's
+  rounds, or the live table's while in play. Daily: {day, rows (today: name,
+  place or null while playing, score, hands, status), prev (yesterday's
+  top 3)}; Experts and Impossible: {rows: name, place, score, games,
+  notLast}. Place is 1 + seats scoring more than seat 0, ties shared.
+- Page: ddPanelHTML on the On phones home, Whist, online only, under Play
+  online: Challenges with a tab per board (ol.dd.tab), the hint, Play (a
+  remembered player only, through unlockPlayer; Daily deal shows your
+  result instead once you've played), the board and yesterday's best.
+  ddLoad fetches a board at most once a minute (10s after an error);
+  ddPaint redraws just #ddPanel so typing elsewhere on the home survives.
+  ddStart sends cw_dd_start, then olEnter like Online bots.
+- Stats: these are solo bot tables, so splitOnline puts them in
+  onlineBots and the Hall of Fame and Elo never count them (§10, §17).
+- Not built: comparing hands with other players (a hand viewer over
+  yesterday's deal, once it is readable).
+
+════════════════════════════════════════════════════════════
+§23  BLACK MARIA
+KEYWORDS: black maria, bm, pass, passing, BM_PASS, BM_TR, BM_K, BM_CARDS,
+BM_LV, bmPts, bmCards, bmDeck, bmTo, bmLegal, bmNew, bmDeal, bmPass,
+bmPlay, bmAct, bmView, bmSee, bmSample, bmRoll, bmBotPlay, bmBotPass,
+bmBotMove, bmKick, olKickLocal, bmBegin, bmStart, bmPanelHTML,
+bmTableHTML, bmDoneHTML, bmWire, ol.bmSel, ol.bmSeats, ol.bmLevel,
+ol.bmOpen, data-bmpass, bm_pass, Other games, flat Monte Carlo, random
+rollouts, admin only
+════════════════════════════════════════════════════════════
+Status: phase 2 of briefs/future-games.md (Practice with bots), Dec 2026.
+Admin only (§14): a Black Maria fold in the Bridge panel on the On phones
+home, above the Bot lab. Not in the game for anyone else. When it opens it
+goes in on the Whist / Bridge switch, whose Bridge side becomes Other
+games. Never saved; no server, Elo or Hall of Fame yet.
+Rules: 3–5 players, 10 cards each (BM_CARDS), five rounds.
+- The deal is the top 10 × players cards (bmCards; lowest out first by
+  rank, then ♣ ♦ ♥ ♠): 4 players 40 (no 2s, 3s, 4s), 5 players 50 (no 2♣
+  2♦), 3 players 30 (no 2s to 6s, 7♣ 7♦).
+- Before each round everyone passes 3 (BM_K) at once. BM_PASS(n) is the
+  direction by round as a seat offset (+1 is the next seat in play order,
+  to your left on the felt): at 3 and 4 players left, right, left, right,
+  left; at 5 players left, right, 2 left, 2 right, left (Dec 2026). Never
+  across. The passes land together once every seat has passed.
+- Trumps by round (BM_TR): ♣ ♦ ♥ ♠, then no trumps. Left of the dealer
+  leads anything; follow suit; highest trump, else highest of the suit
+  led (olTop); the winner leads. The first dealer is random; the deal
+  moves one along each round.
+- bmPts: each ♥ 1, K♠ 10, A♠ 10, Q♠ 13, to the trick's winner (41 a round
+  at 3 players, 43 at 4, 45 at 5). Lowest total after five rounds wins;
+  ties share.
+Referee: ol.local holds M with bm true, and the §16 table plumbing
+carries it as it does Practice and Bridge. olSend routes to bmAct (a pass
+as bm_pass with p_cards, a card as cw_ol_play); viewOnline draws
+bmTableHTML, or bmDoneHTML once the end hold clears; olKickLocal kicks
+whichever local referee is live (olAnnounce, olAnnEnd, Pause); olBanter
+stays out. bmView is Whist-shaped (roundIdx, trick, lastTrick, me 0, hand,
+turn, null while passing), so olLegal, tap and drag, pre-move, holds,
+sweeps, Last and the end hold work unchanged. It adds suit (the round's
+trumps), trumps (null until the passes land, so olApply's trumps overlay
+plays as play starts), dir, pts (this round), tricks, passed (yours),
+waiting (seats still to pass) and got (the 3 you received). A round
+record is {dealerIndex, trumps, dir, pts, tricks, passes, dealt}.
+Table: Whist's classes. Bar: Round n/5, Pass (left or right, to whom),
+You (points this round, red once any), Trumps, Scores, the menu. Seats show
+this round's points and the total; the lowest total is marked as the
+leader. While passing, your cards toggle (data-bmpass into ol.bmSel, 3 at
+most) and a box on the felt names who you pass to, with Pass; seats read
+passing… or passed. Until the first trick the tray says what you got and
+from whom. Overlays: the trumps card as play starts (suit, round, who
+leads) and a round card (tricks, points, totals). Scores: round by round,
+the lowest total led. Done: the ace panel, lowest first, Deal again.
+Bots (no taught strategy, by request; Dec 2026): flat Monte Carlo. bmSee
+gives a seat only what it may know: cards played, voids shown, and the 3
+it passed, fixed in the receiver's hand until played. bmSample deals the
+unseen cards to fit counts and voids (voids dropped after 30 failed
+tries). bmBotPlay plays out every legal card over the same sampled deals;
+bmBotPass every 3-card pass (120 from ten), with the other seats' passes
+drawn at random. bmRoll plays every seat's cards at random to the round's
+end. The option with the fewest points to the bot wins. Levels
+(BOT_LEVELS keys, BM_LV) differ only in samples: Easy 6 / 2 (play /
+pass), Medium 30 / 10, Hard 120 / 30. Main thread, not yet timed.
+bmBotMove plays safe on any error (its first 3 cards; its first legal
+card). bmKick paces as brKick: BOT_GAP between cards, 150ms between bot
+passes, after any hold, overlay or drag.
+Not built: server and online play (phase 3), online bots (4), Hall of Fame
+and Elo (5), a Bot lab, the Hearts option, Twist.
+
+════════════════════════════════════════════════════════════
+§25  DAILY PUZZLES
+KEYWORDS: daily puzzle, puzzle, PZ, PZ:BEGIN, PZ:END, PZ_KEY, cw_pz, PZ_SQ,
+PZ_TYPE, pz, pzDay, pzShift, pzMine, pzNo, pzGrade, pzStreak, pzLabel,
+pzState, pzSceneHTML, pzResultHTML, pzShareText, pzPanelHTML, pzPaint,
+pzWire, pzPanel, data-pz, pzReal, pzShare, streak, share grid,
+tools/puzzlegen.mjs, SCRIPTS, sid, fog of war
+════════════════════════════════════════════════════════════
+Status: Dec 2026. The page and a Node tool; no schema, nothing online.
+- One decision a day, the same for everyone: bid (your hand, the bids
+  before yours, the hook when you deal), trumps (you're the highest
+  bidder) or play (bids, trumps, the tricks so far, your hand). The panel
+  sits above Challenges on the Online home, works offline, and hides when
+  PZ is empty or Bridge is picked. Days run 6am to 6am London (pzDay).
+- The list lives in the page between the PZ:BEGIN and PZ:END lines, one
+  puzzle a line, written only by tools/puzzlegen.mjs. A puzzle: day, t,
+  n, c (cards), d (dealer), s (your seat), nm (names, yours "You"), h
+  (your dealt hand), b (bids, null for seats still to bid), tr (play
+  only), ld (first lead), pl (cards played so far, in order), x (every
+  dealt hand), o ([answer, made %, average points ×10, made % on the real
+  deal]), hb and mb (Hard's and Medium's own answers), k and lv (deals and
+  level it was graded on), and sid and q for scripted ones.
+- Grading (puzzlegen): every answer is played to the end of the hand by
+  the page's bots (level lv, Hard by default; you sit as a Professor) on
+  the same k deals of the unseen cards, dealt to fit the counts and the
+  voids you can see, with the same seeds, so answers compare like for
+  like. Score is the round score under DEFAULTS. A generated puzzle is
+  kept only when one or two answers (equal cards tie) beat every other by
+  --gap (1 point) and Medium's own answer isn't among them; a cheaper
+  Medium pass on 16 deals screens first. Types rotate by day (bid, trumps,
+  play); Friday to Sunday deal 8–10 cards at 4 or 5 players, other days
+  5–7 cards at 4.
+- Scripted puzzles (SCRIPTS in the tool): your hand and the bids are
+  fixed, the other hands random; each goes into the first free day once.
+- Answers stay on the phone: cw_pz in localStorage, day to answer, one go
+  and no changing it. Grade: within 0.5 points of the best green, within 2
+  yellow, else red (PZ_SQ). Streak: days answered in a row to today, or to
+  yesterday before today's is done. Share: number, square, the last seven
+  days' squares, the streak and the link (share sheet, else clipboard).
+- After answering: every answer's bar (made %) and average points, the
+  best in gold, yours bold, what the Hard bot picked, how yours did on the
+  real deal, and the real deal's hands behind a fold.
+- Run on the Mac: node tools/puzzlegen.mjs --days 30 fills the next 30
+  days from today that have none, saving after each puzzle; then commit
+  and push. Hard grading takes minutes a puzzle; --level medium is
+  quicker.
+
+════════════════════════════════════════════════════════════
+§26  CRIBBAGE
+KEYWORDS: cribbage, cb, crib, starter, his heels, nobs, pegging, go, last
+card, the show, muggins, competitive crib, claim pad, multi-crib, long
+flush, starter flush, pegging flushes, peg board, skunk, CB_RK, CB_SET,
+CB_HOUSE, CB_LV, CB_ALL, CB_CLAIM_MS, CB_PEG_END_MS, cbRk, cbVal, cbShow,
+cbPegPts, cbSay, cbSide, cbOpts, cbElig, cbFloor, cbDeck, cbNew, cbDeal,
+cbScore, cbRecord, cbDiscard, cbPlay, cbNext, cbShowStart, cbShowStep,
+cbClaim, cbCounter, cbReveal, cbShowNext, cbAdvance, cbAct, cbBotThrow,
+cbBotPeg, cbBotClaim, cbBotCounter, cbBotNext, cbBotMove, cbTick, cbKick,
+cbApply, cbBegin, cbStart, cbView, cbTableHTML, cbDoneHTML, cbPanelHTML,
+cbResHTML, cbWire, cbOnline, cw_cb_move, cw_cb_create, cw_cb_start,
+cw_cb__view, cw_cb__know, cw_cb__save, cw_cb__tick, cw_cb__close,
+cw_cb__auto, cw_cb__do, cw_cb__step, cw_cb__pending, cw_cb__botnext,
+cw_cb_games, cbcuts, cbcut, botNext, myDeadline, cb-clock, CRIB, ol.cbSel,
+ol.cbPad, ol.cbO, ol.cbSeats, ol.cbLevel, ol.cbOpen,
+tools/cribbagetest.mjs, tools/cwbot.mjs, admin only
+════════════════════════════════════════════════════════════
+Status: phases 2–4 of briefs/future-games.md, Dec 2026: Practice with
+bots, the server (online tables refereed in SQL) and online bots through
+cw-bot. Admin only (§14): a Cribbage fold in the Bridge panel on the On
+phones home, under Black Maria's. Online games are saved to cw_cb_games
+(§3); Practice never is. No Elo or Hall of Fame yet; every saved game
+keeps enough to backdate them (brief, decision 2).
+Rules (house default):
+- 2 players: six each, two to the dealer's crib. 3: five each, one to the
+  crib, one from the deck. 4: partners opposite (side = seat % 2), five
+  each, one to the dealer's crib; a side scores as one.
+- The first deal goes to the lowest cut, ace low (a tie cuts again); the
+  deal moves one left each time. The starter is cut once every seat has
+  thrown; a jack is his heels, 2 to the dealer.
+- Pegging (cbPegPts, cbNext): fifteen 2, thirty-one 2, pair 2, pair royal
+  6, double pair royal 12, go 1, last card 1 (none on 31). Runs count in
+  any order among the trailing cards, and repeated ranks make double runs
+  as in the show, the one house change: 3,4,4,5 pegs 2 then 6; 3,4,5,4
+  pegs 3 then 3. Go is automatic: a seat that can't stay at 31 or under is
+  skipped; when nobody can play, the last to play pegs the go and the
+  count starts again left of them.
+- The show (cbShow): left of the dealer first, the dealer's hand last,
+  then the crib(s) in seat order from the dealer's left. Fifteens, pairs,
+  runs, flush (4 in hand, 5 with the starter; a crib only on 5), nobs 1.
+- First to 121 (61 on the Game switch) wins at once, mid-pegging or
+  mid-show. The done screen marks a skunk (under 91; under 31 at 61) and
+  a double skunk (under 61); no bonus.
+Host options (the fold; ol.cbO through cbOpts), all off by default:
+- Multi-crib (3 and 4 players): six each, keep four. 3: a crib for each
+  non-dealer, everyone throws one card to each (to[s] = [0, 1]), and each
+  takes one from the deck. 4: a crib per side; partners throw both cards
+  into the same one, their own on odd deals (dealNo even), the other
+  side's on even ones. A crib's owner seat is the dealer or the seat on
+  the dealer's left, whichever is on that side.
+- Long flush: a five-card flush scores 8. Starter flush: 3 in hand or crib
+  and a matching starter is 4. Pegging flushes: 4 or more of a suit back
+  to back, one a card, rescored as it grows.
+- Competitive crib: no auto-count. At each show step the owner claims
+  0–29 on the claim pad; then every seat on another side has CB_CLAIM_MS
+  (9s) to claim the full count once, or No claim. Any claim at or under
+  the true count pegs what it claims above the last good claim; over it,
+  the true count less the excess, never below 0, so after an owner's
+  overclaim every counter-claim is wrong. The window runs its full time
+  unless everyone has answered or a counter-claim reaches the true count,
+  so its length gives nothing away. Nothing pegs until the reveal. Pegging
+  stays auto-counted.
+- House rules switches the last four together; each still sets apart.
+Referee: one move call for Practice and online, olSend("cw_cb_move",
+{p_kind, p_arg}): discard (the cards in to[] order), play (a card), claim
+and counter (a number; counter null is No claim), next (skip a timed
+step). In Practice ol.local holds M with cb true and olSend routes to
+cbAct; online it goes to the server (Server below). viewOnline draws
+cbTableHTML, or cbDoneHTML once
+ol.endHold clears (while it holds, the done view itself is drawn as the
+table); olKickLocal kicks cbKick; olBanter stays out. Phases are discard,
+peg and show, never "play", so olLegal, pre-move and auto-play stay out;
+show stages are claim, counter and reveal. Timed steps run on cur.until:
+the end of pegging (1.6s), the claim window, and each reveal (1.8s plus
+0.6s a formation, 7s at most); Next skips. Points go to buckets peg, hand,
+crib and took (claimed off others) per side; M.deals keeps each deal's,
+marked partial when the game ended in it.
+cbView, and cw_cb__view online, hide what you can't know: other hands
+(counts only), the cribs until shown, and a show step's total, formations
+and claim results until its reveal. olApply announces the cut for deal
+(cbcuts) on a game's first view in play and the starter (cbcut) as it is
+cut, Practice and online alike.
+Table: Whist's classes. Bar: Deal (who deals), Count, You (of 121), the
+starter, Scores, the menu. Under it the peg board (cb-board): a track per
+side, front peg gold, back peg grey where it was, the skunk line red.
+Seats: throwing / thrown, cards left or Go, the side's score, a crib tag.
+Pegging: the count's cards in a row, the count above; after a reset the
+last count stays dimmed until the next card; the latest scoring call sits
+on the felt. Throwing: cards toggle into ol.cbSel and a box names the
+crib (two slots and Swap at 3-player multi-crib). Pegging: tap a card, tap
+again to play (a mouse plays at once); cards past 31 are dimmed. The show:
+a panel with the four and the starter; at the reveal the formations come
+in one at a time with their points, then the total and, with Competitive
+crib, a line of claims; formations a counter-claim took carry the
+claimer's name. The claim pad (ol.cbPad) replaces the hand. Scores: deal
+by deal, pegging · hand · crib (· claimed). Done: the ace panel, sides by
+score, skunks; Deal again in Practice; online it reads saved, and "A
+draw" after a draw vote.
+Bots (Dec 2026): the throw by brute force (cbBotThrow): every choice, the
+kept four averaged over all 46 starters, plus each crib the bot throws to
+over sampled fills of unseen cards and a starter (its own side's crib for
+it, any other against). Pegging by rules (cbBotPeg): points now ×10;
+don't leave 5 or 21 for a ten-card, nor a count a card can make 15 or 31;
+don't offer a pair (a pair royal worse). Hard also keeps a pair to answer
+with and avoids run set-ups. CB_LV: Easy throws and plays at random 2
+times in 5 and ignores the cribs; Medium 24 crib samples; Hard 120. Claims:
+Hard and Medium exact, Easy undercounts 3 times in 10; Hard counter-claims
+every miss, Medium half of them, Easy never. A failed bot move plays safe.
+Checked Dec 2026: Hard beats Easy about 7 in 8 at 2 players; a move takes
+under 10ms.
+Check: node tools/cribbagetest.mjs runs cbShow and cbPegPts against
+hand-checked hands (29, 28, both 24s, nineteen, a double run, flushes with
+and without the options, nobs) and pegging (double runs, pairs, 15, 31,
+runs in any order, pegging flushes).
+Server (phase 3, Dec 2026): a Cribbage table is a cw_ol_tables row with
+game 'cribbage', max_seats 2–4 and settings {o (the fold's options,
+checked), throwMs 60000, playMs 30000, claimMs 60000, awayMs 8000, botMs
+10000}. The whole game M sits in cur as jsonb in the JS shape, and plpgsql
+ports the referee one function for one: cw_cb__new, __deal, __discard,
+__play, __next, __show_start, __show_step, __claim, __counter, __reveal,
+__show_next, __advance, __score, __record; cw_cb__show and cw_cb__peg are
+cbShow and cbPegPts. Phases discard, peg, show; turn_seat is the peg turn
+or the claimer. Public: cw_cb_create (name, drink, public, seats, opts,
+device), cw_cb_start (host only; seats drawn at random, partners opposite
+at four by seat % 2), cw_cb_move (code, token, kind, arg). Lobby, join,
+bots, chat, votes (pause and draw; undo is Whist only), leave and rejoin
+are the shared cw_ol_ functions, which branch on game (§3).
+Clock: one deadline a step (cw_cb__step: deal, phase, cards pegged, show
+step, stage). cw_cb__save keeps a step's deadline while it runs; a timed
+step (cur.until) has its own time; otherwise people due to move get
+throwMs, playMs or claimMs by phase (awayMs when all of them are timed
+out), bots botMs, and a lone person (cw_ol__solo) no clock. cw_cb__tick,
+from cw_ol_state polls: a timed step advances; otherwise each bot or
+person due (never a lone one) takes a timeout and the safe move
+(cw_cb__auto: the first cards, the lowest legal card, the true count, No
+claim), and a person is marked away. Next works online only for a lone
+person.
+Saved: cw_cb__close writes cw_cb_games (§3) on a win, a draw vote, the
+last person leaving bots, or the 6-hour sweep (abandoned), a deal in
+progress recorded partial. Each deal keeps the cribs, every throw, the
+kept hands, the starter, every card pegged in order (plays), each show
+step with its claims, and the points by bucket and side, so ratings can
+be backdated.
+Online page: the fold's Online with bots (cbOnline(true): you and n−1
+server bots at its level, dealt at once) and Host a table (a private
+lobby of the fold's seats: share the code, add bots, Deal sends
+cw_cb_start). The tray shows your move's clock (cb-clock) from
+v.myDeadline. Not listed under Open tables, can't be watched; Rejoin
+lists it as Your Cribbage game.
+Bots (phase 4, Dec 2026): cw-bot's CRIB engine, copied by tools/cwbot.mjs
+(cbBotThrow, cbBotPeg, cbBotClaim, cbBotCounter and what they use),
+thinks from cw_cb__know (its hand, crib destinations, the pegging so far,
+the show step). v.botNext names the next bot to move; olBotKick pings
+cw-bot for it, and cw_ol_bot_move checks it is that bot's move and plays
+it through cw_cb__do.
+Checks (Dec 2026): in the SQL editor, the scoring cases above against
+cw_cb__show and cw_cb__peg, 16 all-auto games through the referee with
+random claims (every deal adds up to the score), and the online path with
+bots through the public functions to a saved row, all rolled back;
+node tools/cwbot.mjs plays bot games at each level from cw_cb__know's
+view before it writes.
+Not built: Hall of Fame and Elo (5, shared decision 1), Watch, Open tables
+listing, a Bot lab, claims in pegging, the three-deal pairing cycle, Twist.
+
+════════════════════════════════════════════════════════════
+§27  LAST ORDERS
+KEYWORDS: last orders, lo, ol.lo, LO_COL, LO_NEED, LO_HAND, LO_MK, LO_ALL,
+LO_HUE, LO_PIP, LO_CNAME, LO_KIND, loNum, loTop, loName, loOnTable, loVal,
+loBest, loPool, loCanClaim, loWon, loEnd, loClaims, loCanPlay, loMoves,
+loNew, loDeal, loPlay, loNext, loNextRound, loAtLeast, loEst, loOdds,
+loWinsWith, loBotPick, loBotMove, loKick, loStart, loPanelHTML, loSideText,
+loPeekText, loHTML, loWire, ol.loSel, ol.loPeek, ol.loShown, ol.loLevel,
+ol.loExpert, ol.loRounds, ol.loOpen, data-lom, data-locard, markers, early
+claim, Expert, match play, stall, Schotten Totten, admin only
+════════════════════════════════════════════════════════════
+Status: phase 2 of briefs/future-games.md (Practice against one bot), Dec
+2026, for the base game and Expert claims. Admin only (§14): a Last Orders
+fold in the Bridge panel, under Cribbage's. Never saved; no check script,
+server, Elo or Hall of Fame yet.
+Rules:
+- 54 cards: six colours (LO_COL: red, orange, yellow, green, blue,
+  purple, each with its own pip, LO_PIP) numbered 1–9. Two players, 6 cards
+  each (LO_HAND), nine markers in a row (LO_MK). The first player is
+  random and alternates by round.
+- A turn: play one card on your side of any unclaimed marker, three a side
+  at most (LO_NEED), then draw while the deck lasts (loPlay). The time a
+  side is completed is kept (at) for ties.
+- Formations (loVal: kind × 100 + total; LO_KIND): straight flush, triple,
+  flush, straight, high total. Same kind: higher total; then whoever
+  completed their side first.
+- Claims (loCanClaim): your side is complete and either beats a complete
+  opposing side, or nothing the opposing side could still become from
+  every card not on the table (loBest over loPool, hands included, so no
+  hand is used as proof) beats it. Outside Expert, claims are made for you
+  right after your card; under Expert at the start of your turn, before
+  you play (loNext).
+- Three adjacent markers or any five wins the round (loWon). A player with
+  no card to play passes; if neither can, the round ends on markers held,
+  equal being a draw ("stall").
+- Match (1, 3 or 5 rounds): the winner scores 5, the loser 1 a marker
+  held; a stalled draw scores each player their markers (loEnd). Highest
+  total wins.
+Screen: not the §16 table. ol.lo holds the game and viewOnline draws loHTML
+ahead of every ol.local view; no chat or banter. Columns, one per marker,
+with the bot's side above and yours below (.lo-col, .lo-sd, .lo-mk; chips
+.lo-c in the colour's hue). Bar: markers each, Deck, Round when a match,
+and a close button. Tap a card then a marker to play; tap a marker with no
+card picked to see both sides and whether either can still be beaten
+(loPeekText). The tray notes the last play, claims and passes; at a
+round's end the result, the match score, then Next round or Deal again.
+Bot (loBotPick): every card on every open marker, valued as the sum over
+open markers of a weight (1, plus 0.5 for each claimed neighbour) times its
+chance of winning that marker (loOdds: certain from loBest proofs, else a
+logistic of the expected formation gap from loEst, which weighs the bot's
+hand as sure and unseen cards by their chance of arriving), plus 50 for a
+move that wins the round (loWinsWith). Easy adds 0.6 noise and plays at
+random 30% of the time, Medium 0.15 noise, Hard none. loKick moves 750ms
+after the human's play; any error falls back to a legal move (loMoves).
+Not built: a check script, a Bot lab, server and online
+play (phase 3), online bots (4), Hall of Fame and Elo (5; a 2-player game
+built for two gets its own ladder, §0 invariant 9), Twist.
+
+════════════════════════════════════════════════════════════
+§28  PRESIDENT
+KEYWORDS: president, pd, PD_RANKS, PD_SUITS, pdRank, pdRw, pdCards, pdSort,
+pdBest, pdTitle, pdName, pdDeck, pdGroups, pdCheck, pdNew, pdDeal, pdGive,
+pdPlay, pdPass, pdNext, pdClear, pdEnd, pdAct, pdView, pdBotGive,
+pdBotPlay, pdDue, pdBotMove, pdKick, pdBegin, pdStart, pdPanelHTML,
+pdTableHTML, pdDoneHTML, pdWire, ol.pdSel, ol.pdSeats, ol.pdHands,
+ol.pdLevel, ol.pdOpen, data-pdcard, pd_play, pd_pass, pd_give, pile,
+exchange, swap, Scum, tools/pdtest.mjs, admin only
+════════════════════════════════════════════════════════════
+Status: phases 1 and 2 of briefs/future-games.md (rules core with a check
+script, Practice with bots), Dec 2026. Admin only (§14): a President fold
+in the Bridge panel on the On phones home, under Last Orders'. Never saved;
+no server, Elo or Hall of Fame yet. The pd prefix (the brief's shared
+decision 3) also names the player page's side (state.pdTab, data-pdtab,
+.pd-glass); no President name meets those.
+Rules (the brief's house default; its open points at the recommendations):
+- 4–7 players, all 52 cards dealt from the dealer's left, so some hold one
+  more. Ranks 3 low to 2 high (PD_RANKS); suits only order a hand.
+- The leader plays a single, pair, three or four of a kind; each next seat
+  plays as many of a strictly higher rank or passes (pdCheck). A pass holds
+  until the pile clears. Once every other seat still holding cards has
+  passed, the pile clears (pdClear) and the last to play leads, or the next
+  seat with cards if they went out. No revolution; 2s don't clear the pile.
+- The finishing order (pdEnd; the last seat holding cards finishes last)
+  gives titles (pdTitle): President, Vice-President, Citizens, Vice-Scum,
+  Scum, and points n−1 down to 0. Most points after 3, 5 or 10 hands wins;
+  ties share.
+- From the second hand, at the deal, Scum's 2 highest cards go to the
+  President and the Vice-Scum's highest to the Vice-President (pdBest: by
+  rank, then ♠ ♥ ♦ ♣). Then the President gives any 2 back and the
+  Vice-President any 1, at once (pdGive); the gives land together and Scum
+  leads. The first hand, left of the dealer leads. The first dealer is
+  random; the deal moves one along each hand.
+Referee: ol.local holds M with pd true; olSend routes to pdAct (pd_play and
+pd_give with p_cards, pd_pass); viewOnline draws pdTableHTML, or pdDoneHTML
+once the end hold clears; olKickLocal kicks pdKick; olBanter stays out.
+pdView is Whist-shaped where the §16 plumbing reads it. The pile is
+v.trick, each card {s, c, j, i, k} (play j, card i of k), so a cleared
+pile is a lastTrick that olApply holds, lingers and sweeps toward the last
+to play, and a hand's end is a lastTrick marked end, which brings the
+hand-done overlay. phase is "swap" or "pd", never "play", so olLegal,
+olAuto and pre-move stay out; trumps is always null. It adds nHands, top
+(the play to beat), passed, out, plays (this hand), titles (from the last
+hand), give (your give-back while due), owing and moves (cards you gave or
+got this hand). A hand record is {dealerIndex, order, pts, swaps, dealt}.
+Table: Whist's classes. Bar: Hand n/N, You (points), Pile (count × rank to
+beat), Scores, the menu. Seats: last hand's title, cards left, passed, or
+nth out; the highest total marked as leader. The hand sorts by rank.
+Tapping a card picks its rank: all of it on lead, as many as the pile needs
+when following; tap a picked card to drop it, another of the rank to add
+it. Ranks that can't beat the pile dim. On your turn a box on the felt
+holds Play, and Pass when following; at the swap it holds Give. Until the
+first play the tray lists the cards you gave and got. The felt shows the
+pile's last three plays, the top one ringed. Scores: hand by hand, the
+highest total led. Done: the ace panel, highest first, Deal again.
+Bots (pdBotPlay, pdBotGive; rule-based, as the brief recommends): any
+level goes out when one play empties its hand. Lead: Easy its lowest card
+alone; Medium and Hard their lowest rank whole, 2s last; Hard with two
+ranks left, one of them 2s, plays the 2s to keep the lead. Follow: Easy the
+lowest rank that beats, breaking sets, and passes 15% of the time; Medium
+the lowest exact set, else breaks one; Hard the lowest exact set that
+isn't 2s, else with 5 cards or fewer the lowest that beats, else passes.
+Give-back: Easy its lowest cards; Medium and Hard their lowest singletons
+first. pdKick paces as bmKick (§23): BOT_GAP between plays, 150ms between
+gives, after any hold or overlay. pdBotMove plays safe on any error (pass,
+else its lowest card; its first cards to give).
+Check: node tools/pdtest.mjs on the Mac. Plays (pdCheck), the deal, a
+scripted 4-player hand (passes, clears, leads after going out, finishing
+order, points, the swap), then 400 bot-only games at 4–7 seats through the
+referee and pdView; it logs each level's share of the points.
+Not built: server and online play (phase 3), online bots (4), Hall of Fame
+and Elo (5), a Bot lab, revolution, Twist (Scum drinks).
+
+════════════════════════════════════════════════════════════
+§29  SHITHEAD
+KEYWORDS: shithead, sh, SH_K, shRank, shVal, shSort, shTop, shGoes,
+shCheck, shGroups, shNew, shSwap, shReady, shSrc, shFrom, shCan, shNext,
+shOut, shLay, shPlay, shTake, shPick, shFlip, shAct, shView, shBotSwaps,
+shBotPlay, shDue, shBotMove, shKick, shBegin, shStart, shPanelHTML,
+shTableHTML, shDoneHTML, shWire, ol.shSel, ol.shSeats, ol.shLevel,
+ol.shOpen, data-shcard, data-shrow, data-shdown, sh_swap, sh_ready,
+sh_play, sh_pick, sh_flip, burn, pick up, face up, face down, blind,
+.olc.fd, tools/shtest.mjs, admin only
+════════════════════════════════════════════════════════════
+Status: phases 1 and 2 of briefs/future-games.md (rules core with a check
+script, Practice with bots), Dec 2026. Admin only (§14): a Shithead fold in
+the Bridge panel on the On phones home, under President's. Never saved; no
+server, Elo or Hall of Fame yet. 2–5 players on 52 cards; 6–7 wait on the
+78-card deck (briefs/six-suits.md).
+Rules (the brief's house default; its open options off):
+- Each seat gets 3 face down, 3 face up and 3 in hand (shNew; pdDeck
+  shuffles). Before play everyone swaps hand and face-up cards at once
+  (shSwap) and says Ready (shReady); then left of the dealer leads. The
+  dealer is random.
+- Play any number of one rank (shCheck), the same rank or higher than the
+  top card (shGoes; ranks 3 low to A), from the hand while it holds
+  cards, then the face-up row, then the face-down row blind. Draw back to
+  3 while the deck lasts (shLay).
+- A 2 goes on anything and the next card may be anything. A 10 goes on
+  anything and burns the pile, as does four of a rank on top across plays;
+  the same seat then goes again (or the next, if that emptied it).
+- Pick up the whole pile (shPick) only when nothing in the row being
+  played goes; the next seat plays.
+- Blind (shFlip): the seat picks a face-down card by position; if it goes
+  it's played as a single, else it joins the pile and the seat picks it
+  all up.
+- A seat with every row empty is out (shOut). With one seat left holding
+  cards the game ends and that seat is the Shithead. One deal is a game.
+  Off: the 7 rule, the 8 skip.
+Referee: ol.local holds M with sh true; olSend routes to shAct (sh_swap
+with p_hand and p_up, sh_ready, sh_play with p_cards, sh_pick, sh_flip with
+p_i); viewOnline draws shTableHTML, or shDoneHTML once the end hold
+clears; olKickLocal kicks shKick; olBanter stays out. shView is
+President-shaped (§28): the pile is v.trick as {s, c, j, i, k}; a burn or
+a pick-up is a lastTrick (burn or pick true, win the seat that burned or
+picked up), so olApply holds, lingers and sweeps it to them; the game's end
+marks the last one end. phase is "swap" or "sh", never "play"; roundIdx is
+always 0 and rounds empty. It adds up and down (yours, and each player's
+up cards and down count), src (hand, up, down or null), deck, top, can
+(something goes, on your turn), ready, out, plays, burns, flip (the last
+blind card: seat, card, ok) and shithead.
+Table: Whist's classes. Bar: Deck, Pile (count, top rank), Out (and
+burns), the menu. Seats: face-up cards and the down count, then cards in
+hand, swapping…/ready, nth out or Shithead. The fan holds the row being
+played: the hand (by rank, 2s and 10s last), the face-up cards, or the
+face-down backs (.olc.fd). At the swap it holds hand then face-up, split
+by the gap: tap one of each to swap them. Tapping a card picks all of its
+rank; tap a picked card to drop it. Cards that can't go dim on your turn.
+The box on the felt holds Ready, Play or Pick up, or Flip. The felt shows
+the pile's last three plays; a burn or pick-up is called on the felt.
+Done: the ace panel, finishing order with the Shithead last, Deal again.
+Bots (shBotSwaps, shBotPlay; rule-based, as the brief recommends): at the
+swap Medium and Hard put their best three by shVal (10s, 2s, then high)
+face up; Easy doesn't swap. Easy plays any group that goes; Medium and
+Hard the lowest ordinary rank whole, else one 2, else one 10; Hard plays a
+10 on a pile of 5 or more when its lowest ordinary option is a queen or
+higher. Nothing goes: pick up. Blind: a random face-down card. shKick
+paces as pdKick (§28). shBotMove plays safe on any error.
+Check: node tools/shtest.mjs on the Mac. What goes on what, the deal, the
+swap, scripted turns (drawing, a 10 burn, four of a kind across plays,
+pick-up, face-up then blind, a failed and a good flip, the Shithead), then
+400 bot-only games at 2–5 seats checking no card is ever in two places; it
+logs how often each level ends Shithead against a fair share.
+Not built: server and online play (phase 3), online bots (4), Hall of Fame
+and Elo (5; the brief's headline stat is losses as Shithead), 6–7 players
+on the six-suit deck, the 7 rule and 8 skip options, Twist.

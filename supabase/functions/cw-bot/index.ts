@@ -1,6 +1,6 @@
 // @ts-nocheck
-// cw-bot (HANDOFF §17): moves for a bot seat at an online table. Whist's engine and Bridge's BRIDGE (§18 Online bots) are written by
-// tools/cwbot.mjs from index.html between their engine markers: never by hand. Re-run it and redeploy after any bot engine or BOT_CFG change.
+// cw-bot (HANDOFF §17): moves for a bot seat at an online table. Whist's engine, Bridge's BRIDGE (§18 Online bots) and Cribbage's CRIB (§26 Bots)
+// are written by tools/cwbot.mjs from index.html between their engine markers: never by hand. Re-run it and redeploy after any bot engine or BOT_CFG change.
 const SB_URL = Deno.env.get("SUPABASE_URL");
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || (JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default);
 const CORS = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods":"POST, OPTIONS" };
@@ -1028,6 +1028,9 @@ function safe(f){
 return { think, safe, brNew, brCall, brPlay };
 })();
 // <<< bridge engine
+// >>> cribbage engine: written by tools/cwbot.mjs from index.html; don't edit by hand.
+const CRIB = null;
+// <<< cribbage engine
 
 async function rpc(fn, args){
   const h = { "Content-Type":"application/json", apikey:SB_KEY };
@@ -1047,7 +1050,7 @@ Deno.serve(async req=>{
   try{
     const f = await rpc("cw_ol_bot_know", { p_code:code });
     if(!f) return reply({ idle:true, v:BOT_VERSION });
-    const br = f.game==="bridge", E = br ? BRIDGE : { think, safe };
+    const br = f.game==="bridge" || f.game==="cribbage", E = f.game==="bridge" ? BRIDGE : f.game==="cribbage" ? CRIB : { think, safe };
     const send = m=> rpc("cw_ol_bot_move", { p_code:code, p_version:f.version, p_seat:f.me, p_move:m, p_bv:br ? null : BOT_VERSION });
     let move;
     try{ move = E.think(f); }catch(e){ console.warn("Engine failed, playing safe:", e); move = E.safe(f); }

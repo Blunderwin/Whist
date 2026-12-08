@@ -1,7 +1,7 @@
-// cw-bot's engines (§17 Server bots, §18 Online bots): copies index.html's Whist bot engine and its Bridge bidding, referee and
-// bot functions, by name, into supabase/functions/cw-bot/index.ts between their engine markers, after playing a Whist game at
-// each level and Bridge deals from what cw_br__know sends through the copies. Writes nothing if a move fails. Node 18+ on the
-// Mac. Run after any bot engine, BOT_CFG or br* change, then redeploy cw-bot.
+// cw-bot's engines (§17 Server bots, §18 Online bots, §26 Bots): copies index.html's Whist bot engine, its Bridge bidding, referee and bot
+// functions, and its Cribbage bot functions, by name, into supabase/functions/cw-bot/index.ts between their engine markers, after playing a
+// Whist game at each level, Bridge deals from what cw_br__know sends and Cribbage games from what cw_cb__know sends, all through the copies.
+// Writes nothing if a move fails. Node 18+ on the Mac. Run after any bot engine, BOT_CFG, br* or cbBot* change, then redeploy cw-bot.
 // node tools/cwbot.mjs
 import { readFileSync, writeFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
@@ -18,6 +18,11 @@ const NAMES = ["OL_SUIT", "BR_NAMES", "brIsBid", "brRankOf", "brStrainHTML", "br
   "OL_RANKS", "olRank", "BS", "prDeck", "prMs", "olTop", "brNew", "brDeal", "brCall", "brPlay", "brEnd",
   "BR_BOT", "brKnow", "brPolicy", "brBotCall", "brBotCard", "BR_DBL", "brSample", "brWeight", "brRoll", "brDD", "brDDAfter", "brSearchGen", "brSearch",
   "bShuffle", "bDeal", "bcStr", "bSuit", "bChoose"];
+
+// Cribbage's bot functions and what they use; the referee names after them are for the test games here only, never copied into cw-bot.
+const CRIB = ["OL_RANKS", "CB_RK", "CB_SET", "cbRk", "cbVal", "cbShow", "cbPegPts", "CB_LV", "CB_ALL", "cbSide", "bShuffle", "cbBotThrow", "cbBotPeg", "cbBotClaim", "cbBotCounter"];
+const CB_REF = ["CB_CLAIM_MS", "CB_PEG_END_MS", "cbOpts", "cbElig", "cbFloor", "cbDeck", "cbNew", "cbDeal", "cbScore", "cbRecord", "cbDiscard", "cbPlay", "cbNext",
+  "cbShowStart", "cbShowStep", "cbClaim", "cbCounter", "cbReveal", "cbShowNext", "cbAdvance", "cbBotNext"];
 
 // One top-level definition from index.html, by name, as tools/bridgetest.mjs reads it.
 function grab(html, name){
@@ -56,10 +61,34 @@ function safe(f){
 }
 return { think, safe, brNew, brCall, brPlay };`;
 
+// Runs inside cw-bot: f is cw_cb__know's view for the bot to move; the table cbBotThrow and cbBotPeg read is rebuilt from it, other hands empty.
+// Moves go back as text: a throw as JSON, a card, a claim as digits, No claim as "".
+const CB_SERVER = `
+function cbServerTable(f){
+  return { n:f.n, o:f.o, cur:{ hands:Array.from({length:f.n}, (_, i)=> i===f.me ? f.hand.slice() : []), to:Array.from({length:f.n}, (_, i)=> i===f.me ? f.to : []),
+    cribs:f.cribs.map(cr=> ({ owner:cr.owner, cards:[] })), starter:f.starter, peg:f.peg } };
+}
+function think(f){
+  const M = cbServerTable(f), lv = CB_LV[f.bot] ? f.bot : "medium";
+  if(f.phase==="discard") return JSON.stringify(cbBotThrow(M, f.me, lv));
+  if(f.phase==="peg") return cbBotPeg(M, f.me, lv);
+  if(f.stage==="claim") return String(cbBotClaim(f.show, lv));
+  const k = cbBotCounter(f.show, lv);
+  return k==null ? "" : String(k);
+}
+function safe(f){
+  if(f.phase==="discard") return JSON.stringify(f.hand.slice(0, f.need));
+  if(f.phase==="peg") return f.hand.find(c=> f.peg.count + cbVal(c) <= 31);
+  if(f.stage==="claim") return String(f.show.total);
+  return "";
+}
+return { think, safe };`;
+
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const file = new URL("../supabase/functions/cw-bot/index.ts", import.meta.url);
 const ts = readFileSync(file, "utf8");
 const START = "// >>> bridge engine", END = "// <<< bridge engine", WSTART = "// >>> whist engine", WEND = "// <<< whist engine";
+const CSTART = "// >>> cribbage engine", CEND = "// <<< cribbage engine";
 const put = (s, start, end, text)=>{
   const a = s.indexOf(start), b = s.indexOf(end);
   if(a < 0 || b < a) throw new Error(`cw-bot/index.ts has no ${start.slice(7)} markers`);
@@ -67,6 +96,7 @@ const put = (s, start, end, text)=>{
 };
 const block = `${START}: written by tools/cwbot.mjs from index.html; don't edit by hand.\nconst BRIDGE = (()=>{\n${NAMES.map(x=> grab(html, x)).join("\n")}\n${SERVER}\n})();\n`;
 const wblock = `${WSTART}: written by tools/cwbot.mjs from index.html; don't edit by hand.\n${WHIST.map(x=> grab(html, x)).join("\n")}\n`;
+const cblock = `${CSTART}: written by tools/cwbot.mjs from index.html; don't edit by hand.\nconst CRIB = (()=>{\n${CRIB.map(x=> grab(html, x)).join("\n")}\n${CB_SERVER}\n})();\n`;
 
 // What cw_br__know sends for the seat to play: its own hand, declarer's and dummy's to declarer, dummy after the opening lead.
 function know(T){
@@ -109,5 +139,39 @@ for(const lv of ["easy", "medium", "hard", "expert", "impossible"]){
   }
   if(P.status==="play") throw new Error(`${lv}: the Whist game didn't finish`);
 }
-writeFileSync(file, put(put(ts, WSTART, WEND, wblock), START, END, block));
-console.log(`cw-bot's engines written. Whist v${W.BOT_VERSION}: ${WHIST.length} definitions, slowest move ${Object.entries(slow).map(([k, v])=> `${k} ${v.toFixed(0)}ms`).join(", ")}. Bridge: ${NAMES.length} definitions, ${deals} bot deals from server views, slowest move ${worst.toFixed(0)}ms. Cap 2000ms, Whist deadline 1500ms. Redeploy cw-bot.`);
+// Cribbage: all-bot games through the copy, each move thought from what cw_cb__know sends (cbKnow builds the same) and played as cw_ol_bot_move reads it;
+// every safe move is tried on a copy of the game first.
+const C = new Function("crypto", `${cblock}\nreturn CRIB;`)(webcrypto);
+const R = new Function("crypto", `const ol = {};\n${[...CRIB, ...CB_REF].filter((x, i, a)=> a.indexOf(x)===i).map(x=> grab(html, x)).join("\n")}\nreturn { cbNew, cbDiscard, cbPlay, cbClaim, cbCounter, cbAdvance, cbBotNext };`)(webcrypto);
+function cbKnow(M, s){
+  const c = M.cur, x = M.phase==="show" ? c.shows[c.showAt] : null, P = c.peg;
+  return JSON.parse(JSON.stringify({ game:"cribbage", version:M.version, me:s, n:M.n, o:M.o, phase:M.phase, stage:c.stage, bot:M.players[s].bot.level,
+    hand:c.hands[s], to:c.to[s], need:c.need, dealer:c.dealer, starter:c.starter, cribs:c.cribs.map(cr=> ({ owner:cr.owner })),
+    peg:P ? { count:P.count, seq:P.seq, played:P.played } : null, show:x ? (({ scored, got, ...r })=> r)(x) : null }));
+}
+function cbMove(M, s, f, m){
+  const k = /^[0-9]{1,3}$/.test(m) ? +m : null;
+  if(f.phase==="discard") R.cbDiscard(M, s, JSON.parse(m));
+  else if(f.phase==="peg") R.cbPlay(M, s, m);
+  else if(f.stage==="claim"){ if(k==null) throw new Error(`Cribbage claim ${m} isn't a number`); R.cbClaim(M, s, k); }
+  else R.cbCounter(M, s, k);
+}
+let cbWorst = 0, cbGames = 0;
+for(const [n, o] of [[2, {}], [3, { multi:true, comp:true }], [4, { comp:true, pegFlush:true }], [4, { multi:true, goal:61, comp:true }]]){
+  for(const lv of ["easy", "medium", "hard"]){
+    const M = R.cbNew(Array.from({length:n}, (_, i)=> ({ name:"Bot " + i, bot:{ level:lv } })), o);
+    for(let m = 0; M.status==="play"; m++){
+      if(m > 5000) throw new Error(`Cribbage ${lv} at ${n}: the game didn't finish`);
+      const s = R.cbBotNext(M);
+      if(M.cur.until && (M.cur.stage!=="counter" || s < 0)){ R.cbAdvance(M); continue; }
+      if(s < 0) throw new Error(`Cribbage ${lv} at ${n}: nobody to move`);
+      const f = cbKnow(M, s), t0 = performance.now(), mv = C.think(f);
+      cbWorst = Math.max(cbWorst, performance.now() - t0);
+      cbMove(structuredClone(M), s, f, C.safe(f));
+      cbMove(M, s, f, mv);
+    }
+    cbGames++;
+  }
+}
+writeFileSync(file, put(put(put(ts, WSTART, WEND, wblock), START, END, block), CSTART, CEND, cblock));
+console.log(`cw-bot's engines written. Whist v${W.BOT_VERSION}: ${WHIST.length} definitions, slowest move ${Object.entries(slow).map(([k, v])=> `${k} ${v.toFixed(0)}ms`).join(", ")}. Bridge: ${NAMES.length} definitions, ${deals} bot deals from server views, slowest move ${worst.toFixed(0)}ms. Cribbage: ${CRIB.length} definitions, ${cbGames} bot games from server views, slowest move ${cbWorst.toFixed(0)}ms. Cap 2000ms, Whist deadline 1500ms. Redeploy cw-bot.`);
