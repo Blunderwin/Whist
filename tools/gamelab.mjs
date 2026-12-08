@@ -1,0 +1,245 @@
+// Game lab (§32 Game Lab): same-deals match-ups between bot variants of Black Maria, President, Shithead, Cribbage and Last Orders, played
+// with index.html's own referees and bots. Node 18+.
+// node tools/gamelab.mjs --game blackmaria --only BMH,BME,BMM               each against the first
+// node tools/gamelab.mjs --game cribbage --only CBH,CBM --players 4 --o multi:1,goal:61
+// node tools/gamelab.mjs --merge shards                                      one report from a folder of --out files (botlab.yml, game=)
+// Every report is saved to lab/reports (--save 0 to skip).
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
+import { cpus } from "node:os";
+import { fileURLToPath } from "node:url";
+import { readPage, grab, seeded, seed, GM_NAMES, CB_NAMES } from "./labengine.mjs";
+
+const GAMES = {
+  blackmaria:{ name:"Black Maria", min:3, max:5, players:4, unit:"penalties saved", raw:"penalties", sign:-1, dp:1 },
+  president:{ name:"President", min:3, max:7, players:4, unit:"points", raw:"points", sign:1, dp:2 },
+  shithead:{ name:"Shithead", min:2, max:5, players:4, unit:"places", raw:"places above last", sign:1, dp:2 },
+  cribbage:{ name:"Cribbage", min:2, max:4, players:2, unit:"pegs", raw:"pegs", sign:1, dp:1 },
+  lastorders:{ name:"Last Orders", min:2, max:2, players:2, unit:"match points", raw:"match points", sign:1, dp:2 }
+};
+
+// A variant is a bot at its level; cfg overrides that level's row of BM_LV or CB_LV before each of its moves. President, Shithead and Last
+// Orders have no level table yet, so their variants are the levels as shipped.
+const VARIANTS = [
+  { key:"BME", game:"blackmaria", level:"easy", cfg:{}, what:"Black Maria Easy as shipped: 6 play / 2 pass samples" },
+  { key:"BMM", game:"blackmaria", level:"medium", cfg:{}, what:"Black Maria Medium as shipped: 30 / 10" },
+  { key:"BMH", game:"blackmaria", level:"hard", cfg:{}, what:"Black Maria Hard as shipped: 120 / 30" },
+  { key:"BMH60", game:"blackmaria", level:"hard", cfg:{ play:60, pass:15 }, what:"Black Maria Hard at half the samples" },
+  { key:"BMH240", game:"blackmaria", level:"hard", cfg:{ play:240, pass:60 }, what:"Black Maria Hard at twice the samples" },
+  { key:"BMHP", game:"blackmaria", level:"hard", cfg:{ pass:120 }, what:"Black Maria Hard with 4x the pass samples" },
+  { key:"PDE", game:"president", level:"easy", cfg:{}, what:"President Easy as shipped" },
+  { key:"PDM", game:"president", level:"medium", cfg:{}, what:"President Medium as shipped" },
+  { key:"PDH", game:"president", level:"hard", cfg:{}, what:"President Hard as shipped" },
+  { key:"SHE", game:"shithead", level:"easy", cfg:{}, what:"Shithead Easy as shipped" },
+  { key:"SHM", game:"shithead", level:"medium", cfg:{}, what:"Shithead Medium as shipped" },
+  { key:"SHH", game:"shithead", level:"hard", cfg:{}, what:"Shithead Hard as shipped" },
+  { key:"CBE", game:"cribbage", level:"easy", cfg:{}, what:"Cribbage Easy as shipped: no crib samples, 40% random" },
+  { key:"CBM", game:"cribbage", level:"medium", cfg:{}, what:"Cribbage Medium as shipped: 24 crib samples" },
+  { key:"CBH", game:"cribbage", level:"hard", cfg:{}, what:"Cribbage Hard as shipped: 120 crib samples" },
+  { key:"CBH400", game:"cribbage", level:"hard", cfg:{ crib:400 }, what:"Cribbage Hard at 400 crib samples" },
+  { key:"CBM0", game:"cribbage", level:"medium", cfg:{ crib:0 }, what:"Cribbage Medium ignoring the cribs" },
+  { key:"LOE", game:"lastorders", level:"easy", cfg:{}, what:"Last Orders Easy as shipped" },
+  { key:"LOM", game:"lastorders", level:"medium", cfg:{}, what:"Last Orders Medium as shipped" },
+  { key:"LOH", game:"lastorders", level:"hard", cfg:{}, what:"Last Orders Hard as shipped" }
+];
+
+// Inside the engine: each game's lab adapter. who: the seat to move or -1; timed/step: an automatic step; score: per seat, higher better,
+// with win and last shares.
+const LAB_SRC = `
+const labShare = (t, f)=>{ const x = f(...t), k = t.filter(y=> y===x).length; return t.map(y=> y===x ? 1/k : 0); };
+const labTot = (M, f)=> M.players.map((_, s)=> f * M.rounds.reduce((a, r)=> a + r.pts[s], 0));
+const labOut = t=> ({ score:t, win:labShare(t, Math.max), last:labShare(t, Math.min) });
+const LAB = {
+  blackmaria:{ lv:BM_LV, make:(P, o)=> bmNew(P), timed:M=> false, step:M=>{},
+    who:M=> M.status!=="play" ? -1 : M.phase==="pass" ? M.cur.passes.findIndex(p=> !p) : M.turn, move:(M, s)=> bmBotMove(M),
+    score:M=> labOut(labTot(M, -1)) },
+  president:{ lv:null, make:(P, o)=> pdNew(P, [3, 5, 10].includes(o.hands) ? o.hands : 5), timed:M=> false, step:M=>{},
+    who:M=> M.status!=="play" ? -1 : pdDue(M), move:(M, s)=> pdBotMove(M),
+    score:M=> labOut(labTot(M, 1)) },
+  shithead:{ lv:null, make:(P, o)=> shNew(P), timed:M=> false, step:M=>{},
+    who:M=> shDue(M), move:(M, s)=> shBotMove(M),
+    score:M=> labOut(M.players.map((_, s)=> M.n - 1 - M.out.indexOf(s))) },
+  cribbage:{ lv:CB_LV, make:(P, o)=> cbNew(P, o), timed:M=> M.status==="play" && !!M.cur.until && (M.cur.stage!=="counter" || cbBotNext(M) < 0), step:M=> cbAdvance(M),
+    who:M=> cbBotNext(M), move:(M, s)=> cbBotMove(M, s),
+    score:M=>{ const t = M.players.map((_, s)=> M.score[cbSide(M, s)]), lo = Math.min(...t);
+      return { score:t, win:M.players.map((_, s)=> cbSide(M, s)===M.winner ? 1 : 0), last:t.map(x=> x===lo ? 1 : 0) }; } },
+  lastorders:{ lv:null, make:(P, o)=> loNew(P, { expert:!!o.expert, rounds:[1, 3, 5].includes(o.rounds) ? o.rounds : 1 }),
+    timed:M=> M.status==="play" && M.winner!=null, step:M=> loNextRound(M),
+    who:M=> M.status==="play" && M.winner==null ? M.turn : -1, move:(M, s)=> loBotMove(M),
+    score:M=> labOut(M.scores.slice()) }
+};`;
+
+const engine = html=> `const ol = {};\n${[...GM_NAMES, ...CB_NAMES].filter((x, i, a)=> a.indexOf(x)===i).map(x=> grab(html, x)).join("\n")}\n${LAB_SRC}`;
+
+// Math.random draws from rand.fn; crypto (the decks) from deal.fn, so a deal never depends on how the bots played.
+function load(src, con, rand, deal){
+  const M = Object.create(Math);
+  M.random = ()=> rand.fn();
+  const cr = { getRandomValues:a=>{ for(let i=0;i<a.length;i++) a[i] = Math.floor(deal.fn() * 4294967296); return a; } };
+  return new Function("crypto", "console", "Math", `${src}\nreturn LAB;`)(cr, con, M);
+}
+
+const mean = a=> a.reduce((x, y)=> x + y, 0) / a.length;
+const sdev = a=>{ const m = mean(a); return Math.sqrt(a.reduce((x, y)=> x + (y - m)**2, 0) / (a.length - 1)); };
+// Per variant: ms and moves, the slowest move, engine errors, and its seats (hg), their score (ht), wins (hw) and last places (hl).
+const STATS = ["ms", "moves", "slow", "errs", "hg", "ht", "hw", "hl"];
+
+function opts(){
+  const o = { game:"", only:"", players:0, o:"", games:2000, threads:Math.max(1, cpus().length - 1), look:250, min:1, crn:1, save:1, out:"", merge:"", minutes:0 };
+  const a = process.argv.slice(2), text = ["game", "only", "o", "out", "merge"];
+  for(let i=0;i<a.length;i+=2){
+    const k = a[i].replace(/^--/, "");
+    if(!(k in o) || a[i+1]==null) throw new Error(`Options: --game ${Object.keys(GAMES).join("|")} --only KEYS --players N --o key:value,... --games N --threads N --minutes M --look N --min X --crn 1|0 --save 1|0 --out FILE --merge DIR (keys: ${VARIANTS.map(x=> x.key).join(", ")})`);
+    o[k] = text.includes(k) ? a[i+1] : Number(a[i+1]);
+  }
+  if(!(o.games >= 2) || !(o.threads >= 1) || !(o.look >= 0) || !(o.min >= 0) || !(o.minutes >= 0) || !(o.players >= 0) || ![0, 1].includes(o.crn) || ![0, 1].includes(o.save))
+    throw new Error("--games and --threads take positive numbers; --players, --look, --min and --minutes zero or more; --crn and --save 1 or 0.");
+  return o;
+}
+
+function main(){
+  const o = opts();
+  if(o.merge) return merge(o);
+  const g = GAMES[o.game];
+  if(!g) throw new Error(`--game takes one of ${Object.keys(GAMES).join(", ")}`);
+  const vs = o.only.split(",").map(k=> VARIANTS.findIndex(x=> x.key===k.trim() && x.game===o.game));
+  if(vs.length < 2 || vs.some(i=> i < 0) || new Set(vs).size!==vs.length) throw new Error(`--only takes two or more of ${VARIANTS.filter(x=> x.game===o.game).map(x=> x.key).join(", ")}`);
+  o.players ||= g.players;
+  if(!(o.players >= g.min && o.players <= g.max)) throw new Error(`${g.name} takes ${g.min} to ${g.max} players`);
+  o.oo = Object.fromEntries(o.o.split(",").map(x=> x.trim()).filter(Boolean).map(p=>{ const [k, v = "1"] = p.split(":"); return [k, isNaN(+v) ? v==="true" : +v]; }));
+  const src = engine(readPage());
+  if(!load(src, console, { fn:Math.random }, { fn:Math.random })[o.game]) throw new Error(`The engine has no lab adapter for ${o.game}`);
+  const ups = vs.slice(1).map(a=> ({ a, b:vs[0], stop:null })), per = Math.max(1, Math.round(o.games / 2 / ups.length));
+  const sent = ups.map(()=> 0), got = ups.map(()=> []), res = [], t0 = Date.now(), cost = Object.fromEntries(STATS.map(k=> [k, VARIANTS.map(()=> 0)]));
+  let done = false, paintAt = 0, busy = 0, stalled = 0;
+  const finish = ()=>{
+    if(done) return;
+    done = true;
+    pool.forEach(w=> w.terminate());
+    const run = { lab:"game", o, vs, ups, res, cost, ms:Date.now() - t0, planned:ups.length * per, stalled };
+    if(o.out) writeFileSync(o.out, JSON.stringify(run));
+    const text = report(run);
+    console.log("\n" + text);
+    if(o.save && res.length) console.log(`\nSaved to ${save(text, o.game + "-mac")}`);
+    process.exit(0);
+  };
+  const send = w=>{
+    let u = -1;
+    if(!(o.minutes && Date.now() - t0 > o.minutes * 60000)) ups.forEach((x, i)=>{ if(!x.stop && sent[i] < per && (u < 0 || sent[i] < sent[u])) u = i; });
+    if(u >= 0){ sent[u]++; busy++; w.postMessage([ups[u].a, ups[u].b]); }
+    else if(!busy) finish();
+  };
+  // Early stop: clear when the score edge is beyond 3.29 standard errors at a look, flat when win share's ±95% sits inside ±min points.
+  const check = i=>{
+    const D = got[i], k = D.length;
+    if(!o.look || ups[i].stop || k % o.look) return;
+    const s0 = D.map(d=> d[0]), s1 = D.map(d=> d[1] * 100);
+    if(Math.abs(mean(s0)) > 3.29 * sdev(s0) / Math.sqrt(k)) ups[i].stop = `clear at ${k*2} games`;
+    else if(Math.abs(mean(s1)) + 1.96 * sdev(s1) / Math.sqrt(k) < o.min) ups[i].stop = `flat at ${k*2} games`;
+  };
+  const pool = Array.from({length:Math.min(o.threads, ups.length * per)}, ()=>{
+    const w = new Worker(fileURLToPath(import.meta.url), { workerData:{ src, game:o.game, n:o.players, o:o.oo, crn:!!o.crn } });
+    w.on("message", m=>{
+      busy--;
+      for(const k of STATS) m[k].forEach((x, i)=>{ cost[k][i] = k==="slow" ? Math.max(cost[k][i], x) : cost[k][i] + x; });
+      if(m.stalled) stalled++;
+      else { res.push({ a:m.a, b:m.b, d:m.d }); const i = ups.findIndex(u=> u.a===m.a); got[i].push(m.d); check(i); }
+      if(Date.now() - paintAt > 5000){
+        paintAt = Date.now();
+        const live = ups.filter((u, j)=> !u.stop && sent[j] < per).length;
+        process.stdout.write(`\r${res.length*2} games · ${Math.round(res.length * 2 / ((Date.now() - t0) / 60000))} a minute · ${live} of ${ups.length} match-ups still running   `);
+      }
+      send(w);
+    });
+    w.on("error", e=>{ console.error("\nA worker failed; stopping with what's done:", e); finish(); });
+    return w;
+  });
+  pool.forEach(send);
+  process.on("SIGINT", finish);
+}
+
+// One report from a folder of shards (--out files of one setup), as GitHub Actions' merge job runs it.
+function merge(o){
+  const runs = readdirSync(o.merge).filter(f=> f.endsWith(".json")).map(f=> JSON.parse(readFileSync(join(o.merge, f), "utf8")));
+  if(!runs.length) throw new Error(`No shard files (.json) in ${o.merge}`);
+  const A = runs[0], same = r=> JSON.stringify([r.vs, r.o.game, r.o.players, r.o.oo, r.o.crn]);
+  if(runs.some(r=> same(r)!==same(A))) throw new Error("The shards don't share one setup (game, variants, players, options, shared randoms).");
+  const cost = Object.fromEntries(STATS.map(k=> [k, VARIANTS.map((_, i)=> runs.reduce((a, r)=> k==="slow" ? Math.max(a, r.cost[k][i] || 0) : a + (r.cost[k][i] || 0), 0))]));
+  const ups = A.ups.map(u=>{ const n = runs.filter(r=> r.ups.find(x=> x.a===u.a).stop).length; return { ...u, stop:n ? `stopped early in ${n} of ${runs.length} shards` : null }; });
+  const text = report({ ...A, ups, cost, res:runs.flatMap(r=> r.res), ms:Math.max(...runs.map(r=> r.ms)), planned:runs.reduce((a, r)=> a + r.planned, 0),
+    stalled:runs.reduce((a, r)=> a + r.stalled, 0), shards:runs.length });
+  console.log(text);
+  if(o.save) console.log(`\nSaved to ${save(text, `${A.o.game}-actions${process.env.LAB_PART ? "-" + process.env.LAB_PART : ""}`)}`);
+}
+
+function save(text, where){
+  const d = new Date(), p = x=> String(x).padStart(2, "0"), dir = new URL("../lab/reports/", import.meta.url), e = process.env;
+  const file = new URL(`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${where}.txt`, dir);
+  const head = e.GITHUB_SHA ? `GitHub Actions run ${e.GITHUB_RUN_NUMBER} · branch ${e.GITHUB_REF_NAME} · commit ${e.GITHUB_SHA.slice(0, 7)}` : `node tools/gamelab.mjs ${process.argv.slice(2).join(" ")}`;
+  mkdirSync(dir, { recursive:true });
+  writeFileSync(file, `${head}\n\n${text}\n`);
+  return fileURLToPath(file);
+}
+
+function report({ o, vs, ups, res, cost, ms, planned, shards, stalled }){
+  if(!res.length) return "No games finished.";
+  const g = GAMES[o.game], ref = vs[0], by = {}, pad = (s, w)=> String(s).padEnd(w), pc = (x, y)=> Math.round(100 * x / Math.max(1, y)) + "%";
+  const sg = (x, dp)=> (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(dp), ci = a=> a.length < 2 ? 0 : 1.96 * sdev(a) / Math.sqrt(a.length);
+  for(const r of res) (by[r.a] ||= []).push(r.d);
+  const opt = Object.entries(o.oo || {}).map(([k, v])=> `${k} ${v}`).join(", "), lines = [];
+  lines.push(`Game lab · ${g.name} · ${o.players} players${opt ? ` · ${opt}` : ""}${o.crn ? "" : " · shared randoms off"}${shards ? ` · ${shards} shards` : ""} · ${res.length*2}${res.length < planned ? ` of up to ${planned*2}` : ""} games, ${res.length} same-deals pairs · ${Math.round(ms/60000)} min`);
+  lines.push(`Each against ${VARIANTS[ref].key} on the same deals (±95%): ${g.unit} a game, then points of win share. Clear only when a range misses 0.`);
+  for(const i of vs){
+    const D = by[i] || [], s0 = D.map(d=> d[0]), s1 = D.map(d=> d[1] * 100), u = ups.find(x=> x.a===i), per = cost.ms[i] / Math.max(1, cost.moves[i]);
+    const score = i===ref ? pad("reference", 47) : `${pad(`${sg(D.length ? mean(s0) : 0, g.dp)} ±${ci(s0).toFixed(g.dp)} ${g.unit}`, 30)} ${pad(`${sg(D.length ? mean(s1) : 0, 1)} ±${ci(s1).toFixed(1)} win`, 16)}`;
+    lines.push(`  ${pad(VARIANTS[i].key, 7)} ${score} ${pad(`${per.toFixed(1)} ms a move, slowest ${cost.slow[i].toFixed(0)}`, 30)} ${u && u.stop ? u.stop + " · " : ""}${cost.errs[i] ? cost.errs[i] + " engine errors · " : ""}${VARIANTS[i].what}`);
+  }
+  lines.push("", "Each variant's own seats, a game (raw: read against the reference in the same run):");
+  for(const i of vs) if(cost.hg[i]) lines.push(`  ${pad(VARIANTS[i].key, 7)} ${g.raw} ${pad((g.sign * cost.ht[i] / cost.hg[i]).toFixed(g.dp), 7)} won ${pad(pc(cost.hw[i], cost.hg[i]), 5)} last ${pc(cost.hl[i], cost.hg[i])}`);
+  if(stalled) lines.push("", `${stalled} pairs went past 20,000 moves and were dropped as stalled: a bug.`);
+  if(ups.some(u=> u.stop)) lines.push("", `Early stops: clear is beyond 3.29 standard errors of ${g.unit} at a look, flat is win share's whole range inside ±${o.min} points.`);
+  lines.push("", "Engine errors are moves where a bot threw and played safe: any at all is a bug. Slowest is the worst single move on this machine; cw-games caps a bot move at 2000ms.");
+  return lines.join("\n");
+}
+
+// A job: one seating and one set of deals, played twice with the two variants on alternate seats (partners at 4-player Cribbage), then
+// swapped. With crn each seat's bot draws from its own seeded stream, replayed for the swap.
+function worker(){
+  const { src, game, n, o, crn } = workerData, errs = VARIANTS.map(()=> 0), rand = { fn:Math.random }, deal = { fn:Math.random };
+  let cur = 0;
+  const quiet = { warn:()=>{ errs[cur]++; }, error:()=>{ errs[cur]++; }, log:()=>{} };
+  const G = load(src, quiet, rand, deal)[game];
+  const cfgs = VARIANTS.map(x=> G.lv && G.lv[x.level] ? { ...G.lv[x.level], ...x.cfg } : null);
+  parentPort.on("message", ([a, b])=>{
+    const S = Object.fromEntries(STATS.map(k=> [k, VARIANTS.map(()=> 0)])), d = [0, 0], ds = seed(), dm = seed(), sd = Array.from({length:n}, seed);
+    errs.fill(0);
+    let stalled = 0;
+    for(const flip of [false, true]){
+      const seat = Array.from({length:n}, (_, i)=> (i % 2===0)!==flip ? a : b), gens = sd.map(x=> seeded(...x)), mk = seeded(...dm);
+      deal.fn = seeded(...ds); rand.fn = mk;
+      const M = G.make(seat.map((x, i)=> ({ name:"Seat " + i, drink:null, bot:{ level:VARIANTS[x].level, persona:"gambler" } })), o);
+      for(let k=0; M.status==="play"; k++){
+        if(k > 20000){ stalled = 1; break; }
+        if(G.timed(M)){ rand.fn = mk; G.step(M); continue; }
+        const s = G.who(M);
+        if(s < 0) throw new Error(`${game}: nobody to move`);
+        cur = seat[s];
+        if(cfgs[cur]) G.lv[VARIANTS[cur].level] = cfgs[cur];
+        rand.fn = crn ? gens[s] : Math.random;
+        const t = performance.now();
+        G.move(M, s);
+        const dt = performance.now() - t;
+        S.ms[cur] += dt; S.moves[cur]++; S.slow[cur] = Math.max(S.slow[cur], dt);
+      }
+      if(stalled) break;
+      const { score, win, last } = G.score(M);
+      const side = f=>{ const s = [0, 0], c = [0, 0]; seat.forEach((x, i)=>{ const j = x===a ? 0 : 1; s[j] += f(i); c[j]++; }); return s[0]/c[0] - s[1]/c[1]; };
+      d[0] += side(i=> score[i]) / 2; d[1] += side(i=> win[i]) / 2;
+      seat.forEach((x, i)=>{ S.hg[x]++; S.ht[x] += score[i]; S.hw[x] += win[i]; S.hl[x] += last[i]; });
+    }
+    parentPort.postMessage({ a, b, d, stalled, ...S, errs:errs.slice() });
+  });
+}
+
+if(isMainThread) main(); else worker();

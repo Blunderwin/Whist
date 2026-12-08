@@ -47,3 +47,18 @@ export function seeded(a, b, c, d){
   return f;
 }
 export const seed = ()=> Array.from(webcrypto.getRandomValues(new Uint32Array(4)));
+
+// The other games' referees, views and bots (§30, §32), read by cwgames.mjs and gamelab.mjs.
+export const GM_NAMES = ["gmT", "OL_RANKS", "olRank", "olTop", "bShuffle",
+  "BM_TR", "BM_PASS", "BM_LV", "bmPts", "bmCards", "bmDeck", "bmTo", "bmLegal", "bmNew", "bmDeal", "bmPass", "bmPlay", "bmAct", "bmView", "bmSee", "bmSample",
+  "bmRoll", "bmBotPlay", "bmBotPass", "bmBotMove",
+  "PD_RANKS", "PD_SUITS", "pdRank", "pdRw", "pdCards", "pdSort", "pdBest", "pdTitle", "pdDeck", "pdGroups", "pdCheck", "pdNew", "pdDeal", "pdGive", "pdPlay",
+  "pdPass", "pdNext", "pdClear", "pdEnd", "pdAct", "pdView", "pdBotGive", "pdBotPlay", "pdDue", "pdBotMove",
+  "SH_K", "shRank", "shVal", "shSort", "shTop", "shGoes", "shCheck", "shGroups", "shNew", "shSwap", "shReady", "shSrc", "shFrom", "shCan", "shNext", "shOut",
+  "shLay", "shPlay", "shTake", "shPick", "shFlip", "shAct", "shView", "shBotSwaps", "shBotPlay", "shDue", "shBotMove",
+  "LO_COL", "LO_ALL", "loNum", "loTop", "loOnTable", "loVal", "loBest", "loPool", "loCanClaim", "loWon", "loEnd", "loClaims", "loCanPlay", "loMoves", "loNew",
+  "loDeal", "loPlay", "loNext", "loNextRound", "loAtLeast", "loEst", "loOdds", "loWinsWith", "loBotPick", "loBotMove", "loAct", "loView"];
+// Cribbage's referee and bots (§26), as cwbot.mjs reads them, plus cbBotMove; they need a global ol for cbOpts.
+export const CB_NAMES = ["OL_RANKS", "CB_RK", "CB_SET", "cbRk", "cbVal", "cbShow", "cbPegPts", "CB_LV", "CB_ALL", "cbSide", "bShuffle", "cbBotThrow", "cbBotPeg",
+  "cbBotClaim", "cbBotCounter", "CB_CLAIM_MS", "cbOpts", "cbElig", "cbFloor", "cbDeck", "cbNew", "cbDeal", "cbScore", "cbRecord", "cbDiscard", "cbPlay", "cbNext",
+  "cbShowStart", "cbShowStep", "cbClaim", "cbCounter", "cbReveal", "cbShowNext", "cbAdvance", "cbBotNext", "cbBotMove"];

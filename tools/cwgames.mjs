@@ -5,17 +5,9 @@
 // node tools/cwgames.mjs
 import { readFileSync, writeFileSync } from "node:fs";
 import { webcrypto, createHash } from "node:crypto";
-import { grab, readPage } from "./labengine.mjs";
+import { grab, readPage, GM_NAMES } from "./labengine.mjs";
 
-const NAMES = ["gmT", "OL_RANKS", "olRank", "olTop", "bShuffle",
-  "BM_TR", "BM_PASS", "BM_LV", "bmPts", "bmCards", "bmDeck", "bmTo", "bmLegal", "bmNew", "bmDeal", "bmPass", "bmPlay", "bmAct", "bmView", "bmSee", "bmSample",
-  "bmRoll", "bmBotPlay", "bmBotPass", "bmBotMove",
-  "PD_RANKS", "PD_SUITS", "pdRank", "pdRw", "pdCards", "pdSort", "pdBest", "pdTitle", "pdDeck", "pdGroups", "pdCheck", "pdNew", "pdDeal", "pdGive", "pdPlay",
-  "pdPass", "pdNext", "pdClear", "pdEnd", "pdAct", "pdView", "pdBotGive", "pdBotPlay", "pdDue", "pdBotMove",
-  "SH_K", "shRank", "shVal", "shSort", "shTop", "shGoes", "shCheck", "shGroups", "shNew", "shSwap", "shReady", "shSrc", "shFrom", "shCan", "shNext", "shOut",
-  "shLay", "shPlay", "shTake", "shPick", "shFlip", "shAct", "shView", "shBotSwaps", "shBotPlay", "shDue", "shBotMove",
-  "LO_COL", "LO_ALL", "loNum", "loTop", "loOnTable", "loVal", "loBest", "loPool", "loCanClaim", "loWon", "loEnd", "loClaims", "loCanPlay", "loMoves", "loNew",
-  "loDeal", "loPlay", "loNext", "loNextRound", "loAtLeast", "loEst", "loOdds", "loWinsWith", "loBotPick", "loBotMove", "loAct", "loView"];
+const NAMES = GM_NAMES;
 
 // Runs inside cw-games: each game's adapter. due: seats owing a move; bot: the bot seat to move or -1; auto: a timed-out person's safe move;
 // sim: a phase every seat plays at once; ms: the settings key of the move clock; until/timed: an automatic step and its time; rec: what is saved.

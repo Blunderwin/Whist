@@ -99,6 +99,9 @@ work around it.
 - GitHub is my PERSONAL account over SSH: remote `git@github-personal:...`. Never suggest
   gh auth login, logging out, or an HTTPS remote. Pathway stays on Unwin-PEC over HTTPS.
 - Deploy = push to main. GitHub Pages serves index.html as is; there is no build step.
+- Bot lab runs (lab/run.txt): 19 shards at a time at most, so one of the account's 20
+  Actions jobs stays free for a Pages deploy. Size each tier (short up to 120 minutes, long
+  over) to 19 shards or a multiple; botlab.yml's max-parallel enforces the cap.
 - Supabase SQL editor for SQL writes. For read-only lookups use the personal-db MCP
   (read-only, project iyojwrkfqcxpwdoigmuz) yourself instead of handing me a SELECT. The
   claude.ai Supabase connector is PATHWAY'S project: never use it here.

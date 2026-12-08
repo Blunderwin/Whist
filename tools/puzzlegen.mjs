@@ -1,11 +1,12 @@
 // Daily puzzles (HANDOFF §25 Daily Puzzles): finds one-hand decisions worth a puzzle, grades every answer by playing it out with the
 // page's own bots, and writes the list into index.html between the PZ:BEGIN and PZ:END lines.
 // node tools/puzzlegen.mjs --days 30   fills the next 30 days from today that have no puzzle, saving after each one; --redo 1 first
-// drops every puzzle after today.
-// Options: --days N, --k N (sampled deals each answer is played on), --real N (replays of the real deal), --level hard|medium|easy (the
-// bots that play the answers out), --gap N (tenths of a point the best answer must beat the rest by), --tries N (deals tried a day),
-// --fit N (deals drawn for each one kept, weighed by the bids), --redo 1, --workers N.
-import { readFileSync, writeFileSync } from "node:fs";
+// drops every puzzle after today. Every run first copies the explanations in tools/pznotes.json into the puzzles they were written for;
+// --days 0 only does that.
+// Options: --days N, --k N (likely deals that pick a puzzle), --pub N (fresh likely deals that check it and give its published numbers),
+// --level hard|medium|easy (the bots that play the answers out), --gap N (tenths of a point the best answer must beat the rest by),
+// --tries N (deals tried a day), --fit N (deals drawn for each one kept, weighed by the bids), --redo 1, --workers N.
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { availableParallelism } from "node:os";
 import { webcrypto } from "node:crypto";
@@ -13,7 +14,8 @@ import { fileURLToPath } from "node:url";
 import { readPage, engineSource, grab, seeded, seed } from "./labengine.mjs";
 
 const PAGE = fileURLToPath(new URL("../index.html", import.meta.url));
-const O = { days:14, k:48, real:12, level:"hard", gap:10, tries:400, fit:8, redo:0, workers:Math.max(1, availableParallelism() - 1) };
+const NOTES = fileURLToPath(new URL("./pznotes.json", import.meta.url));
+const O = { days:14, k:48, pub:192, level:"hard", gap:10, tries:400, fit:8, redo:0, workers:Math.max(1, availableParallelism() - 1) };
 const SUITS = "SHDC", RANKS = "23456789TJQKA";
 
 // Scripted puzzles: your hand and the bids are fixed, the other hands dealt at random. Each goes into the first free day once (sid), held to
@@ -29,7 +31,7 @@ const rand = { fn:Math.random };
 function parse(a){
   for(let i=0;i<a.length;i+=2){
     const k = a[i].replace(/^--/, "");
-    if(!(k in O) || a[i+1]==null) throw new Error("Options: --days N --k N --real N --level hard|medium|easy --gap N --tries N --fit N --redo 1 --workers N");
+    if(!(k in O) || a[i+1]==null) throw new Error("Options: --days N --k N --pub N --level hard|medium|easy --gap N --tries N --fit N --redo 1 --workers N");
     O[k] = k==="level" ? a[i+1] : Number(a[i+1]);
   }
   if(!["hard", "medium", "easy"].includes(O.level)) throw new Error("--level is hard, medium or easy");
@@ -47,6 +49,19 @@ function writeList(list){
   const html = readFileSync(PAGE, "utf8"), body = list.length ? `[\n${list.map(p=> JSON.stringify(p)).join(",\n")}\n]` : "[]";
   writeFileSync(PAGE, html.replace(/(\/\/ PZ:BEGIN[^\n]*\nconst PZ = )\[[\s\S]*?\](;\n\/\/ PZ:END)/, (_, a, b)=> a + body + b));
 }
+// Older puzzles carried the real deal (x, and its made % as o's fourth value). The real hands are luck, never shown: dropped.
+const clean = p=>{ if(!p.x) return p; const { x, ...q } = p; return { ...q, o:q.o.map(a=> a.slice(0, 3)) }; };
+// Explanations (§25): pznotes.json maps a day to { h, e }; e goes into that day's puzzle only while its hand is still h.
+function notes(list){
+  if(!existsSync(NOTES)) return list;
+  const N = JSON.parse(readFileSync(NOTES, "utf8"));
+  return list.map(p=>{
+    const m = N[p.day];
+    if(!m) return p;
+    if(m.h!==p.h){ console.log(`${p.day}: its note was written for another puzzle; left out.`); return p; }
+    return { ...p, e:m.e };
+  });
+}
 
 // Types rotate by day. The table is drawn fresh: 3 to 7 players, 2 cards up to the most that table deals, 4 at least for a play puzzle.
 function specFor(day){
@@ -57,13 +72,15 @@ function specFor(day){
 
 async function main(){
   parse(process.argv.slice(2));
-  let list = readList(readPage());
+  let list = notes(readList(readPage()).map(clean));
   if(O.redo){ const today = londonDay(Date.now()); list = list.filter(p=> p.day <= today); }
   const have = new Set(list.map(p=> p.day)), used = new Set(list.map(p=> p.sid).filter(Boolean)), days = [];
   for(let d = londonDay(Date.now()); days.length < O.days; d = nextDay(d)) if(!have.has(d)) days.push(d);
   const scripts = SCRIPTS.filter(x=> !used.has(x.sid));
   const jobs = days.map((day, i)=> ({ day, spec:i < scripts.length ? { t:scripts[i].t, script:scripts[i] } : specFor(day) }));
-  console.log(`${jobs.length} days from ${days[0]}, ${O.workers} workers, ${O.k} deals an answer at ${O.level}.`);
+  writeList(list);
+  if(!jobs.length){ console.log("Notes copied; no days to fill."); return; }
+  console.log(`${jobs.length} days from ${days[0]}, ${O.workers} workers, ${O.k} deals to pick and ${O.pub} to publish, at ${O.level}.`);
   let next = 0, done = 0;
   const failed = [], pool = Array.from({length:Math.min(O.workers, jobs.length)}, ()=> new Worker(new URL(import.meta.url), { workerData:{ o:O } }));
   await Promise.all(pool.map(w=> new Promise((res, rej)=>{
@@ -174,13 +191,13 @@ function play(P, hands, you, t, o, sd){
   if(t==="bid") E.prBid(Q, you, o); else if(t==="trumps") E.prTrumps(Q, you, o); else E.prPlay(Q, you, o);
   while(Q.status==="play" && Q.roundIdx===0) E.prBotMove(Q);
   const r = Q.rounds[0], st = Q.settings, k = r.tricks[you], ok = r.bids[you]===k;
-  return [ok ? 1 : 0, ok ? st.bonus + (st.addTricks ? k : 0) : st.failTricks ? k : 0];
+  return [ok ? 1 : 0, ok ? st.bonus + (st.addTricks ? k : 0) : st.failTricks ? k : 0, k > r.bids[you] ? 1 : 0];
 }
 function grade(P, you, t, opts, deals, seeds){
   return opts.map(o=>{
-    let made = 0, pts = 0;
-    deals.forEach((h, i)=>{ const r = play(P, h, you, t, o, seeds[i]); made += r[0]; pts += r[1]; });
-    return [o, Math.round(100 * made / deals.length), Math.round(10 * pts / deals.length)];
+    let made = 0, pts = 0, over = 0;
+    deals.forEach((h, i)=>{ const r = play(P, h, you, t, o, seeds[i]); made += r[0]; pts += r[1]; over += r[2]; });
+    return [o, Math.round(100 * made / deals.length), Math.round(10 * pts / deals.length), Math.round(100 * over / deals.length)];
   });
 }
 // Worth a puzzle: one or two answers on top (equal cards tie), clear of every other by gap, and Medium's own answer not among them.
@@ -217,14 +234,12 @@ function attempt(spec){
   const deals = fit(P, you, O.k), seeds = deals.map(()=> seed());
   if(!keep(grade(relevel(P, "medium"), you, t, opts, deals.slice(0, 16), seeds), mid, O.gap * 0.6)) return null;
   if(!keep(grade(P, you, t, opts, deals, seeds), mid, O.gap)) return null;
-  const fresh = fit(P, you, O.k), g = grade(P, you, t, opts, fresh, fresh.map(()=> seed()));
+  const fresh = fit(P, you, O.pub), g = grade(P, you, t, opts, fresh, fresh.map(()=> seed()));
   if(!keep(g, mid, O.gap)) return null;
-  const real = grade(P, you, t, opts, Array(O.real).fill(null), Array.from({length:O.real}, ()=> seed()));
   const nm = bShuf(NAMES.slice()).slice(0, n);
   nm[you] = "You";
   const p = { t, n, c:cards, d:c.dealerIndex, s:you, nm, h:c.dealt[you].join(""), b:c.bids.slice(), tr:t==="play" ? c.trumps : null, ld:c.lead,
-    pl:[...c.plays.flatMap(x=> x.cards), ...P.trick].map(e=> e.c).join(""), x:c.dealt.map(h=> h.join("")),
-    o:g.map((x, i)=> [x[0], x[1], x[2], real[i][1]]), hb:hard, mb:mid, k:O.k, lv:O.level };
+    pl:[...c.plays.flatMap(x=> x.cards), ...P.trick].map(e=> e.c).join(""), o:g, hb:hard, mb:mid, k:O.pub, lv:O.level };
   if(sc){ p.sid = sc.sid; if(sc.q) p.q = sc.q; }
   return p;
 }

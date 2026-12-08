@@ -25,7 +25,7 @@ const BOT_VERSION = 4;
 const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,   bidSamples:0,   voids:false, weigh:false, temp:0 },
   medium: { eps:0,   bidNoise:0, samples:12,  bidSamples:12,  voids:true,  weigh:false, temp:1, v3:{ samples:30, bidSamples:30, weigh:true, temp:0.5 } },
-  hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true, v4:{ plain:true, samples:1920 } },
+  hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true, v4:{ plain:true, samples:1920, est2:1, eslot:"r", fsd:1, ftw:0.5 } },
   expert:     { eps:0, bidNoise:0, samples:240, bidSamples:216, voids:true, weigh:true,  temp:0, own:true, team:true, exact:{ cards:16, samples:40 }, v4:{ sumt:1, last:2, made:20, wild:2, exact:null, samples:960, bidSamples:864 } },
   impossible: { eps:0, bidNoise:0, samples:1,   bidSamples:1,   voids:true, weigh:false, temp:0, own:true, team:true, peek:true, exact:{ cards:28, samples:1 }, v4:{ sumt:1, exact:{ cards:28, samples:1, nodes:2000000 } } }
 };
@@ -45,7 +45,7 @@ const bRank = i=> i%13;
 const B_EXACT = 120000;
 const B_MADE = 3;
 const B_STATS = { exact:0, dead:0 };
-const B_EST2 = {"2":{"w":[-3.4001,0.6099,0.7277,0.4852,0.641,0.5445,0.4797,0.4135,0.4403,0.0993,0.8562,0.4234,0.3732],"wd":3.746,"sd":1.3686,"old":3.3279,"bids":30060},"3":{"w":[-1.659,0.1353,1.0317,0.7445,0.8477,0.6209,0.7268,0.4979,0.6526,0.7333,0.4224,0.1581,0.3442],"wd":2.4928,"sd":1.1164,"old":1.8995,"bids":45090},"4":{"w":[-1.2273,0.0358,1.1269,0.6975,0.876,0.5414,0.6467,0.3975,0.5591,0.7162,0.3132,0.1082,0.2835],"wd":1.8592,"sd":0.9641,"old":1.4642,"bids":60120},"5":{"w":[-0.8955,-0.0373,1.2143,0.6123,0.8006,0.4144,0.5709,0.2801,0.4591,0.7828,0.2195,0.0734,0.2913],"wd":1.5901,"sd":0.8917,"old":1.2012,"bids":75150},"6":{"w":[-1.0821,0.0287,1.1457,0.5239,0.5956,0.3198,0.4442,0.1893,0.4963,1.0589,0.2688,0.076,0.2297],"wd":1.1409,"sd":0.7553,"old":0.9985,"bids":72144},"7":{"w":[-1.4992,0.1001,1.0831,0.4229,0.4579,0.2309,0.33,0.1482,0.6523,1.1382,0.3755,0.1265,0.19],"wd":0.9322,"sd":0.6827,"old":0.8397,"bids":73647},"4r":{"w":[-1.1804,-0.0922,1.3459,0.9035,1.0385,0.5841,0.832,0.422,0.6185,0.8479,0.274,0.115,0.4268],"wd":2.1176,"sd":1.029,"old":1.5063,"bids":60120}};
+const B_EST2 = {"2":{"w":[-3.4001,0.6099,0.7277,0.4852,0.641,0.5445,0.4797,0.4135,0.4403,0.0993,0.8562,0.4234,0.3732],"wd":3.746,"sd":1.3686,"old":3.3279,"bids":30060},"3":{"w":[-1.659,0.1353,1.0317,0.7445,0.8477,0.6209,0.7268,0.4979,0.6526,0.7333,0.4224,0.1581,0.3442],"wd":2.4928,"sd":1.1164,"old":1.8995,"bids":45090},"4":{"w":[-1.2273,0.0358,1.1269,0.6975,0.876,0.5414,0.6467,0.3975,0.5591,0.7162,0.3132,0.1082,0.2835],"wd":1.8592,"sd":0.9641,"old":1.4642,"bids":60120},"5":{"w":[-0.8955,-0.0373,1.2143,0.6123,0.8006,0.4144,0.5709,0.2801,0.4591,0.7828,0.2195,0.0734,0.2913],"wd":1.5901,"sd":0.8917,"old":1.2012,"bids":75150},"6":{"w":[-1.0821,0.0287,1.1457,0.5239,0.5956,0.3198,0.4442,0.1893,0.4963,1.0589,0.2688,0.076,0.2297],"wd":1.1409,"sd":0.7553,"old":0.9985,"bids":72144},"7":{"w":[-1.4992,0.1001,1.0831,0.4229,0.4579,0.2309,0.33,0.1482,0.6523,1.1382,0.3755,0.1265,0.19],"wd":0.9322,"sd":0.6827,"old":0.8397,"bids":73647},"4r":{"w":[-1.1804,-0.0922,1.3459,0.9035,1.0385,0.5841,0.832,0.422,0.6185,0.8479,0.274,0.115,0.4268],"wd":2.1176,"sd":1.029,"old":1.5063,"bids":60120},"2r":{"w":[-3.5748,0.5986,0.6215,0.637,0.5716,0.6204,0.5078,0.5192,0.5037,-0.2166,0.8283,0.3936,0.5897],"wd":4.2747,"sd":1.462,"old":3.6492,"bids":30060},"3r":{"w":[-2.8284,0.1119,1.209,0.9905,1.0995,0.8372,0.9327,0.6015,0.8016,0.5535,0.6884,0.3195,0.5612],"wd":2.9721,"sd":1.219,"old":2.0959,"bids":45090},"5r":{"w":[-0.6203,-0.1247,1.4111,0.7005,0.8371,0.4277,0.6282,0.2694,0.4823,0.8865,0.1508,0.0383,0.3204],"wd":1.7095,"sd":0.9245,"old":1.188,"bids":75150},"6r":{"w":[-0.8245,-0.0419,1.2594,0.541,0.5757,0.2967,0.426,0.1689,0.5238,1.3389,0.2068,0.0571,0.2356],"wd":1.1429,"sd":0.7559,"old":0.9492,"bids":72144},"7r":{"w":[-0.9878,0.0126,1.1574,0.4132,0.4315,0.2095,0.3645,0.116,0.6272,1.4323,0.2507,0.079,0.1869],"wd":0.9063,"sd":0.6732,"old":0.7969,"bids":73647},"4s":{"w":[-0.913,-0.0832,1.3021,0.856,1.0104,0.6194,0.7914,0.426,0.644,0.8802,0.2277,0.0714,0.3416],"wd":2.0916,"sd":1.0226,"old":1.4597,"bids":60120}};
 const B_EST3 = {"2":{"w":[-3.2584,0.6956,0.7403,0.5539,0.6258,0.5158,0.4948,0.4224,0.4946,0.1122,0.9913,0.4325,0.2651,-1.0367,-0.0895,0.6295,0.0362,-0.2089,0.0015,0.0024],"wd":3.5999,"sd":1.3416,"old":3.3294,"bids":30060},"3":{"w":[-1.7272,0.1236,0.9277,0.682,0.8289,0.6154,0.7182,0.4952,0.6465,0.7876,0.6048,0.2163,0.2275,0.0887,0.1546,0.0579,0.0084,-0.6881,0.1403,0.0495],"wd":2.3566,"sd":1.0855,"old":1.869,"bids":45090},"4":{"w":[-1.2773,0.025,0.9145,0.6109,0.7132,0.5262,0.6235,0.3751,0.5467,0.7589,0.5204,0.1644,0.1858,0.1211,0.2197,-0.0228,0.0101,-0.8195,0.2685,0.1477],"wd":1.7531,"sd":0.9362,"old":1.4641,"bids":60120},"5":{"w":[-0.7731,-0.0598,0.8739,0.5119,0.6548,0.3883,0.5543,0.2708,0.4646,0.7811,0.3991,0.1141,0.2144,-0.0687,0.2303,0.0818,0.0039,-0.7724,0.4587,0.1661],"wd":1.4748,"sd":0.8587,"old":1.2057,"bids":75150},"6":{"w":[-0.9519,0.0145,0.6419,0.4595,0.5213,0.3098,0.4214,0.1886,0.5477,1.0294,0.4475,0.1273,0.1586,-0.2671,0.2182,0.1942,-0.0047,-0.6254,0.8533,0.0814],"wd":1.0583,"sd":0.7274,"old":1.0066,"bids":72144},"7":{"w":[-1.3735,0.0935,0.5509,0.3901,0.4357,0.2172,0.3442,0.135,0.5704,1.3859,0.5394,0.1821,0.1156,-0.3489,0.2031,0.2455,-0.0058,-0.5032,1.0307,0.0119],"wd":0.853,"sd":0.6531,"old":0.8466,"bids":73647},"4r":{"w":[-0.9575,-0.1543,0.9695,0.6631,0.6944,0.5636,0.8029,0.4013,0.6252,0.8929,0.452,0.1519,0.3431,0.1423,0.2323,0.0345,0.004,-0.9482,0.4828,0.4071],"wd":1.9511,"sd":0.9877,"old":1.5063,"bids":60120}};
 const B_CALL = {"2":{"w":[1.0528,0.1469,-0.0538,-0.1615,-0.2492,4.0714,3.2198,0.2149,-0.0192,-0.3806,8.4055],"hit":0.653,"best":0.4178,"calls":15030},"3":{"w":[1.5335,0.3292,0.2706,0.0876,0.038,4.4147,2.496,0.7251,0.53,-0.2728,9.4107],"hit":0.6318,"best":0.4997,"calls":15030},"4":{"w":[1.7044,0.6154,0.5735,0.3249,0.2117,4.1513,1.3802,1.1837,0.7761,-0.0021,9.1586],"hit":0.6671,"best":0.6086,"calls":15030},"5":{"w":[1.7583,0.9359,0.8147,0.4654,0.3453,3.7546,0.5183,1.5161,1.0887,0.2026,8.7436],"hit":0.7294,"best":0.6591,"calls":15030},"6":{"w":[1.9309,1.4856,1.1227,0.7932,0.5617,3.7499,0.0963,2.1077,1.23,0.3645,8.9289],"hit":0.7715,"best":0.7171,"calls":12024},"7":{"w":[2.1059,1.909,1.3974,0.9216,0.8073,3.6458,-0.1584,2.4832,1.3885,0.4608,8.7461],"hit":0.8066,"best":0.7495,"calls":10521}};
 function bFeat(hand){
@@ -934,7 +934,7 @@ function brEnd(B){
   if(k || B.form!=="chicago") B.dealer = (B.dealer + 1) % 4;
   brDeal(B);
 }
-const BR_BOT = { easy:{ slip:0.12 }, medium:{ samples:16 }, hard:{ samples:40, weigh:true, dd:4 } };
+const BR_BOT = { easy:{ slip:0.12 }, medium:{ samples:16 }, hard:{ samples:40, weigh:true, exact:24, nodes:12000 } };
 function brKnow(B, s){
   const c = B.cur, act = s===c.dummy ? c.declarer : s, open = B.trick.length || B.trickNo, voids = [0, 0, 0, 0], by = [[], [], [], []];
   for(const tk of [...c.plays.map(p=> p.cards), B.trick]) for(const e of tk){ by[e.s].push(e.c); if(e.c[1]!==tk[0].c[1]) voids[e.s] |= 1 << BS.indexOf(tk[0].c[1]); }
@@ -954,6 +954,9 @@ function brPolicy(k){
   const top = c=> [...OL_RANKS.slice(olRank(c) + 1)].every(r=> gone.has(r + c[1]) || ours.has(r + c[1]));
   if(led){
     const win = olTop(tr, t), wins = legal.filter(c=> c[1]===win.c[1] ? olRank(c) > olRank(win.c) : c[1]===t);
+    if(!t && k.act===k.declarer && (tr[0].s & 1)!==side && legal[0][1]===led && k.played.filter(c=> c[1]===led).length===tr.length
+      && [...ours].filter(c=> c[1]===led).length >= 3 && [...ours].filter(c=> c[1]===led && top(c)).length===1) return shed(legal);
+    if((win.s & 1)===side && tr.length===2 && t && legal[0][1]!==led && win.c[1]!==t && !top(win.c) && wins.length) return low(wins);
     if((win.s & 1)===side || !wins.length) return shed(legal);
     if(legal[0][1]!==led || tr.length===3) return low(wins);
     if(tr.length===1) return shed(legal);
@@ -961,11 +964,17 @@ function brPolicy(k){
     return sure.length ? low(sure) : high(wins);
   }
   if(k.act===k.declarer){
-    const mine = t ? by(t) : [];
+    const mine = t ? by(t) : [], mt = (k.mate || []).filter(c=> c[1]===t);
+    if(t && mt.length && mine.length > mt.length){
+      const rs = [..."SHDC"].filter(s=> s!==t && by(s).some(c=> !top(c)) && !k.mate.some(c=> c[1]===s));
+      if(rs.length) return low(by(rs[0]));
+    }
     if(mine.length && 13 - [...gone, ...ours].filter(c=> c[1]===t).length > 0){ const tops = mine.filter(top); return tops.length ? high(tops) : low(mine); }
     const cash = h.filter(c=> c[1]!==t && top(c));
     if(cash.length) return high(cash);
     const len = s=> by(s).length + (k.mate || []).filter(c=> c[1]===s).length, suits = [..."SHDC"].filter(s=> s!==t && by(s).length);
+    const tow = suits.find(s=> (k.mate || []).some(c=> c[1]===s && olRank(c) >= 10 && !top(c)) && !by(s).some(c=> olRank(c) >= 10));
+    if(tow) return low(by(tow));
     return suits.length ? low(by(suits.reduce((a, s)=> len(s) > len(a) ? s : a))) : low(h);
   }
   const cash = h.filter(c=> c[1]!==t && top(c));
@@ -1022,46 +1031,62 @@ function brRoll(x, first){
   }
   return won;
 }
-function brDD(hs, trick, turn, t, side, a, b){
-  const h = hs[turn];
-  if(!h.length) return 0;
-  const led = trick.length ? trick[0].c[1] : null, f = led ? h.filter(c=> c[1]===led) : [], legal = f.length ? f : h.slice(), max = (turn & 1)===side;
-  let best = max ? -1 : 99;
-  for(const c of legal){
-    const i = h.indexOf(c);
-    h.splice(i, 1);
-    const tk = trick.concat({ s:turn, c });
-    let v;
-    if(tk.length===4){ const w = olTop(tk, t).s, me = (w & 1)===side ? 1 : 0; v = me + brDD(hs, [], w, t, side, a - me, b - me); }
-    else v = brDD(hs, tk, (turn + 1) % 4, t, side, a, b);
-    h.splice(i, 0, c);
-    if(max){ if(v > best) best = v; if(best > a) a = best; }
-    else { if(v < best) best = v; if(best < b) b = best; }
-    if(a >= b) break;
-  }
-  return best;
+function brDD(hs, trick, turn, t, side, B){
+  const tk = trick.slice(), memo = B.memo;
+  hs = hs.map(h=> h.slice().sort((p, q)=> p[1]===q[1] ? olRank(q) - olRank(p) : p[1] < q[1] ? -1 : 1));
+  const live = c=> tk.some(e=> e.c===c) || hs.some(h=> h.includes(c));
+  const go = (s, a, b)=>{
+    if(--B.n < 0) throw B;
+    const h = hs[s];
+    if(!h.length) return 0;
+    const key = tk.length ? null : s + "|" + hs.map(x=> x.join("")).join("/"), hit = key && memo.get(key);
+    if(hit && (hit.f===0 || (hit.f > 0 ? hit.v >= b : hit.v <= a))) return hit.v;
+    const led = tk.length ? tk[0].c[1] : null, f = led ? h.filter(c=> c[1]===led) : [], legal = f.length ? f : h.slice();
+    const moves = legal.filter((c, i)=>{ const p = legal[i - 1]; if(!p || p[1]!==c[1]) return true; for(let r = olRank(c) + 1; r < olRank(p); r++) if(live(OL_RANKS[r] + c[1])) return true; return false; });
+    const max = (s & 1)===side, a0 = a, b0 = b;
+    let best = max ? -1 : 99;
+    for(const c of moves){
+      const i = h.indexOf(c);
+      h.splice(i, 1); tk.push({ s, c });
+      let v;
+      if(tk.length===4){ const done = tk.splice(0, 4), w = olTop(done, t).s, me = (w & 1)===side ? 1 : 0; v = me + go(w, a - me, b - me); tk.push(...done); }
+      else v = go((s + 1) % 4, a, b);
+      tk.pop(); h.splice(i, 0, c);
+      if(max){ if(v > best) best = v; if(best > a) a = best; }
+      else { if(v < best) best = v; if(best < b) b = best; }
+      if(a >= b) break;
+    }
+    if(key) memo.set(key, { v:best, f:best <= a0 ? -1 : best >= b0 ? 1 : 0 });
+    return best;
+  };
+  return go(turn, -Infinity, Infinity);
 }
-function brDDAfter(x, c){
+function brDDAfter(x, c, B){
   const hs = x.hs.map(h=> h.slice()), side = x.declarer & 1, h = hs[x.turn], t = x.k.strain;
   h.splice(h.indexOf(c), 1);
   const tk = x.trick.concat({ s:x.turn, c });
-  if(tk.length < 4) return x.won[side] + brDD(hs, tk, (x.turn + 1) % 4, t, side, -Infinity, Infinity);
+  if(tk.length < 4) return x.won[side] + brDD(hs, tk, (x.turn + 1) % 4, t, side, B);
   const w = olTop(tk, t).s;
-  return x.won[side] + ((w & 1)===side ? 1 : 0) + brDD(hs, [], w, t, side, -Infinity, Infinity);
+  return x.won[side] + ((w & 1)===side ? 1 : 0) + brDD(hs, [], w, t, side, B);
 }
 function* brSearchGen(B, s, cfg){
   const k = brKnow(B, s), led = k.trick.length ? k.trick[0].c[1] : null, f = led ? k.hand.filter(c=> c[1]===led) : [], dt = k.k.strain;
   const legal = f.length ? f : led ? k.hand.filter(c=> c[1]===dt || !k.hand.some(d=> d[1]===c[1] && olRank(d) < olRank(c))) : k.hand.slice();
   if(legal.length===1) return legal[0];
   const side = k.declarer & 1, sign = (k.s & 1)===side ? 1 : -1, pol = brPolicy(k), U = legal.map(()=> 0);
+  const deep = !!cfg.exact && k.counts.reduce((a, n)=> a + n, 0) <= cfg.exact;
   let W = 0;
   for(let i = 0; i < cfg.samples; i++){
     const hs = brSample(k), w = cfg.weigh ? brWeight(k, hs) : 1, x = { hs, trick:k.trick, turn:s, k:k.k, declarer:k.declarer, dummy:k.dummy, auction:k.auction, played:k.played, won:k.won };
+    const N = deep ? { n:cfg.nodes, memo:new Map(), dead:false } : null, R = [];
     W += w;
     for(let j = 0; j < legal.length; j++){
-      U[j] += w * sign * brDealScore(k.k, cfg.dd && k.hand.length <= cfg.dd ? brDDAfter(x, legal[j]) : brRoll(x, legal[j])[side], k.vul);
+      if(!N) R[j] = brRoll(x, legal[j])[side];
+      else if(!N.dead){ try{ R[j] = brDDAfter(x, legal[j], N); }catch(e){ if(e!==N) throw e; N.dead = true; } }
       yield;
     }
+    if(N && N.dead) for(let j = 0; j < legal.length; j++) R[j] = brRoll(x, legal[j])[side];
+    for(let j = 0; j < legal.length; j++) U[j] += w * sign * brDealScore(k.k, R[j], k.vul);
   }
   return legal[bChoose(U.map((u, j)=> u / W + (legal[j]===pol ? 1 : 0)), 0)];
 }
