@@ -2764,6 +2764,7 @@ const FELT_OPTS = { felt:FELTS, fdesign:FDESIGNS, frank:FRANKS };
 const feltsFor = (nm, key)=>{ const un = unlockedFor(nm); return FELT_OPTS[key].filter(f=> !f[2] || un.has(f[2])).map(f=> f[0]); };
 const prefsWho = ()=> String(LS.get(ME_KEY) || LS.get(OL_NAME_KEY) || "").trim().toLowerCase();
 function myPrefs(){ const k = prefsWho(); return (k && isLocked(k) && state.prefs[k]) || {}; }
+function bidPref(){ return myPrefs().bidTap || "confirm"; }
 // Theme and felt always; bot levels only at boot or when that setting is saved, so a level picked at a table isn't overridden.
 function applyPrefs(bots){
   const p = myPrefs(), root = document.documentElement, t = p.theme || "system";
@@ -2795,7 +2796,7 @@ function prefsFoldHTML(nm){
       + segGrp("Suit order", "pfsuits", SUIT_ORDERS.map(o=> [o, [...o].map(s=> OL_SUIT[s]).join("")]), SUIT_ORDERS.includes(p.suits) ? p.suits : "DCHS")
       + segGrp("Trumps", "pftr", [["on","On the left"],["off","In suit order"]], p.trumpsLeft===false ? "off" : "on")
       + segGrp("Hook warning", "pfhook", [["on","Show"],["off","Hide"]], p.hook===false ? "off" : "on", "The line in your bid box when you deal. The barred bid stays greyed out either way.")
-      + segGrp("Bidding", "pfbid", [["tap","Tap"],["double","Tap twice"],["confirm","Tap + ✓"],["flick","Flick up"]], p.bidTap || "tap", "Tap twice picks a bid, then the same bid again makes it; Bridge calls too. Tap + ✓: pick a bid, then the ✓ makes it. Flick up: flick a bid like a card, or tap it twice.")
+      + segGrp("Bidding", "pfbid", [["tap","Tap"],["double","Tap twice"],["confirm","Tap + ✓"],["flick","Flick up"]], p.bidTap || "confirm", "Tap + ✓ (the default): pick a bid, then the ✓ makes it. Tap twice: pick a bid, then the same bid again makes it. Both work for Bridge calls. Flick up: flick a bid like a card, or tap it twice; at Bridge, tap twice.")
       + segGrp("Auto-play", "pfauto", [["off","Off"],["on","On"]], p.autoPlay ? "on" : "off", "Plays your card for you when it's the only one you can play; at Bridge, dummy's too when you declare.")
       + segGrp("Public chat", "pfchat", [["on","On"],["off","Off"]], p.pubChat===false ? "off" : "on", "Typed chat at public tables. Off hides other people's messages and your text box there; emotes and quick chat still work.")
       + segGrp("Emotes", "pfemo", [["on","Show"],["off","Mute"]], p.emotes===false ? "off" : "on", "Emotes and reactions at every table, bots' included. To mute one table only, use its chat.")
@@ -9437,7 +9438,7 @@ function olTableHTML(v, fb){
       clearTimeout(ol.boxT);
       if(wait > 0) ol.boxT = setTimeout(()=>{ if(state.tab==="online") render(); }, wait);
       else {
-        const order = Array.from({length:n}, (_,k)=> (v.dealer + 1 + k) % n), bm = myPrefs().bidTap || "tap", bs = bm!=="tap" && ol.bidSel && ol.bidSel.code===v.code && ol.bidSel.r===v.roundIdx ? ol.bidSel.k : null;
+        const order = Array.from({length:n}, (_,k)=> (v.dealer + 1 + k) % n), bm = bidPref(), bs = bm!=="tap" && ol.bidSel && ol.bidSel.code===v.code && ol.bidSel.r===v.roundIdx ? ol.bidSel.k : null;
         ctl = `<div class="ol-bhd"><h3>${bs!=null ? `Bid ${bs}? ${bm==="confirm" ? "Tap ✓" : "Tap it again"}` : bm==="flick" ? "Flick up or tap twice" : "Your bid"}</h3><span class="ol-bm"><b>${bidSum}</b> of ${v.cards} bid · ${bidSum<v.cards ? `${v.cards - bidSum} left` : bidSum===v.cards ? "none left" : `${bidSum - v.cards} over`}</span></div><div class="ol-bsf" style="--n:${n}">${order.map(s=> `<span${s===me ? ' class="me"' : bids[s]==null ? ' class="wait"' : ""}>${s===v.dealer ? "<em>D</em>" : ""}<i>${nameOf(s)}</i><b>${s===me ? "?" : bids[s] ?? "–"}</b></span>`).join("")}</div>${ban!=null && myPrefs().hook!==false ? `<p class="ol-hook">You deal, so the hook bars ${ban}</p>` : ""}<div class="ol-bids${bm==="flick" ? " fl" : ""}" style="--cols:${m<=3 ? m : m===4 ? 2 : m<=9 ? 3 : 4};--colw:${m<=9 ? m : Math.ceil(m/2)}">${Array.from({length:m}, (_,k)=>`<button type="button" class="ol-bid${String(k)===bs ? " sel" : ""}" data-olbid="${k}"${k===ban ? ' disabled title="Barred by the hook"' : ""}>${k}</button>`).join("")}</div>${bm==="confirm" ? `<button type="button" class="ol-bok" data-olbok${bs==null ? " disabled" : ""} aria-label="Confirm bid">✓</button>` : ""}`;
       }
     } else say = `${who} is bidding…`;
@@ -9820,7 +9821,7 @@ function wireOnline(){
   };
   const back = $("#olBack"); if(back) back.onclick = ()=>{ olForget(); ol.err = ""; render(); };
   const away = $("#olAway"); if(away) away.onclick = ()=>{ olForget(); ol.err = ""; render(); olLoadLobbies(); };
-  const appEl = $("#app"), bidMode = myPrefs().bidTap || "tap", bidNow = b=> olAct(()=> olSend("cw_ol_bid", { p_bid:+b.dataset.olbid }));
+  const appEl = $("#app"), bidMode = bidPref(), bidNow = b=> olAct(()=> olSend("cw_ol_bid", { p_bid:+b.dataset.olbid }));
   const bidTap = b=>{
     const v = ol.view || {};
     if(bidMode!=="tap" && !(ol.bidSel && ol.bidSel.k===b.dataset.olbid && ol.bidSel.code===v.code && ol.bidSel.r===v.roundIdx)){ ol.bidSel = { k:b.dataset.olbid, code:v.code, r:v.roundIdx }; olBuzz(8); return render(); }
@@ -10216,8 +10217,9 @@ const BANTER = {
     youTrick:["Take it, {me}. I gave it you. !kiss", "Your {theirs} over my {card}. Savour it. !hmm", "!mad", "Pity trick, {me}. You looked sad.", "Enjoy that. Last one you'll see. !dead", "Let that one through, {me}. I knew where your {theirs} was. !eyes", "Your {theirs}. I saw it all hand. Let you have it. !kiss", "Fine. One trick. I've planned the rest. !dead", "Kept my {card} back for you, {me}. Generous. !kiss", "Enjoy, {me}. I know what's coming next. !eyes"]
   }
 };
-const OL_TALK = { nice:.3, hard:.4, pack:.75, evil:.75 };
-const OL_REACT = { nice:.3, hard:.35, pack:.45, evil:.45 }, OL_QUIET = .6, OL_GREET_MS = 2000;
+const OL_TALK = { nice:.3, hard:.6, pack:.75, evil:.75 };
+const OL_REACT = { nice:.3, hard:.15, pack:.45, evil:.45 }, OL_QUIET = .6, OL_GREET_MS = 2000;
+const OL_SAD = new Set(["bust","overTrick","overEmo","loseEmo","youTrick","lost","lostClose","lostBig"]), OL_GLAD = new Set(["up","clap","cool","fire","lol","beer","kiss"]);
 const OL_CHIME = { nice:.15, hard:.15, pack:.4, evil:.25 }, OL_HEARD = .85, OL_RATE = { nice:.8, hard:1, pack:.8, evil:.8 };
 const OL_HEAR = [["Cheat", /cheat|rigged|\bhack|unfair/i], ["Mean", /\bbull(y|ies|ied|ying)\b|pick(s|ing)? on\b|gang(s|ing)? up|team(s|ing)? up|so mean|mean to me|not fair|harsh|cruel|leave me alone/i], ["Luck", /\blucky\b|fluke|jamm(y|ie)/i], ["Threat", /revenge|coming for|going down|watch out|i'?ll get you|beat you|you'?re toast/i], ["GG", /\b(gg|good game|well played|wp|nice one|good hand|great hand|well done)\b/i], ["Lol", /\b(lol|lmao|rofl|ha(ha)+|ha ha)\b/i], ["Hi", /^\s*(hi|hello|hey|hiya|evening|morning|afternoon|yo)\b/i]];
 const olTone = lv=> lv==="impossible" ? "evil" : lv==="expert" ? "pack" : lv==="hard" ? "hard" : "nice";
@@ -10409,7 +10411,9 @@ function olBotSay(v, key, ev, sp, vars, after){
   const quiet = !/^greet/.test(ev) && (ol.sheet || (!talk && v.status==="play" && v.phase!=="play"));
   const odds = ev==="chime" ? OL_CHIME[tone] : /Emo$/.test(ev) ? OL_REACT[tone] : /^reply./.test(ev) ? OL_HEARD : OL_TALK[tone];
   if(h % 1000 >= odds * OL_RATE[tone] * (quiet ? OL_QUIET : 1) * 1000 || now < ((ol.botSaid || {})[sp] || 0) + 2500) return;
-  const line = pool[(h >>> 10) % pool.length].replace(/\{(\w+)\}/g, (_, k)=> vars && vars[k]!=null ? vars[k] : ""), pm = line.match(/^(.+) !(\w+)$/);
+  let line = pool[(h >>> 10) % pool.length].replace(/\{(\w+)\}/g, (_, k)=> vars && vars[k]!=null ? vars[k] : "");
+  if(OL_SAD.has(ev)) line = line.replace(/^!(\w+)$| !(\w+)$/, (m, a, b)=> OL_GLAD.has(a || b) ? (a ? "!hmm" : "") : m);
+  const pm = line.match(/^(.+) !(\w+)$/);
   const at = (after || now) + (after ? 1600 : 700) + (h >>> 20) % 900, emo = line[0]==="!";
   ol.botSaidAt = at; (ol.botSaid ??= {})[sp] = at;
   olMsgsIn([{ id:"b" + key + ev, name:p.name, kind:emo ? "emote" : "quick", body:emo ? line.slice(1) : pm ? pm[1] : line, emo:pm ? pm[2] : undefined, at, bot:true }], true);
@@ -10486,7 +10490,8 @@ function olBanter(prev, v){
     else if(hc) olBotSay(v, k, "trick", lt.win, { me:nm(hc.s), card:olCardTxt(hc.c), theirs:olCardTxt(wc.c) });
     else if(bw && ld && !v.players[ld.s].bot && wc.c[1]===v.trumps && ld.c[1]!==v.trumps) olBotSay(v, k, "ruff", lt.win, { me:nm(ld.s) });
     else if(bc) olBotSay(v, k, "youTrick", bc.s, { me:nm(lt.win), card:olCardTxt(bc.c), theirs:olCardTxt(wc.c) });
-    if(ol.botSaidAt===said) olBotSay(v, k, bw ? (over ? "overEmo" : "winEmo") : "loseEmo", bw ? lt.win : any(k));
+    const sunk = !bw && (tk[lt.win] || 0) > (bd[lt.win] ?? Infinity);
+    if(ol.botSaidAt===said) olBotSay(v, k, bw ? (over ? "overEmo" : "winEmo") : sunk ? "winEmo" : "loseEmo", bw ? lt.win : any(k));
   }
   if(prev.roundIdx!==v.roundIdx) return;
   const d = v.dealer, bids = v.bids || [], pb = prev.bids || [];
@@ -11208,7 +11213,7 @@ function prKick(){
   }, wait);
 }
 function prSeat(name){
-  const per = bShuffle(BOT_PERSONAS.slice()), names = botNames(ol.prSeats - 1, [name], ol.prLevel);     drinkShuf: null,               // {name, on}: One drink / Shuffle set in the Hall of Fame picker
+  const per = bShuffle(BOT_PERSONAS.slice()), names = botNames(ol.prSeats - 1, [name], ol.prLevel);
   const drinks = bShuffle(UNLOCKS.filter(u=> u.lock==='S' && DRINKS.some(d=> d.key===u.key)).map(u=> u.key));
   const players = [{ name, bot:null }];
   for(let i=1;i<ol.prSeats;i++) players.push({ name:names[i-1], bot:{ persona:per[(i-1) % per.length], level:ol.prLevel, v:BOT_VERSION }, drink:drinks[(i-1) % drinks.length] });
@@ -12496,7 +12501,7 @@ function brSheetHTML(v){
 }
 function brTableHTML(v, fb){
 const eye = v.eye, pos = v.pos ?? eye, names = v.players.map(p=> p.name), rel = s=> (s - pos + 4) % 4, pc = ([x, y])=> [x + "%", y + "%"];
-const nm = s=> s===v.seat ? "You" : esc(names[s] || BR_NAMES[s]), dbl = ["double", "confirm", "flick"].includes(myPrefs().bidTap);
+const nm = s=> s===v.seat ? "You" : esc(names[s] || BR_NAMES[s]), bmode = bidPref(), dbl = bmode!=="tap";
   const seatAt = s=> pc(rel(s) ? OL_SEATS[3][rel(s) - 1] : [50, 115]);
   const cardAt = s=> pc(rel(s) ? [[37,55.5],[50,43],[63,55.5]][rel(s) - 1] : [50, 68]);
   const hold = ol.hold, lg = olLinger(v), peek = !hold && !lg && ol.peek && v.lastTrick ? v.lastTrick : null, held = hold || lg || peek;
@@ -12577,10 +12582,10 @@ const nm = s=> s===v.seat ? "You" : esc(names[s] || BR_NAMES[s]), dbl = ["double
     const ba = Date.now() - ol.boxAt.t;
     const hint = ol.local && ol.brHint ? brBook(v.auction, v.turn, v.eyeHand) : null, lb = brLastBid(v.auction);
     const bs = dbl && ol.brSel && ol.brSel.k===bk && ol.brSel.code===v.code ? ol.brSel.call : null, on = c=> c===bs ? " sel" : "";
-    ctl = `<div class="ol-box br-box${ba < 520 ? ` pop" style="--bx:-${ba}ms` : ""}"><h3>${bs ? `${brCallHTML(bs)}? Tap it again` : seat!=null ? "Your call" : `${esc(names[v.turn])} to call`}</h3><p>${lb ? `Over ${brCallHTML(lb.call)}` : "No bids yet"} · ${v.vul[v.turn & 1] ? "vulnerable" : "not vulnerable"}${ol.local ? ` · <button type="button" class="br-ac" id="brHint">${hint ? "Hide hint" : "Hint"}</button>` : ""}</p>${hint ? `<p class="br-hint">The book says <b>${brCallHTML(hint.call)}</b>. ${hint.rule ? brWhyHTML(hint) : "No house rule fits this hand."}</p>` : ""}
+    ctl = `<div class="ol-box br-box${ba < 520 ? ` pop" style="--bx:-${ba}ms` : ""}"><h3>${bs ? `${brCallHTML(bs)}? ${bmode==="confirm" ? "Tap ✓" : "Tap it again"}` : seat!=null ? "Your call" : `${esc(names[v.turn])} to call`}</h3><p>${lb ? `Over ${brCallHTML(lb.call)}` : "No bids yet"} · ${v.vul[v.turn & 1] ? "vulnerable" : "not vulnerable"}${ol.local ? ` · <button type="button" class="br-ac" id="brHint">${hint ? "Hide hint" : "Hint"}</button>` : ""}</p>${hint ? `<p class="br-hint">The book says <b>${brCallHTML(hint.call)}</b>. ${hint.rule ? brWhyHTML(hint) : "No house rule fits this hand."}</p>` : ""}
       <div class="ol-bids" style="--cols:7">${[1, 2, 3, 4, 5, 6, 7].map(L=>`<button type="button" class="ol-bid${L===lv ? " on" : ""}" data-brlv="${L}"${L < minLv ? " disabled" : ""}>${L}</button>`).join("")}</div>
       <div class="ol-suits">${[...BR_STRAINS].map(st=>`<button type="button" class="ol-suit${st==="H" || st==="D" ? " r" : ""}${st==="N" ? " nt" : ""}${on(lv + st)}" data-brcall="${lv}${st}" aria-label="${lv} ${st==="N" ? "no trumps" : SUITS.find(x=> x[0]===st)[2]}"${lv > 7 || brRankOf(lv + st) < ok.min ? " disabled" : ""}><b>${st==="N" ? "NT" : OL_SUIT[st]}</b><small>${st==="N" ? "no trumps" : `${v.eyeHand.filter(c=> c[1]===st).length} held`}</small></button>`).join("")}</div>
-      <div class="br-calls"><button type="button" class="btn sm ghost${on("P")}" data-brcall="P">No bid</button><button type="button" class="btn sm ghost${on("X")}" data-brcall="X"${ok.X ? "" : " disabled"}>Double</button><button type="button" class="btn sm ghost${on("XX")}" data-brcall="XX"${ok.XX ? "" : " disabled"}>Redouble</button></div></div>`;
+      <div class="br-calls"><button type="button" class="btn sm ghost${on("P")}" data-brcall="P">No bid</button><button type="button" class="btn sm ghost${on("X")}" data-brcall="X"${ok.X ? "" : " disabled"}>Double</button><button type="button" class="btn sm ghost${on("XX")}" data-brcall="XX"${ok.XX ? "" : " disabled"}>Redouble</button></div>${bmode==="confirm" ? `<button type="button" class="ol-bok" data-brbok${bs ? "" : " disabled"} aria-label="Confirm call">✓</button>` : ""}</div>`;
   } else if(cl){
     const def = seat!=null && (seat & 1)!==(v.declarer & 1), agreed = def && (cl.ok || []).includes(seat);
     ctl = `<div class="ol-box br-box"><h3>${esc(names[cl.by])} claims ${cl.rest} trick${cl.rest===1 ? "" : "s"}</h3><p>${def ? (agreed ? "You accept. Waiting for your partner." : "Declarer's hand is shown. Accept, or play on.") : "Waiting for the defenders."}</p><div class="br-strip" style="--gaps:${Math.max(1, (v.claimHand || []).length - 1)}">${olSortHand(v.claimHand || [], trOf).map(c=> `<span class="olc${olRed(c) ? " r" : ""}${c[1]===trOf ? " tr" : ""}">${olFace(c)}</span>`).join("")}</div>${def && !agreed ? `<div class="br-calls two"><button type="button" class="btn sm" data-brclaim="accept">Accept</button><button type="button" class="btn sm ghost" data-brclaim="reject">Play on</button></div>` : ""}</div>`;
@@ -12759,9 +12764,16 @@ function brWire(){
   $$("#app [data-brlv]").forEach(b=> b.onclick = ()=>{ ol.brLv = +b.dataset.brlv; ol.brSel = null; render(); });
   $$("#app [data-brcall]").forEach(b=> b.onclick = ()=>{
     const v = ol.view, call = b.dataset.brcall, k = v ? "b" + v.dealNo + ":" + v.auction.length : null;
-    if(v && ["double", "confirm", "flick"].includes(myPrefs().bidTap) && !(ol.brSel && ol.brSel.k===k && ol.brSel.code===v.code && ol.brSel.call===call)){ ol.brSel = { k, code:v.code, call }; olBuzz(8); return render(); }
+    const bm = bidPref();
+    if(v && bm!=="tap" && !(ol.brSel && ol.brSel.k===k && ol.brSel.code===v.code && ol.brSel.call===call)){ ol.brSel = { k, code:v.code, call }; olBuzz(8); return render(); }
+    if(bm==="confirm") return;
     Object.assign(ol, { brSel:null, brLv:null, brHint:false, brWhy:null }); olAct(()=> olSend("cw_br_call", { p_call:call }));
   });
+  const bbok = $("#app [data-brbok]"); if(bbok) bbok.onclick = ()=>{
+    const v = ol.view, s = ol.brSel;
+    if(!v || !s || s.code!==v.code || s.k!=="b" + v.dealNo + ":" + v.auction.length) return;
+    Object.assign(ol, { brSel:null, brLv:null, brHint:false, brWhy:null }); olAct(()=> olSend("cw_br_call", { p_call:s.call }));
+  };
   $$("#app [data-brwhy]").forEach(b=> b.onclick = ()=>{ const i = +b.dataset.brwhy; ol.brWhy = ol.brWhy===i ? null : i; render(); });
   const hn = $("#brHint"); if(hn) hn.onclick = ()=>{ ol.brHint = !ol.brHint; render(); };
   $$("#app [data-brclaim]").forEach(b=> b.onclick = ()=>{

@@ -4854,7 +4854,7 @@ data-frank, --fd-bg, --fd-rgb, --fr-c, --fr-ring, felt design, felt crest,
 SUIT_ORDERS, olSuitSeq, olAuto, theme, felt,
 bot level, suit order, trumps on the left, hook warning, auto-play,
 pfbid, bidTap, bid method, tap twice, flick to bid, ol.bidSel, olBidDrag,
-tap and tick, confirm bid, ol-bok, data-olbok,
+tap and tick, confirm bid, ol-bok, data-olbok, data-brbok, bidPref,
 ol.brSel, pfchat, pfemo, pubChat, emotes, public chat
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. Per-player settings, only for a player with a PIN (§20
@@ -4890,7 +4890,7 @@ Player PINs).
   settings wiring turns into false). Felt options past the free ones
   unlock with a Ratings drink (§15 Drink Unlocks); bot easy|medium|hard;
   suits one of SUIT_ORDERS (DCHS; SHCD until Dec 2026); trumpsLeft (true); hook (true);
-  bidTap tap|double|confirm|flick (tap); autoPlay (false); pubChat (true) and
+  bidTap tap|double|confirm|flick (confirm; tap until Dec 2026); autoPlay (false); pubChat (true) and
   emotes (true), §22 Chat & Emotes.
 - Theme and felt: applyPrefs toggles th-dark (§11) and sets
   html[data-felt], whose --felt-a/--felt-b feed every .ol-felt gradient;
@@ -4915,25 +4915,30 @@ Player PINs).
   front. No trumps or trumps off: the base order.
 - Hook warning: off hides only the "hook bars N" line in your bid box;
   the barred bid stays disabled (the server refuses it anyway).
-- Bid method (Bidding): how a Whist bid box takes a bid (§16 Bid box),
-  Practice and table mode included. Tap twice also covers Bridge calls
-  (§18): the first tap primes the call (ol.brSel, keyed by table code,
-  deal and auction length; a level tap clears it), drawn gold with "1♥?
-  Tap it again". At Bridge Flick up and Tap + ✓ are Tap twice.
-  Tap bids at once. Tap twice: the first tap primes the bid (ol.bidSel,
-  that table's code and hand only), drawn gold with "Bid N? Tap it
-  again"; the same bid again sends it, another re-primes. Flick up:
-  olBidDrag, started from the #app pointerdown, uses olDrag's thresholds
-  (up 70px, or 25px at 0.5px a ms); the bid flies off and sends, a send
-  error redraws it. Taps work as Tap twice, so a bid is flicked or tapped
-  twice; .ol-bids.fl turns off touch scrolling on the bids. A redraw
-  mid-drag drops the drag (no olDragPaint for bids). History: Flick up
-  was flick-only; a tap just said to flick.
-- Tap + ✓ (bidTap confirm): a tap primes the bid as Tap twice does
-  (ol.bidSel), headed "Bid N? Tap ✓"; the same bid again does nothing,
-  another re-primes. The ✓ (.ol-bok, data-olbok) at the bid box's bottom
-  right sends the primed bid. It is disabled until a bid is primed and
-  clears ol.bidSel as it sends, so a double tap on it sends once.
+- Bid method (Bidding): how a bid box takes a bid, Whist (§16 Bid box,
+  Practice and table mode included) and Bridge calls (§18) alike.
+  bidPref reads it, Tap + ✓ when unset. Tap bids at once. Tap twice: the
+  first tap primes the bid (ol.bidSel, that table's code and hand only),
+  drawn gold with "Bid N? Tap it again"; the same bid again sends it,
+  another re-primes. Flick up: olBidDrag, started from the #app
+  pointerdown, uses olDrag's thresholds (up 70px, or 25px at 0.5px a
+  ms); the bid flies off and sends, a send error redraws it. Taps work as
+  Tap twice, so a bid is flicked or tapped twice; .ol-bids.fl turns off
+  touch scrolling on the bids. A redraw mid-drag drops the drag (no
+  olDragPaint for bids). History: Flick up was flick-only; a tap just
+  said to flick.
+- Tap + ✓ (bidTap confirm, the default): a tap primes the bid as Tap
+  twice does (ol.bidSel), headed "Bid N? Tap ✓"; the same bid again does
+  nothing, another re-primes. The ✓ (.ol-bok, data-olbok) at the bid
+  box's bottom right sends the primed bid. It is disabled until a bid is
+  primed and clears ol.bidSel as it sends, so a double tap on it sends
+  once.
+- At Bridge a call primes into ol.brSel (keyed by table code, deal and
+  auction length; a level tap clears it), drawn gold with "1♥? Tap it
+  again", or "1♥? Tap ✓" under Tap + ✓, whose ✓ (.ol-bok, data-brbok)
+  sits under No bid / Double / Redouble and sends ol.brSel only while its
+  key still matches the auction. Flick up is Tap twice there. History:
+  until Dec 2026 the default was Tap and Bridge took Tap + ✓ as Tap twice.
 - Auto-play: olAuto runs from olPreCheck when nothing is queued, and at
   Bridge from brPreCheck for the hand you play now (yours, or dummy's when
   you declare) when that hand has nothing queued; not tutorials, the
@@ -5074,9 +5079,12 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   olApply, olBotReply in olMsgsIn), never sent to the server, by the same
   code in Practice and online at every level. olBotSay hashes code, game
   id (a random salt in Practice) and the event, so every phone at a table
-  picks the same bot, line and odds (OL_TALK for lines: nice .3, hard .4,
+  picks the same bot, line and odds (OL_TALK for lines: nice .3, hard .6,
   pack and evil .75; OL_REACT for emote-only events, any ending Emo: nice
-  .3, hard .35, pack and evil .45; OL_HEARD .85 for a keyword reply;
+  .3, hard .15, pack and evil .45 (Hard .4 / .35 until Dec 2026, too many
+  bare emotes); on a bad-news event (OL_SAD) a happy emote (OL_GLAD) is
+  dropped from a line, and a lone one becomes !hmm; a person's trick that
+  puts them over their bid draws winEmo, not loseEmo; OL_HEARD .85 for a keyword reply;
   OL_CHIME for a chime: nice and hard .15, pack .4, evil .25; all of them
   times OL_RATE by tone, .8 but Hard 1 (all 1 until Dec 2026), and times
   OL_QUIET .6 while your scores sheet is open
