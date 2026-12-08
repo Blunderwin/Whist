@@ -1934,7 +1934,8 @@ lock, finished game, code, devices, Devices, deviceId, deviceKind, DEVICE_GAP,
 showDevices, devicesHTML, agoText, adminDevices, last seen, opens,
 Devices.link, cw_link_device, player_id, Devices.links, deviceLinks,
 linkGame, relinkGames, cw_links_cache, other device, linked identity, paceHTML,
-pace flag, adminCode, Admin reset
+pace flag, adminCode, Admin reset, Devices.guesses, guess, Likely, data-guess,
+estimate
 ════════════════════════════════════════════════════════════
 Tapping the header hand (§11) runs toggleAdmin. Off: a prompt asks for the
 code, and its SHA-256 (sha256Hex) must equal ADMIN_HASH. On: a confirm turns
@@ -1969,6 +1970,15 @@ Gated features:
   that prompts for a roster name (Devices.link → cw_link_device, §3; blank
   unlinks, an unknown name alerts). One person's devices are tied together
   by linking each to the same player. devicesSeq drops a stale load.
+  Estimate: an unlinked device that has sat at online tables shows "Likely
+  NAME · n of m online seats" in blue. Devices.guesses reads every closed
+  cw_online_games and cw_bridge_games row with devices (abandoned
+  included), skips bot seats, and counts each device's typed seat names
+  without regard to case; the guess is the most-typed name. When that name
+  is on the roster (state.knownPlayerNames) a Link button links the device
+  after a confirm, as Player would. Table games (Whist, Twist) don't feed
+  the guess: their device column is only the scorer's. If the read fails,
+  the panel shows no guesses and works as before.
 - Bot labs. The Practice panel's Bot lab (§17) and the Bridge panel's Bot
   lab fold (§18 Bots) show only in admin mode (the Bridge one was open to
   all until Dec 2026).
@@ -2718,9 +2728,14 @@ Page:
   row, filled blue as won, red past the bid; a zero bid is a ring), then
   its running total, small, with its place (olOrd, ties share; none before
   the first hand ends), the leader's total gold. Five seats narrow the
-  chips; 6+ shrink them and drop the place. Your name, contract, total,
+  chips; 6+ shrink them and drop the place. Every chip draws at 90%
+  (scale on .ol-seat), its chat bubbles scaled back to full size. At three
+  players the two seats sit 17% from the top, their trick cards kept at
+  the old spots (cardAt), so a high bid's second row of pips clears the
+  cards. Your name, contract, total,
   place and seconds sit in the tray. (Until Dec 2026 a chip showed cards
-  held, not the total; then won/bid in small text beside a larger total.)
+  held, not the total; then won/bid in small text beside a larger total;
+  chips were full size and three-player seats sat at 22%.)
 - Rating cards (olCardsHTML, §10): each seat's card leads its name row, in
   the tray and on the board's plates too. Online by the
   online Elo (eloChipHTML, face down until ranked), in Practice too; a bot
@@ -2743,7 +2758,10 @@ Page:
   waits 2.4s behind it. Your bid box and trumps pick, and the bots
   (prKick, olBotKick), wait until every fun splash showing or queued is
   done (olFunLeft), timed tables included, so the next bid never cuts one
-  short. .ol-splash (.me when
+  short. A splash still running when the bidding ends (trumps picked at
+  once, say by a server bot) plays out into the play phase, drawn above
+  the trumps overlay and pick box (.ol-splash z-index 7); until Dec 2026 it
+  vanished as play began and sat under the overlay. .ol-splash (.me when
   it's about you), .ol-flash on a table-mode phone. olClock sets --t (time left, 0–1)
   on .tbl, which drives a bar on the active seat or your tray, red in the
   last 27% (.low); olTurnLeft scales by 30s, an away seat's first sight of its deadline, 10s for a bot.
@@ -2796,7 +2814,9 @@ Page:
   negative --bd delay, so a re-render carries on mid-animation instead of
   replaying it. Not on a fresh load or rejoin (bids already in are seeded
   as old), not while a trick is held. Reduced motion hides the chip; the
-  seat's "bid N" text stays.
+  seat's "bid N" text stays. A seat showing its chip lifts above the other
+  seats (z-index 3, as for a chat bubble, §22 Chat & Emotes), so a
+  neighbour can't cover it; until Dec 2026 a 6-seat neighbour did.
 - Play: your hand is sorted by olSortHand in the order olSuitSeq gives
   (§21 Player Settings; by default trumps first, then red and black
   alternating), with a gap between suits (.sg, --sg). It
@@ -3111,7 +3131,7 @@ resampling, exact endings, local lab, botlab.mjs, tools/botlab.mjs,
 VARIANTS, ms a move, engine errors, --vs, --look, --min, --search, --crn,
 early stop, shared randoms, --out, --merge, shards, botlab.yml, GitHub
 Actions, labengine.mjs, enginecheck.mjs, engine check, bPick, engine speed,
-lab/run.txt, run.txt, lab/reports, reports, --save, bRoll4, bPick4, bFoilC,
+lab/run.txt, run.txt, lab/reports, reports, reports on main, --save, bRoll4, bPick4, bFoilC,
 bit patterns, --upto, V4 play-outs, --lone, lone seat, lone=, MED, margin,
 shade, spr, sum, jit, bRand4, EXP4, IMP4, IMPJ, IMPX, Candidates on V4,
 V4PS, V4PSB, EXS2R, IMPNS3, run 4, combination round, V4PX2, V4PX4, EXR4,
@@ -3129,6 +3149,14 @@ V4PX8E, V4PX8EJ,
 Hard overnight candidates, V4PR, V4PRB, V4PE8, wq, V4PQ1, V4PQ5, hjit,
 V4PJ5, V4PJ15, otr, V4PO, est2, bEst2, bFeat, B_EST2, estfit.mjs,
 tools/estfit.mjs, V4PE, V4PEW, fitted bid model, V4PJ25, V4PEJ,
+next Hard levers, est3, bid context, fitted trump call, refit, V4PX8EB,
+V4PX8ES, V4PX8ESB, Hard model levers, bFeat3, bEst3, B_EST3, ftr, bCallF,
+bCallP, B_CALL, fsd, eslot, slot, B_EST markers, V4PE3, V4PEF, V4PEF2,
+V4PE3F2, V4PEN5, V4PEN1, V4PE3N5, V4PEB, V4PESB, V4PER, V4PE3R, V4PALL,
+ftw, call read, wds, V4PET, V4PET5, V4PEH6, V4PX8EBW, fit guard, missing fit,
+wdp, rs, resampling, V4PEWP, V4PERS, V4PEWPRS, V4PETRS, person seats,
+k.people, human, hoff, hpol, under, direct, stand-in person, PUND, PHOLD,
+V4PEHO, V4PEHP, people fit, peoplefit.mjs, tools/peoplefit.mjs,
 V3, Bots V3, bCfg, v3, calibration, EXP, IMP,
 V4, V4.1, spread, later bidders spread, stochastic rounding, trick timing,
 V4.2, V4.3, V4.4, solo candidates, bSolo, max^n, solo exact, exact.solo, exact.nodes, reply, best reply, read, reading the play, k.seq,
@@ -3751,15 +3779,22 @@ minutes 0 counts as short. The
 merges retry their push, as they may commit at once. Each shard is a 4-vCPU runner playing games ÷
 shards with --look 0 and writing its pairs (--out); the last job merges
 them (--merge DIR, which refuses shards of different setups), shows the
-report on the run's summary page and commits it to lab/reports on that
-branch, so pull before the next push. Free while the repo is public; a
+report on the run's summary page and commits it to lab/reports on main,
+whichever branch ran it (the header names the branch and commit). The
+merge runs on the branch's checkout, so the branch's own --merge reads
+its shards; only the commit moves to main. A branch picks reports up
+when it merges main, and the bot never pushes to it, so the branch's own
+pushes can't be rejected; the commit may set off a Pages rebuild of an
+unchanged site. Free while the repo is public; a
 free account runs 20 jobs at once across all its runs and a job at most
 6 hours, so more than 20 shards, or a second run, queue rather than
 speed up. 20 shards at full strength measured about 1,700 games a minute
 (15000 in 9 min). History: until Dec 2026 it started only from the Run
 workflow form and reports stayed on the summary page; until the long and
 short split (Dec 2026) every merge waited for every shard, and GitHub
-could queue long shards behind short ones.
+could queue long shards behind short ones; until Dec 2026 reports were
+committed to the branch that ran them, which made the next push from the
+Mac fail.
 Engine check (tools/enginecheck.mjs, Dec 2026): plays the same seeded
 games on two copies of the engine (--base: a file, or a git ref, HEAD by
 default, against the working index.html), cycling Easy to Impossible and
@@ -4045,19 +4080,6 @@ IMPNTD (IMPNT as cw-bot plays it) against IMPT32D, IMPT32BD (1.5s) and
 IMPT32BH (0.75s, a server twice the Mac's time), at 4 and 3 players.
 Ship a winner only if it leads IMPNTD under the deadline, then re-time
 it with tools/cwbot.mjs.
-Run 14 (Actions, Dec 2026, 300 minutes, about 36,000 pairs a match-up):
-Hard against V4P: V4PEJ (est2 1, hjit 0.15) +1.0 ±0.1 points a game,
-+1.7 ±0.3 win share at ×1.1 ms; V4PE (est2 alone) +0.9, +1.2; V4PJ15
-and V4PJ25 +0.3; V4PJ5 +0.1; V4PE8 and V4PQ1 flat; V4PQ5 −0.1 and the
-lone MED making 1.1 points of share more; V4PRB −1.3, dropped. Against
-a lone MED: V4PEJ +1.6 ±0.3 margin, +0.6 fewer lone makes; V4PE +1.4,
-+0.9. est2 bids bolder: wild busts (bot contracts missed by 3 or more)
-1.41 a game for V4PEJ against 1.07, for more points overall. B_EST2 is
-fitted at 4 players only; elsewhere bEst2 falls back to bEst, so est2
-does nothing at 3, 5 or 6 players until those sizes are fitted (the
-player-count round). Next: V4PX8E and V4PX8EJ against the shipped
-V4PX8; the winner goes into BOT_CFG.hard.v4. tools/cwbot.mjs copies
-B_EST2, bFeat and bEst2 for it.
 Ladder check (Dec 2026,
 15 min, against V4PX8): V2 −1.6 ±0.8 points a game, −3.6 ±2.4 win share;
 MED −10.5, MED4 −11.6 ±1.0, −19.8 ±2.8; EASY4 −21.8 ±0.8, −42.9 ±1.7.
@@ -4102,7 +4124,16 @@ three only when a winner ships.
 Fit (Mac, Dec 2026, 4 players, 1503 V4P games, 60120 bids): residual sd
 0.96 against old bEst's 1.46 on the same bids, wd 1.86; an ace about 1.1
 tricks, a guarded king 0.9, a bare king 0.7, each card past four 0.7.
-Only 4 players is fitted; other sizes fall back to bEst.
+Then 2, 3, 5, 6 and 7 players (1503 games each): residual sd against old
+bEst's 1.37 / 3.33 at 2 (bEst was badly scaled for duels), 1.12 / 1.90
+at 3, 0.89 / 1.20 at 5, 0.76 / 1.00 at 6, 0.68 / 0.84 at 7; the gain
+shrinks as tables grow, so expect est2's edge largest at small tables.
+Mac smoke (search 0.25, about 459 pairs each, against V4PX8): V4PX8E +1.1
+±0.8, V4PX8EJ +1.4 ±0.9, so est2 stacks on the extra play-outs.
+cw-bot's file was written before tools/cwbot.mjs listed B_EST2, bFeat and
+bEst2: harmless while BOT_CFG.hard.v4 has no est2 (never reached), but
+est2 must not ship without re-running tools/cwbot.mjs and redeploying,
+or every online Hard bid throws and plays safe.
 Mac filter (search 0.25, about 365 pairs each against V4P): clear losses,
 dropped: V4PO −3.4 ±0.9 (a rival picking its best call of five makes the
 bid search too pessimistic), V4PR −1.6 ±0.9 (reply, so the bid-reading
@@ -4111,7 +4142,185 @@ TIGHT did; wd stays 4). Flat, on to Actions: V4PE +0.4, V4PJ15 +0.2,
 V4PQ1, V4PQ5, V4PJ5, V4PE8, V4PRB (×4.6 ms). Added: V4PJ25 (hjit 0.25)
 and V4PEJ (est2 1 with hjit 0.15). Runs (Actions, 300 minutes): every
 survivor against V4P (12 shards), and again with a lone MED (8 shards)
-for Hard against a typical person. Results: pending.
+for Hard against a typical person.
+Run 14 (Actions, Dec 2026, commit e9ae10d, 300 minutes): against V4P,
+about 36,000 pairs a match-up: V4PEJ +1.0 ±0.1 points a game, +1.7 ±0.3
+win share at ×1.1 ms; V4PE +0.9 ±0.1, +1.2 ±0.3, so est2 carries nearly
+all of it (more than V4PX8's +0.6 at ×4.4); V4PJ15 and V4PJ25 +0.3 (hjit
+flattens by 0.15), V4PJ5 +0.1; V4PE8, V4PQ1 flat; V4PQ5 −0.1, −0.5 win
+share; V4PRB −1.3, −3.4 win share (reply is a loss). Against a lone MED,
+about 29,000 pairs: V4PEJ +1.6 ±0.3 margin, +0.6 ±0.2 fewer lone makes;
+V4PE +1.4 / +0.9; V4PQ5 lets the lone seat make 1.1 points of share more.
+est2 raises wild busts (bot contracts missed by 3+, lone report) from
+1.07 to 1.48 a game while points and made rise: watch it, as people see
+it. Dropped: reply, solo exact endings, wq. Next: est2 fitted at every
+table size, then V4PX8E and V4PX8EJ against V4PX8 at 4 players, with a
+lone MED, and at 3 and 6 players. A winner ships as BOT_CFG.hard.v4's
+est2 (and hjit), with bFeat, bEst2 and B_EST2 added to tools/cwbot.mjs's
+WHIST list, cwbot re-run and cw-bot redeployed. Until a size is fitted,
+bEst2 falls back to bEst there, so est2 does nothing at that size: a
+3- or 6-player run before the fit measures only hjit.
+Next Hard levers (Dec 2026; est3 and the fitted call built, Hard model
+levers, below): run 14 says Hard's weakness was
+its model of the other seats, not search depth. est2 (a fitted guess at
+each bid) paid +0.9 where V4PX8 (eight times the play-outs) paid +0.6;
+the fit's tighter wd lost, so the gain is the better point guess; hjit
+(+0.3) says the same of play, rivals forecast too predictably; otr lost
+by making rivals all-seeing. So: realistic models of what rivals do. By
+expected gain: est3, bid context, as est2 sees only the hand (seat
+position, room left, the hook on the dealer, hand size interactions,
+the game score); a fitted trump call in place of bBestTrump for a rival
+picker in the bid search; a refit on the shipped Hard's own bids (the
+lab's opponents once est2 ships; may explain the extra wild busts); a
+fit on people's online bids: cw_online_games keeps each hand's deck,
+hands and plays, but held 31 finished games (305 hands) in Dec 2026, too
+few for 13 weights a size; revisit at a few thousand human bids. Also
+per-person bias: one learned overbid figure per player added to est2's
+guess for that seat, testable with a biased lone seat; a product choice
+too. Old tweaks worth a retest on est2, the two that worked
+through the bid model: more bid samples (V4PX8EB) and spread with them
+(V4PX8ES, V4PX8ESB, drawing from est2's residual sd). Not worth one:
+reply, otr, wd, shade, wq, foil, bPolicy rules, exact endings. If people
+find the busts silly, Expert's wild (team branch of bUtil only) could
+move to the alone score as a feel lever, not a strength one. est2 would
+likely help Expert's bid search too.
+Hard model levers (Dec 2026, lab only): BOT_CFG flags gated by k.v >= 4,
+none in BOT_CFG.hard, measured against V4PE.
+- est3: bFeat3 adds to bFeat the seat's place in the bid order, the room
+  the bids before it leave per seat still to bid, the hook on it, its gap
+  to the leader (bUtil's spread, capped at ±3), 1 / (hands left + 1), and
+  aces and kings × hand size. bEst3 (B_EST3's weights) replaces the guess
+  for later bidders in the bid search, reading the bids so far in that
+  sample, so each guess sees the room the earlier guesses leave, and
+  bWeight's estimate for each seat that has bid, reading the bids before
+  it. No fit for the size: bEst2, then bEst.
+- ftr: the fitted trump call. bCallF gives each call features (a suit:
+  length, ace, king, queen, jack, length × the table's over; no trumps:
+  aces, kings, longest suit, over); B_CALL is a conditional logit fitted
+  on Hard's calls and bCallP its chances (bBestTrump's call for certain
+  without a fit). In the bid search a rival picker's call: ftr 1 draws one
+  call from one random number per seat per sample, shared by every bid
+  option (until Dec 2026 a fresh number per option, which was noise
+  between options), ftr 2 averages the play-outs over every call of 5% or
+  more (up to ×5 an option's cost). otr's best-of-five, which sees the
+  deal whole, lost; this is the realistic middle.
+- ftw: the call read. ftr forecasts a call from a hand; ftw reads a hand
+  from the call. est2 and est3 judge every bid with no trumps, so in play
+  bWeight had stopped using the picker's call (old bEst counted its hand
+  in the suit it called). With ftw a sampled deal's log weight gains ftw ×
+  the log of bCallP's chance of the call made, from the picker's hand in
+  that deal, floored at 1%. Play only. V4PET (1), V4PET5 (0.5).
+- fsd: each later bidder's guess gets Gaussian noise of fsd × the fit's
+  residual sd, one draw per seat per sample, shared by every bid option
+  (V4.1's spread rounding gave at most ±0.5).
+- eslot: bEst2, bEst3 and bWeight read B_EST2 and B_EST3 under the table
+  size plus the slot, so a refit plays beside the first fit. Slot r:
+  both models refitted on games of est3 bidders (V4PER, V4PE3R). Against
+  V4PE the rivals are est2 bidders, so slot r there is a transfer check;
+  its fair test is V4PE3R against V4PE3. bCallP reads no slot.
+- wds: bWeight's wd times cards ÷ wds on hands under wds cards, so bids
+  on short hands weigh more. TIGHT and the fit's own wd lost on every
+  hand size at once; the reasoning, untested, is that sharper weights
+  cost effective samples on long hands and hardly any on short ones.
+  V4PEH6 (wds 6). By the same reasoning wd 2 may pay with more samples:
+  V4PX8EBW against V4PX8EB (est2, ×8 play-outs, ×4 bid samples).
+- wdp: wd in play only (once trumps are called), so the bid search keeps
+  wd 4 on its 216 samples. V4PEWP (2).
+- rs: weighted resampling, play only. botPlay deals rs × its samples,
+  weighs each, keeps its sample count in proportion to weight (systematic
+  resampling, repeats merged into one play-out that counts for each) and
+  plays those out unweighted: more effective samples for about the cost
+  of the extra deals. Bots V2's trial of it (removed) read +0.7 ±0.7 on
+  about 1000 games, too few to see it. V4PERS (4), V4PEWPRS with wdp 2,
+  V4PETRS with ftw 1.
+- Person seats: prKnow's k.people marks each seat with no bot, or whose
+  bot carries human (the lab's stand-in person). hoff adds to the bid
+  model's guess for a person, in the bid search and in bWeight (negative
+  for an underbidder). hpol is the play-out flags (hold, cheap) a
+  person's live contract plays by in bRoll4, in place of the bot's own.
+  cw-bot's own know sends no people, so neither does anything online
+  until it does (the null seats of bots).
+- Stand-in people (lone seats only; botlab refuses one elsewhere): under
+  bids one under the search's pick with that chance (PUND, 0.3, about
+  −0.2 a bid); direct plays every card by bPolicy with those flags, bids
+  and trumps still searched (PHOLD, hold and cheap). Each is modelled
+  exactly by one flag, so V4PEHO (hoff −0.2) against V4PE with a lone
+  PUND, and V4PEHP (hpol hold, cheap) against V4PE with a lone PHOLD,
+  read the most a right model of a rival's bids or play can pay. Near
+  zero there: drop the lever, a fitted play model and a learned
+  per-seat bias included.
+tools/estfit.mjs fits B_EST2, B_EST3 and B_CALL (--models), with the
+bidders' Hard settings (--cfg) and under a slot (--slot), and prints each
+bid model's residual sd against old bEst's and the call model's hit rate
+against bBestTrump's. Its markers, B_EST start and end (B_EST2 until the
+rename), hold all three. labWorkerURL, labengine's engineSource and
+tools/cwbot.mjs carry all of it.
+Fits (Mac, Dec 2026, V4P bidders, 1500 games a size, 2 to 7 players):
+est3's residual sd against est2's 1.34 / 1.37, 1.09 / 1.12, 0.94 / 0.96,
+0.86 / 0.89, 0.73 / 0.76, 0.65 / 0.68, about 3% lower at every size. At
+4 players room a seat weighs 0.22, position 0.12, hooked dealer −0.02,
+behind leader 0.01: Hard's bids barely answer the table, so expect est3
+near est2. The call model's likeliest call is the one made 65%, 63%,
+67%, 73%, 77%, 81% of the time (bBestTrump 42%, 50%, 61%, 66%, 72%,
+75%); at 4 players a card of length is worth 1.7 in log odds. Slot r is
+fitted at 4 players only, both bid models.
+Fit guard (Dec 2026): tools/botlab.mjs refuses a run whose variant or
+lone seat names est2, est3, ftr or ftw without that fit for the table
+size and slot. Until then a missing fit fell back silently: V4PER and
+V4PE3R to plain V4P, a false loss.
+Variants (V4P base): V4PE3, V4PEF, V4PEF2, V4PE3F2, V4PEN5, V4PEN1,
+V4PE3N5, V4PEB, V4PESB, V4PER, V4PE3R, V4PET, V4PET5, V4PEH6 and V4PALL
+(est3, ftr 2, hjit 0.15, ×4 play-outs and bid samples). Runs (8 Dec
+2026, Actions, all against V4PE, sized to end inside a working day):
+first V4PEWP, V4PERS, V4PEWPRS and V4PETRS, 12 shards, and V4PEHP with
+a lone PHOLD and V4PEHO with a lone PUND, 4 shards each, 120 minutes;
+then the model variants, 20 shards, 260 minutes. Run 14's 36,000 pairs
+a match-up read ±0.1, and each of these lands near that. Twenty-one
+match-ups at ±95% will throw one false clear: a winner is confirmed
+overnight on the ×8 base (V4PX8, V4PX8E, V4PX8EJ and V4PX8E with the
+winners, at 3, 4 and 6 players and against a lone MED), which is where
+the est2 ship decision is read too. Parked: the Impossible runs
+(IMPNTD, IMPT32D, IMPT32SD, IMPT32BD against a lone V2); V4PX8EBW
+against V4PX8EB, unless wds or wdp pays. The Mac is the smoke test, not
+the screen: twenty shards outrun it at full search, but a short run of
+every new key shows a throw (engine errors) or a dead flag before a day
+goes on it. Results: pending.
+People against Hard (Dec 2026, cw_online_games, one person and Hard
+bots, 192 human bids at 4 players): raw, people bid lower than Hard in
+every hand-size band at 3 and 4 players (4 players: 0.40 / 0.54 on 1 to
+3 cards, 1.13 / 1.36 on 4 to 6, 2.14 / 2.28 on 7 to 10; each band alone
+within noise), but that compares bids without the hands behind them:
+the people fit, below, holds the hand fixed and the gap goes. People
+miss by taking too many where Hard misses by falling short. At 4
+players 46% of people's won tricks fall in a hand's last third (Hard
+33%); at 3 it reverses. People lead an ace or king in the first third
+34% of the time, Hard 24%.
+People fit (tools/peoplefit.mjs, Dec 2026): reads cw_online_games through
+the page's CONFIG (the public anon key) or --file, and for people and
+Hard bot seats prints each bid less bEst2's and bEst3's guess by table
+size and hand-size band (Hard is the control; people less Hard is hoff),
+how often bPolicy plain and with hold, cheap and patient picks the card
+played (hpol's choice), and, wanting tricks with cards to spare, how
+often a seat leads its highest card, ducks holding a winner, and plays
+the highest of two winners. Hands played to the last card only; bids and
+cards the clock played are left out. --who 1 adds a row a person, in the
+terminal only. Writes nothing.
+People fit, first run (8 Dec 2026, 51 games, 355 hands). Bids: no offset
+for people as a group at 4 players (people −0.06 ±0.10 against est2 on
+324 bids, Hard −0.04 ±0.09 on 500: hoff −0.02 ±0.14); 3 players −0.18
+±0.28, not clear. By person it splits: two of five bid about 0.3 under
+the model (−0.29 ±0.21, −0.36 ±0.20), the rest are not clear. So one
+hoff for every person is dead at 4 players; a per-person offset is the
+only form the data leaves open, and V4PEHO against a lone PUND prices
+it. Play: plain bPolicy picks a person's card 66% ±2 of the time and
+Hard's own card 54% ±2, and hold, cheap and patient do no better (65%
+to 67%). Wanting tricks with cards to spare, people lead their highest
+card 52% ±5 (Hard 40% ±4), duck holding a winner 31% ±9 (22% ±8) and
+play the higher of two winners 59% ±11 (50% ±10). So the play-outs
+already model people better than they model Hard, hold and cheap are
+not how people differ, and hpol with those flags is a ceiling test only
+(V4PEHP against a lone PHOLD), not a model of anyone. People do win
+later (46% against 33%, above); no flag here captures how.
 Practice bots think on the phone, online bots on the server, so the two
 budgets differ. Stronger and slower beats quicker and weaker: Hard may
 think up to about a second on a phone, bids longest (one a hand against
@@ -5057,8 +5266,8 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   went to the dock at 40px until Dec 2026.
   A bubble sent to the dock or the float stays there; one copy per
   message, page-wide.
-  A seat holding a bubble lifts to z-index 3 so the bubble clears the seat
-  below it (two neighbours emoting at once still overlap). A seat bubble
+  A seat holding a bubble or a bid chip lifts to z-index 3 so it clears the
+  seat below it (two neighbours emoting at once still overlap). A seat bubble
   that would run off the side of the screen is nudged in to 8px from the
   edge (seats and your own box; not the board's rotated plates or lobby
   rows). History: side seats' bubbles were cut off until Dec 2026.
@@ -5133,8 +5342,13 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   code in Practice and online at every level. olBotSay hashes code, game
   id (a random salt in Practice) and the event, so every phone at a table
   picks the same bot, line and odds (OL_TALK for lines: nice .3, hard .6,
-  pack and evil .75; OL_REACT for emote-only events, any ending Emo: nice
-  .3, hard .15, pack and evil .45 (Hard .4 / .35 until Dec 2026, too many
+  pack and evil .75; OL_TRICK for the everyday and repeating trick lines
+  (take, taken, takeLate, takenLate, takeFree, overMore, youOverMore): nice .15,
+  hard .2, pack and evil .25; OL_REACT for emote-only
+  events, any ending Emo: nice .3, hard .15, pack and evil .45, except a
+  trick's winEmo, loseEmo and overEmo, which take OL_TRICK_EMO: nice .08,
+  hard .06, pack and evil .12 (Hard .4 / .35 until Dec 2026, too many bare
+  emotes; trick emotes took OL_REACT until Dec 2026, when play was mostly
   bare emotes); on a bad-news event (OL_SAD) a happy emote (OL_GLAD) is
   dropped from a line, and a lone one becomes !hmm; a person's trick that
   puts them over their bid draws winEmo, not loseEmo; OL_HEARD .85 for a keyword reply;
@@ -5172,10 +5386,22 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   overTrick, else a bot taking it off a person's Q or better says trick,
   else a bot trumping a person's lead says ruff, else a bot whose Q or
   better a person beat says youTrick; a Q or better counts only if its
-  owner followed suit or trumped and still needed a trick before this
-  one, so a card thrown away is never "taken"; if no line lands, the
-  winning bot pulls winEmo, overEmo when it went past its bid, or a bot
-  pulls loseEmo when a person takes it), every
+  owner followed suit or trumped, it was winning the trick when played
+  (live, by olTop over the cards so far), and its owner still needed a
+  trick before this one, so a card thrown away, off-suit or under a card
+  already beating it, is never "taken" (until Dec 2026 a high card dumped
+  under a winner still counted); if none lands, an everyday
+  line: the winning bot says take, takeMade when the trick makes its bid
+  exactly, takeLate when it can no longer make it (more still needed than
+  tricks left); or a bot says taken about a person's trick, takenMade when
+  it makes their bid, takenLate when they can no longer make it, youOver
+  when it first puts them past it and youOverMore after that ({by} how far
+  over; a bot's own over trick says overTrick the first time, overMore
+  after; until Dec 2026 "one too many" fired on every one) ({n} tricks now,
+  {bid}, {left} still needed, {theirs} the winning card, {me} the winner,
+  or for a bot's trick the person whose best live card it beat); if still no
+  line lands, the winning bot pulls winEmo, overEmo when it went past its
+  bid, or a bot pulls loseEmo when a person takes it), every
   person's bid (after bidMe, bidNil on 0 or bidBig on at least half the
   hand's cards in a hand of 4 or more, else bidEmo), trumps chosen
   (trumps from a bot that picked, trumpsYou about a person who did,
@@ -5199,7 +5425,8 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   the last bid; undo, a bot answering a person's undo ask (§16 Votes, so
   only with another person at the table).
   Tone by level (olTone): Easy and Medium nice, Hard cocky (brags about
-  itself, never insults you), Expert pack and Impossible evil (both the
+  itself and mocks a person's bidding and play, by design, but only when
+  it has the standing to: Context, below), Expert pack and Impossible evil (both the
   Nans). Pack is the Nans ganging up on you, as Expert bots play as a
   team ("what do you mean we're picking on you"), and never claims to see
   cards, since Expert doesn't. Evil gloats that it sees your hand, and
@@ -5208,15 +5435,39 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   hand (v.hand) to name your best and worst cards, as Impossible sees
   every hand anyway. They are worked out on your phone alone, so at a
   table with two people each hears only the lines aimed at them. Pools
-  run 6–25 lines per text event so they don't go stale. History: Expert
+  run 6–34 lines per text event (take and taken, the most frequent, 32–34;
+  takeMade, takenMade and youOver 16–17) so they don't go stale, and a
+  pool never repeats one of its last 8 picks, or half the pool if smaller
+  (ol.botUsed by tone and event, per phone, for the session; a phone that
+  rejoined may briefly pick differently from the others). A lone Expert
+  bot, with no other Nan to gang up with (a 2-player Practice game, one
+  Expert bot online), skips pack lines naming the group (OL_GANG: girls,
+  we, us, our, Nans, teamwork) when its pool has others; its no-repeat
+  memory is kept apart. Trick-time lines never name the time of day;
+  older pools still say "tonight" in places. History: Expert
   shared the evil pool, cheating lines included, until Dec 2026. While your bid
   pad covers the felt every bubble goes to the dock (Bubbles, above), so
   bid-time banter shows there. BANTER lines are never offered to people
   and carry no emoji. A name in a line ({me}) is the first word of the
   person's name (olFirst); full names until Dec 2026. A line starting "!" is an emote; a line ending
-  " !key" (about half the text lines, picked by hand to suit the line)
-  carries that emote small inside its text bubble (m.emo, local only,
-  never sent), since two bubbles on one seat would overlap. Mute emotes
+  " !key" (85–93% of text-event lines by tone; picked by hand to suit the
+  line) carries that emote (m.emo, local only, never sent). At a seat or
+  plate it splits in two (olFxPaint, .pair and .pe): the line in a bubble
+  above the chip, the emote full size below it for an emote's 2.6s; in the
+  dock it stays small inside the text bubble. Mute emotes
   drops the paired emote and keeps the text; Mute chat hides both.
+  History: small inside the bubble everywhere until Dec 2026.
   History: bidMe and peek were Practice only, from P.cur.dealt, and the
   Emo reactions were added, both Dec 2026.
+- Context (olBanter): a line has to fit what just happened. A person's
+  miss is mocked (youBust, youCold) only by a bot that made its own bid
+  this hand; with none, a bot that missed too says bustBoth. youMade and
+  youHot also come from a bot that made it, if any. At trick time a bot
+  that can no longer make its bid (more still needed than tricks left)
+  never says trick or ruff, says takeLate, and pulls overEmo, not winEmo.
+  ruff needs the person who led to still want tricks; youTrick is skipped
+  when the trick sinks the person (youOver gloats instead). A bot's take
+  names ({me}) only a person who really contested the trick (want:
+  followed suit or trumped, was winning when played, still needed tricks);
+  if no person did, it says takeFree, a free trick, not a win. History:
+  until Dec 2026 a bot that had just missed its own bid could mock yours.

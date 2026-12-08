@@ -8,7 +8,7 @@ import { webcrypto } from "node:crypto";
 import { engineSource } from "./labengine.mjs";
 
 const WHIST = ["OL_RANKS", "roundScore", "bidOrder", "highestBidder", "BOT_VERSION", "BOT_CFG", "BOT_PERSONAS", "BS", "bcInt", "bcStr", "bSuit", "bRank",
-  "B_EXACT", "B_MADE", "B_STATS", "B_EST2", "bFeat", "bEst2", "bShuffle", "bBeats", "bLegal", "bPolicy", "bPick", "bRollout", "bFoil", "bFoilC", "bRoll4", "bPick4", "bRand4", "bExact",
+  "B_EXACT", "B_MADE", "B_STATS", "B_EST2", "B_EST3", "B_CALL", "bFeat", "bEst2", "bFeat3", "bEst3", "bCallF", "bCallP", "bShuffle", "bBeats", "bLegal", "bPolicy", "bPick", "bRollout", "bFoil", "bFoilC", "bRoll4", "bPick4", "bRand4", "bExact",
   "bSolo", "bOut", "bTry", "bEst", "bBestTrump", "bChoose", "bUtil", "bDeal", "bSample", "bWeight", "bCfg", "botBid", "botTrumps", "botPlay"];
 
 const NAMES = ["OL_SUIT", "BR_NAMES", "brIsBid", "brRankOf", "brStrainHTML", "brCallHTML", "brLastBid", "brCalls", "BR_HCP", "brEval", "brSup", "brKeys",

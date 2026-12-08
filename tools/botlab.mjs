@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { cpus } from "node:os";
 import { fileURLToPath } from "node:url";
-import { readPage, engineSource, loadEngine, seeded, seed } from "./labengine.mjs";
+import { readPage, engineSource, loadEngine, seeded, seed, grab } from "./labengine.mjs";
 
 // Every variant is a bot at its level: v picks the engine's version gates, cfg overrides BOT_CFG[level] as index.html has it.
 // A team level (Expert, Impossible) teams with every seat at that level, so at most one variant per team level plays in a run, unless a lone seat (--lone) keeps them at separate tables.
@@ -61,6 +61,31 @@ const VARIANTS = [
   { key:"V4PEW", level:"hard", v:4, cfg:{ plain:true, est2:2 }, what:"V4P, fitted bid model (B_EST2) and its wd" },
   { key:"V4PJ25", level:"hard", v:4, cfg:{ plain:true, hjit:0.25 }, what:"V4P, rivals 25% random in play-outs" },
   { key:"V4PEJ", level:"hard", v:4, cfg:{ plain:true, est2:1, hjit:0.15 }, what:"V4P, fitted bid model, rivals 15% random in play-outs" },
+  { key:"V4PE3", level:"hard", v:4, cfg:{ plain:true, est3:1 }, what:"V4P, bid model with context (B_EST3)" },
+  { key:"V4PEF", level:"hard", v:4, cfg:{ plain:true, est2:1, ftr:1 }, what:"V4PE, a rival picker draws its call from the fitted model" },
+  { key:"V4PEF2", level:"hard", v:4, cfg:{ plain:true, est2:1, ftr:2 }, what:"V4PE, a rival picker's calls averaged by the fitted model" },
+  { key:"V4PE3F2", level:"hard", v:4, cfg:{ plain:true, est3:1, ftr:2 }, what:"V4PE3, a rival picker's calls averaged by the fitted model" },
+  { key:"V4PEN5", level:"hard", v:4, cfg:{ plain:true, est2:1, fsd:0.5 }, what:"V4PE, later bids guessed with noise of half the fit's sd" },
+  { key:"V4PEN1", level:"hard", v:4, cfg:{ plain:true, est2:1, fsd:1 }, what:"V4PE, later bids guessed with noise of the fit's sd" },
+  { key:"V4PE3N5", level:"hard", v:4, cfg:{ plain:true, est3:1, fsd:0.5 }, what:"V4PE3, later bids guessed with noise of half the fit's sd" },
+  { key:"V4PEB", level:"hard", v:4, cfg:{ plain:true, est2:1, bidSamples:864 }, what:"V4PE, four times the bid samples" },
+  { key:"V4PESB", level:"hard", v:4, cfg:{ plain:true, est2:1, spread:true, bidSamples:864 }, what:"V4PE, spread, four times the bid samples" },
+  { key:"V4PER", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r" }, what:"V4PE refitted on est3 bidders (slot r)" },
+  { key:"V4PE3R", level:"hard", v:4, cfg:{ plain:true, est3:1, eslot:"r" }, what:"V4PE3 refitted on est3 bidders (slot r)" },
+  { key:"V4PALL", level:"hard", v:4, cfg:{ plain:true, est3:1, ftr:2, hjit:0.15, samples:960, bidSamples:864 }, what:"est3, fitted calls averaged, rivals 15% random, four times the play-outs and bid samples" },
+  { key:"V4PET", level:"hard", v:4, cfg:{ plain:true, est2:1, ftw:1 }, what:"V4PE, play samples weighed by the picker's fitted call" },
+  { key:"V4PET5", level:"hard", v:4, cfg:{ plain:true, est2:1, ftw:0.5 }, what:"V4PE, play samples weighed by the picker's fitted call at half strength" },
+  { key:"V4PEH6", level:"hard", v:4, cfg:{ plain:true, est2:1, wds:6 }, what:"V4PE, bid weighting tighter on hands under 6 cards" },
+  { key:"V4PX8EB", level:"hard", v:4, cfg:{ plain:true, est2:1, samples:1920, bidSamples:864 }, what:"V4PE, eight times the play-outs, four times the bid samples" },
+  { key:"V4PX8EBW", level:"hard", v:4, cfg:{ plain:true, est2:1, samples:1920, bidSamples:864, wd:2 }, what:"V4PX8EB, bid weighting ±1 trick" },
+  { key:"V4PEWP", level:"hard", v:4, cfg:{ plain:true, est2:1, wdp:2 }, what:"V4PE, bid weighting ±1 trick in play only" },
+  { key:"V4PERS", level:"hard", v:4, cfg:{ plain:true, est2:1, rs:4 }, what:"V4PE, play samples resampled by weight from four times the deals" },
+  { key:"V4PEWPRS", level:"hard", v:4, cfg:{ plain:true, est2:1, wdp:2, rs:4 }, what:"V4PERS, bid weighting ±1 trick in play only" },
+  { key:"V4PETRS", level:"hard", v:4, cfg:{ plain:true, est2:1, ftw:1, rs:4 }, what:"V4PERS, play samples weighed by the picker's fitted call" },
+  { key:"V4PEHO", level:"hard", v:4, cfg:{ plain:true, est2:1, hoff:-0.2 }, what:"V4PE, a person's bids guessed a fifth of a trick lower" },
+  { key:"V4PEHP", level:"hard", v:4, cfg:{ plain:true, est2:1, hpol:{ hold:true, cheap:true } }, what:"V4PE, a person plays second hand low and lowest winner in play-outs" },
+  { key:"PUND", level:"hard", v:4, person:true, cfg:{ plain:true, est2:1, under:0.3 }, what:"a stand-in person (lone seat): V4PE that bids one under its pick 30% of the time" },
+  { key:"PHOLD", level:"hard", v:4, person:true, cfg:{ plain:true, est2:1, direct:{ hold:true, cheap:true } }, what:"a stand-in person (lone seat): V4PE's bids, cards by rule, second hand low and lowest winner" },
   { key:"MED", level:"medium", v:3, cfg:{}, what:"Medium (V3): a lone seat standing in for a typical person" },
   { key:"MED4", level:"medium", v:4, cfg:{}, what:"Medium at v 4: the shipped Medium" },
   { key:"EASY4", level:"easy", v:4, cfg:{}, what:"Easy at v 4: the shipped Easy" },
@@ -159,6 +184,7 @@ function main(){
   if(vs.length < 2 || vs.some(i=> i < 0) || new Set(vs).size!==vs.length) throw new Error(`--only takes two or more of ${VARIANTS.map(x=> x.key).join(", ")}`);
   const team = l=> l==="expert" || l==="impossible", lone = o.lone ? VARIANTS.findIndex(x=> x.key===o.lone) : -1;
   if(o.lone && lone < 0) throw new Error(`--lone takes one of ${VARIANTS.map(x=> x.key).join(", ")}`);
+  if(vs.some(i=> VARIANTS[i].person)) throw new Error("A stand-in person (PUND, PHOLD) plays only as the lone seat: --lone.");
   if(lone >= 0 && team(VARIANTS[lone].level) && vs.some(i=> VARIANTS[i].level===VARIANTS[lone].level)) throw new Error("The lone seat can't share a team level with a variant: it would play on their team.");
   const teams = vs.map(i=> VARIANTS[i].level).filter(team);
   if(lone < 0 && new Set(teams).size!==teams.length) throw new Error("Two variants at one team level would play as one team: pick one of them, or seat them against a lone seat (--lone).");
@@ -167,7 +193,13 @@ function main(){
   const ups = [];
   if(star){ for(const i of vs) if(i!==ref) ups.push({ a:i, b:ref, stop:null }); }
   else for(let i=0;i<vs.length;i++) for(let j=i+1;j<vs.length;j++) ups.push({ a:vs[i], b:vs[j], stop:null });
-  const per = Math.max(1, Math.round(o.games / 2 / ups.length)), look = Math.round(o.look / 2), src = engineSource(readPage());
+  const html = readPage(), fit = Object.fromEntries(["B_EST2", "B_EST3", "B_CALL"].map(x=> [x, html.includes(`\nconst ${x} =`) ? new Function(`${grab(html, x)}\nreturn ${x};`)() : {}]));
+  for(const i of lone >= 0 ? [...vs, lone] : vs){
+    const c = VARIANTS[i].cfg, at = o.players + (c.eslot || "");
+    const miss = [c.est2 && !fit.B_EST2[at] && `B_EST2 "${at}"`, c.est3 && !fit.B_EST3[at] && `B_EST3 "${at}"`, (c.ftr || c.ftw) && !fit.B_CALL[o.players] && `B_CALL "${o.players}"`].filter(Boolean);
+    if(miss.length) throw new Error(`${VARIANTS[i].key} needs ${miss.join(" and ")}, which index.html doesn't hold: it would fall back to an older model and read as a false result. Run tools/estfit.mjs first.`);
+  }
+  const per = Math.max(1, Math.round(o.games / 2 / ups.length)), look = Math.round(o.look / 2), src = engineSource(html);
   const sent = ups.map(()=> 0), got = ups.map(()=> []), res = [], t0 = Date.now();
   const cost = Object.fromEntries(COST.map(k=> [k, VARIANTS.map(()=> 0)]));
   let cards = o.first, done = false, paintAt = 0, busy = 0;
@@ -332,7 +364,7 @@ function worker(){
     let dealt = cards;
     for(const flip of [false, true]){
       const seat = Array.from({length:n}, (_,i)=> L >= 0 ? (i===L ? lone : flip ? b : a) : (i % 2===0)!==flip ? a : b), gens = sd.map(x=> seeded(...x));
-      const P = E.prNew(seat.map((x,i)=> ({ name:"Seat "+i, bot:{ persona:per[i % per.length], level:VARIANTS[x].level, v:VARIANTS[x].v } })), cards, { dealer, decks });
+      const P = E.prNew(seat.map((x,i)=> ({ name:"Seat "+i, bot:{ persona:per[i % per.length], level:VARIANTS[x].level, v:VARIANTS[x].v, human:!!VARIANTS[x].person } })), cards, { dealer, decks });
       dealt = P.settings.startCards;
       while(P.status==="play"){
         cur = seat[P.turn]; E.BOT_CFG[VARIANTS[cur].level] = cfgs[cur]; rand.fn = crn ? gens[P.turn] : Math.random;

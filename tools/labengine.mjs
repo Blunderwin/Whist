@@ -28,7 +28,7 @@ export function engineSource(html){
   const m = html.match(/function labWorkerURL\(\)[\s\S]*?const fns = \[([^\]]*)\]/);
   if(!m) throw new Error("labWorkerURL's list of functions isn't in index.html");
   const names = ["OL_RANKS", "olRank", "BS", "bcInt", "bcStr", "bSuit", "bRank", "BOT_VERSION", "BOT_CFG", "BOT_PERSONAS", "DEFAULTS", "MAX_START_CARDS", "startCap", "B_EXACT", "B_MADE", "B_STATS", "prNew",
-    ...["B_EST2"].filter(x=> html.includes(`\nconst ${x} =`)),
+    ...["B_EST2", "B_EST3", "B_CALL"].filter(x=> html.includes(`\nconst ${x} =`)),
     ...m[1].split(",").map(s=> s.trim()).filter(Boolean)];
   return names.map(x=> grab(html, x)).join("\n");
 }

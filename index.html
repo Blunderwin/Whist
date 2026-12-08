@@ -77,6 +77,7 @@ header.top{position:relative;text-align:center;padding:10px 0 12px}
 .devices-seen{font-size:12.5px;white-space:nowrap}
 .devices-me{color:var(--blue);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
 .devices li button{background:transparent;border:1px solid var(--line-2);border-radius:999px;padding:4px 10px;font-size:12px;color:var(--ink)}
+.devices-guess{color:var(--blue);font-size:12.5px}
 header.top h1{font-size:clamp(30px,8vw,44px);color:var(--ink);margin:4px 0}
 .tagline{color:var(--ash);font-style:italic;font-size:15px}
 .suits{display:flex;align-items:center;justify-content:center;gap:12px;max-width:280px;margin:14px auto 0;font-size:15px;line-height:1;color:var(--ink);font-variant-emoji:text}
@@ -629,7 +630,7 @@ html[data-frank] .ol-empty{display:none}
 .ol-felt.drop{box-shadow:inset 0 0 0 4px var(--gold),inset 0 0 0 5px rgba(0,0,0,.4),inset 0 14px 40px rgba(0,0,0,.55),0 0 0 1px var(--line),0 0 24px rgba(232,181,44,.5)}
 .ol-felt.drop::before{border:2px dashed rgba(246,214,107,.7)}
 .ol-trick{position:absolute;inset:0;pointer-events:none;container-type:size}
-.ol-seat{position:absolute;z-index:2;transform:translate(-50%,-50%);width:100px;padding:5px 8px 6px;border-radius:13px;
+.ol-seat{position:absolute;z-index:2;transform:translate(-50%,-50%) scale(.9);width:100px;padding:5px 8px 6px;border-radius:13px;
   background:var(--card);color:var(--ink);font-size:12.5px;line-height:1.2;box-shadow:0 0 0 1px var(--line-2),0 10px 20px -10px rgba(0,0,0,.85)}
 .ol-felt.n5 .ol-seat{width:92px}
 .ol-felt.many .ol-seat{width:78px;padding:5px 7px 6px}
@@ -724,7 +725,7 @@ html[data-frank] .ol-empty{display:none}
 .ol-board .ol-trick .olc .ix{top:7px;left:6px;font-size:calc(var(--ch) * .19)}
 .ol-board .ol-trick .olc .pp{font-size:calc(var(--ch) * .34)}
 .ol-ann.gs{background:transparent}
-.ol-splash{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:inherit;pointer-events:none;color:var(--gold-lite);text-align:center;
+.ol-splash{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:inherit;pointer-events:none;color:var(--gold-lite);text-align:center;
   background:radial-gradient(circle closest-side,rgba(8,20,13,.8),rgba(8,20,13,0));animation:olSplash 2.4s ease-out var(--bd,0s) both}
 .ol-splash .nm{max-width:86%;font-family:"Cinzel";font-size:min(8vmin,52px);font-weight:700;letter-spacing:.05em;line-height:1.15;overflow-wrap:anywhere}
 .ol-splash b{font-family:"Space Mono";font-size:min(38vmin,240px);line-height:.9;color:#fff;text-shadow:0 0 40px rgba(232,181,44,.8)}
@@ -1052,7 +1053,7 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-chatl{position:relative}
 .ol-chatb .dot,.ol-chatl .dot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--card)}
 .ol-me,.ol-seats li{position:relative}
-.ol-seat:has(> .ol-bub),.ol-plate:has(> .ol-bub){z-index:3}
+.ol-seat:has(> .ol-bub, > .ol-say),.ol-plate:has(> .ol-bub, > .ol-say){z-index:3}
 .ol-bub{position:absolute;left:50%;top:calc(100% + 4px);z-index:6;translate:-50% 0;width:max-content;max-width:180px;padding:5px 10px;border-radius:14px;background:#fff;color:#15161b;font-size:13.5px;font-weight:600;line-height:1.25;text-align:center;
   overflow-wrap:anywhere;white-space:normal;pointer-events:none;box-shadow:0 6px 16px -6px rgba(0,0,0,.6);animation:olBub var(--bl,4s) ease-out var(--bd,0s) both}
 .ol-bub.emo{padding:0;background:none;box-shadow:none;line-height:0;transform-origin:50% 0;animation-name:olEmo}
@@ -1061,6 +1062,9 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-bub:not(.emo) .ol-emo{width:32px;height:32px;margin:-8px -2px -6px 2px;filter:none}
 .ol-me .ol-bub,.ol-plate .ol-bub{top:auto;bottom:calc(100% + 6px)}
 .ol-me .ol-bub.emo,.ol-plate .ol-bub.emo{transform-origin:50% 100%}
+.ol-seat > .ol-bub{scale:1.11}
+.ol-seat > .ol-bub.pair{top:auto;bottom:calc(100% + 6px);transform-origin:50% 100%}
+.ol-plate > .ol-bub.pe{top:calc(100% + 4px);bottom:auto;transform-origin:50% 0}
 .ol-seats li .ol-bub{top:50%;left:auto;right:6px;translate:0 -50%}
 .ol-seats li .ol-bub.emo{transform-origin:100% 50%}
 .ol-dock{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top,0px));z-index:47;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;width:min(340px,calc(100% - 20px));pointer-events:none}
@@ -2875,6 +2879,28 @@ const Devices = {
       body: JSON.stringify({ p_id:id, p_player:player })
     });
     if(!res.ok){ const b = await res.json().catch(()=>null); throw new Error((b && b.message) || ("HTTP "+res.status)); }
+  },
+  // deviceId → { name, n, seats }: its most-typed seat name across closed online Whist and Bridge games, bot seats skipped (§14).
+  async guesses(){
+    if(CONFIG.backend !== "supabase") return {};
+    const tally = {};
+    try{
+      const rows = (await Promise.all(["cw_online_games", "cw_bridge_games"].map(async t=>{
+        const res = await fetchT(SupabaseAdapter._url(t + "?select=players,devices,bots&devices=not.is.null"), { headers:SupabaseAdapter._h() });
+        if(!res.ok) throw new Error(t + " HTTP " + res.status);
+        return res.json();
+      }))).flat();
+      rows.forEach(g=> (Array.isArray(g.devices) ? g.devices : []).forEach((d,i)=>{
+        const nm = String((g.players||[])[i] || "").trim();
+        if(!d || !nm || (Array.isArray(g.bots) && g.bots[i])) return;
+        const t = tally[d] || (tally[d] = { seats:0, names:{} }), k = nm.toLowerCase();
+        t.seats++;
+        (t.names[k] || (t.names[k] = { name:nm, n:0 })).n++;
+      }));
+    }catch(e){ console.warn("Devices.guesses failed:", e); return {}; }
+    const out = {};
+    Object.entries(tally).forEach(([d,t])=>{ const top = Object.values(t.names).sort((a,b)=> b.n-a.n)[0]; out[d] = { name:top.name, n:top.n, seats:t.seats }; });
+    return out;
   }
 };
 function agoText(t){
@@ -2885,11 +2911,15 @@ function agoText(t){
   if(s < 86400*14) return Math.round(s/86400) + " d ago";
   return new Date(t).toLocaleDateString(undefined,{day:'numeric', month:'short', year:'numeric'});
 }
-function devicesHTML(rows, open){
+function devicesHTML(rows, open, guesses = {}){
   const head = `<details class="devices"${open ? " open" : ""}>`;
   if(!rows) return `${head}<summary>Devices</summary><p class="devices-note">Couldn't load devices (offline, or the table isn't set up).</p></details>`;
   const me = deviceId();
-  const li = rows.map(r=>`<li><span><b>${esc(r.label || r.kind || "Unknown")}</b>${r.id===me ? ' <span class="devices-me">this one</span>' : ''}<br><span class="devices-meta">${r.player ? "Player: " + esc(r.player.name) + " · " : ""}${r.label ? esc(r.kind || "Unknown") + " · " : ""}${r.opens} open${r.opens===1 ? "" : "s"} · since ${new Date(r.first_seen).toLocaleDateString(undefined,{day:'numeric', month:'short'})}</span></span><span class="devices-seen">${esc(agoText(r.last_seen))}</span><button type="button" data-dev="${esc(r.id)}">Name</button><button type="button" data-link="${esc(r.id)}">Player</button></li>`).join("");
+  const li = rows.map(r=>{
+    const g = !r.player && guesses[r.id], rn = g && (state.knownPlayerNames||[]).find(n=> String(n).trim().toLowerCase()===g.name.toLowerCase());
+    const guess = g ? `<br><span class="devices-guess">Likely ${esc(g.name)} · ${g.n} of ${g.seats} online seat${g.seats===1 ? "" : "s"}</span>${rn ? ` <button type="button" data-guess="${esc(r.id)}" data-name="${esc(rn)}">Link</button>` : ""}` : "";
+    return `<li><span><b>${esc(r.label || r.kind || "Unknown")}</b>${r.id===me ? ' <span class="devices-me">this one</span>' : ''}<br><span class="devices-meta">${r.player ? "Player: " + esc(r.player.name) + " · " : ""}${r.label ? esc(r.kind || "Unknown") + " · " : ""}${r.opens} open${r.opens===1 ? "" : "s"} · since ${new Date(r.first_seen).toLocaleDateString(undefined,{day:'numeric', month:'short'})}</span>${guess}</span><span class="devices-seen">${esc(agoText(r.last_seen))}</span><button type="button" data-dev="${esc(r.id)}">Name</button><button type="button" data-link="${esc(r.id)}">Player</button></li>`;
+  }).join("");
   return `${head}<summary>Devices · ${rows.length}</summary>${rows.length ? `<ul>${li}</ul>` : '<p class="devices-note">No devices yet.</p>'}</details>`;
 }
 async function showDevices(){
@@ -2898,9 +2928,15 @@ async function showDevices(){
   if(!state.admin){ box.innerHTML = ""; return; }
   const open = !!$("details", box)?.open;
   box.innerHTML = `<details class="devices"${open ? " open" : ""}><summary>Devices</summary><p class="devices-note">Loading…</p></details>`;
-  const rows = await Devices.list();
+  const [rows, guesses] = await Promise.all([Devices.list(), Devices.guesses()]);
   if(seq!==devicesSeq || !state.admin) return;
-  box.innerHTML = devicesHTML(rows, !!$("details", box)?.open);
+  box.innerHTML = devicesHTML(rows, !!$("details", box)?.open, guesses);
+  $$("[data-guess]", box).forEach(b=> b.onclick = async ()=>{
+    if(!confirm(`Link this device to ${b.dataset.name}?`)) return;
+    try{ await Devices.link(b.dataset.guess, b.dataset.name); }catch(e){ alert(e.message); return; }
+    deviceLinks = await Devices.links(); relinkGames(); render();
+    showDevices();
+  });
   $$("[data-dev]", box).forEach(b=> b.onclick = async ()=>{
     const r = rows.find(x=>x.id===b.dataset.dev);
     const v = prompt("Name this device (blank clears it)", r?.label || "");
@@ -8806,7 +8842,7 @@ function olForbidden(v){
 const OL_FUN_MS = 2400;
 function olFunEvs(v, gap){
   const n = v.players.length, bids = v.bids || [], d = v.dealer, st = v.settings || {}, t = ol.bidAt && ol.bidAt.t, now = Date.now();
-  if(!t || (v.phase!=="bid" && v.phase!=="trumps")) return [];
+  if(!t || !["bid","trumps","play"].includes(v.phase)) return [];
   const at = s=> now - (t[s] ??= now), evs = [];
   let top = -1, hi = null, crash = null;
   for(let k=0;k<n;k++){
@@ -9273,7 +9309,7 @@ function olCardsHTML(v){
   return v.players.map(p=> p.bot ? eloCardHTML(eloCard(BOT_ELO[p.bot] ?? ELO_START), 'sm') : eloChipHTML(elo, p.name));
 }
 // Opponents' seats on the felt (§16), x/y % in play order from your left over the top to your right, indexed by the number of opponents; four players is the compass layout bridge uses.
-const OL_SEATS = [null, [[50,11]], [[18,22],[82,22]], [[15,31],[50,10],[85,31]], [[15,47],[29,12],[71,12],[85,47]], [[14,54],[16,25],[50,10],[84,25],[86,54]], [[13,54],[14,27],[34,10],[66,10],[86,27],[87,54]]];
+const OL_SEATS = [null, [[50,11]], [[18,17],[82,17]], [[15,31],[50,10],[85,31]], [[15,47],[29,12],[71,12],[85,47]], [[14,54],[16,25],[50,10],[84,25],[86,54]], [[13,54],[14,27],[34,10],[66,10],[86,27],[87,54]]];
 // The board's seats (§16 Table mode) by player count: [x%, y%, angle] on the landscape felt, in play order clockwise from seat 0 at the left end (two: the ends; three: an end and the far corners; four: the corners); the angle turns a plate and its cards to face that side.
 const OL_BOARD = [null, null,
   [[5,50,90],[95,50,270]],
@@ -9346,6 +9382,7 @@ function olTableHTML(v, fb){
   const cardAt = s=>{
     if(!rel(s)) return pc([50, 68]);
     if(n===4) return pc([[37,55.5],[50,43],[63,55.5]][rel(s) - 1]);
+    if(n===3) return pc([[36.6,40.6],[63.4,40.6]][rel(s) - 1]);
     const [x, y] = seatXY(s);
     return pc([(50 + (x - 50)*.42).toFixed(1), (54 + (y - 54)*.42).toFixed(1)]);
   };
@@ -9493,7 +9530,7 @@ function olBoardHTML(v, fb){
     return `<div class="ol-plate${turn ? " turn" : ""}${p.away ? " away" : ""}" data-sn="${s}" style="left:${x};top:${y};--sr:${L[s][2]}deg">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top">${rk[s]}<span class="nm">${esc(p.name)}</span></span>${say}${turn && timed ? '<i class="ol-tm"></i>' : ""}${bd!=null ? `<span class="ol-say" aria-hidden="true" style="--bd:-${bd}ms"><small>bids</small><b>${b}</b></span>` : ""}${k ? `<span class="ol-pile" aria-label="${esc(p.name)}: ${k} trick${k===1 ? "" : "s"}">${"<i></i>".repeat(k)}</span>` : ""}</div>`;
   }).join("");
   const sp = bidding ? v.players.map((_, s)=> bids[s]==null ? null : { s, a:Date.now() - (ol.bidAt.t[s] ?? Date.now()) }).filter(x=> x && x.a < 2400).sort((a, b)=> a.a - b.a)[0] : null;
-  const fun = bidding ? olFun(v, true) : null;
+  const fun = between ? null : olFun(v, true);
   const splash = fun && !(sp && sp.a < fun.a) ? olFunHTML(v, fun, null) : sp ? `<div class="ol-splash" style="--bd:-${sp.a}ms" aria-hidden="true"><span class="nm">${esc(names[sp.s])} bids</span><b>${bids[sp.s]}</b><small>trick${bids[sp.s]===1 ? "" : "s"}</small></div>` : "";
   const top = hold || centre.length < 2 ? null : olTop(centre, trOf), shown = new Map();
   const [wx, wy] = hold ? at(hold.win, .9) : ["50%", "50%"];
@@ -10029,6 +10066,17 @@ const BANTER = {
     greetEarly:["Morning {me}! Bright and early. !up", "Cards before breakfast? Love it. !beer", "Good morning! Coffee's on. !beer", "Early bird, {me}! !up", "Morning! I'm barely awake. Be gentle. !hmm", "Rise and shine, {me}! !fire", "Ooh, a morning game. Lovely. !up", "Morning all! !beer"],
     overTrick:["Oh no, that's one too many! !cry", "Didn't want that one! !cry", "Bother, {n} now. I bid {bid}! !hmm", "Take it back, someone! !cry", "Oops, overboard! !lol", "That's not helping me at all. !cry", "Ugh, an extra trick. !hmm", "Nobody wanted that. Least of all me. !cry"],
     overEmo:["!cry", "!hmm"],
+    takeFree:["Nobody wanted that? I'll have it, thanks.", "Ooh, a freebie. Lovely.", "I'll take that off everyone's hands.", "That one fell in my lap. {left} to go.", "Didn't even have to try for that one.", "Free trick! Every little helps. !up"],
+    bustBoth:["We both missed, {me}. Solidarity! !cry", "Join the club, {me}. I missed too.", "At least you're not alone, {me}. !hmm", "Neither of us, {me}. What a hand.", "Me too, {me}. Shall we blame the dealer? !lol", "Bad hand for both of us, {me}."],
+    overMore:["Another one? I don't want these! !cry", "{n} now. I only bid {bid}. Help!", "Please stop giving me tricks.", "That's {by} over. This is a disaster. !cry", "Somebody take these off me!", "I'm collecting them now, apparently.", "Oh, not another one. !hmm"],
+    youOverMore:["Oh dear, {me}, another one. !cry", "{by} over now, {me}. Sorry!", "They just keep coming, don't they, {me}?", "Poor {me}. Nobody wants these. !hmm", "That's {n} now, {me}. I'd help if I could.", "Another unwanted one, {me}. So sorry."],
+    takeLate:["Too little, too late, I think.", "Nice to have, but I'm not making it. !hmm", "One for pride, then.", "I'll take it. Won't save me though. !cry", "Still {left} short. Oh well.", "Better late than never. Well, it's still never."],
+    takenLate:["Every trick's worth having, {me}.", "Good trick, {me}. Bad luck about the rest.", "Keep your chin up, {me}.", "That's one, {me}. Next hand's yours. !up", "Nice card, {me}. Shame about the timing.", "Well played, {me}. Not your hand, sadly."],
+    take:["Got it! Off we go.", "Oh, that's a nice surprise.", "Mine, I think? Yes, mine. !lol", "Ta very much, {me}.", "There we are. {n} in the bag.", "Lovely jubbly.", "Ooh, I'll pop that one in my pocket.", "Steady progress. {left} more needed.", "That {theirs} came good. Phew.", "I was hoping that would hold.", "Sorry, {me}. Needs must.", "Another one! Don't mind if I do. !beer", "Well, that went better than I thought.", "Tick. {left} to go.", "I'll have that, if nobody minds.", "Ooh, my lucky {theirs}. !up", "Plodding along nicely.", "Didn't want to take it off you, {me}. Well, a bit.", "Getting closer. {n} of {bid}.", "That one's for my nan. !lol", "Ooh, that's mine. {n} down, {left} to go.", "I'll take that one, thank you very much.", "Sorry {me}, I needed that one. !eyes", "One more for the pile. Getting there!", "{n} of {bid}. Slowly does it. !up", "Ah, lovely. That's a start.", "Every little helps, {me}.", "Still {left} to find. Wish me luck! !hmm", "Oh good, that one came home.", "That'll do nicely. Cheers, {me}. !beer", "Didn't expect that to win, if I'm honest.", "My {theirs} holds! Who'd have thought. !lol", "Chipping away at it, {me}.", "Right, {left} more. Concentrate."],
+    takeMade:["Made it! I could cry. !cry", "Exactly {bid}. Somebody pinch me.", "Contract made. I'll just sit on my hands now.", "There's my {bid}. Lovely stuff. !beer", "Got there! Now please nobody lead to me.", "Made! First round's on me. !beer", "That's me home and dry.", "{bid} for {bid}. Can't complain about that. !clap", "That's me made! Phew. !clap", "{bid} of {bid}. Now I'm keeping my head down.", "Made it! No more for me, please.", "That's my lot. Somebody else can have the rest. !beer", "Bid {bid}, got {bid}. Ever so pleased. !up", "Job done. Now to duck everything.", "Made! Don't give me any more, {me}. !lol", "That's my contract. Fingers crossed it stays that way.", "Spot on. I'll just sit quietly now."],
+    taken:["Well done, {me}! !clap", "That's a good card, that {theirs}.", "Fair's fair, {me}. Yours.", "Couldn't stop that one, {me}.", "Ooh, you needed that, didn't you?", "There you are, {me}. One closer.", "{left} more for you, {me}. You can do it!", "Good timing, {me}.", "Didn't have anything to beat that.", "You played that nicely, {me}. !up", "I'll get the next one. Maybe.", "Well, I wasn't winning that anyway.", "Lovely {theirs}, {me}.", "Go on then, {me}. Have it.", "That's {n} for {me}. Steady on!", "Somebody's playing well.", "Clever stuff, {me}. !hmm", "That one was always yours, {me}.", "Nicely done. Keep it up!", "Bravo, {me}. That's how it's done.", "Nice one, {me}.", "Good trick, {me}. {left} to go!", "Ooh, that {theirs} was handy. !clap", "Fair play, {me}. Well played.", "That's {n} for you, {me}. Getting there.", "Didn't see that {theirs} coming.", "Lovely stuff, {me}.", "You're on your way, {me}. !up", "Well taken. I had nothing to beat it.", "{n} of {bid}, {me}. Keep going!", "Oh, you sneaky thing, {me}. !lol", "Can't argue with a {theirs}.", "There you go, {me}. Deserved that."],
+    takenMade:["Bang on, {me}! Lovely. !clap", "You've done it, {me}! Now behave.", "Contract made, {me}. Very impressive.", "Spot on bidding, {me}. Wish I could do that.", "There's your {bid}, {me}! Smashing. !up", "Made! Now don't get greedy, {me}. !lol", "Look at you, {me}. Bid it and made it.", "That's you sorted, {me}. Well played.", "That's you made, {me}! Well done. !clap", "{bid} from {bid}. Lovely bidding, {me}.", "You've made it, {me}! Now careful. !eyes", "Contract made. Don't take any more, {me}! !lol", "Spot on, {me}. Very tidy.", "That's your {bid}, {me}. Bravo! !up", "Made it! Now the hard bit: ducking. !hmm", "Well bid, well played, {me}."],
+    youOver:["Oops, {me}. That's {n} now. !hmm", "Oh, {me}. I'm so sorry. Not my fault though! !eyes", "That one landed on you, {me}. Sorry!", "Over by one, {me}. These things happen.", "Ooh, that's put a spanner in it, {me}. !cry", "Bad luck, {me}. Nobody wanted that one.", "Unlucky, {me}. You'll get it back next hand.", "Oh dear, oh dear. Sorry, {me}. !cry", "Oh no, {me}, that's one too many! !cry", "Ooh, {n} on a bid of {bid}. Bad luck, {me}.", "Sorry {me}, I think that's put you over. !hmm", "Uh oh. One more than you wanted, {me}?", "That's an unwanted present, {me}. Sorry! !eyes", "Oh dear. Over the line there, {me}.", "Couldn't duck it? Poor {me}. !cry", "I'd give it back if I could, {me}. Honest."],
     replyCheat:["Cheat? Me? I can barely shuffle! !lol", "Hand on heart, {me}, I'm just lucky. !up", "I wish I was that clever, {me}. !lol", "No cheating here, {me}. Just beginner's luck. !hmm", "Honest, {me}! Check my sleeves. !eyes", "If I was cheating I'd be winning by more! !lol", "Oh {me}, I'm not that sneaky. !cry", "Cross my heart, {me}. !up"],
     replyMean:["Oh no, are we being mean? Sorry {me}! !cry", "Group hug, {me}? !beer", "Not on purpose, {me}, promise! !cry", "We'll go easy. Ish. !lol", "Aww, {me}. Have a biscuit. !beer", "I'm on your side, {me}! Secretly. !eyes", "Sorry {me}! It's just the cards. !cry", "Nobody's picking on you, {me}. Pinky promise. !up"],
     replyLuck:["Lucky? Totally. No skill here! !lol", "Fair cop, {me}. Pure luck. !up", "I'll take lucky, {me}! !beer", "Luckier than I deserve, {me}. !lol", "It's all luck, {me}. That's my secret. !eyes", "Can't argue with that, {me}. !lol", "Lucky socks on tonight! !cool", "Shh, {me}, don't jinx it! !hmm"],
@@ -10071,6 +10119,17 @@ const BANTER = {
   hard:{
     overTrick:["That's {n}. I bid {bid}. Not ideal. !mad", "Didn't want that. !mad", "Forced to take it. Annoying. !hmm", "Over. Recalculating. !hmm", "Unwanted trick. Noted. !mad", "That one's a problem. !mad", "Hm. One too many. !hmm", "Stuck with it. !mad"],
     overEmo:["!mad", "!hmm"],
+    takeFree:["Free trick. Don't mind if I do.", "Nobody fighting me for that? Fine by me.", "Gift accepted. {left} to go.", "Walked in unopposed. !cool", "Easiest trick all hand.", "No contest. I'll take it."],
+    bustBoth:["We both missed. Mine was unlucky. Yours was creative. !lol", "Fine, I missed too. Yours was worse, {me}. !cool", "Don't look at me, {me}. Look at the deck. !mad", "Two misses. Let's never speak of this. !hmm", "Missed too. At least mine was a sensible bid, {me}. !eyes", "Off hand for both of us. Mostly you, {me}. !lol"],
+    overMore:["Another. Fine. Damage limitation.", "{by} over. The deck's having a joke. !mad", "Still taking them. Not by choice.", "{n} of {bid}. Unusual. Very unusual. !mad", "Write this hand off. I have.", "Stop handing me tricks. !mad"],
+    youOverMore:["{by} over, {me}. It's raining tricks.", "Another one for {me}. Rough hand.", "{n} on {bid}. The deck's not on your side, {me}. !hmm", "Still coming, {me}. Hang in there.", "That's {by} over. Points for the rest of us. !cool", "Unlucky again, {me}."],
+    takeLate:["Damage limitation.", "Not enough, but I'll take it.", "Collecting for pride now.", "Can't make it. Can make you work, though. !fire", "{left} short and counting. Annoying. !mad", "Consolation trick. I'll allow it."],
+    takenLate:["Nice card, {me}. Bit late, mind.", "One back, {me}. Not enough though.", "Good trick. Wrong hand for it, {me}.", "Keep going, {me}. I respect the effort.", "Too many to find this hand, {me}. Tough.", "Decent card, {me}. Timing's against you."],
+    take:["Too easy.", "Mine. Keep them coming.", "{theirs}. Read it and weep. !cool", "Another for me. {left} left.", "That's {n}. On target.", "Was there ever any doubt?", "Smooth. !cool", "I'll take that, thanks.", "Precision. {n} of {bid}.", "I've done the maths. That one was mine.", "Card counting pays off.", "Locked in. Next.", "I could get used to this. !fire", "Business as usual.", "Right where I want it. {left} to go.", "That's the one I planned for.", "Strong card, strong player.", "Just warming up. !fire", "Neat and tidy.", "Collect and move on.", "Mine. {n} down, {left} to go. !cool", "Right on schedule.", "That's {n}. Exactly where I want to be.", "Clean. Next.", "{theirs} does the job. As planned. !fire", "Counting nicely. {left} more.", "Mine. Better luck next trick, {me}.", "All part of the plan.", "Easy. {n} of {bid}.", "Another one in the bag. !cool", "I make this look simple, don't I?", "Bank it. {left} to find.", "Called that trick before the lead."],
+    takeMade:["Made. Was there ever any doubt? !cool", "{bid} on the nose. Naturally.", "Called it. Made it. Next hand.", "Contract in the bag. Easy. !fire", "Exactly {bid}. I'm good at this.", "Done. Now I'm just here to watch.", "Made it. Feel free to take notes.", "Perfect bid, perfect play. !cool", "{bid} of {bid}. Textbook. !cool", "Contract made. Obviously.", "Made. Now watch me duck the rest.", "Bid it, made it. That's the job. !fire", "And that's me done. Over to you lot.", "Exact. As always.", "Made with room to spare. Not that I need it. !cool", "That's how you bid a hand, {me}."],
+    taken:["Fine. One for you.", "Nice card, {me}. I'll remember it.", "Enjoy that, {me}. Still my game.", "Okay, that was decent.", "You needed that more than me, {me}.", "{theirs}. Well kept, {me}.", "Didn't see that coming. Doesn't matter.", "Good. Keeps it interesting. !hmm", "One for {me}. Still {left} to find.", "Lucky? Skilful? I'll say lucky. !lol", "Can't win them all. Just most of them.", "Tidy, {me}. Very tidy.", "I let that one go. Strategy.", "Respect the {theirs}, {me}.", "Alright, {me}. Game on. !fire", "Your trick. My hand. We'll see.", "Decent play, {me}. I'd have done the same.", "Hm. Didn't plan for that.", "Take it. I've got bigger fish.", "You're making this fun, {me}. !cool", "Fair enough, {me}. Your trick.", "Good {theirs}. I'll allow it.", "Enjoy it, {me}. I'm still ahead.", "{n} for you. Not bad, {me}.", "Respect, {me}. Nice play. !hmm", "Didn't need that one anyway.", "Fine. I'm saving my best for later.", "You got there first, {me}. This time.", "Decent card. Mine's still coming.", "Noted, {me}. Adjusting the plan.", "Okay, {me}. You've got my attention. !eyes", "That {theirs} was well timed. I'll give you that."],
+    takenMade:["Made, {me}. Good effort. !up", "Contract made, {me}. Now it gets hard.", "Nice bidding, {me}. Proper nice.", "{bid} of {bid}, {me}. I'll take note.", "Made it. You and me, {me}. The only ones here who can bid.", "Good. Now we're both made. Or I will be.", "Fair play, {me}. You read that well.", "Not bad at all, {me}. !cool", "Made it, {me}? Not bad. Not bad at all.", "{bid} of {bid}. Respect, {me}. !up", "Nicely done, {me}. Almost as good as me.", "Contract made. You've been practising, {me}.", "Fair play, {me}. Now try to stop there. !eyes", "Good bid, {me}. I'd have bid the same.", "You made it. I'll make mine too. Watch.", "Solid, {me}. Very solid."],
+    youOver:["Over, {me}. Tough break.", "Ah. One too many for you, {me}. !hmm", "That's going to cost you, {me}.", "Over the bid. Happens. Not to me, but happens. !cool", "Unlucky, {me}. Couldn't duck it.", "{n} on a bid of {bid}. Painful. !lol", "Points for me, I reckon.", "Overloaded, {me}. Bad timing.", "That's one over, {me}. Happens to the best. Not me, but the best. !lol", "{n} on {bid}, {me}. Ouch. !hmm", "Over, {me}. Should have ducked that one.", "One too many, {me}. Rough luck.", "That's the bid gone, {me}. I'd have seen it coming. !cool", "Overboard, {me}. Unlucky.", "Couldn't shake it, {me}? Tough hand.", "Over the line. I'll take the points off your hands. !fire"],
     hooked:["Hooked? Fine. I'll make it anyway. !cool", "Nice hook, {me}. Won't matter. !eyes", "Hooked by {me}. Bold. !hmm", "I'll work around it. I always do. !cool", "Restricted. Not beaten. !fire", "Clever, {me}. Not clever enough. !cool", "The hook. Cute. !hmm", "Fine. Challenge accepted, {me}. !fire"],
     undo:["Undo, {me}? Take your time. !hmm", "Rewind all you like, {me}. !cool", "Second thoughts? I never need them. !cool", "Undoing it won't save you, {me}. !eyes", "Mistake, {me}? Happens. Not to me. !cool", "Go on, fix it, {me}. !hmm", "Noted, {me}. !eyes", "Do-over. Sure. !cool"],
     overBid:["{by} over. Some of you are wrong. !eyes", "Overbid by {by}. Not me, though. !cool", "{by} too many. Watch who cracks. !fire", "Somebody's dreaming, {me}. !hmm", "{by} over. Pressure's on. !fire", "Everybody wants tricks. Good luck. !cool", "{by} over. My contract's fine. !cool", "Overbid table. I like it. !eyes"],
@@ -10086,7 +10145,7 @@ const BANTER = {
     replyLol:["Glad you're having fun, {me}. !cool", "Laugh now, {me}. !eyes", "Ha. Yes. !lol", "Comedy and cards. Impressive, {me}. !hmm", "Enjoy it, {me}. !lol", "Something funny, {me}? The scores? !eyes", "Heh. !cool", "!lol"],
     replyHi:["Evening, {me}. !cool", "Hi {me}. Ready to watch a pro? !fire", "Hello. Let's get on with it. !cool", "Ah, {me}. Welcome. !eyes", "Hey {me}. Good luck. You'll need it. !cool", "Evening. Shall we? !fire", "Hi. Cards first, chat later. !hmm", "!cool"],
     youLead:["You're in front, {me}? Temporary. !hmm", "Enjoy it, {me}. I'm coming back. !fire", "{gap} up on me. For now, {me}. !eyes", "Hm. {me} leads. Noted. !mad", "Good. Now I'm interested. !fire", "Don't get comfortable, {me}. !eyes", "Fine, {me}. Game on. !fire", "Lead's yours, {me}. Borrowed, not kept. !cool"],
-    youCold:["{run} in a row, {me}. Rough. !hmm", "Cold streak, {me}. Happens. To others. !cool", "{run} misses. Try bidding lower, {me}. Free tip. !hmm", "Not your night, {me}. Clearly mine. !eyes", "Shake it off, {me}. I would. !cool", "{run} on the trot. Ouch. !hmm", "Reset, {me}. Breathe. !hmm", "Tough run, {me}. Watch how I do it. !cool"],
+    youCold:["{run} in a row, {me}. Rough. !hmm", "Cold streak, {me}. Happens. To others. !cool", "{run} misses. Try bidding lower, {me}. Free tip. !hmm", "Not your night, {me}. Clearly mine. !eyes", "Shake it off, {me}. I would. !cool", "{run} on the trot. Ouch. !hmm", "Reset, {me}. Breathe. !hmm", "Tough run, {me}. Watch how I do it. !cool", "{run} in a row, {me}. That's a pattern now. !lol", "{run} misses. Have you tried bidding what you hold? !eyes", "Cold? You're arctic, {me}. !lol", "{run} on the bounce, {me}. Want lessons? Reasonable rates. !cool", "{run} misses. I'm almost impressed, {me}. !hmm", "At this rate, bid 0 and pray, {me}. !lol"],
     youHot:["{run} in a row, {me}. Not bad. !hmm", "Alright {me}, you're warm. !eyes", "{run} straight. Respect, {me}. !cool", "Hot hand, {me}. Mine's hotter. !fire", "Steady, {me}. Don't burn out. !eyes", "{run} for {run}. I'm watching you, {me}. !eyes", "Nice run, {me}. Mine's longer. Probably. !cool", "Fine. You're good, {me}. !hmm"],
     hot:["{run} in a row. Machine. !fire", "That's {run}. Who's counting? Me. !cool", "{run} straight. Unstoppable. !fire", "Streak's alive. !cool", "{run} on the bounce. Effortless. !fire", "Can't miss tonight. !cool", "{run} for {run}. Perfect record. !fire", "Keep them coming. !cool"],
     bidNil:["Zero, {me}? Playing it safe. !hmm", "Nil. I'll test that. !eyes", "Zero from {me}. Let's see. !cool", "Nothing? Interesting choice, {me}. !hmm", "Ducking out, {me}? !eyes", "Zero. Bold or scared? !hmm", "Noted. I'll be feeding you, {me}. !eyes", "Nil bid. Brave. !cool"],
@@ -10103,8 +10162,8 @@ const BANTER = {
     made:["Exactly {bid}. Obviously. !cool", "!cool", "Contract made. Next.", "Textbook.", "Like clockwork. !fire", "Never in doubt.", "{bid} called, {bid} made. Simple. !cool", "Precision. !fire", "Did anyone doubt me? No? Good. !cool", "Clean. Very clean.", "Bid it, made it. That's the job. !cool", "That's how you do it. Take notes. !hmm", "Exactly as planned. !cool", "Effortless, if I say so myself. !fire", "Another one. !fire", "Chalk it up. !cool", "Calculated. Every card. !eyes", "Easy money. !cool", "Surgical. !fire", "Sweet. On to the next. !cool", "Read the hand like a book.", "!fire"],
     bust:["That's on the cards, not me. !mad", "!mad", "Hm. Variance.", "Noted. Won't happen twice. !hmm", "A blip. Moving on. !hmm", "The cards owe me one. !mad", "{n} of {bid}. Unacceptable. For the deck. !mad", "Even I'm allowed one off-day. !hmm", "Recalibrating. !hmm", "I'll allow it. Once. !mad", "That shouldn't have happened. Noted.", "Rare sight, that. Enjoy it. !eyes", "Statistically, that was due. !hmm", "Wrong shuffle. Not wrong bid. !mad", "Won't see that again in a hurry. !cool", "Fine. I'll make it up next hand. !fire", "Unlucky. Not bad. Unlucky. !mad", "!hmm"],
     youMade:["Fine. Well played, {me}.", "!hmm", "Enjoy it while it lasts, {me}. !eyes", "Took you long enough, {me}.", "Decent, {me}. Not bad at all. !hmm", "{bid} made. I suppose that counts, {me}.", "Alright {me}, you've got my attention. !eyes", "Nice. Don't make a habit of it, {me}. !cool", "Respectable, {me}. !hmm", "Fair play, {me}. I'd have made it too. !cool", "Good hand, {me}. Mine was better. !cool", "I'll give you that one, {me}.", "Solid, {me}. Now do it again. !hmm", "Okay, {me}. Game on. !fire", "Steady work, {me}. !clap", "!clap"],
-    youBust:["Unlucky {me}. Or was it? !eyes", "!lol", "{n} of {bid}. Ouch.", "That bid was ambitious, {me}. !hmm", "Bold bid, {me}. Wrong, but bold. !lol", "Maybe bid what you can take, {me}.", "{n} of {bid}, {me}. Close-ish. !hmm", "Unlucky, {me}. Happens. Not to me, but happens. !cool", "Tough break, {me}. I'd have bid lower. !hmm", "Ah, {me}. That's why I bid carefully. !cool", "Nearly, {me}. Nearly doesn't score though. !eyes", "Shame, {me}. Plenty to learn from that one.", "{bid} was a stretch, {me}. !hmm", "Watch how I bid, {me}. Free lesson. !eyes", "Not your hand, {me}. Mine might be. !fire", "Ooh, {me}. That'll sting. !lol", "Bad luck, {me}. I mean that. Mostly. !eyes", "!hmm"],
-    trick:["Thanks for the {card}, {me}. !cool", "!fire", "I'll take that.", "Was that {card} meant to win? !lol", "Too slow, {me}.", "{theirs} over {card}. Lovely. !cool", "Thanks, {me}. I needed that one. !fire", "Nice {card}, {me}. Nicer {theirs}. !cool", "Had that one covered. !eyes", "Saw that coming a mile off. !cool", "Gone. !fire", "That's mine, {me}. Obviously. !cool", "Cheers for the {card}. !lol", "Right card, wrong moment, {me}. !hmm", "Timing, {me}. It's all timing. !cool", "Your {card} was always mine. !fire", "!cool"],
+    youBust:["Unlucky {me}. Or was it? !eyes", "{n} of {bid}. Ouch.", "That bid was ambitious, {me}. !hmm", "Bold bid, {me}. Wrong, but bold. !lol", "Maybe bid what you can take, {me}.", "{n} of {bid}, {me}. Close-ish. !hmm", "Unlucky, {me}. Happens. Not to me, but happens. !cool", "Tough break, {me}. I'd have bid lower. !hmm", "Ah, {me}. That's why I bid carefully. !cool", "Nearly, {me}. Nearly doesn't score though. !eyes", "Shame, {me}. Plenty to learn from that one.", "{bid} was a stretch, {me}. !hmm", "Watch how I bid, {me}. Free lesson. !eyes", "Not your hand, {me}. Mine might be. !fire", "Ooh, {me}. That'll sting. !lol", "Bad luck, {me}. I mean that. Mostly. !eyes", "{n} of {bid}, {me}. Were you counting? !lol", "Bid {bid}, took {n}. Bold accounting, {me}. !lol", "I'd frame that bid, {me}. As a warning. !eyes", "Interesting strategy, {me}. Losing, I mean. !cool", "Did the cards say {bid}, {me}? Or did you? !hmm", "Next time, bid with your eyes open, {me}. !lol", "That's a bid I'd have politely declined. !cool", "Missed it, {me}. Want me to bid for you next time? !lol", "Brave of you to bid {bid}. Wrong, but brave. !eyes", "{bid}? From that hand? Optimist, {me}. !lol", "Don't worry, {me}. Everyone needs a hobby. !cool", "I'll send you my bidding notes, {me}. !eyes"],
+    trick:["Thanks for the {card}, {me}. !cool", "!fire", "I'll take that.", "Was that {card} meant to win? !lol", "Your {card}? Into my pile. !cool", "Bless your {card}, {me}. !lol", "Was that your big card, {me}? Cute. !lol", "{card} on its way to my pile. Wave goodbye, {me}. !cool", "You played hope, {me}. I played {theirs}. !cool", "Thought that {card} was safe, {me}? Adorable. !lol", "Too slow, {me}.", "{theirs} over {card}. Lovely. !cool", "Thanks, {me}. I needed that one. !fire", "Nice {card}, {me}. Nicer {theirs}. !cool", "Had that one covered. !eyes", "Saw that coming a mile off. !cool", "Gone. !fire", "That's mine, {me}. Obviously. !cool", "Cheers for the {card}. !lol", "Right card, wrong moment, {me}. !hmm", "Timing, {me}. It's all timing. !cool", "Your {card} was always mine. !fire", "!cool"],
     hook:["Hooked. Enjoy, {me}. !lol", "!eyes", "Hook's yours, {me}. Good luck with that.", "Hooked, {me}. Bid your way out of that. !eyes", "The maths says no, {me}. !hmm", "Bit stuck, {me}? !lol", "Hook's out. Your problem, {me}. !cool", "Tidy bidding round, that. For us. !cool", "Dealer's curse, {me}. !eyes", "Can't bid that, {me}. Shame. !lol", "!lol"],
     lead:["{gap} clear. Comfortable. !cool", "!cool", "Top of the table. As it should be.", "Keep up, {me}. !fire", "Look who's in front. Me.", "Mind the gap, {me}. It's {gap}. !eyes", "{gap} up. Comfortable lead. !cool", "Front of the pack. Feels right. !fire", "Try to keep up, {me}. !eyes", "{gap} points, {me}. That's a lot of points. !cool", "Leading. As planned. !cool", "Nice up here. Roomy. !fire", "Chasing me, {me}? Good luck. !lol", "Top. Where I belong. !cool", "{gap} clear and still warming up. !fire", "Scoreboard doesn't lie, {me}. !eyes", "Lead extended. You're welcome. !cool", "!fire"],
     won:["GG. As expected. !cool", "!cool", "Rematch? You'll need it.", "Good game. Well, for me. !beer", "Never really close, was it {me}?", "Winner. Again. !fire", "Good game, {me}. Better game, me. !cool", "Thanks for playing, {me}. I enjoyed that. !beer", "Expected result. GG. !cool", "Another one for the cabinet. !fire", "GG. Same time tomorrow? Same result. !cool", "Never in doubt. !cool", "I'll sign autographs later, {me}. !lol", "You made me work, {me}. A little. !hmm", "Victory lap. !fire", "!fire"],
@@ -10114,12 +10173,23 @@ const BANTER = {
     winEmo:["!cool", "!fire", "!eyes", "!lol", "!up"],
     loseEmo:["!mad", "!hmm", "!eyes", "!cry"],
     bidEmo:["!hmm", "!eyes", "!lol", "!cool", "!fire"],
-    ruff:["Trumped. Next. !cool", "Void. Shame for you, {me}. !eyes", "!fire", "Counting the suits, {me}?", "Couldn't follow. Didn't want to. !cool", "Trump. Clean. !fire", "Short in that suit, {me}. Lucky me. !eyes", "Should've led something else, {me}. !hmm", "Small trump, big result. !cool", "Ruffed. Next. !fire", "Planned that void three tricks ago. !cool", "That suit's done for me, {me}. !eyes", "!cool"],
+    ruff:["Trumped. Next. !cool", "Void. Shame for you, {me}. !eyes", "!fire", "Counting the suits, {me}?", "Couldn't follow. Didn't want to. !cool", "Trump. Clean. !fire", "Short in that suit, {me}. Lucky me. !eyes", "Should've led something else, {me}. !hmm", "Lead that suit again, {me}. Please. !lol", "Trumped. You walked right into it, {me}. !cool", "Void in that. You'd have known if you'd been counting, {me}. !eyes", "Thanks for the lead, {me}. Very generous. !lol", "Trumped. Write that one down, {me}. !cool", "Ruffed. Pay attention, {me}. !eyes", "Small trump, big result. !cool", "Ruffed. Next. !fire", "Planned that void three tricks ago. !cool", "That suit's done for me, {me}. !eyes", "!cool"],
     youTrick:["Enjoy it, {me}. !hmm", "One trick. Don't get used to it.", "!mad", "Lucky {theirs}, {me}.", "Fine. Your {theirs}, {me}. !hmm", "My {card} deserved better. !mad", "Enjoy that one, {me}. !eyes", "Lucky timing, {me}. !hmm", "Okay, {me}. Noted. !eyes", "Sneaky {theirs}, {me}. I respect it. !cool", "I'll get it back with interest. !fire", "One-nil to you, {me}. For now. !mad", "Let you have that. Tactically. !cool", "!hmm"]
   },
   pack:{
     overTrick:["Who gave me that? Girls! !mad", "I didn't want that, dear. Take it back. !mad", "{n} tricks? I bid {bid}! !mad", "Ooh, that's put me over. Somebody's in trouble. !mad", "That's not a present, that's a parcel bomb. !dead", "Lumbered. Typical. !mad", "I'll be having words about that trick. !mad", "Over. Lovely. Not lovely. !cry"],
     overEmo:["!mad", "!cry", "!dead"],
+    takeFree:["Nobody wanted it? Into the handbag. !kiss", "A freebie for Nana. Lovely.", "Ta, everyone. Very generous.", "Nobody fancied that one? I'll have it, dear.", "Free trick. Like the bingo raffle. !lol", "{left} to go, and they're handing them out. !beer"],
+    bustBoth:["We've all had a bad one, love. Even Nana. !cry", "Missed mine too, {me}. Don't tell the girls. !hmm", "Both of us, {me}? Put the kettle on. !beer", "Nana missed too, pet. It's the cards. !mad", "Well, misery loves company, {me}. !kiss", "The cards are rotten, {me}. Both of us."],
+    overMore:["Another one? Girls, I'm drowning here! !cry", "{by} over. Who keeps feeding me? !mad", "I'll have a word with whoever's doing this. !mad", "{n} tricks. I bid {bid}. My nerves. !dead", "Stop it. Nana's full up. !mad", "I've got more tricks than biscuits now. !cry"],
+    youOverMore:["Another one for {me}! Girls, keep going. !lol", "{by} over, love. We're just getting started. !kiss", "Have another, pet. We insist. !lol", "{n} tricks on a bid of {bid}. Bless. !kiss", "Ooh, {me}'s collecting them now. !eyes", "Is there no end to our generosity? !kiss"],
+    takeLate:["Not going to make it, girls. Might as well enjoy it. !beer", "One for the scrapbook. A sad one.", "Too late for me, dear. Still nice though.", "I'm out of the running, girls. Get {me}.", "Well, it's something. Pass the sherry. !beer", "Not making it. I'll make trouble instead. !eyes"],
+    takenLate:["Bit late for that, love. !kiss", "Ooh, a trick. Won't save you, pet. !lol", "{left} still to find, {me}. Not on our watch. !eyes", "Keep trying, dear. It's sweet. !kiss", "Too late, {me}. We've seen to that.", "Lovely trick, {me}. Pity about the rest. !lol"],
+    take:["Mine, dear. Off it goes in the bag.", "One for the girls. !kiss", "Ta, {me}. Lovely.", "Oh, how kind of you, {me}.", "Ooh, I've been waiting for that.", "That's {n}. Nearly there, girls.", "Nan wins again. Fancy that. !lol", "Did you see that, girls? Mine.", "Lovely. Put it on the pile.", "You lead it, we take it, {me}. That's how it works.", "Thank you for coming, {me}.", "Another one for the scrapbook.", "I'll knit you a jumper with that, {me}. !kiss", "Oh, I'm on a roll. !fire", "That {theirs} has been in my bag since 1974.", "Girls, that's {n}. Keep it coming.", "Sorry, {me}. Old habits. !kiss", "{left} more and I'm done, girls.", "Hand it here, sweetheart.", "Another for the Nans. Mind your manners, {me}.", "Into the handbag. !kiss", "That's {n} for me, girls.", "Thank you, {me}. Very kind.", "Nana takes another. {left} to go.", "Ooh, lovely. Pass the sherry.", "Mine, pet. Don't look so glum.", "One more for the Nans. !lol", "Got it. Teamwork, girls.", "Did you want that, {me}? Too late, love.", "{n} of {bid}. Knitting it together nicely.", "Snaffled. We've done this before, {me}. !eyes", "That {theirs} was saved specially for you, dear.", "Lovely trick. Somebody fetch the biscuits."],
+    takeMade:["Made! Somebody get me a cushion. !beer", "That's my {bid}. Right, who's next for {me}?", "Made it, girls. Now it's {me}'s turn to suffer. !eyes", "There's my contract. I'll put my feet up. !kiss", "Made! Nan's still got it, dear.", "{bid} for {bid}. Just like bingo. !clap", "Done and dusted. Girls, carry on without me.", "Contract made. Now I'm free to cause trouble. !lol", "That's me made, girls. Over to you. !clap", "{bid} of {bid}. Nan's still got it. !cool", "Made! Now we can all concentrate on {me}. !eyes", "Contract made. Time for a sherry. !beer", "That's my bit done. Now, where were we, {me}?", "Made it, dear. Just like we planned.", "Bang on. Fifty years of practice, {me}.", "That's mine sorted. Girls, {me}'s all yours. !kiss"],
+    taken:["Ooh, look at {me} go.", "Fine. One trick. We'll allow it.", "Girls, {me}'s got one. Do something. !mad", "Bless. A trick. !kiss", "That's {n}, love. We're watching.", "Take it, {me}. Don't drop it.", "Hmph. Lucky.", "{me} sneaks one past us. Cheeky.", "Who's meant to be guarding that suit? Girls!", "Somebody's been practising, girls. !eyes", "Oh, very good, {me}. Very good. Grr.", "Don't get comfy, {me}.", "There goes our plan, girls. !hmm", "Enjoy it while it lasts, pet.", "One. We'll stop the rest, {me}.", "Ooh, {theirs}. Where did you find that?", "Fine, {me}. But we're writing this down.", "That one slipped, girls. Concentrate.", "Lovely, {me}. Now give it back.", "Well, aren't you clever, {me}. !mad", "Ooh, {me} took one. Girls, look lively. !eyes", "Fine, have it, {me}. We'll have the rest.", "Who let that through? Girls! !mad", "{n} for {me}. Don't get excited, love.", "One trick, pet. Don't spend it all at once.", "Cheeky {theirs}, {me}.", "Somebody's having a lucky run.", "Well, don't just sit there, girls.", "That's {n}, {me}. We're counting, dear. !hmm", "Make the most of it, {me}. It won't last.", "Pocket money, {me}. Off you go.", "Hmm. {me}'s getting ideas, girls. !eyes"],
+    takenMade:["{me}'s made it. Who was meant to be watching? !mad", "Made it, {me}? Fine. Now take one more. Go on.", "Ooh, {bid} of {bid}. We'll fix that, love. !eyes", "Well done, pet. Now let's see you duck us.", "Made. Don't worry, girls, there's still time to push.", "Lovely bidding, {me}. Shame about what's coming. !kiss", "Contract made, {me}. Hold on to your hat.", "Made it, dear? We must be slipping. !hmm", "{me}'s made it. Girls, we've slipped. !mad", "Made, {me}? Who taught you that? !hmm", "Ooh, {bid} of {bid}. Don't get cocky, pet.", "Well done, love. Now let's see you keep it. !eyes", "Fine. Made. One more, {me}, go on. Just one more.", "That's your {bid}, {me}. We'll be giving you a few extra. !kiss", "Made it? Girls, why is {me} making it?", "Credit where it's due, {me}. Grudgingly."],
+    youOver:["Over you go, {me}. Wheee. !lol", "That's one extra for {me}. Our treat. !kiss", "Too many, love? Ever so sorry. !kiss", "Girls, {me}'s over. Biscuits all round. !beer", "Lovely. That's spoiled your hand, {me}. !lol", "{n} on {bid}. Oh, what a pity, pet.", "Did we do that? We did, didn't we. !eyes", "Pushed over by a pensioner. Tut tut, {me}.", "Over, {me}! Girls, we did it. !lol", "{n} on a bid of {bid}. Oh dear, oh dear. !kiss", "Have another one, pet. Free of charge. !lol", "That's you over, {me}. What a shame. !kiss", "Pushed you over, love. Teamwork.", "One too many, {me}? We'll keep them coming. !eyes", "Ooh, that's a sore one, {me}. Poor lamb. !kiss", "Over! Somebody put the kettle on. !beer"],
     hooked:["Hooked me, {me}? Oh, you'll pay for that. !mad", "Girls, {me} hooked your Nan. !mad", "Hooked? By {me}? The cheek. !mad", "Oh, that's how it is, {me}. Right. !eyes", "You've hooked a pensioner, {me}. Proud? !cry", "Noted, {me}. Noted in my little book. !eyes", "Hooked! Girls, we've got a live one. !lol", "That's war, {me}. Knitting needles out. !fire"],
     undo:["Undo, {me}? Nana saw that. !eyes", "Taking it back? We all saw, love. !kiss", "Undo? We don't do undo, {me}. We do grudges. !mad", "Ooh, second thoughts, {me}? Bless. !lol", "Go on, undo it. We'll still beat you. !kiss", "Rewinding, {me}? Wish I could. Knees. !dead", "Girls, {me}'s asking for a do-over. Bless. !lol", "Mistakes are permanent at our age, {me}. !hmm"],
     overBid:["{by} over. Girls, someone's going down. Not us. !eyes", "{by} too many, {me}. Somebody's short, pet. !kiss", "Overbid by {by}. Lovely. Let the squeezing begin. !fire", "Ooh, greedy table. We like greedy. !lol", "{by} over, {me}. Brace yourself, pet. !kiss", "Not enough tricks for all of us. Shame for you. !lol", "{by} over. Girls, positions. !clap", "Somebody's not making it, {me}. Guess who. !eyes"],
@@ -10169,6 +10239,17 @@ const BANTER = {
   evil:{
     overTrick:["I saw that coming and still took it. Ugh. !mad", "Over. I knew. Couldn't dodge it. Annoying. !mad", "{n} on a bid of {bid}. Even I can't see everything. Apparently. !mad", "Forced. I knew every card and it still happened. !dead", "Who planned that? Not me. !mad", "That one's going in my grudge book. !mad", "One too many. I'll take it out on you. !mad", "Lumbered. I'll remember this. !mad"],
     overEmo:["!mad", "!dead", "!hmm"],
+    takeFree:["Nobody wanted it. I knew nobody would. !eyes", "Free, as predicted. !cool", "I knew you'd all duck that. Thank you.", "Unopposed. I saw that in everyone's hand. !eyes", "Nobody could beat it. I checked all of you.", "Free trick. I'd planned on it. !kiss"],
+    bustBoth:["I missed too. I saw it coming and still couldn't stop it. !mad", "Both missed. I knew yours was going first, {me}. !eyes", "Even seeing every card, I missed. You had no chance, {me}. !lol", "We're both short, {me}. Mine was the deck's fault. Yours was yours. !kiss", "Missed. Galling. At least I saw yours coming, {me}. !eyes", "Don't gloat, {me}. I knew you'd miss too. !mad"],
+    overMore:["{by} over. I saw it coming. Couldn't stop it. Galling. !mad", "Another. Knowing every card doesn't help with this. !dead", "I knew this one was mine too. Delightful. Not. !mad", "{n} of {bid}. Even I can't dodge them all. !mad", "Keep them coming, apparently. !dead", "Somebody will pay for this. !mad"],
+    youOverMore:["{by} over, {me}. I planned every one. !kiss", "Another. I knew you'd have to. !lol", "I can see your hand, {me}. There are more coming. !eyes", "{n} on {bid}. My work. !cool", "Keep taking them, {me}. You've no choice. I checked.", "Still over, {me}. Still my doing. !kiss"],
+    takeLate:["Can't make mine. Saw that a while ago. !mad", "Not enough tricks left. I counted. Of course.", "Doomed contract. Your hand's next, {me}. !kiss", "One for spite. !lol", "Short. I saw it coming. Now for yours, {me}. !eyes", "I knew I wouldn't make it. I'll make sure you don't either, {me}. !eyes"],
+    takenLate:["Won't be enough, {me}. I've seen the rest. !eyes", "{left} more? Not from that hand, {me}. !lol", "Enjoy it. It's your last for a while. I checked.", "Too late, {me}. I can see what's left. !kiss", "Nice try, {me}. I know how this ends. !dead", "One trick. Your hand can't find the rest. I looked."],
+    take:["Mine. I could see it from here.", "Predictable, {me}. Very predictable.", "Knew that card was coming. I always know. !eyes", "Thank you, {me}. Exactly as foreseen.", "I see your cards, {me}. I see all of them.", "That's {n}. The rest are already counted.", "I planned that one three tricks ago.", "Your cards are an open book, darling. !kiss", "{theirs} wins. I saw it in your hand first.", "Another one I knew about. !cool", "No surprises for me, {me}. Ever.", "I read you like a newspaper, {me}.", "Next, please. I know what's coming.", "Mine, and I know the next one too. !eyes", "You had nothing to beat that. I checked.", "Don't look so shocked, {me}. I saw it coming. !lol", "{left} more. I already know where they are.", "It's not luck if you can see the cards, {me}.", "Took it. Knew I would. !kiss", "I see everything, {me}. Including that face. !lol", "Knew that would win. I knew it before the deal. !eyes", "{n} down, {left} to go. I already know which ones.", "That one was never yours, {me}. I checked.", "Mine. I saw every card in that trick coming. !cool", "Exactly where I wanted it.", "I counted your hand, {me}. That one was mine.", "{theirs} wins. Of course it does.", "Saw it all. Took it all. !kiss", "Next trick's mine too. Ask me how I know. !eyes", "{n} of {bid}. I know where the other {left} are.", "Don't bother hiding cards from me, {me}.", "Like taking sweets off you, {me}. !lol"],
+    takeMade:["{bid} of {bid}. As I saw from the start. !eyes", "Made. Knowing every card does help. !kiss", "Contract made. Your hand told me how. !lol", "Done. Now I'll just steer you into trouble, {me}. !eyes", "Made, darling. Cheating's very efficient. !kiss", "Exactly {bid}. I'd have been shocked otherwise.", "That's mine done. Now, about your hand, {me}. I know it.", "Made. I saw this ending from the first card. !cool", "{bid} of {bid}. I knew it from the deal. !kiss", "Made. I could do this blindfolded. I don't need to. !eyes", "Contract made. Saw every card on the way. !cool", "That's me done. Now I'll just watch your hand, {me}. !eyes", "Made, darling. Never in doubt. Not with my view.", "Exact, {me}. I always am.", "Finished. I know who's next to struggle. !lol", "Made it. Now let's see what you do with yours, {me}. I already know."],
+    taken:["Have it, {me}. I knew you had that {theirs}.", "Your {theirs}. Been staring at it all hand.", "I could have stopped that. I didn't fancy it.", "A trick for {me}. How quaint. !kiss", "You only got that because I allowed it, {me}.", "Fine. I know your next card too, {me}. !eyes", "{n} for you. I know how this ends.", "I saw that coming. Still let it happen. !cool", "Don't get excited, {me}. I've seen your hand. !lol", "Enjoy it. Your hand's running out of good ones.", "I knew about the {theirs}, {me}. Always did.", "That's your best card gone, {me}. I checked. !eyes", "Lovely, {me}. Now I know what you've got left.", "One trick, {me}. I'll take the next three.", "That {theirs} was your lifeboat, {me}. Gone now.", "Let it through, {me}. Charity.", "I'd say well played, {me}. I knew you'd play it.", "I let that go so you'd feel better, {me}. !kiss", "Of course you won that. I watched you hold it all hand.", "Shame, {me}. That was your last good one. !dead", "Let you have that one, {me}. I knew it was coming.", "Your {theirs}. I've been watching it all hand.", "Take it, {me}. You need it more than I do.", "Saw that {theirs} coming from the deal. Didn't care. !kiss", "{n} for you, {me}. I know exactly how many more you'll get. !eyes", "Enjoy, {me}. I know what's left in your hand.", "Fine, {me}. I've seen the rest. It's not pretty.", "One trick. I'm still holding all the answers. !cool", "You think you're clever, {me}. I can see your cards.", "Pity trick. Don't mention it, {me}.", "Have it, {me}. It changes nothing. !dead", "Ooh, a trick. I'll let you have your moment, {me}."],
+    takenMade:["Made it, {me}. Now watch what I do to you.", "{bid} of {bid}. I saw it coming a mile off. !eyes", "Made, {me}. I know you can't duck what's left.", "Contract made. Your remaining cards worry me, {me}. For you. !lol", "Well done, {me}. I knew you'd get there. I know everything. !kiss", "Made. Now try ducking. I've seen your hand.", "Fine, {me}. Made. The fun part's next. !eyes", "Enjoy it, {me}. I know your last cards. They're not ducking cards.", "Made, {me}. I let you. Obviously. !kiss", "{bid} of {bid}. Saw it coming. Let it happen.", "Well done, {me}. I knew you would. I know everything.", "Made it. Now let's see you duck what I'm sending you. !eyes", "Contract made. Enjoy it. I know what's still in your hand. !eyes", "Fine. Made. I'll be taking it out on your next hand.", "Made, {me}? I could have stopped you. I was feeling kind.", "Lovely, {me}. Now try not to take another. I'll be helping. !kiss"],
+    youOver:["Over, {me}. I knew you'd have to take it. !kiss", "{n} on {bid}. Saw it from the deal, darling.", "I kept that one for you, {me}. !lol", "Over. You couldn't duck it. I knew you couldn't. !eyes", "Your hand betrayed you, {me}. I watched.", "Over the line, {me}. I steered you there. !cool", "Oops. I meant that. !kiss", "That's your bid gone, {me}. I knew it was in your hand.", "Over, {me}. I watched it happen in slow motion. !lol", "{n} on a bid of {bid}. I knew before you did. !eyes", "Saw that coming from the deal, {me}. Sorry. Not sorry. !kiss", "One too many. I fed you that one, {me}. !kiss", "Over the line, darling. Exactly as planned. !cool", "Couldn't duck it? I knew you couldn't. !dead", "I read your hand and pushed. Over you go, {me}. !lol", "That's your bid gone, {me}. I'd say I'm surprised. I'm not."],
     hooked:["Hooked me, {me}? I saw it coming. Still annoyed. !mad", "Hooked, but I know your hand. You'll regret it. !eyes", "Clever, {me}. I can see your cards. I'll fix this. !eyes", "The hook? Fine. I know where every trick is anyway. !cool", "You hooked me, {me}. Bold, with that hand. !lol", "Hooked. Don't worry, I've read your next move. !eyes", "Annoying. Not a problem. I see everything. !kiss", "Enjoy that, {me}. I know how this hand ends. !dead"],
     undo:["Undo, {me}? I saw what you were going to do anyway. !eyes", "Take it back all you like. I can still see your hand. !kiss", "Rewind? I already know your next card. !eyes", "Undo, {me}? Your second choice is worse. I checked. !lol", "Bless. A do-over won't hide your cards. !kiss", "Undo away. I've seen every version, {me}. !dead", "Ooh, {me}'s rewinding. I'm still peeking. !eyes", "Oops? I'd have done the same with your hand. No, I wouldn't. !lol"],
     overBid:["{by} over. I know exactly who's missing. It's you, {me}. !eyes", "Overbid by {by}. I've counted everyone's hand. Delicious. !kiss", "{by} too many. Someone's lying. Their cards told me. !eyes", "{by} over, {me}. I can see how this ends. !dead", "Greedy table. I can see who's hungriest. !lol", "{by} over. Let me guess who busts. Oh wait, I know. !kiss", "Too many tricks bid. Not enough in your hand, {me}. !eyes", "{by} over. Lovely. I know where every trick lands. !cool"],
@@ -10218,8 +10299,8 @@ const BANTER = {
     youTrick:["Take it, {me}. I gave it you. !kiss", "Your {theirs} over my {card}. Savour it. !hmm", "!mad", "Pity trick, {me}. You looked sad.", "Enjoy that. Last one you'll see. !dead", "Let that one through, {me}. I knew where your {theirs} was. !eyes", "Your {theirs}. I saw it all hand. Let you have it. !kiss", "Fine. One trick. I've planned the rest. !dead", "Kept my {card} back for you, {me}. Generous. !kiss", "Enjoy, {me}. I know what's coming next. !eyes"]
   }
 };
-const OL_TALK = { nice:.3, hard:.6, pack:.75, evil:.75 };
-const OL_REACT = { nice:.3, hard:.15, pack:.45, evil:.45 }, OL_QUIET = .6, OL_GREET_MS = 2000;
+const OL_TALK = { nice:.3, hard:.6, pack:.75, evil:.75 }, OL_TRICK = { nice:.15, hard:.2, pack:.25, evil:.25 }, OL_GANG = /\b(girls|we|us|our|nans|teamwork)\b/i;
+const OL_REACT = { nice:.3, hard:.15, pack:.45, evil:.45 }, OL_TRICK_EMO = { nice:.08, hard:.06, pack:.12, evil:.12 }, OL_QUIET = .6, OL_GREET_MS = 2000;
 const OL_SAD = new Set(["bust","overTrick","overEmo","loseEmo","youTrick","lost","lostClose","lostBig"]), OL_GLAD = new Set(["up","clap","cool","fire","lol","beer","kiss"]);
 const OL_CHIME = { nice:.15, hard:.15, pack:.4, evil:.25 }, OL_HEARD = .85, OL_RATE = { nice:.8, hard:1, pack:.8, evil:.8 };
 const OL_HEAR = [["Cheat", /cheat|rigged|\bhack|unfair/i], ["Mean", /\bbull(y|ies|ied|ying)\b|pick(s|ing)? on\b|gang(s|ing)? up|team(s|ing)? up|so mean|mean to me|not fair|harsh|cruel|leave me alone/i], ["Luck", /\blucky\b|fluke|jamm(y|ie)/i], ["Threat", /revenge|coming for|going down|watch out|i'?ll get you|beat you|you'?re toast/i], ["GG", /\b(gg|good game|well played|wp|nice one|good hand|great hand|well done)\b/i], ["Lol", /\b(lol|lmao|rofl|ha(ha)+|ha ha)\b/i], ["Hi", /^\s*(hi|hello|hey|hiya|evening|morning|afternoon|yo)\b/i]];
@@ -10255,9 +10336,9 @@ function olHears(m){
   return !(m.kind==="chat" && v.public && myPrefs().pubChat===false);
 }
 function olLife(m){ return m.kind==="emote" ? 2600 : Math.min(8000, 3000 + 50 * (m.bot || m.kind==="chat" ? m.body : OL_QK[m.body] || "").length); }
-function olMsgHTML(m){
+function olMsgHTML(m, bare){
   const em = k=> `<span class="em" role="img" aria-label="${esc(olEmoLabel(m.name, k))}">${olEmoArt(m.name, k)}</span>`;
-  return m.kind==="emote" ? em(m.body) : esc(m.bot ? m.body : m.kind==="quick" ? OL_QK[m.body] || "" : m.body) + (m.emo && !olMuted("emo") ? " " + em(m.emo) : "");
+  return m.kind==="emote" ? em(m.body) : esc(m.bot ? m.body : m.kind==="quick" ? OL_QK[m.body] || "" : m.body) + (m.emo && !bare && !olMuted("emo") ? " " + em(m.emo) : "");
 }
 function olChatOK(v){ return !!v && !v.bridge && !v.tut && !ol.watch && ["lobby","play","done"].includes(v.status) && (!!ol.local || !!(ol.token && v.meName)); }
 function olChatBtn(v, cls){ return olChatOK(v) ? `<button type="button" class="ol-chatb${cls ? " " + cls : ""}" id="olChat" aria-label="Chat and emotes">${OL_CHAT_SVG}<i class="dot"${ol.unread ? "" : " hidden"}></i></button>` : ""; }
@@ -10381,13 +10462,21 @@ function olFxPaint(){
     const seat = open ? sn : fl ? olFloat() : null, host = seat || olDock();
     if(seat && last[m.name]!==m) continue;
     if(seat) seat.querySelectorAll(fl ? `:scope > [data-fs="${s}"]` : ":scope > .ol-bub").forEach(b=> b.remove());
+    const pe = !!seat && seat===sn && !!m.emo && !olMuted("emo") && !sn.matches(".ol-me, .ol-seats li"), pl = olLife({ kind:"emote" });
     const el = document.createElement("span");
-    el.className = "ol-bub" + (m.kind==="emote" ? " emo" : "");
+    el.className = "ol-bub" + (m.kind==="emote" ? " emo" : pe ? " pair" : "");
     el.dataset.mid = m.id;
     el.style.cssText = `--bd:-${age}ms;--bl:${life}ms` + (fl ? `;left:${Math.round(fl.left + fl.width / 2)}px;top:${Math.round(fl.top + fl.height / 2)}px` : "");
     if(fl) el.dataset.fs = s;
-    el.innerHTML = (seat ? "" : `<b>${esc(m.name)}</b> `) + olMsgHTML(m);
+    el.innerHTML = (seat ? "" : `<b>${esc(m.name)}</b> `) + olMsgHTML(m, pe);
     host.appendChild(el);
+    if(pe && age < pl){
+      const e = document.createElement("span");
+      e.className = "ol-bub emo pe"; e.dataset.mid = m.id; e.style.cssText = `--bd:-${age}ms;--bl:${pl}ms`;
+      e.innerHTML = olMsgHTML({ ...m, kind:"emote", body:m.emo });
+      host.appendChild(e);
+      setTimeout(()=> e.remove(), pl - age);
+    }
     if(seat===sn && !sn.matches(".ol-plate, .ol-seats li")){
       const r = sn.getBoundingClientRect(), c = r.left + r.width / 2, w = el.offsetWidth / 2;
       const dx = Math.max(0, 8 - (c - w)) + Math.min(0, innerWidth - 8 - (c + w));
@@ -10405,14 +10494,20 @@ function olFxPaint(){
 function olBotSay(v, key, ev, sp, vars, after){
   const p = v.players[sp];
   if(!p || !p.bot) return;
-  const tone = olTone(p.bot), pool = BANTER[tone][ev];
+  const tone = olTone(p.bot), solo = tone==="pack" && v.players.filter(q=> q.bot && olTone(q.bot)==="pack").length < 2;
+  let pool = BANTER[tone][ev];
+  if(pool && solo && pool.some(l=> !OL_GANG.test(l))) pool = pool.filter(l=> !OL_GANG.test(l));
   if(!pool) return;
   const h = olHash(v.code + "|" + olSalt(v) + "|" + key + "|" + ev), now = Date.now() + ol.skew;
   const talk = /^[hz]\d/.test(key) && !v.deadline && v.players.filter(q=> !q.bot).length===1;
   const quiet = !/^greet/.test(ev) && (ol.sheet || (!talk && v.status==="play" && v.phase!=="play"));
-  const odds = ev==="chime" ? OL_CHIME[tone] : /Emo$/.test(ev) ? OL_REACT[tone] : /^reply./.test(ev) ? OL_HEARD : OL_TALK[tone];
+  const odds = ev==="chime" ? OL_CHIME[tone] : /^(win|lose|over)Emo$/.test(ev) ? OL_TRICK_EMO[tone] : /Emo$/.test(ev) ? OL_REACT[tone] : /^reply./.test(ev) ? OL_HEARD : /^(take|taken|takeLate|takenLate|takeFree|overMore|youOverMore)$/.test(ev) ? OL_TRICK[tone] : OL_TALK[tone];
   if(h % 1000 >= odds * OL_RATE[tone] * (quiet ? OL_QUIET : 1) * 1000 || now < ((ol.botSaid || {})[sp] || 0) + 2500) return;
-  let line = pool[(h >>> 10) % pool.length].replace(/\{(\w+)\}/g, (_, k)=> vars && vars[k]!=null ? vars[k] : "");
+  const used = (ol.botUsed ??= {})[tone + ev + (solo ? "1" : "")] ??= [];
+  let i = (h >>> 10) % pool.length;
+  while(used.includes(i)) i = (i + 1) % pool.length;
+  used.push(i); if(used.length > Math.min(8, pool.length >> 1)) used.shift();
+  let line = pool[i].replace(/\{(\w+)\}/g, (_, k)=> vars && vars[k]!=null ? vars[k] : "");
   if(OL_SAD.has(ev)) line = line.replace(/^!(\w+)$| !(\w+)$/, (m, a, b)=> OL_GLAD.has(a || b) ? (a ? "!hmm" : "") : m);
   const pm = line.match(/^(.+) !(\w+)$/);
   const at = (after || now) + (after ? 1600 : 700) + (h >>> 20) % 900, emo = line[0]==="!";
@@ -10474,8 +10569,9 @@ function olBanter(prev, v){
     }
     const fell = was.find(s=> v.players[s].bot), you = L.winners.length===1 && !v.players[L.winners[0]].bot ? L.winners[0] : null;
     if(you!=null && fell!=null){ olBotSay(v, k, "youLead", fell, { me:nm(you), gap:L.max - L.totals[fell] }); if(spoke()) return; }
-    if(miss.length){ const t = miss[h % miss.length], c = run(t, false); say(c >= 3 ? "youCold" : "youBust", any(k), t, c); }
-    else if(made.length && h & 1){ const t = made[h % made.length], c = run(t, true); say(mile(c) ? "youHot" : "youMade", any(k), t, c); }
+    const spk = bMade.length ? bMade[h % bMade.length] : any(k);
+    if(miss.length){ const t = miss[h % miss.length], c = run(t, false); say(bMade.length ? (c >= 3 ? "youCold" : "youBust") : "bustBoth", spk, t, c); }
+    else if(made.length && h & 1){ const t = made[h % made.length], c = run(t, true); say(mile(c) ? "youHot" : "youMade", spk, t, c); }
     else if(bMade.length){ const b = bMade[h % bMade.length], c = run(b, true); say(mile(c) ? "hot" : "made", b, null, c); }
     else if(bMiss.length) say("bust", bMiss[h % bMiss.length]);
     return;
@@ -10484,15 +10580,19 @@ function olBanter(prev, v){
   if(lt && !lt.undo && (!pt || pt.r!==lt.r || pt.no!==lt.no) && v.players[lt.win]){
     const k = "t" + lt.r + "." + lt.no, bw = !!v.players[lt.win].bot, said = ol.botSaidAt;
     const tk = v.tricks || [], bd = v.bids || [], over = bw && (tk[lt.win] || 0) > (bd[lt.win] ?? Infinity);
-    const wc = lt.cards.find(e=> e.s===lt.win), ld = lt.cards[0], want = e=> (e.c[1]===ld.c[1] || e.c[1]===v.trumps) && (tk[e.s] || 0) - (e.s===lt.win ? 1 : 0) < (bd[e.s] ?? 0);
+    const live = e=> olTop(lt.cards.slice(0, lt.cards.indexOf(e) + 1), v.trumps)===e;
+    const wc = lt.cards.find(e=> e.s===lt.win), ld = lt.cards[0], want = e=> (e.c[1]===ld.c[1] || e.c[1]===v.trumps) && live(e) && (tk[e.s] || 0) - (e.s===lt.win ? 1 : 0) < (bd[e.s] ?? 0);
     const best = person=> lt.cards.filter(e=> !v.players[e.s].bot===person && olRank(e.c) >= 10 && want(e)).sort((a, b)=> olRank(b.c) - olRank(a.c))[0];
-    const hc = bw && best(true), bc = !bw && best(false);
-    if(over) olBotSay(v, k, "overTrick", lt.win, { n:tk[lt.win], bid:bd[lt.win] });
+    const left = (bd[lt.win] || 0) - (tk[lt.win] || 0), late = left > v.cards - tk.reduce((a, b)=> a + (b || 0), 0), sunk = !bw && left < 0;
+    const hc = bw && !late && best(true), bc = !bw && !sunk && best(false);
+    if(over) olBotSay(v, k, tk[lt.win] - bd[lt.win] > 1 ? "overMore" : "overTrick", lt.win, { n:tk[lt.win], bid:bd[lt.win], by:tk[lt.win] - bd[lt.win] });
     else if(hc) olBotSay(v, k, "trick", lt.win, { me:nm(hc.s), card:olCardTxt(hc.c), theirs:olCardTxt(wc.c) });
-    else if(bw && ld && !v.players[ld.s].bot && wc.c[1]===v.trumps && ld.c[1]!==v.trumps) olBotSay(v, k, "ruff", lt.win, { me:nm(ld.s) });
+    else if(bw && !late && ld && !v.players[ld.s].bot && wc.c[1]===v.trumps && ld.c[1]!==v.trumps && (tk[ld.s] || 0) < (bd[ld.s] ?? 0)) olBotSay(v, k, "ruff", lt.win, { me:nm(ld.s) });
     else if(bc) olBotSay(v, k, "youTrick", bc.s, { me:nm(lt.win), card:olCardTxt(bc.c), theirs:olCardTxt(wc.c) });
-    const sunk = !bw && (tk[lt.win] || 0) > (bd[lt.win] ?? Infinity);
-    if(ol.botSaidAt===said) olBotSay(v, k, bw ? (over ? "overEmo" : "winEmo") : sunk ? "winEmo" : "loseEmo", bw ? lt.win : any(k));
+    const hit = left===0;
+    const pp = (lt.cards.filter(e=> !v.players[e.s].bot && want(e)).sort((a, b)=> olRank(b.c) - olRank(a.c))[0] || {}).s;
+    if(ol.botSaidAt===said && !over) olBotSay(v, k, bw ? (hit ? "takeMade" : late ? "takeLate" : pp==null ? "takeFree" : "take") : sunk ? (left < -1 ? "youOverMore" : "youOver") : hit ? "takenMade" : late ? "takenLate" : "taken", bw ? lt.win : any(k), { me:nm(bw ? pp ?? hum[H(k) % hum.length] : lt.win), theirs:olCardTxt(wc.c), n:tk[lt.win] || 0, bid:bd[lt.win], left, by:-left });
+    if(ol.botSaidAt===said) olBotSay(v, k, bw ? (over || late ? "overEmo" : "winEmo") : sunk ? "winEmo" : "loseEmo", bw ? lt.win : any(k));
   }
   if(prev.roundIdx!==v.roundIdx) return;
   const d = v.dealer, bids = v.bids || [], pb = prev.bids || [];
@@ -10671,7 +10771,7 @@ function bFoilC(foes, bids, won, C){
 // bRollout on suit bit patterns (V4, §17, Engine speed): seat s's suits are M[s*4 .. s*4+3], rank r as bit r, C[s] its card count. The same
 // play-out, except that between equal cards of two suits bPick4 takes the first suit (S H D C), where bPick takes the first in hand order.
 // patient (lab only) still plays out on bRollout.
-function bRoll4(hands, bids, won, trick, turn, t, n, first, team, f, me = -1){
+function bRoll4(hands, bids, won, trick, turn, t, n, first, team, f, me = -1, ppl = null){
   if(f && f.patient) return bRollout(hands, bids, won, trick, turn, t, n, first, team, f);
   const M = bRoll4.m || (bRoll4.m = new Int32Array(28)), C = bRoll4.c || (bRoll4.c = new Int32Array(7));
   M.fill(0);
@@ -10681,7 +10781,7 @@ function bRoll4(hands, bids, won, trick, turn, t, n, first, team, f, me = -1){
   let tl = trick.length, led = tl ? bSuit(trick[0].c) : -1, top = tl ? trick[0].c : -1, ws = tl ? trick[0].s : -1;
   for(const e of trick) if(bBeats(e.c, top, t)){ top = e.c; ws = e.s; }
   while(C[turn]){
-    let need = bids[turn] - won[turn], g = f;
+    let need = bids[turn] - won[turn], g = ppl && ppl[turn] && f && f.hpol ? f.hpol : f;
     if(need < 0 || need > C[turn]){ need = foes && team[turn] ? bFoilC(foes, bids, won, C) : f && f.foil && !team ? bFoilC((bRoll4.o ||= [])[n*8 + turn] ||= Array.from({length:n}, (_,q)=> q).filter(q=> q!==turn), bids, won, C) : 1; g = null; }
     const jp = !f ? 0 : team ? (f.jit && !team[turn] ? f.jit : 0) : f.hjit && turn!==me ? f.hjit : 0;
     const c = first!=null ? first : jp && Math.random() < jp ? bRand4(M, C, turn, led) : bPick4(M, C, turn, led, top, tl, t, need, n, g);
@@ -10821,7 +10921,7 @@ function bSolo(k, B, hs, bids, won, trick, turn, t, first){
 }
 // Plays the hand out from here: exactly (bExact for a team, bSolo alone) while the budget B lasts, else by rollout.
 function bOut(k, B, hs, bids, won, trick, turn, t, first){
-  return (B && !B.dead && (k.team ? bExact : bSolo)(k, B, hs, bids, won, trick, turn, t, first)) || (k.v >= 4 ? bRoll4 : bRollout)(hs, bids, won, trick, turn, t, k.n, first, k.team, k.v >= 4 ? bCfg(k) : null, k.me);
+  return (B && !B.dead && (k.team ? bExact : bSolo)(k, B, hs, bids, won, trick, turn, t, first)) || (k.v >= 4 ? bRoll4 : bRollout)(hs, bids, won, trick, turn, t, k.n, first, k.team, k.v >= 4 ? bCfg(k) : null, k.me, k.people);
 }
 // Scores a decision's options (run, given a budget and a sample count): exact with X.samples while the level's X (C.exact) applies, else, or
 // if the budget ran out, all by rollout with the full N samples, so the two never mix. A team needs a seat off it; alone (X.solo, V4.2)
@@ -10855,9 +10955,11 @@ function bBestTrump(hand, n){
   for(let s=0;s<4;s++){ const v = bEst(hand, s, n); if(v > bv){ bv = v; best = s; } }
   return best;
 }
-// B_EST2 start: written by tools/estfit.mjs (§17, Hard overnight candidates); don't edit by hand.
-const B_EST2 = {"4":{"w":[-1.2273,0.0358,1.1269,0.6975,0.876,0.5414,0.6467,0.3975,0.5591,0.7162,0.3132,0.1082,0.2835],"wd":1.8592,"sd":0.9641,"old":1.4642,"bids":60120}};
-// B_EST2 end
+// B_EST start: written by tools/estfit.mjs (§17, Hard overnight candidates); don't edit by hand.
+const B_EST2 = {"2":{"w":[-3.4001,0.6099,0.7277,0.4852,0.641,0.5445,0.4797,0.4135,0.4403,0.0993,0.8562,0.4234,0.3732],"wd":3.746,"sd":1.3686,"old":3.3279,"bids":30060},"3":{"w":[-1.659,0.1353,1.0317,0.7445,0.8477,0.6209,0.7268,0.4979,0.6526,0.7333,0.4224,0.1581,0.3442],"wd":2.4928,"sd":1.1164,"old":1.8995,"bids":45090},"4":{"w":[-1.2273,0.0358,1.1269,0.6975,0.876,0.5414,0.6467,0.3975,0.5591,0.7162,0.3132,0.1082,0.2835],"wd":1.8592,"sd":0.9641,"old":1.4642,"bids":60120},"5":{"w":[-0.8955,-0.0373,1.2143,0.6123,0.8006,0.4144,0.5709,0.2801,0.4591,0.7828,0.2195,0.0734,0.2913],"wd":1.5901,"sd":0.8917,"old":1.2012,"bids":75150},"6":{"w":[-1.0821,0.0287,1.1457,0.5239,0.5956,0.3198,0.4442,0.1893,0.4963,1.0589,0.2688,0.076,0.2297],"wd":1.1409,"sd":0.7553,"old":0.9985,"bids":72144},"7":{"w":[-1.4992,0.1001,1.0831,0.4229,0.4579,0.2309,0.33,0.1482,0.6523,1.1382,0.3755,0.1265,0.19],"wd":0.9322,"sd":0.6827,"old":0.8397,"bids":73647},"4r":{"w":[-1.1804,-0.0922,1.3459,0.9035,1.0385,0.5841,0.832,0.422,0.6185,0.8479,0.274,0.115,0.4268],"wd":2.1176,"sd":1.029,"old":1.5063,"bids":60120}};
+const B_EST3 = {"2":{"w":[-3.2584,0.6956,0.7403,0.5539,0.6258,0.5158,0.4948,0.4224,0.4946,0.1122,0.9913,0.4325,0.2651,-1.0367,-0.0895,0.6295,0.0362,-0.2089,0.0015,0.0024],"wd":3.5999,"sd":1.3416,"old":3.3294,"bids":30060},"3":{"w":[-1.7272,0.1236,0.9277,0.682,0.8289,0.6154,0.7182,0.4952,0.6465,0.7876,0.6048,0.2163,0.2275,0.0887,0.1546,0.0579,0.0084,-0.6881,0.1403,0.0495],"wd":2.3566,"sd":1.0855,"old":1.869,"bids":45090},"4":{"w":[-1.2773,0.025,0.9145,0.6109,0.7132,0.5262,0.6235,0.3751,0.5467,0.7589,0.5204,0.1644,0.1858,0.1211,0.2197,-0.0228,0.0101,-0.8195,0.2685,0.1477],"wd":1.7531,"sd":0.9362,"old":1.4641,"bids":60120},"5":{"w":[-0.7731,-0.0598,0.8739,0.5119,0.6548,0.3883,0.5543,0.2708,0.4646,0.7811,0.3991,0.1141,0.2144,-0.0687,0.2303,0.0818,0.0039,-0.7724,0.4587,0.1661],"wd":1.4748,"sd":0.8587,"old":1.2057,"bids":75150},"6":{"w":[-0.9519,0.0145,0.6419,0.4595,0.5213,0.3098,0.4214,0.1886,0.5477,1.0294,0.4475,0.1273,0.1586,-0.2671,0.2182,0.1942,-0.0047,-0.6254,0.8533,0.0814],"wd":1.0583,"sd":0.7274,"old":1.0066,"bids":72144},"7":{"w":[-1.3735,0.0935,0.5509,0.3901,0.4357,0.2172,0.3442,0.135,0.5704,1.3859,0.5394,0.1821,0.1156,-0.3489,0.2031,0.2455,-0.0058,-0.5032,1.0307,0.0119],"wd":0.853,"sd":0.6531,"old":0.8466,"bids":73647},"4r":{"w":[-0.9575,-0.1543,0.9695,0.6631,0.6944,0.5636,0.8029,0.4013,0.6252,0.8929,0.452,0.1519,0.3431,0.1423,0.2323,0.0345,0.004,-0.9482,0.4828,0.4071],"wd":1.9511,"sd":0.9877,"old":1.5063,"bids":60120}};
+const B_CALL = {"2":{"w":[1.0528,0.1469,-0.0538,-0.1615,-0.2492,4.0714,3.2198,0.2149,-0.0192,-0.3806,8.4055],"hit":0.653,"best":0.4178,"calls":15030},"3":{"w":[1.5335,0.3292,0.2706,0.0876,0.038,4.4147,2.496,0.7251,0.53,-0.2728,9.4107],"hit":0.6318,"best":0.4997,"calls":15030},"4":{"w":[1.7044,0.6154,0.5735,0.3249,0.2117,4.1513,1.3802,1.1837,0.7761,-0.0021,9.1586],"hit":0.6671,"best":0.6086,"calls":15030},"5":{"w":[1.7583,0.9359,0.8147,0.4654,0.3453,3.7546,0.5183,1.5161,1.0887,0.2026,8.7436],"hit":0.7294,"best":0.6591,"calls":15030},"6":{"w":[1.9309,1.4856,1.1227,0.7932,0.5617,3.7499,0.0963,2.1077,1.23,0.3645,8.9289],"hit":0.7715,"best":0.7171,"calls":12024},"7":{"w":[2.1059,1.909,1.3974,0.9216,0.8073,3.6458,-0.1584,2.4832,1.3885,0.4608,8.7461],"hit":0.8066,"best":0.7495,"calls":10521}};
+// B_EST end
 // est2 (§17, Hard overnight candidates): a fitted bid model. bFeat describes a hand before trumps, in tools/estfit.mjs's LABELS order;
 // bEst2 is B_EST2's weights on it for the table size, else bEst with no trumps.
 function bFeat(hand){
@@ -10873,13 +10975,53 @@ function bFeat(hand){
   for(const L of len){ if(L > 4) f[9] += L - 4; if(!L) f[10]++; else if(L===1) f[11]++; if(L > f[12]) f[12] = L; }
   return f;
 }
-function bEst2(hand, n){
-  const m = B_EST2[n];
+function bEst2(hand, n, sl = ""){
+  const m = B_EST2[n + sl];
   if(!m) return bEst(hand, null, n);
   const f = bFeat(hand);
   let e = 0;
   for(let i=0;i<f.length;i++) e += f[i] * (m.w[i] || 0);
   return Math.max(0, Math.min(e, hand.length));
+}
+// est3 (§17, Hard model levers): bFeat plus seat s's context, in tools/estfit.mjs's L3 order: its place in the bid order, the room the bids
+// before it leave per seat still to bid, the hook on it, its gap to the leader (bUtil's spread), the hands left, honours × hand size.
+// bids holds at least every bid before s; k gives dealer, cards, settings, lastHand, tot and left.
+function bFeat3(hand, s, bids, k){
+  const n = k.n, f = bFeat(hand), pos = (s - k.dealer - 1 + 2*n) % n;
+  let room = k.cards, top = -Infinity;
+  for(let i=1;i<=pos;i++) room -= bids[(k.dealer + i) % n] || 0;
+  for(let q=0;q<n;q++) if(q!==s) top = Math.max(top, k.tot[q]);
+  const hook = s===k.dealer && k.settings.hook && !(k.lastHand && k.settings.relaxLast) ? 1 : 0;
+  const gap = Math.max(-3, Math.min(3, (top - k.tot[s]) / (7*Math.sqrt(k.left) + 2)));
+  f.push(pos / Math.max(1, n-1), room / (n - pos), hook, gap, 1 / (k.left + 1), f[2] * k.cards / 10, (f[3] + f[4]) * k.cards / 10);
+  return f;
+}
+function bEst3(hand, s, bids, k, sl = ""){
+  const m = B_EST3[k.n + sl];
+  if(!m) return bEst2(hand, k.n, sl);
+  const f = bFeat3(hand, s, bids, k);
+  let e = 0;
+  for(let i=0;i<f.length;i++) e += f[i] * (m.w[i] || 0);
+  return Math.max(0, Math.min(e, hand.length));
+}
+// ftr (§17, Hard model levers): each call's features, N then S H D C, in tools/estfit.mjs's LC order. A suit: length, ace, king, queen,
+// jack, length × the table's over (bids less cards, per card); no trumps: one, aces, kings, longest suit, over.
+function bCallF(hand, bids, cards){
+  const len = [0,0,0,0], hon = [0,1,2,3].map(()=> [0,0,0,0]);
+  let sum = 0;
+  for(const b of bids) sum += b || 0;
+  const o = (sum - cards) / Math.max(1, cards), z = ()=> Array(11).fill(0), out = [z()];
+  for(const c of hand){ const s = bSuit(c), r = bRank(c); len[s]++; if(r >= 9) hon[s][12 - r]++; }
+  out[0][6] = 1; out[0][7] = hon.reduce((a,h)=> a + h[0], 0); out[0][8] = hon.reduce((a,h)=> a + h[1], 0); out[0][9] = Math.max(...len); out[0][10] = o;
+  for(let s=0;s<4;s++){ const x = z(); x[0] = len[s]; x[1] = hon[s][0]; x[2] = hon[s][1]; x[3] = hon[s][2]; x[4] = hon[s][3]; x[5] = len[s] * o; out.push(x); }
+  return out;
+}
+// The fitted chance of each call, N S H D C (B_CALL, a conditional logit); without a fit for the table size, bBestTrump's call for certain.
+function bCallP(hand, bids, k){
+  const m = B_CALL[k.n];
+  if(!m) return [-1,0,1,2,3].map(t=> t===bBestTrump(hand, k.n) ? 1 : 0);
+  const u = bCallF(hand, bids, k.cards).map(x=> x.reduce((a,v,i)=> a + v * (m.w[i] || 0), 0)), top = Math.max(...u), e = u.map(v=> Math.exp(v - top)), t = e.reduce((a,b)=> a + b, 0);
+  return e.map(v=> v / t);
 }
 function bChoose(U, temp){
   let m = 0; U.forEach((u,i)=>{ if(u > U[m]) m = i; });
@@ -10949,12 +11091,13 @@ function bSample(k, voids){
 // How well a sampled deal fits what each opponent bid and, with read (V4.4), what each played: every card in k.seq that bPolicy wouldn't
 // have played from that seat's hand then (its cards in the deal plus those it has played since) costs read.
 function bWeight(k, hs, read){
-  const X = k.v >= 4 ? bCfg(k) : null, m = X && X.est2 ? B_EST2[k.n] : null, wd = (X && X.wd) || (m && X.est2===2 ? m.wd : 4);
+  const X = k.v >= 4 ? bCfg(k) : null, sl = X && X.eslot || "", m = X && X.est2 ? B_EST2[k.n + sl] : null, e3 = X && X.est3, wd = ((k.trumps!=null && X && X.wdp) || (X && X.wd) || (m && X.est2===2 ? m.wd : 4)) * (X && X.wds ? Math.min(1, k.cards / X.wds) : 1);
   let lw = 0;
   for(let s=0;s<k.n;s++){
     if(s===k.me || k.bids[s]==null) continue;
-    const h = hs[s].concat(k.playedBy[s]), d = k.bids[s] - (m ? bEst2(h, k.n) : bEst(h, s===k.trumpsBy ? k.trumps : null, k.n));
+    const h = hs[s].concat(k.playedBy[s]), d = k.bids[s] - (e3 ? bEst3(h, s, k.bids, k, sl) : m ? bEst2(h, k.n, sl) : bEst(h, s===k.trumpsBy ? k.trumps : null, k.n)) - (X && X.hoff && k.people && k.people[s] ? X.hoff : 0);
     lw -= d*d/wd;
+    if(X && X.ftw && s===k.trumpsBy && k.trumps!=null) lw += X.ftw * Math.log(Math.max(0.01, bCallP(h, k.bids, k)[k.trumps + 1]));
   }
   if(read){
     const nth = Array(k.n).fill(0);
@@ -10982,20 +11125,22 @@ function botBid(k){
   const later = order.slice(order.indexOf(k.me)+1);
   const hookOn = k.settings.hook && !(k.lastHand && k.settings.relaxLast);
   const zero = Array(n).fill(0), own = k.v >= 2 && C.own, mates = !!(k.all && k.team), fan = k.v >= 4 && C.spread, reply = k.v >= 4 && C.reply, otr = k.v >= 4 && C.otr, e2 = k.v >= 4 && C.est2;
+  const e3 = k.v >= 4 && C.est3, sl = k.v >= 4 && C.eslot || "", ftr = k.v >= 4 && C.ftr, fsd = k.v >= 4 && C.fsd || 0, sdv = fsd ? fsd * (((e3 ? B_EST3 : B_EST2)[n + sl] || { sd:1 }).sd) : 0, hoff = k.v >= 4 && C.hoff || 0;
   const S = bTry(k, C.exact && C.exact.bid ? { ...C.exact, cards:C.exact.bid } : C.exact, C.bidSamples, (B, N)=>{
     const U = opts.map(()=> 0), UT = opts.map(()=> [0,0,0,0,0]);
     let W = 0;
     for(let i=0; i<N && !(i && k.until && performance.now() > k.until); i++){
-      const hs = bSample(k, false), w = C.weigh ? bWeight(k, hs) : 1, est = hs.map(h=> e2 ? bEst2(h, n) : bEst(h, null, n)), tr = hs.map(h=> bBestTrump(h, n));
-      const fr = fan ? hs.map(()=> Math.random()) : null;
+      const hs = bSample(k, false), w = C.weigh ? bWeight(k, hs) : 1, est = hs.map(h=> e2 ? bEst2(h, n, sl) : bEst(h, null, n)), tr = hs.map(h=> bBestTrump(h, n));
+      const fr = fan ? hs.map(()=> Math.random()) : null, gz = sdv ? hs.map(()=> Math.sqrt(-2*Math.log(1 - Math.random())) * Math.cos(2*Math.PI*Math.random())) : null, cu = ftr===1 ? hs.map(()=> Math.random()) : null;
       W += w;
       opts.forEach((b,j)=>{
         const bids = k.bids.slice(); bids[k.me] = b;
         const guess = s=>{
-          let x = Math.max(0, Math.min(k.cards, fr ? Math.floor(est[s]) + (fr[s] < est[s] % 1 ? 1 : 0) : Math.round(est[s])));
+          const es = (e3 ? bEst3(hs[s], s, bids, k, sl) : est[s]) + (gz ? gz[s] * sdv : 0) + (hoff && k.people && k.people[s] ? hoff : 0);
+          let x = Math.max(0, Math.min(k.cards, fr ? Math.floor(es) + (fr[s] < es - Math.floor(es) ? 1 : 0) : Math.round(es)));
           if(s===k.dealer && hookOn){
             const ban = k.cards - bids.reduce((a,v,q)=> a + (q===s ? 0 : (v||0)), 0);
-            if(x===ban) x = (est[s] >= x && x < k.cards) || x===0 ? x+1 : x-1;
+            if(x===ban) x = (es >= x && x < k.cards) || x===0 ? x+1 : x-1;
           }
           return x;
         };
@@ -11021,6 +11166,19 @@ function botBid(k){
           for(let q=0;q<5;q++) UT[j][q] += w * (bUtil(k, bids, bOut(k, B, hs, bids, zero, [], order[0], q-1)) + (pk===k.me ? P.grab : 0));
           return;
         }
+        if(ftr && pk!==k.me){
+          const p = bCallP(hs[pk], bids, k);
+          if(ftr===2){
+            let u = 0, t = 0;
+            p.forEach((x,q)=>{ if(x < 0.05) return; u += x * bUtil(k, bids, bOut(k, B, hs, bids, zero, [], order[0], q-1)); t += x; });
+            U[j] += w * u / t;
+          } else {
+            let r = cu[pk], q = 0;
+            while(q < 4 && (r -= p[q]) >= 0) q++;
+            U[j] += w * bUtil(k, bids, bOut(k, B, hs, bids, zero, [], order[0], q-1));
+          }
+          return;
+        }
         let won = null;
         if(otr && pk!==k.me){ let bu = -Infinity; for(let q=-1;q<4;q++){ const x = bOut(k, B, hs, bids, zero, [], order[0], q), u = bUtil(k, bids, x, pk); if(u > bu){ bu = u; won = x; } } }
         else won = bOut(k, B, hs, bids, zero, [], order[0], tr[pk]);
@@ -11029,7 +11187,8 @@ function botBid(k){
     }
     return opts.map((b,j)=> (U[j] + Math.max(...UT[j]))/W + P.bias*b - (k.v >= 4 && C.shade ? C.shade * Math.max(0, b-2) : 0));
   });
-  return opts[bChoose(S, C.temp)];
+  const pick = opts[bChoose(S, C.temp)];
+  return k.v >= 4 && C.under && pick > 0 && pick - 1 !== k.ban && Math.random() < C.under ? pick - 1 : pick;
 }
 function botTrumps(k){
   const C = bCfg(k), codes = ["N","S","H","D","C"], ts = [-1,0,1,2,3];
@@ -11055,11 +11214,25 @@ function botPlay(k){
     if(Math.random() < C.eps) return legal[Math.floor(Math.random()*legal.length)];
     return bPolicy(k.hand, k.trick, t, need < 0 || need > k.hand.length ? 1 : need, k.n);
   }
+  const dead = need < 0 || need > k.hand.length;
+  if(k.v >= 4 && C.direct) return bPolicy(k.hand, k.trick, t, dead ? 1 : need, k.n, dead ? null : C.direct);
+  const rs = k.v >= 4 && C.weigh && C.rs > 1 ? C.rs : 0;
   const S = bTry(k, C.exact, C.samples, (B, N)=>{
     const U = legal.map(()=> 0);
-    let W = 0;
-    for(let i=0; i<N && !(i && k.until && performance.now() > k.until); i++){
-      const hs = bSample(k, C.voids), w = C.weigh ? bWeight(k, hs, k.v >= 4 && C.read) : 1;
+    let W = 0, pool = null;
+    if(rs){
+      const D = [], cw = [];
+      let tw = 0;
+      for(let i=0; i<N*rs && !(i && k.until && performance.now() > k.until); i++){ const hs = bSample(k, C.voids); tw += bWeight(k, hs, k.v >= 4 && C.read); D.push(hs); cw.push(tw); }
+      pool = [];
+      for(let j=0, i=0, u=Math.random(); j<N; j++){
+        const x = (j + u) / N * tw;
+        while(i < cw.length - 1 && cw[i] < x) i++;
+        if(pool.length && pool[pool.length-1][0]===D[i]) pool[pool.length-1][1]++; else pool.push([D[i], 1]);
+      }
+    }
+    for(let i=0; i<(pool ? pool.length : N) && !(i && k.until && performance.now() > k.until); i++){
+      const hs = pool ? pool[i][0] : bSample(k, C.voids), w = pool ? pool[i][1] : C.weigh ? bWeight(k, hs, k.v >= 4 && C.read) : 1;
       W += w;
       legal.forEach((c,j)=>{ U[j] += w * bUtil(k, k.bids, bOut(k, B, hs, k.bids, k.won, k.trick, k.me, t, c)); });
     }
@@ -11177,7 +11350,7 @@ function prKnow(P, s){
     won:c.tricks.slice(), trick:P.trick.map(e=> ({ s:e.s, c:bcInt(e.c) })), played, playedBy, voids, seq,
     counts:c.hands.map(h=> h.length), tot:totals(prGame(P)), ban:P.phase==="bid" ? prBan(P) : null,
     persona:bot.persona, level:bot.level, v:bot.v || BOT_VERSION, left:P.settings.startCards - 1 - P.roundIdx, until:C.ms ? performance.now() + C.ms : null,
-    team:C.team ? P.players.map(p=> !!p.bot && p.bot.level===bot.level) : null, all:C.peek ? c.hands.map(h=> h.map(bcInt)) : null };
+    team:C.team ? P.players.map(p=> !!p.bot && p.bot.level===bot.level) : null, all:C.peek ? c.hands.map(h=> h.map(bcInt)) : null, people:P.players.map(p=> !p.bot || !!p.bot.human) };
 }
 function prBotMove(P){
   const s = P.turn;
@@ -11594,11 +11767,12 @@ function labStop(){
 // The workers' script: this page's own engine and referee, so it can't drift from what Practice plays.
 function labWorkerURL(){
   if(lab.url) return lab.url;
-  const fns = [bidOrder, highestBidder, roundScore, totals, bShuffle, bBeats, bLegal, bPolicy, bPick, bRollout, bFoil, bFoilC, bRoll4, bPick4, bRand4, bExact, bSolo, bOut, bTry, bEst, bBestTrump, bFeat, bEst2, bChoose, bUtil, bDeal, bSample, bWeight, bCfg, botBid, botTrumps, botPlay,
+  const fns = [bidOrder, highestBidder, roundScore, totals, bShuffle, bBeats, bLegal, bPolicy, bPick, bRollout, bFoil, bFoilC, bRoll4, bPick4, bRand4, bExact, bSolo, bOut, bTry, bEst, bBestTrump, bFeat, bEst2, bFeat3, bEst3, bCallF, bCallP, bChoose, bUtil, bDeal, bSample, bWeight, bCfg, botBid, botTrumps, botPlay,
     prDeck, prDeal, prMs, prBan, prBid, prTrumps, prPlay, prGame, prKnow, prBotMove, labDeal, labMove];
   const src = [
     `const OL_RANKS = ${JSON.stringify(OL_RANKS)};`, `const BS = ${JSON.stringify(BS)};`, `const BOT_VERSION = ${BOT_VERSION};`, `const BOT_CFG = ${JSON.stringify(BOT_CFG)};`,
     `const B_EXACT = ${B_EXACT};`, `const B_MADE = ${B_MADE};`, `const B_STATS = { exact:0, dead:0 };`, `const B_EST2 = ${JSON.stringify(B_EST2)};`,
+    `const B_EST3 = ${JSON.stringify(B_EST3)};`, `const B_CALL = ${JSON.stringify(B_CALL)};`,
     `const olRank = ${olRank};`, `const bcInt = ${bcInt};`, `const bcStr = ${bcStr};`, `const bSuit = ${bSuit};`, `const bRank = ${bRank};`,
     ...fns.map(String),
     `onmessage = e=> postMessage({ gen:e.data.gen, Ps:e.data.Ps.map(P=>{ while(P.status==="play") labMove(P); return P; }) });`
