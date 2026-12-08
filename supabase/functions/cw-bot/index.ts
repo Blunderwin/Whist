@@ -959,7 +959,8 @@ function brDDAfter(x, c){
   return x.won[side] + ((w & 1)===side ? 1 : 0) + brDD(hs, [], w, t, side, -Infinity, Infinity);
 }
 function* brSearchGen(B, s, cfg){
-  const k = brKnow(B, s), led = k.trick.length ? k.trick[0].c[1] : null, f = led ? k.hand.filter(c=> c[1]===led) : [], legal = f.length ? f : k.hand.slice();
+  const k = brKnow(B, s), led = k.trick.length ? k.trick[0].c[1] : null, f = led ? k.hand.filter(c=> c[1]===led) : [], dt = k.k.strain;
+  const legal = f.length ? f : led ? k.hand.filter(c=> c[1]===dt || !k.hand.some(d=> d[1]===c[1] && olRank(d) < olRank(c))) : k.hand.slice();
   if(legal.length===1) return legal[0];
   const side = k.declarer & 1, sign = (k.s & 1)===side ? 1 : -1, pol = brPolicy(k), U = legal.map(()=> 0);
   let W = 0;

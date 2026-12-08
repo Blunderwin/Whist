@@ -2970,7 +2970,7 @@ function olDocTitle(){
   document.title = tag ? `● ${tag} · ${base}` : base;
 }
 function render(){
-  if(state.tab==="online" && ol.dragging && Date.now() - ol.dragging < 15000){ ol.redraw = true; olDragPaint(); return; }
+  if(state.tab==="online" && ol.dragging && Date.now() - ol.dragging < 15000){ ol.redraw = true; ol.dragRaf = ol.dragRaf || requestAnimationFrame(()=>{ ol.dragRaf = 0; if(ol.dragging) olDragPaint(); }); return; }
   ol.redraw = false;
   setTab();
   paintMe();
@@ -9733,9 +9733,10 @@ function olDragPaint(){
       [...po.attributes].forEach(a=>{ if(!pn.hasAttribute(a.name)) po.removeAttribute(a.name); });
       [...pn.attributes].forEach(a=> po.setAttribute(a.name, a.value));
     }
-    [...po.childNodes].forEach(x=>{ if(x!==ko) x.remove(); });
-    let pre = true;
-    [...pn.childNodes].forEach(x=>{ if(x===kn) pre = false; else if(pre) po.insertBefore(x, ko); else po.appendChild(x); });
+    const os = [...po.childNodes], ns = [...pn.childNodes], oi = os.indexOf(ko), ni = ns.indexOf(kn);
+    const fit = (o, n, put)=>{ n.forEach((x, j)=>{ const y = o[j]; if(!y) put(x); else if(!y.isEqualNode(x)) y.replaceWith(x); }); o.slice(n.length).forEach(y=> y.remove()); };
+    fit(os.slice(0, oi), ns.slice(0, ni), x=> po.insertBefore(x, ko));
+    fit(os.slice(oi + 1), ns.slice(ni + 1), x=> po.appendChild(x));
   }
   const f = drop && $("#app .ol-felt"); if(f) f.classList.add("drop");
   wireOnline();
@@ -12073,7 +12074,8 @@ function brDDAfter(x, c){
 }
 // Medium and Hard: each legal card's average score for the bot's side over sampled deals; ties go to brPolicy's card. A generator yielding after each card tried, so the table can run it in slices (brBotMoveSliced).
 function* brSearchGen(B, s, cfg){
-  const k = brKnow(B, s), led = k.trick.length ? k.trick[0].c[1] : null, f = led ? k.hand.filter(c=> c[1]===led) : [], legal = f.length ? f : k.hand.slice();
+  const k = brKnow(B, s), led = k.trick.length ? k.trick[0].c[1] : null, f = led ? k.hand.filter(c=> c[1]===led) : [], dt = k.k.strain;
+  const legal = f.length ? f : led ? k.hand.filter(c=> c[1]===dt || !k.hand.some(d=> d[1]===c[1] && olRank(d) < olRank(c))) : k.hand.slice();
   if(legal.length===1) return legal[0];
   const side = k.declarer & 1, sign = (k.s & 1)===side ? 1 : -1, pol = brPolicy(k), U = legal.map(()=> 0);
   let W = 0;

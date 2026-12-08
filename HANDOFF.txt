@@ -2824,9 +2824,11 @@ Page:
   game a flicked play flies off the top of the phone instead. Anywhere
   else it snaps back. A click within 400ms of a drag
   (ol.dragAt) is ignored. While a card is held (ol.dragging, ol.dragEl,
-  pointerdown to release; 15s cap), render() repaints around it
-  (olDragPaint): viewOnline is built off-page and swapped in, except for the
-  held card and the elements it sits in, whose attributes are refreshed. The
+  pointerdown to release; 15s cap), render() repaints around it at most
+  once a frame (ol.dragRaf) with olDragPaint: viewOnline is built off-page
+  and only the nodes that differ (isEqualNode) are swapped in, so a bot's
+  card doesn't re-lay the whole table under the drag; the held card and the
+  elements it sits in keep their nodes and have their attributes refreshed. The
   drag and its pointer capture survive, and other players' cards, the trick
   hold and the turn keep landing. ol.redraw stays set, so the full render on
   release refreshes the held card. If the new view has no such card in the
@@ -4583,7 +4585,11 @@ tables in Online bots, below.
   brPolicy's card. Hard: 40 samples weighted by the auction (brWeight:
   ×0.15 for each hidden seat's call whose rule the sampled hand doesn't
   fit), and with 4 or fewer cards left an exact solve with every hand
-  open (brDD, alpha-beta) in place of the rollout.
+  open (brDD, alpha-beta) in place of the rollout. Medium and Hard search
+  only the lowest card of each suit when discarding, every trump kept
+  (brSearchGen): one rollout per sample is too noisy to trust with an ace.
+  History: until Dec 2026 every card was a candidate, and Hard threw A♠
+  at trick 1 on partner's lead.
 - Every level bids by the book; personas (§17's six) differ only in
   doubling appetite (BR_DBL: Gambler 1, Shark and Hustler 0.5), which
   lowers the penalty-double bar of brDown from 3 by that much.
