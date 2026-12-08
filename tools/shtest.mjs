@@ -70,7 +70,7 @@ S.shReady(W, 1);
 eq("all ready: left of the dealer leads", [W.phase, W.turn], ["sh", (W.dealer + 1) % 2]);
 
 // Drawing, a 10 burn, going again, picking up.
-const M = table(3, [[["5C", "TD", "9C"], ["2C"], ["JC"]], [["6C", "6D", "KC"], ["QS"], ["JD"]], [["4C", "8C", "AC"], ["3S"], ["JH"]]], ["7S", "7H"]);
+const M = table(3, [[["5C", "TD", "9C"], ["2C"], ["JC"]], [["6C", "6D", "KC"], ["QS"], ["JD"]], [["4C", "9D", "AC"], ["3S"], ["JH"]]], ["7S", "7H"]);
 S.shPlay(M, 0, ["5C"]);
 eq("draw back to 3", [M.hands[0].length, M.deck.length, M.turn], [3, 1, 1]);
 refused("out of turn", ()=> S.shPlay(M, 2, ["8C"]));
@@ -78,7 +78,7 @@ S.shPlay(M, 1, ["6C", "6D"]);
 eq("a pair draws one, the deck runs out", [M.hands[1].length, M.deck.length], [2, 0]);
 refused("a 4 on a 6", ()=> S.shPlay(M, 2, ["4C"]));
 refused("picking up with a card that goes", ()=> S.shPick(M, 2));
-S.shPlay(M, 2, ["8C"]);
+S.shPlay(M, 2, ["9D"]);
 S.shPlay(M, 0, ["TD"]);
 eq("a 10 burns, the same seat goes again", [M.trick.length, M.turn, M.lastTrick.burn, M.burns], [0, 0, true, 1]);
 refused("picking up an empty pile", ()=> S.shPick(M, 0));
@@ -113,6 +113,16 @@ const G = table(2, [[[], [], ["9C"]], [["3C", "4C"]]]);
 G.trick = pile([[1, "5D"]]);
 S.shFlip(G, 0, 0);
 eq("a good flip plays and goes out", [G.status, G.shithead], ["done", 1]);
+
+// A 7 reverses; each 8 skips a seat.
+const Rv = table(3, [[["7C", "9C"]], [["9D", "KD"]], [["9H", "KH"]]]);
+S.shPlay(Rv, 0, ["7C"]);
+eq("a 7 reverses the play", [Rv.turn, Rv.dir], [2, -1]);
+S.shPlay(Rv, 2, ["9H"]);
+eq("reversed, play keeps going the other way", Rv.turn, 1);
+const Sk = table(4, [[["8C", "8D", "9C"]], [["9D", "KD"]], [["9H", "KH"]], [["9S", "KS"]]]);
+S.shPlay(Sk, 0, ["8C", "8D"]);
+eq("two 8s skip two seats", [Sk.turn, Sk.fx.who], [3, [1, 2]]);
 
 // Bot-only games through the referee, which throws on any illegal move; a bot that falls back to a safe move warns. Every card stays in one place.
 const warn = console.warn, lvs = ["easy", "medium", "hard"], rate = { easy:[0, 0], medium:[0, 0], hard:[0, 0] };

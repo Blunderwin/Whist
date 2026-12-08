@@ -45,19 +45,20 @@ const bots = (k, lv)=> Array.from({length:k}, (_, i)=> ({ name:"Bot " + i, bot:{
   ["a pair beats a lower pair", ["7C", "7D"], ["8H", "8S"], ""],
   ["2s beat aces", ["AC"], ["2D"], ""],
   ["a 4 beats a 3", ["3C"], ["4D"], ""],
-  ["the same rank doesn't beat", ["7C"], ["7D"], "Play a higher rank, or pass."],
-  ["a lower rank doesn't beat", ["KC"], ["QD"], "Play a higher rank, or pass."],
-  ["an ace doesn't beat a 2", ["2C"], ["AD"], "Play a higher rank, or pass."],
+  ["the same rank matches", ["7C"], ["7D"], ""],
+  ["a lower rank doesn't beat", ["KC"], ["QD"], "Play the same or a higher rank, or pass."],
+  ["an ace doesn't beat a 2", ["2C"], ["AD"], "Play the same or a higher rank, or pass."],
   ["a single can't beat a pair", ["7C", "7D"], ["8H"], "Play 2 cards, or pass."],
   ["a pair can't beat a single", ["7C"], ["8H", "8S"], "Play a single card, or pass."]
 ].forEach(([what, top, cs, want])=> eq(what, P.pdCheck(top && { s:1, cs:top }, cs), want));
 
 eq("a whole deck", [P.pdDeck().length, new Set(P.pdDeck()).size], [52, 52]);
-for(const k of [4, 5, 6, 7]){
+for(const k of [3, 4, 5, 6, 7]){
   const T = P.pdNew(bots(k, "easy"), 1), L = T.cur.hands.map(h=> h.length);
   eq(`${k} players: all 52 dealt, one more at most`, [L.reduce((a, b)=> a + b, 0), Math.max(...L) - Math.min(...L) <= 1, new Set(T.cur.hands.flat()).size], [52, true, 52]);
   eq(`${k} players: left of the dealer leads the first hand`, T.turn, (T.cur.dealerIndex + 1) % k);
 }
+eq("titles at 3", [0, 1, 2].map(k=> P.pdTitle(k, 3)), ["President", "Citizen", "Scum"]);
 eq("titles at 4", [0, 1, 2, 3].map(k=> P.pdTitle(k, 4)), ["President", "Vice-President", "Vice-Scum", "Scum"]);
 eq("titles at 6", [0, 1, 2, 3, 4, 5].map(k=> P.pdTitle(k, 6)), ["President", "Vice-President", "Citizen", "Citizen", "Vice-Scum", "Scum"]);
 
@@ -111,6 +112,33 @@ P.pdPlay(Q, 0, ["AC"]);
 P.pdPass(Q, 1); P.pdPass(Q, 2); P.pdPass(Q, 3);
 eq("lead after going out on the pile", [Q.cur.out, Q.turn], [[0], 1]);
 
+// A match skips the next seat, pairs included.
+const Mk = P.pdNew(bots(4, "medium"), 1);
+Mk.cur.hands = [["5C", "9C"], ["5D", "9D"], ["6C", "9H"], ["7C", "9S"]];
+Mk.turn = 0;
+P.pdPlay(Mk, 0, ["5C"]);
+P.pdPlay(Mk, 1, ["5D"]);
+eq("a matched single skips the next seat", [Mk.turn, Mk.cur.skip], [3, { s:1, who:2 }]);
+const Md = P.pdNew(bots(4, "medium"), 1);
+Md.cur.hands = [["4C", "4D", "9C"], ["4H", "4S", "9D"], ["6C", "6D", "9H"], ["7C", "7D", "9S"]];
+Md.turn = 0;
+P.pdPlay(Md, 0, ["4C", "4D"]);
+P.pdPlay(Md, 1, ["4H", "4S"]);
+eq("a matched pair skips too", Md.turn, 3);
+
+// At 3, only Scum and the President swap.
+const M3 = P.pdNew(bots(3, "medium"), 2);
+M3.cur.hands = [["3C"], ["4C", "5C"], ["6C", "7C"]];
+M3.turn = 0;
+P.pdPlay(M3, 0, ["3C"]);
+P.pdPlay(M3, 1, ["4C"]);
+P.pdPlay(M3, 2, ["6C"]);
+P.pdPass(M3, 1);
+P.pdPlay(M3, 2, ["7C"]);
+eq("3 players: finishing order", M3.rounds[0].order, [0, 2, 1]);
+eq("3 players: one swap, Scum to the President", [M3.phase, M3.cur.swaps.map(w=> [w.from, w.to, w.k])], ["swap", [[1, 0, 2], [0, 1, 2]]]);
+eq("3 players: titles", P.pdView(M3).titles, ["President", "Scum", "Citizen"]);
+
 // Bot-only games through the referee, which throws on any illegal move; a bot that falls back to a safe move warns.
 const warn = console.warn;
 let warned = 0, stuck = 0, crashed = 0, hands = 0, badOrder = 0;
@@ -118,7 +146,7 @@ const share = { easy:[0, 0], medium:[0, 0], hard:[0, 0] }, lvs = ["easy", "mediu
 console.warn = ()=>{ warned++; };
 const t0 = Date.now();
 for(let g = 0; g < 400; g++){
-  const k = 4 + g % 4, T = P.pdNew(bots(k, i=> lvs[(g + i) % 3]), 3);
+  const k = 3 + g % 5, T = P.pdNew(bots(k, i=> lvs[(g + i) % 3]), 3);
   try{
     for(let m = 0; T.status==="play"; m++){
       if(m > 4000 || P.pdDue(T) < 0){ stuck++; break; }

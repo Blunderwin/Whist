@@ -33,7 +33,7 @@ const GAMES = {
     sim:M=> M.phase==="pass", ms:M=> M.phase==="pass" ? "swapMs" : "playMs",
     step:M=> [M.roundIdx, M.phase, M.trickNo, M.trick.length].join("."), round:M=> M.roundIdx,
     rec:M=> ({ startDealer:M.startDealer, ...gmRec(gmTot(M.rounds, M.n), true, M.rounds) }) },
-  president:{ min:4, max:7,
+  president:{ min:3, max:7,
     make:(P, o)=> pdNew(P, [3, 5, 10].includes(o.hands) ? o.hands : 5), act:(M, s, fn, a)=> pdAct(M, fn, a, s), view:(M, s)=> pdView(M, s),
     due:M=> M.status!=="play" ? [] : M.phase==="swap" ? M.cur.swaps.filter(w=> !w.auto && !w.cs).map(w=> w.from) : [M.turn],
     bot:M=> M.status!=="play" ? -1 : pdDue(M), botMove:M=> pdBotMove(M),
@@ -81,7 +81,7 @@ const warns = [];
 const con = { ...console, warn:(...a)=>{ warns.push(a.map(String).join(" ")); } };
 const E = new Function("crypto", "console", `${block}\nreturn GM;`)(webcrypto, con);
 const rt = x=> JSON.parse(JSON.stringify(x));
-const PLAN = { blackmaria:[[3, {}], [4, {}], [5, {}]], president:[[4, { hands:3 }], [7, { hands:3 }]], shithead:[[2, {}], [3, {}], [5, {}]],
+const PLAN = { blackmaria:[[3, {}], [4, {}], [5, {}]], president:[[3, { hands:3 }], [4, { hands:3 }], [7, { hands:3 }]], shithead:[[2, {}], [3, {}], [5, {}]],
   lastorders:[[2, { rounds:3 }], [2, { expert:true, rounds:1 }]] };
 const slow = {};
 let games = 0;

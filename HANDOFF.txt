@@ -411,7 +411,9 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   rules_v. RLS and grants as cw_cb_games; written by cw_gm__close, never
   the page. cw_ol_tables' game check allows 'blackmaria', 'president',
   'shithead' and 'lastorders'. cw_gm_create granted to anon and
-  authenticated; cw_gm__load and cw_gm__save to service_role only;
+  authenticated; it clamps seats to Black Maria 3–5, President 3–7 (4–7
+  until Dec 2026), Shithead 2–5, Last Orders 2. cw_gm__load and
+  cw_gm__save to service_role only;
   cw_gm__key, cw_gm__view and cw_gm__close to no API role. cw_ol_state,
   cw_ol__draw and cw_ol__sweep route these games to them. Rated in the
   Hall of Fame (§31).
@@ -6198,7 +6200,8 @@ Rules (house default):
 - First to 121 (61 on the Game switch) wins at once, mid-pegging or
   mid-show. The done screen marks a skunk (under 91; under 31 at 61) and
   a double skunk (under 61); no bonus.
-Host options (the fold; ol.cbO through cbOpts), all off by default:
+Host options (the fold; ol.cbO through cbOpts), all off by default except
+Competitive crib, on by default since Dec 2026:
 - Multi-crib (3 and 4 players): six each, keep four. 3: a crib for each
   non-dealer, everyone throws one card to each (to[s] = [0, 1]), and each
   takes one from the deck. 4: a crib per side; partners throw both cards
@@ -6389,7 +6392,7 @@ pdPlay, pdPass, pdNext, pdClear, pdEnd, pdAct, pdView, pdBotGive,
 pdBotPlay, pdDue, pdBotMove, pdKick, pdBegin, pdStart, pdPanelHTML,
 pdTableHTML, pdDoneHTML, pdWire, ol.pdSel, ol.pdSeats, ol.pdHands,
 ol.pdLevel, data-pdcard, pd_play, pd_pass, pd_give, pile,
-exchange, swap, Scum, tools/pdtest.mjs
+exchange, swap, Scum, match, skip, cur.skip, tools/pdtest.mjs
 ════════════════════════════════════════════════════════════
 Status: phases 1–5 (§31), Dec 2026: rules core with a
 check script, Practice with bots, online (§30), rated with a Hall of Fame
@@ -6397,23 +6400,29 @@ check script, Practice with bots, online (§30), rated with a Hall of Fame
 decision 3) also names the player page's side (state.pdTab, data-pdtab,
 .pd-glass); no President name meets those.
 Rules (the brief's house default; its open points at the recommendations):
-- 4–7 players, all 52 cards dealt from the dealer's left, so some hold one
+- 3–7 players, all 52 cards dealt from the dealer's left, so some hold one
   more. Ranks 3 low to 2 high (PD_RANKS); suits only order a hand.
 - The leader plays a single, pair, three or four of a kind; each next seat
-  plays as many of a strictly higher rank or passes (pdCheck). A pass holds
-  until the pile clears. Once every other seat still holding cards has
-  passed, the pile clears (pdClear) and the last to play leads, or the next
-  seat with cards if they went out. No revolution; 2s don't clear the pile.
+  plays as many of the same or a higher rank or passes (pdCheck). A match
+  (the same rank, as many cards, pairs on pairs included) skips the next
+  seat that would play (pdNext, cur.skip {s, who}, shown in the tray); if
+  that seat was the only one left, the pile clears and the matcher leads.
+  A pass holds until the pile clears. Once every other seat still holding
+  cards has passed, the pile clears (pdClear) and the last to play leads, or
+  the next seat with cards if they went out. No revolution; 2s don't clear
+  the pile.
 - The finishing order (pdEnd; the last seat holding cards finishes last)
   gives titles (pdTitle): President, Vice-President, Citizens, Vice-Scum,
-  Scum, and points n−1 down to 0. Most points after 3, 5 or 10 hands wins;
-  ties share.
+  Scum; at 3, President, Citizen, Scum. Points n−1 down to 0. Most points
+  after 3, 5 or 10 hands wins; ties share.
 - From the second hand, at the deal, Scum's 2 highest cards go to the
-  President and the Vice-Scum's highest to the Vice-President (pdBest: by
-  rank, then ♠ ♥ ♦ ♣). Then the President gives any 2 back and the
-  Vice-President any 1, at once (pdGive); the gives land together and Scum
-  leads. The first hand, left of the dealer leads. The first dealer is
-  random; the deal moves one along each hand.
+  President and, at 4 or more, the Vice-Scum's highest to the
+  Vice-President (pdBest: by rank, then ♠ ♥ ♦ ♣). Then the President gives
+  any 2 back and the Vice-President any 1, at once (pdGive); the gives land
+  together and Scum leads. The first hand, left of the dealer leads. The
+  first dealer is random; the deal moves one along each hand.
+- History: until Dec 2026, 4–7 players (at 3 the Vice-President would also
+  be Vice-Scum) and no matching. Bots treat a match as a play that goes.
 Referee: ol.local holds M with pd true; olSend routes to pdAct (pd_play and
 pd_give with p_cards, pd_pass); viewOnline draws pdTableHTML, or pdDoneHTML
 once the end hold clears; olKickLocal kicks pdKick; olBanter stays out.
@@ -6449,8 +6458,9 @@ gives, after any hold or overlay. pdBotMove plays safe on any error (pass,
 else its lowest card; its first cards to give).
 Check: node tools/pdtest.mjs on the Mac. Plays (pdCheck), the deal, a
 scripted 4-player hand (passes, clears, leads after going out, finishing
-order, points, the swap), then 400 bot-only games at 4–7 seats through the
-referee and pdView; it logs each level's share of the points.
+order, points, the swap), matches on singles and pairs, a 3-player hand and
+its one swap, then 400 bot-only games at 3–7 seats through the referee and
+pdView; it logs each level's share of the points.
 Online with server bots: §30. Elo and Hall of Fame: §31.
 Not built: a Bot lab, revolution, Twist (Scum drinks).
 
@@ -6463,6 +6473,7 @@ shBotPlay, shDue, shBotMove, shKick, shBegin, shStart, shPanelHTML,
 shTableHTML, shDoneHTML, shWire, ol.shSel, ol.shSeats, ol.shLevel,
 data-shcard, data-shrow, data-shdown, sh_swap, sh_ready,
 sh_play, sh_pick, sh_flip, burn, pick up, face up, face down, blind,
+reverse, 7 reverses, 8 skip, M.dir, M.fx,
 .olc.fd, tools/shtest.mjs
 ════════════════════════════════════════════════════════════
 Status: phases 1–5 (§31), Dec 2026: rules core with a
@@ -6487,9 +6498,12 @@ Rules (the brief's house default; its open options off):
 - Blind (shFlip): the seat picks a face-down card by position; if it goes
   it's played as a single, else it joins the pile and the seat picks it
   all up.
+- A 7 reverses the direction of play (M.dir), once a play however many 7s;
+  each 8 played skips one seat (shNext's skip). A burn cancels both. M.fx
+  {s, k "rev" | "skip", who} names the last one for the tray. Always on
+  since Dec 2026; before that neither existed.
 - A seat with every row empty is out (shOut). With one seat left holding
   cards the game ends and that seat is the Shithead. One deal is a game.
-  Off: the 7 rule, the 8 skip.
 Referee: ol.local holds M with sh true; olSend routes to shAct (sh_swap
 with p_hand and p_up, sh_ready, sh_play with p_cards, sh_pick, sh_flip with
 p_i); viewOnline draws shTableHTML, or shDoneHTML once the end hold
@@ -6501,7 +6515,7 @@ marks the last one end. phase is "swap" or "sh", never "play"; roundIdx is
 always 0 and rounds empty. It adds up and down (yours, and each player's
 up cards and down count), src (hand, up, down or null), deck, top, can
 (something goes, on your turn), ready, out, plays, burns, flip (the last
-blind card: seat, card, ok) and shithead.
+blind card: seat, card, ok), fx, dir and shithead.
 Table: Whist's classes. Bar: Deck, Pile (count, top rank), Out (and
 burns), the menu. Seats: face-up cards and the down count, then cards in
 hand, swapping…/ready, nth out or Shithead. The fan holds the row being
@@ -6521,15 +6535,15 @@ higher. Nothing goes: pick up. Blind: a random face-down card. shKick
 paces as pdKick (§28). shBotMove plays safe on any error.
 Check: node tools/shtest.mjs on the Mac. What goes on what, the deal, the
 swap, scripted turns (drawing, a 10 burn, four of a kind across plays,
-pick-up, face-up then blind, a failed and a good flip, the Shithead), then
+pick-up, face-up then blind, a failed and a good flip, the Shithead, a 7
+reversing, two 8s skipping two seats), then
 400 bot-only games at 2–5 seats checking no card is ever in two places; it
 logs how often each level ends Shithead against a fair share.
 Online with server bots: §30. Elo and Hall of Fame (headline: Times the
 Shithead): §31.
 Name: Shithead on screen, public repo or not: it's what people call it.
 Not built: 6–7 players on the 78-card six-suit deck (each card unique, no
-double deck; briefs/six-suits.md), host options for the 7 rule (the next
-player must play a 7 or lower) and the 8 skip, both off by default, Twist.
+double deck; briefs/six-suits.md), Twist.
 
 ════════════════════════════════════════════════════════════
 §30  CARD GAME SERVER (CW-GAMES)
@@ -6553,7 +6567,7 @@ Last Orders' next round, 9s after a round ends), rec (what is saved),
 round }. cw_ol__view reads only top-level keys, so it never sees m.
 Settings: o (President hands; Last Orders expert, rounds), min, playMs 30s,
 swapMs 60s (passes, give-backs, Shithead's swap), awayMs 8s, botMs 10s.
-Seats: Black Maria 3–5, President 4–7, Shithead 2–5, Last Orders 2.
+Seats: Black Maria 3–5, President 3–7, Shithead 2–5, Last Orders 2.
 Flow: cw_gm_create (anon) opens a lobby. Seats, bots, votes, leave and
 rejoin are §16's cw_ol_* functions; olSend calls them, ignores the view
 they return and polls. Deal, moves and kicks go to cw-games as { op:

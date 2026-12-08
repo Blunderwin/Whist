@@ -7,7 +7,7 @@ const NAMES = ["brTrickPts", "brUnder", "brParts", "brDealScore", "brHonours", "
 
 // One top-level definition from index.html, by name, as tools/botlab.mjs reads it.
 function grab(html, name){
-  const hits = [...html.matchAll(new RegExp(`^[ \\t]*(const|function)\\s+${name}\\b`, "gm"))];
+  const hits = [...html.matchAll(new RegExp(`^[ \\t]*(const|function)\\*?\\s+${name}\\b`, "gm"))];
   if(hits.length!==1) throw new Error(`index.html has ${hits.length} top-level definitions of ${name}`);
   const fn = hits[0][1]==="function", start = hits[0].index, st = [];
   for(let i=start; i<html.length; i++){
@@ -98,7 +98,7 @@ const BID = ["OL_SUIT", "BR_NAMES", "brIsBid", "brRankOf", "brStrainHTML", "brCa
   "brLen", "brUp", "brLegal", "brCheap", "brQStep", "brOpenIs", "brNat1", "brS2", "brPre", "brB1", "brBGen", "brRkEnd", "brNewSuits", "brLongest", "brFitLow",
   "brNewG", "brShown", "brCtx", "brRk", "brMissing", "brDown", "brFits", "brSuitToShow", "BR_RULES", "brWhen", "brCallsOf", "brOwner", "brMemo", "brExplain",
   "brBook", "brShowsHTML", "brWhyHTML", ...NAMES, "OL_RANKS", "olRank", "BS", "prDeck", "prMs", "olTop", "brNew", "brDeal", "brCall", "brPlay", "brEnd",
-  "BR_BOT", "brKnow", "brPolicy", "brBotCall", "brBotCard", "BR_DBL", "brSample", "brWeight", "brRoll", "brDD", "brDDAfter", "brSearch",
+  "BR_BOT", "brKnow", "brPolicy", "brBotCall", "brBotCard", "BR_DBL", "brSample", "brWeight", "brRoll", "brDD", "brDDAfter", "brSearchGen", "brSearch",
   "bShuffle", "bDeal", "bcStr", "bSuit", "bChoose", "BR_COURSE", "brDeckOf", "brCourseDeal"];
 const R = new Function("crypto", BID.map(x=> grab(html, x)).join("\n") + "\nreturn { brEval, brBook, brExplain, brCalls, brCtx, brFits, brIsBid, brRankOf, brWhyHTML, brNew, brCall, brPlay, brBotCall, brBotCard, BR_COURSE, brDeckOf, brCourseDeal };")(webcrypto);
 const hand = s=> s.split(" ").flatMap(p=> [...p.slice(2)].map(r=> r + p[0]));
