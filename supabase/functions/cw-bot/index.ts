@@ -581,11 +581,21 @@ function know(f){
     level, v:BOT_VERSION, left:f.settings.startCards - 1 - f.roundIdx,
     team:C.team ? (f.bots || []).map(b=> b===level) : null, all:C.peek && f.all ? f.all.map(h=> h.map(bcInt)) : null, until:performance.now() + 1500 };
 }
+// Daily deal (§24 Seeded bots): each move seeded from the day and the position, so the same play always meets the same reply.
+function seeded(s){
+  let a = 2166136261;
+  for(const ch of s){ a ^= ch.codePointAt(0); a = Math.imul(a, 16777619); }
+  return ()=>{ a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
 function think(f){
-  const k = know(f);
-  if(f.phase==="bid") return String(botBid(k));
-  if(f.phase==="trumps") return botTrumps(k);
-  return bcStr(botPlay(k));
+  const day = f.settings && f.settings.daily, R = Math.random;
+  if(day) Math.random = seeded(["dd", day, f.roundIdx, f.me, f.bids.join(","), f.trumps, f.plays.flatMap(x=> x.cards.map(e=> e.c)).join(""), f.trick.map(e=> e.c).join("")].join("|"));
+  try{
+    const k = know(f);
+    if(f.phase==="bid") return String(botBid(k));
+    if(f.phase==="trumps") return botTrumps(k);
+    return bcStr(botPlay(k));
+  }finally{ Math.random = R; }
 }
 function safe(f){
   if(f.phase==="bid") return String(ban(f)===0 ? 1 : 0);
@@ -596,7 +606,7 @@ function safe(f){
 
 // >>> bridge engine: written by tools/cwbot.mjs from index.html; don't edit by hand.
 const BRIDGE = (()=>{
-const OL_SUIT = { S:"\u2660\uFE0E", H:"\u2665\uFE0E", D:"\u2666\uFE0E", C:"\u2663\uFE0E" };
+   const OL_SUIT4 = { S:"\u2660\uFE0E", H:"\u2665\uFE0E", D:"\u2666\uFE0E", C:"\u2663\uFE0E" };
 const BR_NAMES = ["North", "East", "South", "West"], BR_STRAINS = "CDHSN";
 const brIsBid = call=> /^[1-7][CDHSN]$/.test(call);
 const brRankOf = call=> (call[0] - 1) * 5 + BR_STRAINS.indexOf(call[1]);
@@ -934,7 +944,7 @@ function brEnd(B){
   if(k || B.form!=="chicago") B.dealer = (B.dealer + 1) % 4;
   brDeal(B);
 }
-const BR_BOT = { easy:{ slip:0.12 }, medium:{ samples:16 }, hard:{ samples:40, weigh:true, exact:24, nodes:12000 } };
+const BR_BOT = { easy:{ slip:0.12 }, medium:{ samples:16, weigh:true, draw:3 }, hard:{ samples:40, weigh:true, draw:4, miss:0.05, exact:24, nodes:12000 } };
 function brKnow(B, s){
   const c = B.cur, act = s===c.dummy ? c.declarer : s, open = B.trick.length || B.trickNo, voids = [0, 0, 0, 0], by = [[], [], [], []];
   for(const tk of [...c.plays.map(p=> p.cards), B.trick]) for(const e of tk){ by[e.s].push(e.c); if(e.c[1]!==tk[0].c[1]) voids[e.s] |= 1 << BS.indexOf(tk[0].c[1]); }
@@ -1008,13 +1018,13 @@ function brSample(k){
   const out = bDeal(pool, open.map(x=> k.counts[x]), open.map(x=> k.voids[x]));
   return k.hands.map((h, x)=> h ? h.slice() : out[open.indexOf(x)].map(bcStr));
 }
-function brWeight(k, hs){
+function brWeight(k, hs, miss = 0.15){
   let w = 1;
   k.auction.forEach((e, i)=>{
     const q = k.swap && !(e.s & 1) ? 2 - e.s : e.s;
     if(k.hands[q]) return;
     const ex = brExplain(k.auction, i);
-    if(ex.rule && !brFits(brEval(hs[q].concat(k.by[q])), ex.shows)) w *= 0.15;
+    if(ex.rule && !brFits(brEval(hs[q].concat(k.by[q])), ex.shows)) w *= miss;
   });
   return w;
 }
@@ -1074,10 +1084,12 @@ function* brSearchGen(B, s, cfg){
   const legal = f.length ? f : led ? k.hand.filter(c=> c[1]===dt || !k.hand.some(d=> d[1]===c[1] && olRank(d) < olRank(c))) : k.hand.slice();
   if(legal.length===1) return legal[0];
   const side = k.declarer & 1, sign = (k.s & 1)===side ? 1 : -1, pol = brPolicy(k), U = legal.map(()=> 0);
-  const deep = !!cfg.exact && k.counts.reduce((a, n)=> a + n, 0) <= cfg.exact;
+  const deep = !!cfg.exact && k.counts.reduce((a, n)=> a + n, 0) <= cfg.exact, pool = [];
+  for(let i = 0; i < cfg.samples * (cfg.draw || 1); i++){ const hs = brSample(k); pool.push({ hs, w:cfg.weigh ? brWeight(k, hs, cfg.miss) : 1 }); }
+  if(cfg.draw) pool.sort((p, q)=> q.w - p.w);
   let W = 0;
-  for(let i = 0; i < cfg.samples; i++){
-    const hs = brSample(k), w = cfg.weigh ? brWeight(k, hs) : 1, x = { hs, trick:k.trick, turn:s, k:k.k, declarer:k.declarer, dummy:k.dummy, auction:k.auction, played:k.played, won:k.won };
+  for(const { hs, w } of pool.slice(0, cfg.samples)){
+    const x = { hs, trick:k.trick, turn:s, k:k.k, declarer:k.declarer, dummy:k.dummy, auction:k.auction, played:k.played, won:k.won };
     const N = deep ? { n:cfg.nodes, memo:new Map(), dead:false } : null, R = [];
     W += w;
     for(let j = 0; j < legal.length; j++){
@@ -1125,6 +1137,7 @@ function bChoose(U, temp){
   for(let i=0;i<p.length;i++){ r -= p[i]; if(r < 0) return i; }
   return m;
 }
+const OL_SUIT = OL_SUIT4;
 
 function brServerTable(f){
   return { cur:{ hands:f.hands.map((h, i)=> h || Array(f.counts[i]).fill(null)), auction:f.auction || [], contract:f.contract, declarer:f.declarer,
@@ -1198,7 +1211,7 @@ function cbPegPts(seq, o){
   }
   return { count, parts, total:parts.reduce((a, x)=> a + x.p, 0) };
 }
-const CB_LV = { easy:{ crib:0, wild:.4 }, medium:{ crib:24, wild:0 }, hard:{ crib:120, wild:0 } };
+const CB_LV = { easy:{ crib:0, wild:.1, smart:false, under:.3, counter:0, flush:0, look:0 }, medium:{ crib:24, wild:0, smart:false, under:0, counter:.5, flush:0, look:0 }, hard:{ crib:120, wild:0, smart:true, under:0, counter:1, flush:5, look:80 } };
 const CB_ALL = [...OL_RANKS].flatMap(r=> [..."CDHS"].map(s=> r + s));
 const cbSide = (M, s)=> M.n===4 ? s % 2 : s;
 function bShuffle(a){ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
@@ -1219,28 +1232,49 @@ function cbBotThrow(M, s, lv){
   return best;
 }
 function cbBotPeg(M, s, lv){
-  const c = M.cur, P = c.peg, h = c.hands[s], ok = h.filter(x=> P.count + cbVal(x) <= 31);
-  if(ok.length===1 || Math.random() < CB_LV[lv].wild) return ok[Math.floor(Math.random()*ok.length)];
-  const seq = P.seq.map(e=> e.c), seen = [...h, ...P.played.map(e=> e.c), c.starter], hard = lv==="hard";
+  const c = M.cur, P = c.peg, h = c.hands[s], ok = h.filter(x=> P.count + cbVal(x) <= 31), L = CB_LV[lv];
+  if(ok.length===1 || Math.random() < L.wild) return ok[Math.floor(Math.random()*ok.length)];
+  const seq = P.seq.map(e=> e.c), seen = [...h, ...P.played.map(e=> e.c), c.starter], hard = L.smart, fl = M.o.pegFlush ? L.flush : 0;
+  let nx = -1, nl = 0;
+  for(let k=1;k<M.n && nx < 0;k++){ const t = (s + k) % M.n, left = 4 - P.played.filter(e=> e.s===t).length; if(left > 0){ nx = t; nl = left; } }
+  const S = [];
+  if(L.look && nx >= 0){
+    const gone = new Set([...seen, ...((c.discards && c.discards[s]) || [])]), pool = CB_ALL.filter(y=> !gone.has(y));
+    for(let k=0;k<L.look;k++) S.push(bShuffle(pool.slice()).slice(0, nl));
+  }
   let best = ok[0], bv = -Infinity;
   for(const x of ok){
     const t = P.count + cbVal(x), r = cbPegPts([...seq, x], M.o), un = 4 - seen.filter(y=> y[0]===x[0]).length, last = seq.length ? cbRk(seq[seq.length - 1]) : 0;
     let v = 10*r.total + .1*cbVal(x);
-    if(t===5 || t===21) v -= 6;
-    else if(t > 5 && t < 15 || t > 21 && t < 31) v -= 1;
-    v -= un*(r.parts.some(p=> /pair/.test(p.k)) ? 1.6 : .7);
-    if(hard && h.some(y=> y!==x && y[0]===x[0])) v += 2.5;
-    if(hard && last && last!==cbRk(x) && Math.abs(last - cbRk(x)) <= 2) v -= 1.5;
-    if(!seq.length) v += cbVal(x)===5 ? -5 : cbVal(x) < 5 ? 1 : 0;
+    if(S.length){
+      const q = [...seq, x], rest = h.filter(y=> y!==x), ans = (u, q2)=> rest.reduce((a, z)=> u + cbVal(z) <= 31 ? Math.max(a, cbPegPts([...q2, z], M.o).total) : a, 0);
+      let opp = 0, back = 0;
+      if(t < 31) for(const H of S){
+        let bo = -1, by = null;
+        for(const y of H) if(t + cbVal(y) <= 31){ const p = cbPegPts([...q, y], M.o).total; if(p > bo){ bo = p; by = y; } }
+        if(by){ opp += bo; if(M.n===2) back += ans(t + cbVal(by), [...q, by]); }
+        else if(M.n===2) back += ans(t, q) || (rest.every(z=> t + cbVal(z) > 31) ? 1 : 0);
+      }
+      v += 10*(back - opp)/S.length;
+    } else {
+      if(t===5 || t===21) v -= 6;
+      else if(t > 5 && t < 15 || t > 21 && t < 31) v -= 1;
+      v -= un*(r.parts.some(p=> /pair/.test(p.k)) ? 1.6 : .7);
+      if(fl){ const q = [...seq, x]; let f = 1; while(f < q.length && q[q.length - 1 - f][1]===x[1]) f++; if(f >= 3) v -= fl*(f + 1)*(13 - seen.filter(y=> y[1]===x[1]).length)/13; }
+      if(hard && h.some(y=> y!==x && y[0]===x[0])) v += 2.5;
+      if(hard && last && last!==cbRk(x) && Math.abs(last - cbRk(x)) <= 2) v -= 1.5;
+      if(!seq.length) v += cbVal(x)===5 ? -5 : cbVal(x) < 5 ? 1 : 0;
+    }
     if(v > bv){ bv = v; best = x; }
   }
   return best;
 }
 function cbBotClaim(x, lv){
-  if(lv==="easy" && x.parts.length && Math.random() < .3) return x.total - x.parts[Math.floor(Math.random()*x.parts.length)].p;
+  const u = CB_LV[lv].under;
+  if(u && x.parts.length && Math.random() < u) return x.total - x.parts[Math.floor(Math.random()*x.parts.length)].p;
   return x.total;
 }
-const cbBotCounter = (x, lv)=> x.total > x.level && (lv==="hard" || lv==="medium" && Math.random() < .5) ? x.total : null;
+const cbBotCounter = (x, lv)=> x.total > x.level && CB_LV[lv].counter && Math.random() < CB_LV[lv].counter ? x.total : null;
 
 function cbServerTable(f){
   return { n:f.n, o:f.o, cur:{ hands:Array.from({length:f.n}, (_, i)=> i===f.me ? f.hand.slice() : []), to:Array.from({length:f.n}, (_, i)=> i===f.me ? f.to : []),

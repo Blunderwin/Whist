@@ -18,7 +18,7 @@ function olTop(trick, tr){
 function bShuffle(a){ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
 const BM_TR = "CDHSN", BM_K = 3, BM_CARDS = 10;
 const BM_PASS = n=> n===5 ? [1, -1, 2, -2, 1] : [1, -1, 1, -1, 1];
-const BM_LV = { easy:{ play:6, pass:2, smart:false, opass:false, ms:0 }, medium:{ play:30, pass:10, smart:false, opass:false, ms:0 }, hard:{ play:120, pass:30, smart:false, opass:false, ms:0 } };
+const BM_LV = { easy:{ play:12, pass:4, smart:false, opass:false, ms:0 }, medium:{ play:30, pass:10, smart:false, opass:false, ms:0 }, hard:{ play:120, pass:120, smart:true, opass:false, ms:400 } };
 const bmPts = c=> c[1]==="H" ? 1 : c==="QS" ? 13 : c==="KS" || c==="AS" ? 10 : 0;
 function bmCards(n){ const all = []; for(const r of OL_RANKS) for(const s of "CDHS") all.push(r + s); return all.slice(52 - BM_CARDS*n); }
 function bmDeck(n){
@@ -308,9 +308,9 @@ function pdView(M, me = 0){
     moves:c.swaps.filter(w=> w.cs && (w.from===me || (w.to===me && (w.auto || !sw)))).map(w=> ({ ...w, cs:w.cs.slice() })), gameId:null };
 }
 const PD_LV = {
-  easy:{ single:true, exact:false, twos:false, hold:0, keep2:0, pass:.15, end2:false, give1:false, boss:false },
+  easy:{ single:true, exact:false, twos:false, hold:0, keep2:0, pass:.08, end2:false, give1:false, boss:false },
   medium:{ single:false, exact:true, twos:false, hold:0, keep2:0, pass:0, end2:false, give1:true, boss:false },
-  hard:{ single:false, exact:true, twos:true, hold:5, keep2:0, pass:0, end2:true, give1:true, boss:false }
+  hard:{ single:false, exact:true, twos:true, hold:0, keep2:6, pass:0, end2:true, give1:true, boss:true }
 };
 function pdBotGive(h, k, lv){
   const cnt = {}; for(const c of h) cnt[c[0]] = (cnt[c[0]] || 0) + 1;
@@ -359,12 +359,12 @@ const shRank = c=> OL_RANKS.indexOf(c[0]);
 const shVal = c=> c[0]==="T" ? 14 : c[0]==="2" ? 13 : shRank(c);
 const shSort = h=> h.slice().sort((a, b)=> shVal(a) - shVal(b) || "CDHS".indexOf(a[1]) - "CDHS".indexOf(b[1]));
 const shTop = trick=> trick.length ? trick[trick.length - 1].c : null;
-const shGoes = (top, c)=> c[0]==="2" || c[0]==="T" || !top || shRank(c) >= shRank(top);
+const shGoes = (top, c)=> c[0]==="2" || c[0]==="T" || !top || (top[0]==="7" ? shRank(c) <= shRank(top) : shRank(c) >= shRank(top));
 function shCheck(top, cs){
   if(!Array.isArray(cs) || !cs.length) return "Pick a card.";
   if(new Set(cs).size!==cs.length || cs.some(c=> typeof c!=="string" || c.length!==2 || shRank(c) < 0 || !"CDHS".includes(c[1]))) return "That isn't a play.";
   if(cs.some(c=> c[0]!==cs[0][0])) return "Play cards of one rank.";
-  return shGoes(top, cs[0]) ? "" : `Play a ${pdRw(top)} or higher, a 2 or a 10.`;
+  return shGoes(top, cs[0]) ? "" : top[0]==="7" ? "Play a 7 or lower, a 2 or a 10." : `Play a ${pdRw(top)} or higher, a 2 or a 10.`;
 }
 function shGroups(h){ const g = new Map(); for(const c of shSort(h)){ if(!g.has(c[0])) g.set(c[0], []); g.get(c[0]).push(c); } return [...g.values()]; }
 function shNew(players){
@@ -422,7 +422,7 @@ function shLay(M, s, cs){
   const burn = r==="T" || same >= 4;
   M.fx = null;
   if(burn){ M.lastTrick = { r:0, no:M.trickNo, win:s, cards:t, burn:true }; M.trick = []; M.trickNo++; M.burns++; }
-  else if(r==="7"){ M.dir = -(M.dir || 1); M.fx = { s, k:"rev" }; }
+  else if(r==="7") M.fx = { s, k:"low" };
   if(shOut(M, s)) return;
   if(burn && !M.out.includes(s)) M.turn = s;
   else { const past = shNext(M, s, !burn && r==="8" ? cs.length : 0); if(past.length) M.fx = { s, k:"skip", who:past }; }
@@ -486,9 +486,9 @@ function shView(M, me = 0){
     top:shTop(M.trick), can:live && M.turn===me ? shCan(M, me) : false, ready:M.ready.slice(), out:M.out.slice(), plays:M.plays, burns:M.burns, flip:M.flip, fx:M.fx || null, dir:M.dir || 1, shithead:M.shithead, gameId:null };
 }
 const SH_LV = {
-  easy:{ swap:false, rand:1, burn:0, at:"Q", press:"" },
-  medium:{ swap:true, rand:0, burn:0, at:"Q", press:"" },
-  hard:{ swap:true, rand:0, burn:5, at:"Q", press:"" }
+  easy:{ swap:false, rand:.5, burn:0, at:"Q", press:"", seven:0 },
+  medium:{ swap:true, rand:.2, burn:0, at:"Q", press:"", seven:0 },
+  hard:{ swap:true, rand:0, burn:0, at:"Q", press:"", seven:0 }
 };
 function shBotSwaps(M, s){
   const want = shSort([...M.hands[s], ...M.up[s]]).slice(-SH_K), H = M.hands[s].slice(), U = M.up[s].slice(), out = [];
@@ -501,13 +501,19 @@ function shBotPlay(M, s, lv){
   const G = shGroups(shFrom(M, s)).filter(g=> shGoes(top, g[0]));
   if(!G.length) return null;
   if(L.rand && Math.random() < L.rand) return G[Math.floor(Math.random()*G.length)];
-  const plain = G.filter(g=> g[0][0]!=="2" && g[0][0]!=="T"), ten = G.find(g=> g[0][0]==="T");
+  let plain = G.filter(g=> g[0][0]!=="2" && g[0][0]!=="T");
+  const ten = G.find(g=> g[0][0]==="T");
   if(L.burn && ten && M.trick.length >= L.burn && (!plain.length || shRank(plain[0][0]) >= shRank(L.at))) return [ten[0]];
+  let nx = -1;
+  if(L.press || L.seven){ const d = M.dir || 1; for(let k=1;k<=M.n && nx < 0;k++){ const u = ((s + d*k) % M.n + M.n) % M.n; if(u!==s && !M.out.includes(u)) nx = u; } }
+  const ns = nx >= 0 ? shSrc(M, nx) : null;
+  if(L.seven){
+    const sv = plain.find(g=> g[0][0]==="7");
+    if(sv && ns==="up" && M.up[nx].every(u=> u[0]!=="2" && u[0]!=="T" && shRank(u) > shRank(sv[0]))) return sv;
+    if(sv && L.seven > 1 && plain.length > 1) plain = plain.filter(g=> g!==sv);
+  }
   if(L.press && plain.length > 1){
-    const d = M.dir || 1, mid = g=> g[0][0]==="7" || g[0][0]==="8";
-    let nx = -1;
-    for(let k=1;k<=M.n && nx < 0;k++){ const u = ((s + d*k) % M.n + M.n) % M.n; if(u!==s && !M.out.includes(u)) nx = u; }
-    const ns = nx >= 0 ? shSrc(M, nx) : null;
+    const mid = g=> g[0][0]==="7" || g[0][0]==="8";
     if(ns==="up" && M.up[nx].every(u=> u[0]!=="2" && u[0]!=="T")){ const g = plain.find(x=> !mid(x) && M.up[nx].every(u=> shRank(u) < shRank(x[0]))); if(g) return g; }
     if(ns==="down" && !mid(plain[plain.length - 1]) && shRank(plain[plain.length - 1][0]) >= shRank(L.press)) return plain[plain.length - 1];
   }
@@ -700,9 +706,9 @@ function loWinsWith(M, s, c, m){
   return own.filter(Boolean).length >= 5 || own.some((x, j)=> x && own[j + 1] && own[j + 2]);
 }
 const LO_LV = {
-  easy:{ noise:.6, rand:.3, scale:30, bonus:50, nb:.5, reply:0, rs:6 },
+  easy:{ noise:.6, rand:0, scale:30, bonus:50, nb:.5, reply:0, rs:6 },
   medium:{ noise:.15, rand:0, scale:30, bonus:50, nb:.5, reply:0, rs:6 },
-  hard:{ noise:0, rand:0, scale:30, bonus:50, nb:.5, reply:0, rs:6 }
+  hard:{ noise:0, rand:0, scale:90, bonus:50, nb:.5, reply:0, rs:6 }
 };
 function loBotPick(M, s, L = LO_LV.hard){
   const hand = M.hands[s], seen = loOnTable(M);
@@ -817,7 +823,7 @@ const GAMES = {
     step:M=> [M.round, M.moveNo, M.winner].join("."), round:M=> M.round,
     rec:M=> ({ startDealer:M.first, ...gmRec(M.scores.slice(), false, { expert:M.expert, rounds:M.rounds, results:M.results, hist:M.hist || [] }) }) },
 };
-return { GAMES, BV:"e674cbfe" };
+return { GAMES, BV:"a8cefd57" };
 })();
 // <<< games engine
 

@@ -46,7 +46,7 @@ const table = (k, rows, deck = [])=>{
 
 // What goes on what.
 [
-  ["a 7 on a 7", "7C", "7D", true], ["an 8 on a 7", "7C", "8D", true], ["a 6 on a 7", "7C", "6D", false],
+  ["a 7 on a 7", "7C", "7D", true], ["an 8 on a 7", "7C", "8D", false], ["a 6 on a 7", "7C", "6D", true], ["a 2 on a 7", "7C", "2D", true], ["a 10 on a 7", "7C", "TD", true],
   ["a 2 on an ace", "AC", "2D", true], ["a 10 on an ace", "AC", "TD", true], ["a 3 on a 2", "2C", "3D", true], ["anything on nothing", null, "3D", true]
 ].forEach(([what, top, c, want])=> eq(what, S.shGoes(top, c), want));
 eq("mixed ranks", S.shCheck(null, ["7C", "8C"]), "Play cards of one rank.");
@@ -114,12 +114,13 @@ G.trick = pile([[1, "5D"]]);
 S.shFlip(G, 0, 0);
 eq("a good flip plays and goes out", [G.status, G.shithead], ["done", 1]);
 
-// A 7 reverses; each 8 skips a seat.
-const Rv = table(3, [[["7C", "9C"]], [["9D", "KD"]], [["9H", "KH"]]]);
-S.shPlay(Rv, 0, ["7C"]);
-eq("a 7 reverses the play", [Rv.turn, Rv.dir], [2, -1]);
-S.shPlay(Rv, 2, ["9H"]);
-eq("reversed, play keeps going the other way", Rv.turn, 1);
+// A 7 holds the next play to 7 or lower; each 8 skips a seat.
+const Lo = table(3, [[["7C", "9C"]], [["9D", "KD", "5D"]], [["9H", "KH"]]]);
+S.shPlay(Lo, 0, ["7C"]);
+eq("a 7: play goes on the same way, the tray says so", [Lo.turn, Lo.dir, Lo.fx.k], [1, 1, "low"]);
+refused("a 9 on a 7", ()=> S.shPlay(Lo, 1, ["9D"]));
+S.shPlay(Lo, 1, ["5D"]);
+eq("a 5 on the 7, then the next must beat the 5", [Lo.turn, S.shGoes(S.shTop(Lo.trick), "4H"), S.shGoes(S.shTop(Lo.trick), "9H")], [2, false, true]);
 const Sk = table(4, [[["8C", "8D", "9C"]], [["9D", "KD"]], [["9H", "KH"]], [["9S", "KS"]]]);
 S.shPlay(Sk, 0, ["8C", "8D"]);
 eq("two 8s skip two seats", [Sk.turn, Sk.fx.who], [3, [1, 2]]);

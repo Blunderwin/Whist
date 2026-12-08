@@ -2,10 +2,11 @@
 // page's own bots, and writes the list into index.html between the PZ:BEGIN and PZ:END lines.
 // node tools/puzzlegen.mjs --days 30   fills the next 30 days from today that have no puzzle, saving after each one; --redo 1 first
 // drops every puzzle after today. Every run first copies the explanations in tools/pznotes.json into the puzzles they were written for;
-// --days 0 only does that.
+// --days 0 only does that. --why 1 then writes tools/pzwhy.json for every puzzle from today that has no entry: what lies behind each
+// answer's numbers, for the explanations.
 // Options: --days N, --k N (likely deals that pick a puzzle), --pub N (fresh likely deals that check it and give its published numbers),
 // --level hard|medium|easy (the bots that play the answers out), --gap N (tenths of a point the best answer must beat the rest by),
-// --tries N (deals tried a day), --fit N (deals drawn for each one kept, weighed by the bids), --redo 1, --workers N.
+// --tries N (deals tried a day), --fit N (deals drawn for each one kept, weighed by the bids), --redo 1, --why 1, --workers N.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { availableParallelism } from "node:os";
@@ -15,7 +16,8 @@ import { readPage, engineSource, grab, seeded, seed } from "./labengine.mjs";
 
 const PAGE = fileURLToPath(new URL("../index.html", import.meta.url));
 const NOTES = fileURLToPath(new URL("./pznotes.json", import.meta.url));
-const O = { days:14, k:48, pub:192, level:"hard", gap:10, tries:400, fit:8, redo:0, workers:Math.max(1, availableParallelism() - 1) };
+const WHY = fileURLToPath(new URL("./pzwhy.json", import.meta.url));
+const O = { days:14, k:48, pub:192, level:"hard", gap:10, tries:400, fit:8, redo:0, why:0, workers:Math.max(1, availableParallelism() - 1) };
 const SUITS = "SHDC", RANKS = "23456789TJQKA";
 
 // Scripted puzzles: your hand and the bids are fixed, the other hands dealt at random. Each goes into the first free day once (sid), held to
@@ -31,7 +33,7 @@ const rand = { fn:Math.random };
 function parse(a){
   for(let i=0;i<a.length;i+=2){
     const k = a[i].replace(/^--/, "");
-    if(!(k in O) || a[i+1]==null) throw new Error("Options: --days N --k N --pub N --level hard|medium|easy --gap N --tries N --fit N --redo 1 --workers N");
+    if(!(k in O) || a[i+1]==null) throw new Error("Options: --days N --k N --pub N --level hard|medium|easy --gap N --tries N --fit N --redo 1 --why 1 --workers N");
     O[k] = k==="level" ? a[i+1] : Number(a[i+1]);
   }
   if(!["hard", "medium", "easy"].includes(O.level)) throw new Error("--level is hard, medium or easy");
@@ -79,23 +81,41 @@ async function main(){
   const scripts = SCRIPTS.filter(x=> !used.has(x.sid));
   const jobs = days.map((day, i)=> ({ day, spec:i < scripts.length ? { t:scripts[i].t, script:scripts[i] } : specFor(day) }));
   writeList(list);
-  if(!jobs.length){ console.log("Notes copied; no days to fill."); return; }
-  console.log(`${jobs.length} days from ${days[0]}, ${O.workers} workers, ${O.k} deals to pick and ${O.pub} to publish, at ${O.level}.`);
-  let next = 0, done = 0;
-  const failed = [], pool = Array.from({length:Math.min(O.workers, jobs.length)}, ()=> new Worker(new URL(import.meta.url), { workerData:{ o:O } }));
-  await Promise.all(pool.map(w=> new Promise((res, rej)=>{
-    const feed = ()=>{ if(next >= jobs.length){ w.terminate(); res(); return; } w.postMessage(jobs[next++]); };
-    w.on("message", ({ day, p, tries, ms, errors })=>{
-      done++;
+  if(jobs.length){
+    console.log(`${jobs.length} days from ${days[0]}, ${O.workers} workers, ${O.k} deals to pick and ${O.pub} to publish, at ${O.level}.`);
+    const failed = [];
+    await runPool(jobs, ({ day, p, tries, ms, errors }, done)=>{
       if(p){ list = [...list.filter(x=> x.day!==day), { day, ...p }].sort((a, b)=> a.day < b.day ? -1 : a.day > b.day ? 1 : 0); writeList(list); }
       else failed.push(day);
       console.log(`${day}: ${p ? `${p.t}, ${p.n} players, ${p.c} cards${p.sid ? `, script ${p.sid}` : ""}` : "nothing found"} after ${tries} deals, ${Math.round(ms/1000)} s${errors ? `, ${errors} engine errors` : ""} (${done} of ${jobs.length})`);
-      feed();
     });
+    console.log(failed.length ? `No puzzle for ${failed.join(", ")}: run it again to fill them.` : "Done.");
+  } else console.log("Notes copied; no days to fill.");
+  if(O.why) await whyPass(list);
+}
+async function runPool(jobs, on){
+  let next = 0, done = 0;
+  const pool = Array.from({length:Math.min(O.workers, jobs.length)}, ()=> new Worker(new URL(import.meta.url), { workerData:{ o:O } }));
+  await Promise.all(pool.map(w=> new Promise((res, rej)=>{
+    const feed = ()=>{ if(next >= jobs.length){ w.terminate(); res(); return; } w.postMessage(jobs[next++]); };
+    w.on("message", m=>{ on(m, ++done); feed(); });
     w.on("error", rej);
     feed();
   })));
-  console.log(failed.length ? `No puzzle for ${failed.join(", ")}: run it again to fill them.` : "Done.");
+}
+// Why data (§25): one line a day in tools/pzwhy.json, kept while that day's puzzle still has hand h.
+const writeWhy = W=> writeFileSync(WHY, `{\n${Object.keys(W).sort().map(d=> `  ${JSON.stringify(d)}: ${JSON.stringify(W[d])}`).join(",\n")}\n}\n`);
+async function whyPass(list){
+  const today = londonDay(Date.now()), W = existsSync(WHY) ? JSON.parse(readFileSync(WHY, "utf8")) : {};
+  for(const d of Object.keys(W)) if(!list.some(p=> p.day===d && p.h===W[d].h)) delete W[d];
+  const jobs = list.filter(p=> p.day >= today && !W[p.day]).map(p=> ({ day:p.day, why:p }));
+  writeWhy(W);
+  if(!jobs.length){ console.log("Why data: nothing to add."); return; }
+  console.log(`Why data for ${jobs.length} puzzles, ${O.pub} deals each, at ${O.level}.`);
+  await runPool(jobs, ({ day, w, err, ms, errors }, done)=>{
+    if(w){ W[day] = w; writeWhy(W); }
+    console.log(`${day}: ${w ? "why data written" : `failed: ${err}`}, ${Math.round(ms/1000)} s${errors ? `, ${errors} engine errors` : ""} (${done} of ${jobs.length})`);
+  });
 }
 
 function worker(){
@@ -105,7 +125,14 @@ function worker(){
   E = new Function("crypto", "console", "Math", `${engineSource(html)}\nreturn { BOT_PERSONAS, prNew, prDeck, prBotMove, prBid, prTrumps, prPlay, prBan, prKnow, botBid, botTrumps, botPlay, bcStr, bcInt, bCfg, bWeight };`)(webcrypto, quiet, M);
   NAMES = new Function(`${grab(html, "BOT_NAMES")}\nreturn BOT_NAMES;`)();
   parentPort.on("message", job=>{
-    const t = Date.now(), e0 = errs, r = find(job);
+    const t = Date.now(), e0 = errs;
+    if(job.why){
+      let w = null, err = "";
+      try{ w = why(job.why); }catch(e){ err = e.message; }
+      parentPort.postMessage({ day:job.day, w, err, ms:Date.now() - t, errors:errs - e0 });
+      return;
+    }
+    const r = find(job);
     parentPort.postMessage({ day:job.day, p:r ? r.p : null, tries:r ? r.tries : O.tries, ms:Date.now() - t, errors:errs - e0 });
   });
 }
@@ -154,10 +181,15 @@ function sample(P, you){
     const L = tk[0].c[1];
     for(const e of tk){ seen.add(e.c); if(e.c[1]!==L) voids[e.s] |= 1 << SUITS.indexOf(L); }
   }
+  return dealOut(seen, voids, c.hands.map((h, s)=> s===you ? 0 : h.length), you, true);
+}
+// The cards not in seen dealt out, need[s] to each other seat, none in a suit it's void in. Null after 200 failed tries, unless relax: then
+// the voids are dropped and it keeps going.
+function dealOut(seen, voids, need0, you, relax){
   const pool = [];
   for(const s of SUITS) for(const r of RANKS) if(!seen.has(r + s)) pool.push(r + s);
-  for(let tries=0; ; tries++){
-    const v = tries < 200 ? voids : voids.map(()=> 0), need = c.hands.map((h, s)=> s===you ? 0 : h.length), out = c.hands.map((_, s)=> s===you ? null : []);
+  for(let tries=0; relax || tries < 200; tries++){
+    const v = tries < 200 ? voids : voids.map(()=> 0), need = need0.slice(), out = need0.map((_, s)=> s===you ? null : []);
     let spare = pool.length - need.reduce((a, b)=> a + b, 0), ok = true;
     for(const x of bShuf(pool.slice())){
       const bit = 1 << SUITS.indexOf(x[1]), can = need.flatMap((m, s)=> m > 0 && !(v[s] & bit) ? [s] : []);
@@ -168,6 +200,7 @@ function sample(P, you){
     }
     if(ok) return out;
   }
+  return null;
 }
 
 // The k deals answers are graded on: fit times as many drawn by sample, then k kept in proportion to how well each fits what every seat has
@@ -188,10 +221,12 @@ function play(P, hands, you, t, o, sd){
   const Q = structuredClone(P);
   if(hands) hands.forEach((h, s)=>{ if(h) Q.cur.hands[s] = h.slice(); });
   rand.fn = seeded(...sd);
+  const c = Q.cur, from = c.plays.length;
   if(t==="bid") E.prBid(Q, you, o); else if(t==="trumps") E.prTrumps(Q, you, o); else E.prPlay(Q, you, o);
   while(Q.status==="play" && Q.roundIdx===0) E.prBotMove(Q);
   const r = Q.rounds[0], st = Q.settings, k = r.tricks[you], ok = r.bids[you]===k;
-  return [ok ? 1 : 0, ok ? st.bonus + (st.addTricks ? k : 0) : st.failTricks ? k : 0, k > r.bids[you] ? 1 : 0];
+  const mine = c.plays.slice(from).map(x=> [x.cards.find(e=> e.s===you).c, x.win===you]);
+  return [ok ? 1 : 0, ok ? st.bonus + (st.addTricks ? k : 0) : st.failTricks ? k : 0, k > r.bids[you] ? 1 : 0, { k, mine, tb:c.trumpsBy===you, tr:c.trumps }];
 }
 function grade(P, you, t, opts, deals, seeds){
   return opts.map(o=>{
@@ -242,6 +277,56 @@ function attempt(spec){
     pl:[...c.plays.flatMap(x=> x.cards), ...P.trick].map(e=> e.c).join(""), o:g, hb:hard, mb:mid, k:O.pub, lv:O.level };
   if(sc){ p.sid = sc.sid; if(sc.q) p.q = sc.q; }
   return p;
+}
+
+// A puzzle back as a position: a deal that fits your hand, the cards played and the voids shown, then its bids, trumps and cards replayed.
+function rebuild(p){
+  const n = p.n, you = p.s, mine = p.h.match(/../g), seen = new Set(mine), played = Array.from({length:n}, ()=> []), voids = Array(n).fill(0);
+  const pl = (p.pl || "").match(/../g) || [];
+  let lead = p.ld, cur = [];
+  for(const x of pl){
+    const s = (lead + cur.length) % n;
+    cur.push({ s, c:x }); played[s].push(x); seen.add(x);
+    if(x[1]!==cur[0].c[1]) voids[s] |= 1 << SUITS.indexOf(cur[0].c[1]);
+    if(cur.length===n){
+      let w = cur[0];
+      for(const e of cur) if(e.c[1]===w.c[1] ? RANKS.indexOf(e.c[0]) > RANKS.indexOf(w.c[0]) : e.c[1]===p.tr) w = e;
+      lead = w.s; cur = [];
+    }
+  }
+  const out = dealOut(seen, voids, played.map((x, s)=> s===you ? 0 : p.c - x.length), you, false);
+  if(!out) throw new Error("no deal fits its line");
+  const hands = played.map((x, s)=> s===you ? mine.slice() : [...x, ...out[s]]), dealt = new Set(hands.flat()), deck = [];
+  const rest = bShuf(E.prDeck().filter(x=> !dealt.has(x)));
+  for(let i=0;i<p.c*n;i++) deck.push(hands[(p.d+1+i) % n].shift());
+  const players = Array.from({length:n}, (_, s)=> ({ name:"Seat " + s, bot:{ persona:s===you ? prof() : E.BOT_PERSONAS[rnd(E.BOT_PERSONAS.length)], level:O.level } }));
+  const P = E.prNew(players, p.c, { dealer:p.d, decks:[deck.concat(rest), E.prDeck()] });
+  while(P.phase==="bid" && !(p.t==="bid" && P.turn===you)) E.prBid(P, P.turn, p.b[P.turn]);
+  if(p.t==="play"){ E.prTrumps(P, P.turn, p.tr); for(const x of pl) E.prPlay(P, P.turn, x); }
+  if(P.turn!==you || P.phase!==(p.t==="bid" ? "bid" : p.t)) throw new Error("its line doesn't replay to your decision");
+  return P;
+}
+// Every answer played out on fresh likely deals, as grading does, keeping what lay behind the numbers (§25 Why data).
+function why(p){
+  R = seeded(...seed()); rand.fn = seeded(...seed());
+  const P = rebuild(p), deals = fit(P, p.s, O.pub), seeds = deals.map(()=> seed()), N = deals.length, pc = x=> Math.round(100 * x / N), a = {};
+  const top = (m, k)=> Object.entries(m).sort((x, y)=> y[1] - x[1]).slice(0, k).map(([x, v])=> [x, pc(v)]);
+  for(const [o] of p.o){
+    const tk = Array(p.c + 1).fill(0), win = {}, next = {}, line = {}, ts = {};
+    let made = 0, pts = 0, over = 0, tb = 0;
+    deals.forEach((h, i)=>{
+      const [ok, sc, ov, d] = play(P, h, p.s, p.t, o, seeds[i]), seq = d.mine.map(x=> x[0]), nx = p.t==="play" ? seq[1] : p.t==="trumps" ? seq[0] : null;
+      made += ok; pts += sc; over += ov; tk[d.k]++;
+      for(const [c, w] of d.mine) if(w) win[c] = (win[c] || 0) + 1;
+      if(nx) next[nx] = (next[nx] || 0) + 1;
+      if(p.t!=="bid"){ const L = seq.join(" "); line[L] = (line[L] || 0) + 1; }
+      if(d.tb){ tb++; ts[d.tr] = (ts[d.tr] || 0) + 1; }
+    });
+    a[o] = { made:pc(made), pts:Math.round(10 * pts / N), over:pc(over), tk:tk.map(pc), win:Object.fromEntries(top(win, 13)) };
+    if(p.t==="bid") Object.assign(a[o], { tb:pc(tb), ts:Object.fromEntries(top(ts, 5)) });
+    else Object.assign(a[o], { next:top(next, 3), line:top(line, 3) });
+  }
+  return { h:p.h, k:N, a };
 }
 
 if(isMainThread) main().catch(e=>{ console.error(e.message); process.exit(1); });
