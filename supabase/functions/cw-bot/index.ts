@@ -45,6 +45,64 @@ const bRank = i=> i%13;
 const B_EXACT = 120000;
 const B_MADE = 3;
 const B_STATS = { exact:0, dead:0 };
+const B_EST2 = {"2":{"w":[-3.4001,0.6099,0.7277,0.4852,0.641,0.5445,0.4797,0.4135,0.4403,0.0993,0.8562,0.4234,0.3732],"wd":3.746,"sd":1.3686,"old":3.3279,"bids":30060},"3":{"w":[-1.659,0.1353,1.0317,0.7445,0.8477,0.6209,0.7268,0.4979,0.6526,0.7333,0.4224,0.1581,0.3442],"wd":2.4928,"sd":1.1164,"old":1.8995,"bids":45090},"4":{"w":[-1.2273,0.0358,1.1269,0.6975,0.876,0.5414,0.6467,0.3975,0.5591,0.7162,0.3132,0.1082,0.2835],"wd":1.8592,"sd":0.9641,"old":1.4642,"bids":60120},"5":{"w":[-0.8955,-0.0373,1.2143,0.6123,0.8006,0.4144,0.5709,0.2801,0.4591,0.7828,0.2195,0.0734,0.2913],"wd":1.5901,"sd":0.8917,"old":1.2012,"bids":75150},"6":{"w":[-1.0821,0.0287,1.1457,0.5239,0.5956,0.3198,0.4442,0.1893,0.4963,1.0589,0.2688,0.076,0.2297],"wd":1.1409,"sd":0.7553,"old":0.9985,"bids":72144},"7":{"w":[-1.4992,0.1001,1.0831,0.4229,0.4579,0.2309,0.33,0.1482,0.6523,1.1382,0.3755,0.1265,0.19],"wd":0.9322,"sd":0.6827,"old":0.8397,"bids":73647},"4r":{"w":[-1.1804,-0.0922,1.3459,0.9035,1.0385,0.5841,0.832,0.422,0.6185,0.8479,0.274,0.115,0.4268],"wd":2.1176,"sd":1.029,"old":1.5063,"bids":60120}};
+const B_EST3 = {"2":{"w":[-3.2584,0.6956,0.7403,0.5539,0.6258,0.5158,0.4948,0.4224,0.4946,0.1122,0.9913,0.4325,0.2651,-1.0367,-0.0895,0.6295,0.0362,-0.2089,0.0015,0.0024],"wd":3.5999,"sd":1.3416,"old":3.3294,"bids":30060},"3":{"w":[-1.7272,0.1236,0.9277,0.682,0.8289,0.6154,0.7182,0.4952,0.6465,0.7876,0.6048,0.2163,0.2275,0.0887,0.1546,0.0579,0.0084,-0.6881,0.1403,0.0495],"wd":2.3566,"sd":1.0855,"old":1.869,"bids":45090},"4":{"w":[-1.2773,0.025,0.9145,0.6109,0.7132,0.5262,0.6235,0.3751,0.5467,0.7589,0.5204,0.1644,0.1858,0.1211,0.2197,-0.0228,0.0101,-0.8195,0.2685,0.1477],"wd":1.7531,"sd":0.9362,"old":1.4641,"bids":60120},"5":{"w":[-0.7731,-0.0598,0.8739,0.5119,0.6548,0.3883,0.5543,0.2708,0.4646,0.7811,0.3991,0.1141,0.2144,-0.0687,0.2303,0.0818,0.0039,-0.7724,0.4587,0.1661],"wd":1.4748,"sd":0.8587,"old":1.2057,"bids":75150},"6":{"w":[-0.9519,0.0145,0.6419,0.4595,0.5213,0.3098,0.4214,0.1886,0.5477,1.0294,0.4475,0.1273,0.1586,-0.2671,0.2182,0.1942,-0.0047,-0.6254,0.8533,0.0814],"wd":1.0583,"sd":0.7274,"old":1.0066,"bids":72144},"7":{"w":[-1.3735,0.0935,0.5509,0.3901,0.4357,0.2172,0.3442,0.135,0.5704,1.3859,0.5394,0.1821,0.1156,-0.3489,0.2031,0.2455,-0.0058,-0.5032,1.0307,0.0119],"wd":0.853,"sd":0.6531,"old":0.8466,"bids":73647},"4r":{"w":[-0.9575,-0.1543,0.9695,0.6631,0.6944,0.5636,0.8029,0.4013,0.6252,0.8929,0.452,0.1519,0.3431,0.1423,0.2323,0.0345,0.004,-0.9482,0.4828,0.4071],"wd":1.9511,"sd":0.9877,"old":1.5063,"bids":60120}};
+const B_CALL = {"2":{"w":[1.0528,0.1469,-0.0538,-0.1615,-0.2492,4.0714,3.2198,0.2149,-0.0192,-0.3806,8.4055],"hit":0.653,"best":0.4178,"calls":15030},"3":{"w":[1.5335,0.3292,0.2706,0.0876,0.038,4.4147,2.496,0.7251,0.53,-0.2728,9.4107],"hit":0.6318,"best":0.4997,"calls":15030},"4":{"w":[1.7044,0.6154,0.5735,0.3249,0.2117,4.1513,1.3802,1.1837,0.7761,-0.0021,9.1586],"hit":0.6671,"best":0.6086,"calls":15030},"5":{"w":[1.7583,0.9359,0.8147,0.4654,0.3453,3.7546,0.5183,1.5161,1.0887,0.2026,8.7436],"hit":0.7294,"best":0.6591,"calls":15030},"6":{"w":[1.9309,1.4856,1.1227,0.7932,0.5617,3.7499,0.0963,2.1077,1.23,0.3645,8.9289],"hit":0.7715,"best":0.7171,"calls":12024},"7":{"w":[2.1059,1.909,1.3974,0.9216,0.8073,3.6458,-0.1584,2.4832,1.3885,0.4608,8.7461],"hit":0.8066,"best":0.7495,"calls":10521}};
+function bFeat(hand){
+  const len = [0,0,0,0], f = [1, hand.length, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  for(const c of hand) len[bSuit(c)]++;
+  for(const c of hand){
+    const r = bRank(c), L = len[bSuit(c)];
+    if(r===12) f[2]++;
+    else if(r===11) f[L>=2 ? 4 : 3]++;
+    else if(r===10) f[L>=3 ? 6 : 5]++;
+    else if(r===9) f[L>=4 ? 8 : 7]++;
+  }
+  for(const L of len){ if(L > 4) f[9] += L - 4; if(!L) f[10]++; else if(L===1) f[11]++; if(L > f[12]) f[12] = L; }
+  return f;
+}
+function bEst2(hand, n, sl = ""){
+  const m = B_EST2[n + sl];
+  if(!m) return bEst(hand, null, n);
+  const f = bFeat(hand);
+  let e = 0;
+  for(let i=0;i<f.length;i++) e += f[i] * (m.w[i] || 0);
+  return Math.max(0, Math.min(e, hand.length));
+}
+function bFeat3(hand, s, bids, k){
+  const n = k.n, f = bFeat(hand), pos = (s - k.dealer - 1 + 2*n) % n;
+  let room = k.cards, top = -Infinity;
+  for(let i=1;i<=pos;i++) room -= bids[(k.dealer + i) % n] || 0;
+  for(let q=0;q<n;q++) if(q!==s) top = Math.max(top, k.tot[q]);
+  const hook = s===k.dealer && k.settings.hook && !(k.lastHand && k.settings.relaxLast) ? 1 : 0;
+  const gap = Math.max(-3, Math.min(3, (top - k.tot[s]) / (7*Math.sqrt(k.left) + 2)));
+  f.push(pos / Math.max(1, n-1), room / (n - pos), hook, gap, 1 / (k.left + 1), f[2] * k.cards / 10, (f[3] + f[4]) * k.cards / 10);
+  return f;
+}
+function bEst3(hand, s, bids, k, sl = ""){
+  const m = B_EST3[k.n + sl];
+  if(!m) return bEst2(hand, k.n, sl);
+  const f = bFeat3(hand, s, bids, k);
+  let e = 0;
+  for(let i=0;i<f.length;i++) e += f[i] * (m.w[i] || 0);
+  return Math.max(0, Math.min(e, hand.length));
+}
+function bCallF(hand, bids, cards){
+  const len = [0,0,0,0], hon = [0,1,2,3].map(()=> [0,0,0,0]);
+  let sum = 0;
+  for(const b of bids) sum += b || 0;
+  const o = (sum - cards) / Math.max(1, cards), z = ()=> Array(11).fill(0), out = [z()];
+  for(const c of hand){ const s = bSuit(c), r = bRank(c); len[s]++; if(r >= 9) hon[s][12 - r]++; }
+  out[0][6] = 1; out[0][7] = hon.reduce((a,h)=> a + h[0], 0); out[0][8] = hon.reduce((a,h)=> a + h[1], 0); out[0][9] = Math.max(...len); out[0][10] = o;
+  for(let s=0;s<4;s++){ const x = z(); x[0] = len[s]; x[1] = hon[s][0]; x[2] = hon[s][1]; x[3] = hon[s][2]; x[4] = hon[s][3]; x[5] = len[s] * o; out.push(x); }
+  return out;
+}
+function bCallP(hand, bids, k){
+  const m = B_CALL[k.n];
+  if(!m) return [-1,0,1,2,3].map(t=> t===bBestTrump(hand, k.n) ? 1 : 0);
+  const u = bCallF(hand, bids, k.cards).map(x=> x.reduce((a,v,i)=> a + v * (m.w[i] || 0), 0)), top = Math.max(...u), e = u.map(v=> Math.exp(v - top)), t = e.reduce((a,b)=> a + b, 0);
+  return e.map(v=> v / t);
+}
 function bShuffle(a){ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
 function bBeats(c, b, t){ const sc = bSuit(c), sb = bSuit(b); return sc===sb ? bRank(c) > bRank(b) : sc===t; }
 function bLegal(hand, led){ if(led < 0) return hand; const f = hand.filter(c=> bSuit(c)===led); return f.length ? f : hand; }
@@ -125,7 +183,7 @@ function bFoilC(foes, bids, won, C){
   for(const s of foes){ const d = bids[s] - won[s]; if(d > 0 && d <= C[s]) return 1; if(d===0) duck = true; }
   return duck ? 0 : 1;
 }
-function bRoll4(hands, bids, won, trick, turn, t, n, first, team, f, me = -1){
+function bRoll4(hands, bids, won, trick, turn, t, n, first, team, f, me = -1, ppl = null){
   if(f && f.patient) return bRollout(hands, bids, won, trick, turn, t, n, first, team, f);
   const M = bRoll4.m || (bRoll4.m = new Int32Array(28)), C = bRoll4.c || (bRoll4.c = new Int32Array(7));
   M.fill(0);
@@ -135,7 +193,7 @@ function bRoll4(hands, bids, won, trick, turn, t, n, first, team, f, me = -1){
   let tl = trick.length, led = tl ? bSuit(trick[0].c) : -1, top = tl ? trick[0].c : -1, ws = tl ? trick[0].s : -1;
   for(const e of trick) if(bBeats(e.c, top, t)){ top = e.c; ws = e.s; }
   while(C[turn]){
-    let need = bids[turn] - won[turn], g = f;
+    let need = bids[turn] - won[turn], g = ppl && ppl[turn] && f && f.hpol ? f.hpol : f;
     if(need < 0 || need > C[turn]){ need = foes && team[turn] ? bFoilC(foes, bids, won, C) : f && f.foil && !team ? bFoilC((bRoll4.o ||= [])[n*8 + turn] ||= Array.from({length:n}, (_,q)=> q).filter(q=> q!==turn), bids, won, C) : 1; g = null; }
     const jp = !f ? 0 : team ? (f.jit && !team[turn] ? f.jit : 0) : f.hjit && turn!==me ? f.hjit : 0;
     const c = first!=null ? first : jp && Math.random() < jp ? bRand4(M, C, turn, led) : bPick4(M, C, turn, led, top, tl, t, need, n, g);
@@ -263,7 +321,7 @@ function bSolo(k, B, hs, bids, won, trick, turn, t, first){
   catch(e){ if(e!==B) throw e; B.dead = true; return null; }
 }
 function bOut(k, B, hs, bids, won, trick, turn, t, first){
-  return (B && !B.dead && (k.team ? bExact : bSolo)(k, B, hs, bids, won, trick, turn, t, first)) || (k.v >= 4 ? bRoll4 : bRollout)(hs, bids, won, trick, turn, t, k.n, first, k.team, k.v >= 4 ? bCfg(k) : null, k.me);
+  return (B && !B.dead && (k.team ? bExact : bSolo)(k, B, hs, bids, won, trick, turn, t, first)) || (k.v >= 4 ? bRoll4 : bRollout)(hs, bids, won, trick, turn, t, k.n, first, k.team, k.v >= 4 ? bCfg(k) : null, k.me, k.people);
 }
 function bTry(k, X, N, run){
   if(X && (k.team ? k.team.includes(false) : X.solo && k.v >= 4 && k.trumps!=null) && k.counts.reduce((a,x)=> a + x, 0) <= X.cards){
@@ -348,12 +406,13 @@ function bSample(k, voids){
   return out;
 }
 function bWeight(k, hs, read){
-  const X = k.v >= 4 ? bCfg(k) : null, m = X && X.est2 ? B_EST2[k.n] : null, wd = (X && X.wd) || (m && X.est2===2 ? m.wd : 4);
+  const X = k.v >= 4 ? bCfg(k) : null, sl = X && X.eslot || "", m = X && X.est2 ? B_EST2[k.n + sl] : null, e3 = X && X.est3, wd = ((k.trumps!=null && X && X.wdp) || (X && X.wd) || (m && X.est2===2 ? m.wd : 4)) * (X && X.wds ? Math.min(1, k.cards / X.wds) : 1);
   let lw = 0;
   for(let s=0;s<k.n;s++){
     if(s===k.me || k.bids[s]==null) continue;
-    const h = hs[s].concat(k.playedBy[s]), d = k.bids[s] - (m ? bEst2(h, k.n) : bEst(h, s===k.trumpsBy ? k.trumps : null, k.n));
+    const h = hs[s].concat(k.playedBy[s]), d = k.bids[s] - (e3 ? bEst3(h, s, k.bids, k, sl) : m ? bEst2(h, k.n, sl) : bEst(h, s===k.trumpsBy ? k.trumps : null, k.n)) - (X && X.hoff && k.people && k.people[s] ? X.hoff : 0);
     lw -= d*d/wd;
+    if(X && X.ftw && s===k.trumpsBy && k.trumps!=null) lw += X.ftw * Math.log(Math.max(0.01, bCallP(h, k.bids, k)[k.trumps + 1]));
   }
   if(read){
     const nth = Array(k.n).fill(0);
@@ -379,20 +438,22 @@ function botBid(k){
   const later = order.slice(order.indexOf(k.me)+1);
   const hookOn = k.settings.hook && !(k.lastHand && k.settings.relaxLast);
   const zero = Array(n).fill(0), own = k.v >= 2 && C.own, mates = !!(k.all && k.team), fan = k.v >= 4 && C.spread, reply = k.v >= 4 && C.reply, otr = k.v >= 4 && C.otr, e2 = k.v >= 4 && C.est2;
+  const e3 = k.v >= 4 && C.est3, sl = k.v >= 4 && C.eslot || "", ftr = k.v >= 4 && C.ftr, fsd = k.v >= 4 && C.fsd || 0, sdv = fsd ? fsd * (((e3 ? B_EST3 : B_EST2)[n + sl] || { sd:1 }).sd) : 0, hoff = k.v >= 4 && C.hoff || 0;
   const S = bTry(k, C.exact && C.exact.bid ? { ...C.exact, cards:C.exact.bid } : C.exact, C.bidSamples, (B, N)=>{
     const U = opts.map(()=> 0), UT = opts.map(()=> [0,0,0,0,0]);
     let W = 0;
     for(let i=0; i<N && !(i && k.until && performance.now() > k.until); i++){
-      const hs = bSample(k, false), w = C.weigh ? bWeight(k, hs) : 1, est = hs.map(h=> e2 ? bEst2(h, n) : bEst(h, null, n)), tr = hs.map(h=> bBestTrump(h, n));
-      const fr = fan ? hs.map(()=> Math.random()) : null;
+      const hs = bSample(k, false), w = C.weigh ? bWeight(k, hs) : 1, est = hs.map(h=> e2 ? bEst2(h, n, sl) : bEst(h, null, n)), tr = hs.map(h=> bBestTrump(h, n));
+      const fr = fan ? hs.map(()=> Math.random()) : null, gz = sdv ? hs.map(()=> Math.sqrt(-2*Math.log(1 - Math.random())) * Math.cos(2*Math.PI*Math.random())) : null, cu = ftr===1 ? hs.map(()=> Math.random()) : null;
       W += w;
       opts.forEach((b,j)=>{
         const bids = k.bids.slice(); bids[k.me] = b;
         const guess = s=>{
-          let x = Math.max(0, Math.min(k.cards, fr ? Math.floor(est[s]) + (fr[s] < est[s] % 1 ? 1 : 0) : Math.round(est[s])));
+          const es = (e3 ? bEst3(hs[s], s, bids, k, sl) : est[s]) + (gz ? gz[s] * sdv : 0) + (hoff && k.people && k.people[s] ? hoff : 0);
+          let x = Math.max(0, Math.min(k.cards, fr ? Math.floor(es) + (fr[s] < es - Math.floor(es) ? 1 : 0) : Math.round(es)));
           if(s===k.dealer && hookOn){
             const ban = k.cards - bids.reduce((a,v,q)=> a + (q===s ? 0 : (v||0)), 0);
-            if(x===ban) x = (est[s] >= x && x < k.cards) || x===0 ? x+1 : x-1;
+            if(x===ban) x = (es >= x && x < k.cards) || x===0 ? x+1 : x-1;
           }
           return x;
         };
@@ -418,6 +479,19 @@ function botBid(k){
           for(let q=0;q<5;q++) UT[j][q] += w * (bUtil(k, bids, bOut(k, B, hs, bids, zero, [], order[0], q-1)) + (pk===k.me ? P.grab : 0));
           return;
         }
+        if(ftr && pk!==k.me){
+          const p = bCallP(hs[pk], bids, k);
+          if(ftr===2){
+            let u = 0, t = 0;
+            p.forEach((x,q)=>{ if(x < 0.05) return; u += x * bUtil(k, bids, bOut(k, B, hs, bids, zero, [], order[0], q-1)); t += x; });
+            U[j] += w * u / t;
+          } else {
+            let r = cu[pk], q = 0;
+            while(q < 4 && (r -= p[q]) >= 0) q++;
+            U[j] += w * bUtil(k, bids, bOut(k, B, hs, bids, zero, [], order[0], q-1));
+          }
+          return;
+        }
         let won = null;
         if(otr && pk!==k.me){ let bu = -Infinity; for(let q=-1;q<4;q++){ const x = bOut(k, B, hs, bids, zero, [], order[0], q), u = bUtil(k, bids, x, pk); if(u > bu){ bu = u; won = x; } } }
         else won = bOut(k, B, hs, bids, zero, [], order[0], tr[pk]);
@@ -426,7 +500,8 @@ function botBid(k){
     }
     return opts.map((b,j)=> (U[j] + Math.max(...UT[j]))/W + P.bias*b - (k.v >= 4 && C.shade ? C.shade * Math.max(0, b-2) : 0));
   });
-  return opts[bChoose(S, C.temp)];
+  const pick = opts[bChoose(S, C.temp)];
+  return k.v >= 4 && C.under && pick > 0 && pick - 1 !== k.ban && Math.random() < C.under ? pick - 1 : pick;
 }
 function botTrumps(k){
   const C = bCfg(k), codes = ["N","S","H","D","C"], ts = [-1,0,1,2,3];
@@ -452,11 +527,25 @@ function botPlay(k){
     if(Math.random() < C.eps) return legal[Math.floor(Math.random()*legal.length)];
     return bPolicy(k.hand, k.trick, t, need < 0 || need > k.hand.length ? 1 : need, k.n);
   }
+  const dead = need < 0 || need > k.hand.length;
+  if(k.v >= 4 && C.direct) return bPolicy(k.hand, k.trick, t, dead ? 1 : need, k.n, dead ? null : C.direct);
+  const rs = k.v >= 4 && C.weigh && C.rs > 1 ? C.rs : 0;
   const S = bTry(k, C.exact, C.samples, (B, N)=>{
     const U = legal.map(()=> 0);
-    let W = 0;
-    for(let i=0; i<N && !(i && k.until && performance.now() > k.until); i++){
-      const hs = bSample(k, C.voids), w = C.weigh ? bWeight(k, hs, k.v >= 4 && C.read) : 1;
+    let W = 0, pool = null;
+    if(rs){
+      const D = [], cw = [];
+      let tw = 0;
+      for(let i=0; i<N*rs && !(i && k.until && performance.now() > k.until); i++){ const hs = bSample(k, C.voids); tw += bWeight(k, hs, k.v >= 4 && C.read); D.push(hs); cw.push(tw); }
+      pool = [];
+      for(let j=0, i=0, u=Math.random(); j<N; j++){
+        const x = (j + u) / N * tw;
+        while(i < cw.length - 1 && cw[i] < x) i++;
+        if(pool.length && pool[pool.length-1][0]===D[i]) pool[pool.length-1][1]++; else pool.push([D[i], 1]);
+      }
+    }
+    for(let i=0; i<(pool ? pool.length : N) && !(i && k.until && performance.now() > k.until); i++){
+      const hs = pool ? pool[i][0] : bSample(k, C.voids), w = pool ? pool[i][1] : C.weigh ? bWeight(k, hs, k.v >= 4 && C.read) : 1;
       W += w;
       legal.forEach((c,j)=>{ U[j] += w * bUtil(k, k.bids, bOut(k, B, hs, k.bids, k.won, k.trick, k.me, t, c)); });
     }
@@ -1029,7 +1118,123 @@ return { think, safe, brNew, brCall, brPlay };
 })();
 // <<< bridge engine
 // >>> cribbage engine: written by tools/cwbot.mjs from index.html; don't edit by hand.
-const CRIB = null;
+const CRIB = (()=>{
+const OL_RANKS = "23456789TJQKA";
+const CB_RK = "A23456789TJQK";
+const CB_SET = ["", "", "pair", "pair royal", "double pair royal"];
+const cbRk = c=> CB_RK.indexOf(c[0]) + 1;
+const cbVal = c=> Math.min(10, cbRk(c));
+function cbShow(hand, st, crib, o){
+  const all = [...hand, st], parts = [], by = {}, fl = {};
+  for(let m=1;m<32;m++){
+    let t = 0;
+    for(let i=0;i<5;i++) if(m>>i & 1) t += cbVal(all[i]);
+    if(t===15) parts.push({ k:"fifteen", cards:all.filter((_, i)=> m>>i & 1), p:2 });
+  }
+  for(const c of all) (by[cbRk(c)] ||= []).push(c);
+  for(let r=1;r<=13;r++) if(by[r] && by[r].length > 1) parts.push({ k:CB_SET[by[r].length], cards:by[r], p:by[r].length*(by[r].length - 1) });
+  for(let r=1;r<=11;r++){
+    if(!by[r] || by[r - 1]) continue;
+    let e = r;
+    while(by[e + 1]) e++;
+    if(e - r < 2) continue;
+    let runs = [[]];
+    for(let x=r;x<=e;x++) runs = runs.flatMap(cs=> by[x].map(c=> [...cs, c]));
+    for(const cs of runs) parts.push({ k:"run", cards:cs, p:cs.length });
+  }
+  for(const c of hand) fl[c[1]] = (fl[c[1]] || 0) + 1;
+  const fs = Object.keys(fl).find(s=> fl[s] >= 3), up = !!fs && st[1]===fs;
+  const fp = !fs ? 0 : fl[fs]===4 ? (up ? (o && o.longFlush ? 8 : 5) : crib ? 0 : 4) : up && o && o.starterFlush ? 4 : 0;
+  if(fp) parts.push({ k:"flush", cards:[...hand.filter(c=> c[1]===fs), ...(up ? [st] : [])], p:fp });
+  const nob = hand.find(c=> c[0]==="J" && c[1]===st[1]);
+  if(nob) parts.push({ k:"nobs", cards:[nob], p:1 });
+  return { total:parts.reduce((a, x)=> a + x.p, 0), parts };
+}
+function cbPegPts(seq, o){
+  const n = seq.length, c = seq[n - 1], r = cbRk(c), count = seq.reduce((a, x)=> a + cbVal(x), 0), parts = [];
+  if(count===15) parts.push({ k:"fifteen", p:2 });
+  if(count===31) parts.push({ k:"thirty-one", p:2 });
+  let k = 1;
+  while(k < n && seq[n - 1 - k][0]===c[0]) k++;
+  if(k > 1) parts.push({ k:CB_SET[k], p:k*(k - 1) });
+  for(let w=n;w>=3;w--){
+    const rs = seq.slice(n - w).map(cbRk), set = [...new Set(rs)];
+    if(set.length < 3 || Math.max(...set) - Math.min(...set) + 1!==set.length) continue;
+    const m = set.reduce((a, x)=> x===r ? a : a*rs.filter(y=> y===x).length, 1);
+    parts.push({ k:m > 1 ? `${m} runs of ${set.length}` : `run of ${set.length}`, p:m*set.length });
+    break;
+  }
+  if(o && o.pegFlush){
+    let f = 1;
+    while(f < n && seq[n - 1 - f][1]===c[1]) f++;
+    if(f >= 4) parts.push({ k:"flush", p:f });
+  }
+  return { count, parts, total:parts.reduce((a, x)=> a + x.p, 0) };
+}
+const CB_LV = { easy:{ crib:0, wild:.4 }, medium:{ crib:24, wild:0 }, hard:{ crib:120, wild:0 } };
+const CB_ALL = [...OL_RANKS].flatMap(r=> [..."CDHS"].map(s=> r + s));
+const cbSide = (M, s)=> M.n===4 ? s % 2 : s;
+function bShuffle(a){ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
+function cbBotThrow(M, s, lv){
+  const c = M.cur, h = c.hands[s], to = c.to[s], L = CB_LV[lv], me = cbSide(M, s), pool = CB_ALL.filter(x=> !h.includes(x)), opts = [];
+  if(to.length===1) h.forEach(x=> opts.push([x]));
+  else for(let i=0;i<h.length;i++) for(let j=0;j<h.length;j++) if(i!==j && (to[0]!==to[1] || i < j)) opts.push([h[i], h[j]]);
+  if(Math.random() < L.wild) return opts[Math.floor(Math.random()*opts.length)];
+  const fill = c.cribs.map((_, i)=> 4 - to.filter(t=> t===i).length), sign = c.cribs.map(cr=> cbSide(M, cr.owner)===me ? 1 : -1), S = [];
+  for(let k=0;k<L.crib;k++){ const P = bShuffle(pool.slice()); S.push({ st:P[0], add:fill.map(f=> f < 4 ? P.splice(1, f) : null) }); }
+  let best = opts[0], bv = -Infinity;
+  for(const d of opts){
+    const keep = h.filter(x=> !d.includes(x));
+    let v = pool.reduce((a, st)=> a + cbShow(keep, st, false, M.o).total, 0) / pool.length;
+    for(const sm of S) sm.add.forEach((add, i)=>{ if(add) v += sign[i]*cbShow([...d.filter((_, j)=> to[j]===i), ...add], sm.st, true, M.o).total / S.length; });
+    if(v > bv){ bv = v; best = d; }
+  }
+  return best;
+}
+function cbBotPeg(M, s, lv){
+  const c = M.cur, P = c.peg, h = c.hands[s], ok = h.filter(x=> P.count + cbVal(x) <= 31);
+  if(ok.length===1 || Math.random() < CB_LV[lv].wild) return ok[Math.floor(Math.random()*ok.length)];
+  const seq = P.seq.map(e=> e.c), seen = [...h, ...P.played.map(e=> e.c), c.starter], hard = lv==="hard";
+  let best = ok[0], bv = -Infinity;
+  for(const x of ok){
+    const t = P.count + cbVal(x), r = cbPegPts([...seq, x], M.o), un = 4 - seen.filter(y=> y[0]===x[0]).length, last = seq.length ? cbRk(seq[seq.length - 1]) : 0;
+    let v = 10*r.total + .1*cbVal(x);
+    if(t===5 || t===21) v -= 6;
+    else if(t > 5 && t < 15 || t > 21 && t < 31) v -= 1;
+    v -= un*(r.parts.some(p=> /pair/.test(p.k)) ? 1.6 : .7);
+    if(hard && h.some(y=> y!==x && y[0]===x[0])) v += 2.5;
+    if(hard && last && last!==cbRk(x) && Math.abs(last - cbRk(x)) <= 2) v -= 1.5;
+    if(!seq.length) v += cbVal(x)===5 ? -5 : cbVal(x) < 5 ? 1 : 0;
+    if(v > bv){ bv = v; best = x; }
+  }
+  return best;
+}
+function cbBotClaim(x, lv){
+  if(lv==="easy" && x.parts.length && Math.random() < .3) return x.total - x.parts[Math.floor(Math.random()*x.parts.length)].p;
+  return x.total;
+}
+const cbBotCounter = (x, lv)=> x.total > x.level && (lv==="hard" || lv==="medium" && Math.random() < .5) ? x.total : null;
+
+function cbServerTable(f){
+  return { n:f.n, o:f.o, cur:{ hands:Array.from({length:f.n}, (_, i)=> i===f.me ? f.hand.slice() : []), to:Array.from({length:f.n}, (_, i)=> i===f.me ? f.to : []),
+    cribs:f.cribs.map(cr=> ({ owner:cr.owner, cards:[] })), starter:f.starter, peg:f.peg } };
+}
+function think(f){
+  const M = cbServerTable(f), lv = CB_LV[f.bot] ? f.bot : "medium";
+  if(f.phase==="discard") return JSON.stringify(cbBotThrow(M, f.me, lv));
+  if(f.phase==="peg") return cbBotPeg(M, f.me, lv);
+  if(f.stage==="claim") return String(cbBotClaim(f.show, lv));
+  const k = cbBotCounter(f.show, lv);
+  return k==null ? "" : String(k);
+}
+function safe(f){
+  if(f.phase==="discard") return JSON.stringify(f.hand.slice(0, f.need));
+  if(f.phase==="peg") return f.hand.find(c=> f.peg.count + cbVal(c) <= 31);
+  if(f.stage==="claim") return String(f.show.total);
+  return "";
+}
+return { think, safe };
+})();
 // <<< cribbage engine
 
 async function rpc(fn, args){

@@ -1,0 +1,823 @@
+// @ts-nocheck
+// cw-games (HANDOFF §30): the server referee for Black Maria, President, Shithead and Last Orders. Their referees, views and bots are index.html's
+// own, written between the games engine markers by tools/cwgames.mjs: never by hand. Re-run it and redeploy after any change to those functions.
+const SB_URL = Deno.env.get("SUPABASE_URL");
+const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || (JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default);
+const CORS = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods":"POST, OPTIONS" };
+
+// >>> games engine: written by tools/cwgames.mjs from index.html; don't edit by hand.
+const GM = (()=>{
+const OL_RANKS = "23456789TJQKA";
+const olRank = c=> OL_RANKS.indexOf(c[0]);
+function olTop(trick, tr){
+  let w = null;
+  for(const e of trick || []) if(!w || (e.c[1]===w.c[1] ? olRank(e.c) > olRank(w.c) : e.c[1]===tr)) w = e;
+  return w;
+}
+function bShuffle(a){ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
+const BM_TR = "CDHSN", BM_K = 3, BM_CARDS = 10;
+const BM_PASS = n=> n===5 ? [1, -1, 2, -2, 1] : [1, -1, 1, -1, 1];
+const BM_LV = { easy:{ play:6, pass:2 }, medium:{ play:30, pass:10 }, hard:{ play:120, pass:30 } };
+const bmPts = c=> c[1]==="H" ? 1 : c==="QS" ? 13 : c==="KS" || c==="AS" ? 10 : 0;
+function bmCards(n){ const all = []; for(const r of OL_RANKS) for(const s of "CDHS") all.push(r + s); return all.slice(52 - BM_CARDS*n); }
+function bmDeck(n){
+  const d = bmCards(n), rnd = new Uint32Array(d.length); crypto.getRandomValues(rnd);
+  for(let i=d.length-1;i>0;i--){ const j = rnd[i] % (i+1); [d[i],d[j]] = [d[j],d[i]]; }
+  return d;
+}
+const bmTo = (M, s)=> (s + M.cur.dir + M.n) % M.n;
+function bmLegal(h, trick){ const led = trick.length ? trick[0].c[1] : null, f = led ? h.filter(x=> x[1]===led) : []; return f.length ? f : h; }
+function bmNew(players){
+  const M = { bm:true, n:players.length, players, startDealer:Math.floor(Math.random()*players.length), roundIdx:0, rounds:[], status:"play", version:1,
+    phase:"pass", turn:null, trick:[], trickNo:0, lastTrick:null, cur:null, timer:null, moving:null, kicked:null };
+  bmDeal(M);
+  return M;
+}
+function bmDeal(M){
+  const n = M.n, dealer = (M.startDealer + M.roundIdx) % n, d = bmDeck(n), hands = Array.from({length:n}, ()=> []);
+  for(let i=0;i<d.length;i++) hands[(dealer + 1 + i) % n].push(d[i]);
+  M.cur = { dealerIndex:dealer, trumps:BM_TR[M.roundIdx], dir:BM_PASS(n)[M.roundIdx], deck:d, hands, dealt:hands.map(h=> h.slice()), passes:Array(n).fill(null),
+    pts:Array(n).fill(0), tricks:Array(n).fill(0), plays:[], lead:(dealer + 1) % n };
+  Object.assign(M, { phase:"pass", turn:null, trick:[], trickNo:0 });
+}
+function bmPass(M, s, cards){
+  if(M.status!=="play" || M.phase!=="pass") throw new Error("Not passing now.");
+  const c = M.cur, h = c.hands[s];
+  if(c.passes[s]) throw new Error("Already passed.");
+  if(!Array.isArray(cards) || cards.length!==BM_K || new Set(cards).size!==BM_K || cards.some(x=> !h.includes(x))) throw new Error(`Pick ${BM_K} cards from your hand.`);
+  c.passes[s] = cards.slice();
+  if(c.passes.every(Boolean)){
+    for(let t=0;t<M.n;t++) c.hands[t] = c.hands[t].filter(x=> !c.passes[t].includes(x));
+    for(let t=0;t<M.n;t++) c.hands[bmTo(M, t)].push(...c.passes[t]);
+    Object.assign(M, { phase:"play", turn:c.lead });
+  }
+  M.version++;
+}
+function bmPlay(M, s, card){
+  if(M.status!=="play" || M.phase!=="play" || M.turn!==s) throw new Error("Not your turn.");
+  const c = M.cur, h = c.hands[s], i = h.indexOf(card);
+  if(i < 0) throw new Error("That card isn't in your hand.");
+  if(!bmLegal(h, M.trick).includes(card)) throw new Error("Follow suit.");
+  h.splice(i, 1);
+  M.trick.push({ s, c:card });
+  if(M.trick.length===M.n){
+    const w = olTop(M.trick, c.trumps).s;
+    for(const e of M.trick) c.pts[w] += bmPts(e.c);
+    c.tricks[w]++;
+    c.plays.push({ lead:M.trick[0].s, win:w, cards:M.trick });
+    M.lastTrick = { r:M.roundIdx, no:M.trickNo, win:w, cards:M.trick };
+    M.trick = []; M.trickNo++; M.turn = w;
+    if(!c.hands[w].length){
+      M.rounds.push({ dealerIndex:c.dealerIndex, trumps:c.trumps, dir:c.dir, pts:c.pts.slice(), tricks:c.tricks.slice(), passes:c.passes.map(p=> p.slice()), dealt:c.dealt });
+      M.roundIdx++;
+      if(M.roundIdx >= BM_TR.length){ M.status = "done"; M.phase = null; M.turn = null; }
+      else bmDeal(M);
+    }
+  } else M.turn = (s + 1) % M.n;
+  M.version++;
+}
+function bmAct(M, fn, a, s = 0){
+  if(fn==="bm_pass") bmPass(M, s, a.p_cards);
+  else if(fn==="cw_ol_play") bmPlay(M, s, a.p_card);
+  else throw new Error("Not in Black Maria.");
+}
+function bmView(M, me = 0){
+  const c = M.cur, n = M.n, play = M.phase==="play";
+  return { bm:true, code:"Black Maria", status:M.status, public:false, maxSeats:n, settings:{}, version:M.version, now:Date.now(), deadline:null,
+    players:M.players.map((p,i)=> ({ name:p.name, seat:i, host:i===me, drink:p.drink || null, bot:p.bot ? p.bot.level : null, away:false, timeouts:0, live:true, count:c.hands[i].length })),
+    me, meName:M.players[me].name, isHost:true, hand:c.hands[me].slice(), roundIdx:M.roundIdx, startDealer:M.startDealer, rounds:M.rounds.map(r=> ({ ...r })),
+    cards:BM_CARDS, dealer:c.dealerIndex, suit:c.trumps, trumps:play ? c.trumps : null, dir:c.dir, lead:c.lead, phase:M.phase, turn:M.status==="play" && play ? M.turn : null,
+    trick:M.trick.slice(), trickNo:M.trickNo, lastTrick:M.lastTrick, pts:c.pts.slice(), tricks:c.tricks.slice(),
+    passed:c.passes[me] ? c.passes[me].slice() : null, waiting:M.phase==="pass" ? c.passes.map((p, s)=> p ? -1 : s).filter(s=> s >= 0) : [],
+    got:play ? c.passes[(me - c.dir + n) % n].slice() : null, gameId:null };
+}
+function bmSee(M, s){
+  const c = M.cur, n = M.n, played = new Set(), voids = Array.from({length:n}, ()=> new Set()), fixed = Array.from({length:n}, ()=> []);
+  for(const tk of [...c.plays.map(p=> p.cards), M.trick]){
+    if(!tk.length) continue;
+    const L = tk[0].c[1];
+    for(const e of tk){ played.add(e.c); if(e.c[1]!==L) voids[e.s].add(L); }
+  }
+  if(M.phase==="play" && c.passes[s]) fixed[bmTo(M, s)] = c.passes[s].filter(x=> !played.has(x));
+  return { played, voids, fixed };
+}
+function bmSample(M, s, see){
+  const c = M.cur, n = M.n, mine = new Set(c.hands[s]), fx = new Set(see.fixed.flat());
+  const pool = bmCards(n).filter(x=> !mine.has(x) && !see.played.has(x) && !fx.has(x));
+  for(let tries=0; tries<40; tries++){
+    const H = c.hands.map((h, t)=> t===s ? h.slice() : see.fixed[t].slice()), left = c.hands.map((h, t)=> t===s ? 0 : h.length - see.fixed[t].length);
+    const ok = bShuffle(pool.slice()).every(x=>{
+      let tot = 0;
+      for(let t=0;t<n;t++) if(left[t] && (tries >= 30 || !see.voids[t].has(x[1]))) tot += left[t];
+      if(!tot) return false;
+      let r = Math.random()*tot;
+      for(let t=0;t<n;t++){
+        if(!left[t] || (tries < 30 && see.voids[t].has(x[1]))) continue;
+        r -= left[t];
+        if(r < 0){ H[t].push(x); left[t]--; return true; }
+      }
+      return false;
+    });
+    if(ok) return H;
+  }
+  return null;
+}
+function bmRoll(H, trick, turn, tr, pts0){
+  const n = H.length, pts = pts0.slice();
+  let t = trick.slice();
+  for(;;){
+    if(t.length===n){ const w = olTop(t, tr).s; for(const e of t) pts[w] += bmPts(e.c); t = []; turn = w; }
+    if(!t.length && !H[turn].length) return pts;
+    const L = bmLegal(H[turn], t), x = L[Math.floor(Math.random()*L.length)];
+    H[turn].splice(H[turn].indexOf(x), 1); t.push({ s:turn, c:x }); turn = (turn + 1) % n;
+  }
+}
+function bmBotPlay(M, s, lv){
+  const c = M.cur, legal = bmLegal(c.hands[s], M.trick);
+  if(legal.length===1) return legal[0];
+  const see = bmSee(M, s), sum = legal.map(()=> 0);
+  for(let k=0;k<BM_LV[lv].play;k++){
+    const D = bmSample(M, s, see);
+    if(!D) break;
+    legal.forEach((x, i)=>{ const H = D.map(a=> a.slice()); H[s].splice(H[s].indexOf(x), 1); sum[i] += bmRoll(H, [...M.trick, { s, c:x }], (s + 1) % M.n, c.trumps, c.pts)[s]; });
+  }
+  let b = 0; sum.forEach((x, i)=>{ if(x < sum[b]) b = i; });
+  return legal[b];
+}
+function bmBotPass(M, s, lv){
+  const c = M.cur, n = M.n, h = c.hands[s], mine = new Set(h), pool = bmCards(n).filter(x=> !mine.has(x)), combos = [];
+  for(let i=0;i<h.length;i++) for(let j=i+1;j<h.length;j++) for(let k=j+1;k<h.length;k++) combos.push([h[i], h[j], h[k]]);
+  const sum = combos.map(()=> 0);
+  for(let k=0;k<BM_LV[lv].pass;k++){
+    const P = bShuffle(pool.slice()), D = c.hands.map((x, t)=> t===s ? null : P.splice(0, x.length)), out = D.map(x=> x ? bShuffle(x.slice()).slice(0, BM_K) : null);
+    combos.forEach((cb, i)=>{
+      const H = D.map((x, t)=> t===s ? h.filter(y=> !cb.includes(y)) : x.filter(y=> !out[t].includes(y)));
+      for(let t=0;t<n;t++) H[(t + c.dir + n) % n].push(...(t===s ? cb : out[t]));
+      sum[i] += bmRoll(H, [], c.lead, c.trumps, Array(n).fill(0))[s];
+    });
+  }
+  let b = 0; sum.forEach((x, i)=>{ if(x < sum[b]) b = i; });
+  return combos[b];
+}
+function bmBotMove(M){
+  const c = M.cur, s = M.phase==="pass" ? c.passes.findIndex((p, t)=> !p && !!M.players[t].bot) : M.turn, lv = M.players[s].bot.level;
+  try{
+    if(M.phase==="pass") bmPass(M, s, bmBotPass(M, s, lv));
+    else bmPlay(M, s, bmBotPlay(M, s, lv));
+  }catch(e){
+    console.warn("Black Maria bot move failed, playing safe:", e);
+    if(M.phase==="pass"){ if(!c.passes[s]) bmPass(M, s, c.hands[s].slice(0, BM_K)); }
+    else if(M.turn===s) bmPlay(M, s, bmLegal(c.hands[s], M.trick)[0]);
+  }
+}
+const PD_RANKS = "3456789TJQKA2";
+const PD_SUITS = "CDHS";
+const pdRank = c=> PD_RANKS.indexOf(c[0]);
+const pdRw = c=> c[0]==="T" ? "10" : c[0];
+const pdCards = ()=> [...PD_RANKS].flatMap(r=> [...PD_SUITS].map(s=> r + s));
+const pdSort = h=> h.slice().sort((a, b)=> pdRank(a) - pdRank(b) || PD_SUITS.indexOf(a[1]) - PD_SUITS.indexOf(b[1]));
+const pdBest = (h, k)=> pdSort(h).reverse().slice(0, k);
+const pdTitle = (k, n)=> k < 0 ? "" : !k ? "President" : k===1 ? "Vice-President" : k===n - 1 ? "Scum" : k===n - 2 ? "Vice-Scum" : "Citizen";
+function pdDeck(){
+  const d = pdCards(), rnd = new Uint32Array(d.length); crypto.getRandomValues(rnd);
+  for(let i=d.length-1;i>0;i--){ const j = rnd[i] % (i+1); [d[i],d[j]] = [d[j],d[i]]; }
+  return d;
+}
+function pdGroups(h){ const g = new Map(); for(const c of pdSort(h)){ if(!g.has(c[0])) g.set(c[0], []); g.get(c[0]).push(c); } return [...g.values()]; }
+function pdCheck(top, cs){
+  if(!Array.isArray(cs) || !cs.length) return "Pick a card.";
+  if(cs.length > 4 || new Set(cs).size!==cs.length || cs.some(c=> typeof c!=="string" || c.length!==2 || pdRank(c) < 0 || !PD_SUITS.includes(c[1]))) return "That isn't a play.";
+  if(cs.some(c=> c[0]!==cs[0][0])) return "Play cards of one rank.";
+  if(!top) return "";
+  if(cs.length!==top.cs.length) return `Play ${top.cs.length===1 ? "a single card" : top.cs.length + " cards"}, or pass.`;
+  return pdRank(cs[0]) > pdRank(top.cs[0]) ? "" : "Play a higher rank, or pass.";
+}
+function pdNew(players, nHands){
+  const M = { pd:true, n:players.length, players, nHands, startDealer:Math.floor(Math.random()*players.length), roundIdx:0, rounds:[], status:"play", version:1,
+    phase:"pd", turn:null, trick:[], trickNo:0, lastTrick:null, cur:null, timer:null, moving:null, kicked:null };
+  pdDeal(M);
+  return M;
+}
+function pdDeal(M){
+  const n = M.n, dealer = (M.startDealer + M.roundIdx) % n, d = pdDeck(), hands = Array.from({length:n}, ()=> []), prev = M.rounds.at(-1), swaps = [];
+  for(let i=0;i<d.length;i++) hands[(dealer + 1 + i) % n].push(d[i]);
+  const dealt = hands.map(h=> h.slice());
+  if(prev){
+    const o = prev.order;
+    for(const [from, to, k] of [[o[n - 1], o[0], 2], [o[n - 2], o[1], 1]]){
+      const cs = pdBest(hands[from], k);
+      hands[from] = hands[from].filter(x=> !cs.includes(x)); hands[to].push(...cs);
+      swaps.push({ from, to, k, cs, auto:true }, { from:to, to:from, k, cs:null, auto:false });
+    }
+  }
+  const lead = prev ? prev.order[n - 1] : (dealer + 1) % n;
+  M.cur = { dealerIndex:dealer, hands, dealt, swaps, out:[], passed:Array(n).fill(false), pile:[], lastBy:null, lead, plays:0 };
+  Object.assign(M, { phase:prev ? "swap" : "pd", turn:prev ? null : lead, trick:[], trickNo:0 });
+}
+function pdGive(M, s, cards){
+  if(M.status!=="play" || M.phase!=="swap") throw new Error("Not swapping now.");
+  const c = M.cur, w = c.swaps.find(x=> !x.auto && x.from===s && !x.cs), h = c.hands[s];
+  if(!w) throw new Error("Nothing for you to give.");
+  if(!Array.isArray(cards) || cards.length!==w.k || new Set(cards).size!==w.k || cards.some(x=> !h.includes(x))) throw new Error(`Pick ${w.k} card${w.k===1 ? "" : "s"} from your hand.`);
+  w.cs = cards.slice();
+  if(c.swaps.every(x=> x.cs)){
+    for(const x of c.swaps) if(!x.auto){ c.hands[x.from] = c.hands[x.from].filter(y=> !x.cs.includes(y)); c.hands[x.to].push(...x.cs); }
+    Object.assign(M, { phase:"pd", turn:c.lead });
+  }
+  M.version++;
+}
+function pdPlay(M, s, cards){
+  if(M.status!=="play" || M.phase!=="pd" || M.turn!==s) throw new Error("Not your turn.");
+  const c = M.cur, h = c.hands[s], top = c.pile.at(-1) || null;
+  if(!Array.isArray(cards) || cards.some(x=> !h.includes(x))) throw new Error("Those cards aren't in your hand.");
+  const no = pdCheck(top, cards);
+  if(no) throw new Error(no);
+  c.hands[s] = h.filter(x=> !cards.includes(x));
+  const j = c.pile.length;
+  c.pile.push({ s, cs:cards.slice() });
+  cards.forEach((x, i)=> M.trick.push({ s, c:x, j, i, k:cards.length }));
+  c.lastBy = s; c.plays++;
+  if(!c.hands[s].length) c.out.push(s);
+  if(c.hands.filter(x=> x.length).length < 2) pdEnd(M); else pdNext(M, s);
+  M.version++;
+}
+function pdPass(M, s){
+  if(M.status!=="play" || M.phase!=="pd" || M.turn!==s) throw new Error("Not your turn.");
+  const c = M.cur;
+  if(!c.pile.length) throw new Error("You're on lead: play something.");
+  c.passed[s] = true;
+  pdNext(M, s);
+  M.version++;
+}
+function pdNext(M, s){
+  const c = M.cur, n = M.n;
+  for(let k=1;k<n;k++){ const t = (s + k) % n; if(t!==c.lastBy && c.hands[t].length && !c.passed[t]){ M.turn = t; return; } }
+  pdClear(M);
+}
+function pdClear(M){
+  const c = M.cur, n = M.n, w = c.lastBy;
+  M.lastTrick = { r:M.roundIdx, no:M.trickNo, win:w, cards:M.trick };
+  let lead = w;
+  for(let k=0;k<n && !c.hands[lead].length;k++) lead = (w + k + 1) % n;
+  Object.assign(c, { pile:[], passed:Array(n).fill(false) });
+  Object.assign(M, { trick:[], trickNo:M.trickNo + 1, turn:lead });
+}
+function pdEnd(M){
+  const c = M.cur, n = M.n, left = c.hands.findIndex(x=> x.length);
+  if(left >= 0) c.out.push(left);
+  const pts = Array(n).fill(0);
+  c.out.forEach((s, k)=>{ pts[s] = n - 1 - k; });
+  M.rounds.push({ dealerIndex:c.dealerIndex, order:c.out.slice(), pts, swaps:c.swaps.map(w=> ({ ...w, cs:w.cs.slice() })), dealt:c.dealt });
+  M.lastTrick = { r:M.roundIdx, no:M.trickNo, win:c.lastBy, cards:M.trick, end:true };
+  M.trick = []; M.roundIdx++;
+  if(M.roundIdx >= M.nHands){ M.status = "done"; M.phase = null; M.turn = null; }
+  else pdDeal(M);
+}
+function pdAct(M, fn, a, s = 0){
+  if(fn==="pd_play") pdPlay(M, s, a.p_cards);
+  else if(fn==="pd_pass") pdPass(M, s);
+  else if(fn==="pd_give") pdGive(M, s, a.p_cards);
+  else throw new Error("Not in President.");
+}
+function pdView(M, me = 0){
+  const c = M.cur, n = M.n, R = M.rounds, prev = R.at(-1), top = c.pile.at(-1) || null, sw = M.phase==="swap";
+  const myGive = c.swaps.find(w=> !w.auto && w.from===me);
+  return { pd:true, code:"President", status:M.status, public:false, maxSeats:n, settings:{}, version:M.version, now:Date.now(), deadline:null,
+    players:M.players.map((p,i)=> ({ name:p.name, seat:i, host:i===me, drink:p.drink || null, bot:p.bot ? p.bot.level : null, away:false, timeouts:0, live:true, count:c.hands[i].length })),
+    me, meName:M.players[me].name, isHost:true, hand:c.hands[me].slice(), roundIdx:M.roundIdx, nHands:M.nHands, startDealer:M.startDealer, rounds:R.map(r=> ({ ...r })),
+    dealer:c.dealerIndex, phase:M.phase, turn:M.status==="play" && !sw ? M.turn : null, trick:M.trick.slice(), trickNo:M.trickNo, lastTrick:M.lastTrick, trumps:null,
+    top:top ? { s:top.s, cs:top.cs.slice() } : null, passed:c.passed.slice(), out:c.out.slice(), plays:c.plays,
+    titles:prev ? Array.from({length:n}, (_, s)=> pdTitle(prev.order.indexOf(s), n)) : null,
+    give:sw && myGive && !myGive.cs ? { k:myGive.k, to:myGive.to } : null, owing:sw ? c.swaps.filter(w=> !w.auto && !w.cs).map(w=> w.from) : [],
+    moves:c.swaps.filter(w=> w.cs && (w.from===me || (w.to===me && (w.auto || !sw)))).map(w=> ({ ...w, cs:w.cs.slice() })), gameId:null };
+}
+function pdBotGive(h, k, lv){
+  const cnt = {}; for(const c of h) cnt[c[0]] = (cnt[c[0]] || 0) + 1;
+  return h.slice().sort((a, b)=> (lv!=="easy" ? (cnt[a[0]] > 1) - (cnt[b[0]] > 1) : 0) || pdRank(a) - pdRank(b)).slice(0, k);
+}
+function pdBotPlay(M, s, lv){
+  const c = M.cur, h = c.hands[s], G = pdGroups(h), top = c.pile.at(-1), two = g=> g[0][0]==="2";
+  if(!top){
+    if(G.length===1) return G[0];
+    if(lv==="hard" && G.length===2 && two(G[1])) return G[1];
+    const g = G.find(x=> !two(x)) || G[0];
+    return lv==="easy" ? [g[0]] : g;
+  }
+  const k = top.cs.length, ok = G.filter(g=> g.length >= k && pdRank(g[0]) > pdRank(top.cs[0]));
+  if(!ok.length) return null;
+  const fin = ok.find(g=> g.length===k && k===h.length);
+  if(fin) return fin;
+  let g;
+  if(lv==="easy") g = Math.random() < .15 ? null : ok[0];
+  else if(lv==="medium") g = ok.find(x=> x.length===k) || ok[0];
+  else g = ok.find(x=> x.length===k && !two(x)) || (h.length <= 5 ? ok[0] : null);
+  return g ? g.slice(0, k) : null;
+}
+function pdDue(M){
+  if(M.phase==="swap"){ const w = M.cur.swaps.find(x=> !x.auto && !x.cs && !!M.players[x.from].bot); return w ? w.from : -1; }
+  return M.turn!=null && M.players[M.turn].bot ? M.turn : -1;
+}
+function pdBotMove(M){
+  const c = M.cur, s = pdDue(M), w = M.phase==="swap" ? c.swaps.find(x=> !x.auto && !x.cs && x.from===s) : null, lv = M.players[s].bot.level;
+  try{
+    if(w) pdGive(M, s, pdBotGive(c.hands[s], w.k, lv));
+    else { const cs = pdBotPlay(M, s, lv); if(cs) pdPlay(M, s, cs); else pdPass(M, s); }
+  }catch(e){
+    console.warn("President bot move failed, playing safe:", e);
+    if(w){ if(!w.cs) pdGive(M, s, c.hands[s].slice(0, w.k)); }
+    else if(M.phase==="pd" && M.turn===s){ if(M.cur.pile.length) pdPass(M, s); else pdPlay(M, s, pdSort(M.cur.hands[s]).slice(0, 1)); }
+  }
+}
+const SH_K = 3;
+const shRank = c=> OL_RANKS.indexOf(c[0]);
+const shVal = c=> c[0]==="T" ? 14 : c[0]==="2" ? 13 : shRank(c);
+const shSort = h=> h.slice().sort((a, b)=> shVal(a) - shVal(b) || "CDHS".indexOf(a[1]) - "CDHS".indexOf(b[1]));
+const shTop = trick=> trick.length ? trick[trick.length - 1].c : null;
+const shGoes = (top, c)=> c[0]==="2" || c[0]==="T" || !top || shRank(c) >= shRank(top);
+function shCheck(top, cs){
+  if(!Array.isArray(cs) || !cs.length) return "Pick a card.";
+  if(new Set(cs).size!==cs.length || cs.some(c=> typeof c!=="string" || c.length!==2 || shRank(c) < 0 || !"CDHS".includes(c[1]))) return "That isn't a play.";
+  if(cs.some(c=> c[0]!==cs[0][0])) return "Play cards of one rank.";
+  return shGoes(top, cs[0]) ? "" : `Play a ${pdRw(top)} or higher, a 2 or a 10.`;
+}
+function shGroups(h){ const g = new Map(); for(const c of shSort(h)){ if(!g.has(c[0])) g.set(c[0], []); g.get(c[0]).push(c); } return [...g.values()]; }
+function shNew(players){
+  const n = players.length, d = pdDeck(), take = ()=> Array.from({length:n}, ()=> d.splice(0, SH_K));
+  return { sh:true, n, players, dealer:Math.floor(Math.random()*n), down:take(), up:take(), hands:take(), deck:d, ready:Array(n).fill(false), out:[], status:"play", phase:"swap", version:1,
+    turn:null, trick:[], trickNo:0, lastTrick:null, roundIdx:0, rounds:[], plays:0, burns:0, flip:null, shithead:null, timer:null, moving:null, kicked:null };
+}
+function shSwap(M, s, h, u){
+  if(M.status!=="play" || M.phase!=="swap" || M.ready[s]) throw new Error("Not swapping now.");
+  const H = M.hands[s], U = M.up[s], i = H.indexOf(h), j = U.indexOf(u);
+  if(i < 0 || j < 0) throw new Error("Swap a card in your hand with one face up.");
+  H[i] = u; U[j] = h;
+  M.version++;
+}
+function shReady(M, s){
+  if(M.status!=="play" || M.phase!=="swap" || M.ready[s]) throw new Error("Not swapping now.");
+  M.ready[s] = true;
+  if(M.ready.every(Boolean)) Object.assign(M, { phase:"sh", turn:(M.dealer + 1) % M.n });
+  M.version++;
+}
+const shSrc = (M, s)=> M.hands[s].length ? "hand" : M.up[s].length ? "up" : M.down[s].length ? "down" : null;
+const shFrom = (M, s)=> M.hands[s].length ? M.hands[s] : M.up[s];
+function shCan(M, s){ const top = shTop(M.trick); return shSrc(M, s)==="down" || shFrom(M, s).some(c=> shGoes(top, c)); }
+function shNext(M, s){ for(let k=1;k<=M.n;k++){ const t = (s + k) % M.n; if(!M.out.includes(t)){ M.turn = t; return; } } }
+function shOut(M, s){
+  if(shSrc(M, s) || M.out.includes(s)) return false;
+  M.out.push(s);
+  const left = M.players.map((_, t)=> t).filter(t=> !M.out.includes(t));
+  if(left.length > 1) return false;
+  M.out.push(left[0]);
+  if(M.trick.length){ M.lastTrick = { r:0, no:M.trickNo, win:s, cards:M.trick }; M.trickNo++; }
+  if(M.lastTrick) M.lastTrick = { ...M.lastTrick, end:true };
+  Object.assign(M, { trick:[], status:"done", phase:null, turn:null, shithead:left[0] });
+  return true;
+}
+function shLay(M, s, cs){
+  const j = M.trick.length ? M.trick[M.trick.length - 1].j + 1 : 0, h = M.hands[s];
+  cs.forEach((c, i)=> M.trick.push({ s, c, j, i, k:cs.length }));
+  M.plays++;
+  while(h.length < SH_K && M.deck.length) h.push(M.deck.shift());
+  const t = M.trick, r = t[t.length - 1].c[0];
+  let same = 0;
+  for(let i=t.length-1;i>=0 && t[i].c[0]===r;i--) same++;
+  const burn = r==="T" || same >= 4;
+  if(burn){ M.lastTrick = { r:0, no:M.trickNo, win:s, cards:t, burn:true }; M.trick = []; M.trickNo++; M.burns++; }
+  if(shOut(M, s)) return;
+  if(burn && !M.out.includes(s)) M.turn = s; else shNext(M, s);
+}
+function shPlay(M, s, cs){
+  if(M.status!=="play" || M.phase!=="sh" || M.turn!==s) throw new Error("Not your turn.");
+  const src = shSrc(M, s);
+  if(src==="down") throw new Error("Flip a face-down card.");
+  const F = shFrom(M, s);
+  if(!Array.isArray(cs) || cs.some(c=> !F.includes(c))) throw new Error(src==="up" ? "Play from your face-up cards." : "Those cards aren't in your hand.");
+  const no = shCheck(shTop(M.trick), cs);
+  if(no) throw new Error(no);
+  if(src==="hand") M.hands[s] = F.filter(c=> !cs.includes(c)); else M.up[s] = F.filter(c=> !cs.includes(c));
+  M.flip = null;
+  shLay(M, s, cs);
+  M.version++;
+}
+function shTake(M, s){
+  M.hands[s].push(...M.trick.map(e=> e.c));
+  M.lastTrick = { r:0, no:M.trickNo, win:s, cards:M.trick, pick:true };
+  M.trick = []; M.trickNo++;
+  shNext(M, s);
+}
+function shPick(M, s){
+  if(M.status!=="play" || M.phase!=="sh" || M.turn!==s) throw new Error("Not your turn.");
+  if(!M.trick.length) throw new Error("The pile is empty: play anything.");
+  if(shCan(M, s)) throw new Error("You can play: pick up only when nothing goes.");
+  M.flip = null;
+  shTake(M, s);
+  M.version++;
+}
+function shFlip(M, s, i){
+  if(M.status!=="play" || M.phase!=="sh" || M.turn!==s) throw new Error("Not your turn.");
+  if(shSrc(M, s)!=="down") throw new Error("Play your other cards first.");
+  const D = M.down[s];
+  if(!Number.isInteger(i) || i < 0 || i >= D.length) throw new Error("Pick a face-down card.");
+  const c = D.splice(i, 1)[0], ok = shGoes(shTop(M.trick), c);
+  M.flip = { s, c, ok };
+  if(ok) shLay(M, s, [c]);
+  else { M.trick.push({ s, c, j:M.trick.length ? M.trick[M.trick.length - 1].j + 1 : 0, i:0, k:1 }); shTake(M, s); }
+  M.version++;
+}
+function shAct(M, fn, a, s = 0){
+  if(fn==="sh_swap") shSwap(M, s, a.p_hand, a.p_up);
+  else if(fn==="sh_ready") shReady(M, s);
+  else if(fn==="sh_play") shPlay(M, s, a.p_cards);
+  else if(fn==="sh_pick") shPick(M, s);
+  else if(fn==="sh_flip") shFlip(M, s, a.p_i);
+  else throw new Error("Not in Shithead.");
+}
+function shView(M, me = 0){
+  const n = M.n, live = M.status==="play" && M.phase==="sh";
+  return { sh:true, code:"Shithead", status:M.status, public:false, maxSeats:n, settings:{}, version:M.version, now:Date.now(), deadline:null,
+    players:M.players.map((p, i)=> ({ name:p.name, seat:i, host:i===me, drink:p.drink || null, bot:p.bot ? p.bot.level : null, away:false, timeouts:0, live:true, count:M.hands[i].length, up:M.up[i].slice(), down:M.down[i].length })),
+    me, meName:M.players[me].name, isHost:true, hand:M.hands[me].slice(), up:M.up[me].slice(), down:M.down[me].length, src:shSrc(M, me), deck:M.deck.length,
+    roundIdx:0, rounds:[], dealer:M.dealer, phase:M.phase, turn:live ? M.turn : null, trick:M.trick.slice(), trickNo:M.trickNo, lastTrick:M.lastTrick, trumps:null,
+    top:shTop(M.trick), can:live && M.turn===me ? shCan(M, me) : false, ready:M.ready.slice(), out:M.out.slice(), plays:M.plays, burns:M.burns, flip:M.flip, shithead:M.shithead, gameId:null };
+}
+function shBotSwaps(M, s){
+  const want = shSort([...M.hands[s], ...M.up[s]]).slice(-SH_K), H = M.hands[s].slice(), U = M.up[s].slice(), out = [];
+  for(const c of want) if(H.includes(c)){ const u = U.find(x=> !want.includes(x)); out.push([c, u]); H[H.indexOf(c)] = u; U[U.indexOf(u)] = c; }
+  return out;
+}
+function shBotPlay(M, s, lv){
+  const src = shSrc(M, s), top = shTop(M.trick);
+  if(src==="down") return { flip:Math.floor(Math.random()*M.down[s].length) };
+  const G = shGroups(shFrom(M, s)).filter(g=> shGoes(top, g[0]));
+  if(!G.length) return null;
+  if(lv==="easy") return G[Math.floor(Math.random()*G.length)];
+  const plain = G.filter(g=> g[0][0]!=="2" && g[0][0]!=="T"), ten = G.find(g=> g[0][0]==="T");
+  if(lv==="hard" && ten && M.trick.length >= 5 && (!plain.length || shRank(plain[0][0]) >= shRank("Q"))) return [ten[0]];
+  if(plain.length) return plain[0];
+  return [G[0][0]];
+}
+function shDue(M){
+  if(M.status!=="play") return -1;
+  if(M.phase==="swap") return M.ready.findIndex((r, s)=> !r && !!M.players[s].bot);
+  return M.turn!=null && M.players[M.turn].bot ? M.turn : -1;
+}
+function shBotMove(M){
+  const s = shDue(M), lv = M.players[s].bot.level;
+  try{
+    if(M.phase==="swap"){ if(lv!=="easy") for(const [h, u] of shBotSwaps(M, s)) shSwap(M, s, h, u); shReady(M, s); return; }
+    const p = shBotPlay(M, s, lv);
+    if(!p) shPick(M, s); else if(p.flip!=null) shFlip(M, s, p.flip); else shPlay(M, s, p);
+  }catch(e){
+    console.warn("Shithead bot move failed, playing safe:", e);
+    if(M.phase==="swap"){ if(!M.ready[s]) shReady(M, s); }
+    else if(M.status==="play" && M.turn===s){ if(shSrc(M, s)==="down") shFlip(M, s, 0); else if(shCan(M, s)) shPlay(M, s, [shFrom(M, s).find(c=> shGoes(shTop(M.trick), c))]); else shPick(M, s); }
+  }
+}
+const LO_COL = "ROYGBV", LO_NEED = 3, LO_HAND = 6, LO_MK = 9;
+const LO_ALL = [...LO_COL].flatMap(k=> [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n=> n + k));
+const loNum = c=> +c[0];
+const loTop = (cs, k)=> cs.map(loNum).sort((a, b)=> b - a).slice(0, k).reduce((a, b)=> a + b, 0);
+const loOnTable = M=> new Set(M.mk.flatMap(k=> [...k.side[0], ...k.side[1]]));
+function loVal(cs){
+  const ns = cs.map(loNum).sort((a, b)=> a - b), t = ns.reduce((a, b)=> a + b, 0);
+  const fl = cs.every(c=> c[1]===cs[0][1]), same = ns[0]===ns[ns.length - 1], run = ns.every((x, i)=> !i || x===ns[i - 1] + 1);
+  return (fl && run ? 4 : same ? 3 : fl ? 2 : run ? 1 : 0)*100 + t;
+}
+function loBest(F, need, pool){
+  const k = need - F.length;
+  if(k <= 0) return loVal(F);
+  if(pool.length < k) return -1;
+  const fn = F.map(loNum), fc = new Set(F.map(c=> c[1])), has = new Set(pool), sumF = fn.reduce((a, b)=> a + b, 0), tri = need*(need - 1)/2;
+  const fits = a=> fn.every(n=> n >= a && n < a + need);
+  let best = -1;
+  if(fc.size <= 1) for(const col of LO_COL){
+    if(fc.size && !fc.has(col)) continue;
+    for(let a=10 - need;a>=1;a--){
+      if(!fits(a)) continue;
+      let ok = true;
+      for(let n=a;n<a + need;n++) if(!fn.includes(n) && !has.has(n + col)) ok = false;
+      if(ok){ best = Math.max(best, 400 + need*a + tri); break; }
+    }
+  }
+  if(best >= 0) return best;
+  if(new Set(fn).size <= 1) for(let n=9;n>=1;n--){
+    if(fn.length && fn[0]!==n) continue;
+    if(pool.filter(c=> loNum(c)===n).length >= k) return 300 + need*n;
+  }
+  if(fc.size <= 1) for(const col of LO_COL){
+    if(fc.size && !fc.has(col)) continue;
+    const p = pool.filter(c=> c[1]===col);
+    if(p.length >= k) best = Math.max(best, 200 + sumF + loTop(p, k));
+  }
+  if(best >= 0) return best;
+  if(new Set(fn).size===fn.length) for(let a=10 - need;a>=1;a--){
+    if(!fits(a)) continue;
+    let ok = true;
+    for(let n=a;n<a + need;n++) if(!fn.includes(n) && !pool.some(c=> loNum(c)===n)) ok = false;
+    if(ok) return 100 + need*a + tri;
+  }
+  return sumF + loTop(pool, k);
+}
+function loPool(M){ const on = loOnTable(M); return LO_ALL.filter(c=> !on.has(c)); }
+function loCanClaim(M, m, s){
+  const k = M.mk[m], mine = k.side[s], his = k.side[1 - s];
+  if(k.owner!=null || mine.length < LO_NEED) return false;
+  const v = loVal(mine);
+  if(his.length >= LO_NEED){ const w = loVal(his); return v > w || (v===w && k.at[s] < k.at[1 - s]); }
+  return loBest(his, LO_NEED, loPool(M)) <= v;
+}
+function loWon(M, s){
+  const own = M.mk.map(k=> k.owner===s);
+  if(own.some((x, m)=> x && own[m + 1] && own[m + 2])) return "three";
+  return own.filter(Boolean).length >= 5 ? "five" : null;
+}
+function loEnd(M, w, how){
+  const held = [0, 1].map(s=> M.mk.filter(k=> k.owner===s).length), pts = held.map((h, s)=> s===w ? 5 : h);
+  Object.assign(M, { winner:w, how });
+  M.results.push({ winner:w, how, held, pts });
+  M.scores = M.scores.map((x, s)=> x + pts[s]);
+  if(M.results.length >= M.rounds) M.status = "done";
+}
+function loClaims(M, s){
+  M.mk.forEach((k, m)=>{ if(loCanClaim(M, m, s)){ k.owner = s; M.claimed.push({ m, s, at:M.moveNo }); } });
+  const how = loWon(M, s);
+  if(how) loEnd(M, s, how);
+}
+const loCanPlay = (M, s)=> M.hands[s].length > 0 && M.mk.some(k=> k.owner==null && k.side[s].length < LO_NEED);
+function loMoves(M, s){ const out = []; for(const c of M.hands[s]) M.mk.forEach((k, m)=>{ if(k.owner==null && k.side[s].length < LO_NEED) out.push({ c, m }); }); return out; }
+function loNew(players, o){
+  const M = { lo:true, players, expert:!!o.expert, rounds:o.rounds || 1, round:0, scores:[0, 0], results:[], first:Math.floor(Math.random()*2), status:"play", timer:null, version:0 };
+  loDeal(M);
+  return M;
+}
+function loDeal(M){
+  const d = bShuffle(LO_ALL.slice());
+  Object.assign(M, { deck:d, hands:[d.splice(0, LO_HAND), d.splice(0, LO_HAND)], mk:Array.from({length:LO_MK}, ()=> ({ side:[[], []], at:[null, null], owner:null })),
+    turn:(M.first + M.round) % 2, moveNo:0, winner:null, how:null, last:null, pass:null, claimed:[] });
+}
+function loPlay(M, s, c, m){
+  if(M.status!=="play" || M.winner!=null || M.turn!==s) throw new Error("Not your turn.");
+  const h = M.hands[s], i = h.indexOf(c), k = M.mk[m];
+  if(i < 0) throw new Error("That card isn't in your hand.");
+  if(!k || k.owner!=null) throw new Error("That marker has been claimed.");
+  if(k.side[s].length >= LO_NEED) throw new Error(`Your side of marker ${m + 1} is full.`);
+  h.splice(i, 1);
+  k.side[s].push(c);
+  if(k.side[s].length===LO_NEED) k.at[s] = M.moveNo;
+  Object.assign(M, { moveNo:M.moveNo + 1, last:{ s, c, m }, pass:null });
+  if(!M.expert) loClaims(M, s);
+  if(M.winner==null){ if(M.deck.length) h.push(M.deck.pop()); loNext(M); }
+  M.version++;
+}
+function loNext(M){
+  for(let g=0;g<2;g++){
+    const t = M.turn = 1 - M.turn;
+    if(M.expert) loClaims(M, t);
+    if(M.winner!=null || loCanPlay(M, t)) return;
+    if(!M.expert) loClaims(M, t);
+    if(M.winner!=null) return;
+    M.pass = t;
+  }
+  const held = [0, 1].map(s=> M.mk.filter(k=> k.owner===s).length);
+  loEnd(M, held[0]===held[1] ? -1 : held[0] > held[1] ? 0 : 1, "stall");
+}
+function loNextRound(M){ if(M.status!=="play" || M.winner==null) return; M.round++; loDeal(M); M.version++; }
+function loAtLeast(n, q, r){
+  if(r <= 0) return 1;
+  if(r > n) return 0;
+  let p = 0, c = 1;
+  for(let i=0;i<=n;i++){ if(i >= r) p += c*q**i*(1 - q)**(n - i); c = c*(n - i)/(i + 1); }
+  return p;
+}
+function loEst(F, need, sure, maybe, q){
+  const k = need - F.length;
+  if(k <= 0) return loVal(F);
+  const fn = F.map(loNum), fc = new Set(F.map(c=> c[1])), sumF = fn.reduce((a, b)=> a + b, 0), S = new Set(sure), U = new Set(maybe), tri = need*(need - 1)/2, opts = [];
+  const fits = a=> fn.every(n=> n >= a && n < a + need), num = (cs, n)=> cs.filter(c=> loNum(c)===n).length;
+  if(fc.size <= 1) for(const col of LO_COL){
+    if(fc.size && !fc.has(col)) continue;
+    for(let a=1;a<=10 - need;a++){
+      if(!fits(a)) continue;
+      let p = 1;
+      for(let n=a;n<a + need;n++) if(!fn.includes(n)) p *= S.has(n + col) ? 1 : U.has(n + col) ? q : 0;
+      if(p) opts.push([400 + need*a + tri, p]);
+    }
+    const s = sure.filter(c=> c[1]===col), u = maybe.filter(c=> c[1]===col), pf = loAtLeast(u.length, q, k - s.length);
+    if(pf) opts.push([200 + sumF + loTop([...s, ...u], k), pf]);
+  }
+  if(new Set(fn).size <= 1) for(let n=1;n<=9;n++){
+    if(fn.length && fn[0]!==n) continue;
+    const p = loAtLeast(num(maybe, n), q, k - num(sure, n));
+    if(p) opts.push([300 + need*n, p]);
+  }
+  if(new Set(fn).size===fn.length) for(let a=1;a<=10 - need;a++){
+    if(!fits(a)) continue;
+    let p = 1;
+    for(let n=a;n<a + need;n++) if(!fn.includes(n)) p *= num(sure, n) ? 1 : 1 - (1 - q)**num(maybe, n);
+    if(p) opts.push([100 + need*a + tri, p]);
+  }
+  const base = sumF + loTop(sure, k) + Math.max(0, k - sure.length)*(q && maybe.length ? 5 : 0);
+  opts.sort((x, y)=> y[0] - x[0]);
+  let e = 0, rest = 1;
+  for(const [v, p] of opts){ e += rest*p*v; rest *= 1 - p; }
+  return e + rest*base;
+}
+function loOdds(mine, his, first, hand, unseen, qMe, qOp){
+  const N = LO_NEED;
+  if(mine.length===N && his.length===N){ const a = loVal(mine), b = loVal(his); return a > b || (a===b && first) ? 1 : 0; }
+  if(mine.length===N && loBest(his, N, unseen) <= loVal(mine)) return 1;
+  if(his.length===N && loBest(mine, N, [...hand, ...unseen]) <= loVal(his)) return 0;
+  const d = loEst(mine, N, hand, unseen, qMe) - loEst(his, N, [], unseen, qOp);
+  return 1 / (1 + Math.exp(-d / 30));
+}
+function loWinsWith(M, s, c, m){
+  const k = M.mk[m], at = k.at[s];
+  k.side[s].push(c);
+  if(k.side[s].length===LO_NEED) k.at[s] = M.moveNo;
+  const own = M.mk.map((x, j)=> x.owner===s || (x.owner==null && loCanClaim(M, j, s)));
+  k.side[s].pop(); k.at[s] = at;
+  return own.filter(Boolean).length >= 5 || own.some((x, j)=> x && own[j + 1] && own[j + 2]);
+}
+function loBotPick(M, s){
+  const hand = M.hands[s], seen = loOnTable(M);
+  hand.forEach(c=> seen.add(c));
+  const unseen = LO_ALL.filter(c=> !seen.has(c)), u = Math.max(1, unseen.length), dl = M.deck.length;
+  const qMe = Math.min(1, dl/2/u), qOp = Math.min(1, (M.hands[1 - s].length + dl/2)/u);
+  const open = M.mk.map((k, m)=> k.owner==null ? m : -1).filter(m=> m >= 0);
+  const w = M.mk.map((k, m)=> 1 + .5*[m - 1, m + 1].filter(j=> M.mk[j] && M.mk[j].owner!=null).length);
+  const odds = (m, h, after)=>{ const k = M.mk[m]; return loOdds(after || k.side[s], k.side[1 - s], k.at[s]!=null && k.at[1 - s]!=null && k.at[s] < k.at[1 - s], h, unseen, qMe, qOp); };
+  const opts = [];
+  for(const c of hand){
+    const h = hand.filter(x=> x!==c), base = open.map(m=> odds(m, h)), sum = base.reduce((a, p, i)=> a + w[open[i]]*p, 0);
+    open.forEach((m, i)=>{
+      const k = M.mk[m];
+      if(k.side[s].length >= LO_NEED) return;
+      opts.push({ c, m, v:sum - w[m]*base[i] + w[m]*odds(m, h, [...k.side[s], c]) + (loWinsWith(M, s, c, m) ? 50 : 0) });
+    });
+  }
+  return opts;
+}
+function loBotMove(M){
+  const s = M.turn, lv = M.players[s].bot.level, noise = lv==="easy" ? .6 : lv==="medium" ? .15 : 0;
+  let opts = [];
+  try{ opts = loBotPick(M, s); }catch(e){ console.warn("Last Orders bot failed, playing safe:", e); }
+  if(!opts.length) opts = loMoves(M, s).map(o=> ({ ...o, v:0 }));
+  if(!opts.length) return;
+  opts.forEach(o=>{ o.r = o.v + noise*Math.random(); });
+  const b = lv==="easy" && Math.random() < .3 ? opts[Math.floor(Math.random()*opts.length)] : opts.reduce((a, o)=> o.r > a.r ? o : a);
+  loPlay(M, s, b.c, b.m);
+}
+function loAct(M, fn, a, s = 0){
+  if(fn==="lo_play") loPlay(M, s, a.p_card, +a.p_m);
+  else if(fn==="lo_next"){ M.nextAt = null; loNextRound(M); }
+  else throw new Error("Not in Last Orders.");
+}
+function loView(M, me = 0){
+  const two = a=> [a[me], a[1 - me]], x = s=> s==null || s < 0 ? s : s ^ me;
+  return { lo:true, code:"Last Orders", status:M.status, version:M.version, me:0, meName:M.players[me].name,
+    players:two(M.players).map((p, i)=> ({ name:p.name, seat:i ? 1 - me : me, drink:p.drink || null, bot:p.bot ? p.bot.level : null })),
+    expert:M.expert, rounds:M.rounds, round:M.round, scores:two(M.scores), first:x(M.first),
+    results:M.results.map(r=> ({ ...r, winner:x(r.winner), held:two(r.held), pts:two(r.pts) })),
+    hands:[M.hands[me].slice(), []], deck:Array(M.deck.length).fill(0),
+    mk:M.mk.map(k=> ({ side:two(k.side).map(sd=> sd.slice()), at:two(k.at), owner:x(k.owner) })),
+    turn:x(M.turn), moveNo:M.moveNo, winner:x(M.winner), how:M.how, last:M.last ? { ...M.last, s:x(M.last.s) } : null, pass:x(M.pass),
+    claimed:M.claimed.map(c=> ({ ...c, s:x(c.s) })), nextAt:M.nextAt || null };
+}
+
+const gmTot = (R, n)=> Array.from({length:n}, (_, s)=> R.reduce((a, r)=> a + r.pts[s], 0));
+const gmPlaces = (tot, low)=> tot.map(x=> 1 + tot.filter(y=> low ? y < x : y > x).length);
+function gmRec(tot, low, record){ const places = gmPlaces(tot, low); return { totals:tot, places, winners:places.map((p, s)=> p===1 ? s : -1).filter(s=> s >= 0), record }; }
+const GAMES = {
+  blackmaria:{ min:3, max:5,
+    make:(P, o)=> bmNew(P), act:(M, s, fn, a)=> bmAct(M, fn, a, s), view:(M, s)=> bmView(M, s),
+    due:M=> M.status!=="play" ? [] : M.phase==="pass" ? M.cur.passes.map((p, s)=> p ? -1 : s).filter(s=> s >= 0) : [M.turn],
+    bot:M=> M.status!=="play" ? -1 : M.phase==="pass" ? M.cur.passes.findIndex((p, s)=> !p && !!M.players[s].bot) : M.players[M.turn].bot ? M.turn : -1,
+    botMove:M=> bmBotMove(M),
+    auto:(M, s)=>{ if(M.phase==="pass") bmPass(M, s, M.cur.hands[s].slice(0, BM_K)); else bmPlay(M, s, bmLegal(M.cur.hands[s], M.trick)[0]); },
+    sim:M=> M.phase==="pass", ms:M=> M.phase==="pass" ? "swapMs" : "playMs",
+    step:M=> [M.roundIdx, M.phase, M.trickNo, M.trick.length].join("."), round:M=> M.roundIdx,
+    rec:M=> ({ startDealer:M.startDealer, ...gmRec(gmTot(M.rounds, M.n), true, M.rounds) }) },
+  president:{ min:4, max:7,
+    make:(P, o)=> pdNew(P, [3, 5, 10].includes(o.hands) ? o.hands : 5), act:(M, s, fn, a)=> pdAct(M, fn, a, s), view:(M, s)=> pdView(M, s),
+    due:M=> M.status!=="play" ? [] : M.phase==="swap" ? M.cur.swaps.filter(w=> !w.auto && !w.cs).map(w=> w.from) : [M.turn],
+    bot:M=> M.status!=="play" ? -1 : pdDue(M), botMove:M=> pdBotMove(M),
+    auto:(M, s)=>{
+      const c = M.cur;
+      if(M.phase==="swap"){ const w = c.swaps.find(x=> !x.auto && !x.cs && x.from===s); if(w) pdGive(M, s, pdSort(c.hands[s]).slice(0, w.k)); }
+      else if(c.pile.length) pdPass(M, s);
+      else pdPlay(M, s, pdSort(c.hands[s]).slice(0, 1));
+    },
+    sim:M=> M.phase==="swap", ms:M=> M.phase==="swap" ? "swapMs" : "playMs",
+    step:M=> [M.roundIdx, M.phase, M.trickNo, M.trick.length, M.turn].join("."), round:M=> M.roundIdx,
+    rec:M=> ({ startDealer:M.startDealer, ...gmRec(gmTot(M.rounds, M.n), false, M.rounds) }) },
+  shithead:{ min:2, max:5,
+    make:(P, o)=> shNew(P), act:(M, s, fn, a)=> shAct(M, fn, a, s), view:(M, s)=> shView(M, s),
+    due:M=> M.status!=="play" ? [] : M.phase==="swap" ? M.ready.map((r, s)=> r ? -1 : s).filter(s=> s >= 0) : [M.turn],
+    bot:M=> shDue(M), botMove:M=> shBotMove(M),
+    auto:(M, s)=>{
+      if(M.phase==="swap") return shReady(M, s);
+      if(shSrc(M, s)==="down") return shFlip(M, s, 0);
+      const top = shTop(M.trick), c = shSort(shFrom(M, s)).find(x=> shGoes(top, x));
+      if(c) shPlay(M, s, [c]); else shPick(M, s);
+    },
+    sim:M=> M.phase==="swap", ms:M=> M.phase==="swap" ? "swapMs" : "playMs",
+    step:M=> [M.phase, M.trickNo, M.trick.length, M.turn, M.plays].join("."), round:M=> 0,
+    rec:M=> ({ startDealer:M.dealer, totals:null, places:M.players.map((_, s)=> M.out.indexOf(s) + 1), winners:M.out.length ? [M.out[0]] : [],
+      record:{ order:M.out, shithead:M.shithead, burns:M.burns, plays:M.plays } }) },
+  lastorders:{ min:2, max:2,
+    make:(P, o)=> loNew(P, o), act:(M, s, fn, a)=> loAct(M, fn, a, s), view:(M, s)=> loView(M, s),
+    due:M=> M.status==="play" && M.winner==null ? [M.turn] : [],
+    bot:M=> M.status==="play" && M.winner==null && M.players[M.turn].bot ? M.turn : -1, botMove:M=> loBotMove(M),
+    auto:(M, s)=>{ const m = loMoves(M, s)[0]; if(m) loPlay(M, s, m.c, m.m); },
+    until:M=> M.status==="play" && M.winner!=null ? (M.nextAt ||= Date.now() + 9000) : null,
+    timed:M=>{ M.nextAt = null; loNextRound(M); },
+    sim:M=> false, ms:M=> "playMs",
+    step:M=> [M.round, M.moveNo, M.winner].join("."), round:M=> M.round,
+    rec:M=> ({ startDealer:M.first, ...gmRec(M.scores.slice(), false, { expert:M.expert, rounds:M.rounds, results:M.results }) }) },
+};
+return { GAMES };
+})();
+// <<< games engine
+
+async function rpc(fn, args){
+  const h = { "Content-Type":"application/json", apikey:SB_KEY };
+  if(SB_KEY.startsWith("eyJ")) h.Authorization = "Bearer " + SB_KEY;
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method:"POST", headers:h, body:JSON.stringify(args) });
+  const t = await r.text();
+  if(!r.ok){ let m = t || ("HTTP " + r.status); try{ m = JSON.parse(t).message || m; }catch(_){} throw new Error(m); }
+  return t ? JSON.parse(t) : null;
+}
+const reply = (o, status = 200)=> new Response(JSON.stringify(o), { status, headers:{ ...CORS, "Content-Type":"application/json" } });
+const shuffle = a=>{ const r = new Uint32Array(a.length); crypto.getRandomValues(r); for(let i=a.length-1;i>0;i--){ const j = r[i] % (i+1); [a[i],a[j]] = [a[j],a[i]]; } return a; };
+
+function pack(G, L, M){
+  const n = M.players.length, b = G.bot(M), until = G.until ? G.until(M) : null;
+  return { m:M, v:Array.from({length:n}, (_, s)=> G.view(M, s)), due:G.due(M), bot:M.status==="play" && b >= 0 ? b : null, step:G.step(M),
+    ms:+((L.settings || {})[G.ms(M)] || 30000), until, rec:{ v:1, ...G.rec(M) }, round:G.round(M) };
+}
+const save = (L, M, G, x)=> rpc("cw_gm__save", { p_id:L.id, p_version:L.version, p_cur:pack(G, L, M), p_order:x.order || null, p_timed:x.timed || [],
+  p_actor:x.actor ?? null, p_evs:x.evs || [], p_sid:x.sid ?? null });
+
+// Load, act, save; a stale version comes back null and the whole step runs again from a fresh load.
+async function run(code, token, f){
+  for(let i=0;i<4;i++){
+    const L = await rpc("cw_gm__load", { p_code:code, p_token:token });
+    const G = GM.GAMES[L.game];
+    if(!G) throw new Error("That table plays another game");
+    const out = await f(L, G);
+    if(out) return out;
+  }
+  throw new Error("The table is busy: try again.");
+}
+
+Deno.serve(async req=>{
+  if(req.method==="OPTIONS") return new Response("ok", { headers:CORS });
+  let b = {};
+  try{ b = await req.json(); }catch(_){}
+  const code = String(b.code || "").trim().slice(0, 8), token = typeof b.token==="string" && b.token ? b.token.slice(0, 64) : null, op = b.op;
+  if(!GM) return reply({ error:"The game server isn't set up yet." }, 500);
+  if(!code) return reply({ ok:true });
+  try{
+    if(op==="start") return reply(await run(code, token, async (L, G)=>{
+      if(!token || !L.sid) throw new Error("Not your seat");
+      if(!L.host) throw new Error("Only the host can deal");
+      if(L.status!=="lobby") throw new Error("That game has already started");
+      const S = L.seats.filter(x=> !x.left);
+      if(S.length < G.min || S.length > G.max) throw new Error(`${S.length} seated: this game needs ${G.min===G.max ? G.min : G.min + " to " + G.max}.`);
+      const order = shuffle(S.slice());
+      const M = G.make(order.map(x=> ({ name:x.name, drink:x.drink || null, bot:x.bot ? { level:x.bot.level || "medium", persona:x.bot.persona || null } : null })), (L.settings || {}).o || {});
+      return await save(L, M, G, { order:order.map(x=> x.id), actor:L.sid, sid:L.sid });
+    }));
+    if(op==="move") return reply(await run(code, token, async (L, G)=>{
+      if(!token || !L.sid) throw new Error("Not your seat");
+      if(L.status!=="play") throw new Error("That game isn't in play");
+      if(L.paused) throw new Error("The game is paused");
+      const M = L.cur.m, fn = String(b.fn || ""), a = b.a && typeof b.a==="object" ? b.a : {};
+      G.act(M, L.seat, fn, a);
+      return await save(L, M, G, { actor:L.sid, sid:L.sid, evs:[{ seat:L.seat, kind:"move", data:{ fn, a } }] });
+    }));
+    if(op==="kick") return reply(await run(code, null, async (L, G)=>{
+      if(L.status!=="play" || L.paused || !L.cur || !L.cur.m) return { idle:true };
+      const M = L.cur.m, timed = [], evs = [];
+      if(M.status==="play" && G.bot(M) >= 0){
+        const ph = M.phase;
+        let k = 0;
+        do{ G.botMove(M); k++; } while(k < 8 && M.status==="play" && G.sim(M) && M.phase===ph && G.bot(M) >= 0);
+      }
+      else if(L.deadline!=null && L.now >= L.deadline){
+        if(L.cur.until!=null && G.timed) G.timed(M);
+        else for(const s of G.due(M)){
+          const p = L.seats.find(x=> x.seat===s);
+          if(p && !p.bot && !p.solo){ G.auto(M, s); timed.push(s); evs.push({ seat:s, kind:"timeout", data:{} }); }
+        }
+        if(L.cur.until==null && !timed.length) return { idle:true };
+      }
+      else return { idle:true };
+      return (await save(L, M, G, { timed, evs })) ? { ok:true } : null;
+    }));
+    return reply({ error:"Unknown request" }, 400);
+  }catch(e){
+    return reply({ error:String((e && e.message) || e) }, 400);
+  }
+});

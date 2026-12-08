@@ -21,7 +21,7 @@ const NAMES = ["OL_SUIT", "BR_NAMES", "brIsBid", "brRankOf", "brStrainHTML", "br
 
 // Cribbage's bot functions and what they use; the referee names after them are for the test games here only, never copied into cw-bot.
 const CRIB = ["OL_RANKS", "CB_RK", "CB_SET", "cbRk", "cbVal", "cbShow", "cbPegPts", "CB_LV", "CB_ALL", "cbSide", "bShuffle", "cbBotThrow", "cbBotPeg", "cbBotClaim", "cbBotCounter"];
-const CB_REF = ["CB_CLAIM_MS", "CB_PEG_END_MS", "cbOpts", "cbElig", "cbFloor", "cbDeck", "cbNew", "cbDeal", "cbScore", "cbRecord", "cbDiscard", "cbPlay", "cbNext",
+const CB_REF = ["CB_CLAIM_MS", "cbOpts", "cbElig", "cbFloor", "cbDeck", "cbNew", "cbDeal", "cbScore", "cbRecord", "cbDiscard", "cbPlay", "cbNext",
   "cbShowStart", "cbShowStep", "cbClaim", "cbCounter", "cbReveal", "cbShowNext", "cbAdvance", "cbBotNext"];
 
 // One top-level definition from index.html, by name, as tools/bridgetest.mjs reads it.

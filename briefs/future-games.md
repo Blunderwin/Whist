@@ -4,9 +4,12 @@ Black Maria phase 2 (Practice with bots, admin only) built Dec 2026:
 HANDOFF §23. Cribbage phases 2–4 too (Practice, the server and online
 bots, every option included; saved, not rated): HANDOFF §26.
 President phases 1–2 (HANDOFF §28) and Shithead phases 1–2 for 2–5
-players (HANDOFF §29) built Dec 2026, admin only.
-Next: Black Maria phase 3 (server). Open a new session with:
-"Read briefs/future-games.md and HANDOFF §0, §3, §16, §17, §18 and §23."
+players (HANDOFF §29) built Dec 2026, admin only. Black Maria, President,
+Shithead and Last Orders phases 3–4 built Dec 2026 on one server referee
+that runs the page's own rules and bots (HANDOFF §30); saved, not rated.
+Next: phase 5, Hall of Fame and Elo for all five, then opening them to
+players. Open a new session with: "Read briefs/future-games.md and HANDOFF
+§0, §3, §10 and §30."
 
 None of these games is in the game for players yet. Each goes in admin
 mode only (§14), in the Bridge panel on the On phones tab, until it

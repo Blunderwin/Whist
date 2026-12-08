@@ -42,6 +42,7 @@ SECTION INDEX
 §27  Last Orders
 §28  President
 §29  Shithead
+§30  Card Game Server (cw-games)
 
 ════════════════════════════════════════════════════════════
 §0  GLOBAL INVARIANTS
@@ -51,14 +52,16 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
    charting library (charts are hand-rolled SVG). A dependency is a decision.
    The only other served files are the icons (§11 Look & Feel) and sw.js,
    the offline service worker (§1 Product & Deploy). Other code: the
-   cw-bot Edge Function (supabase/functions/cw-bot/index.ts, §17), which
-   runs on Supabase, not Pages, and holds no secret; and the tools under
+   cw-bot and cw-games Edge Functions (supabase/functions/cw-bot/index.ts,
+   §17; supabase/functions/cw-games/index.ts, §30), which run on Supabase,
+   not Pages, and hold no secret; and the tools under
    Node, which read what they need out of index.html and are never loaded
    by the page: tools/labengine.mjs (the engine loader the lab tools
    share), tools/botlab.mjs (the local lab, §17), tools/enginecheck.mjs
    (§17, Local lab), tools/tuttest.mjs (§17), tools/bridgetest.mjs (the
    Bridge scoring check, §18), tools/cribbagetest.mjs (the Cribbage
-   scoring check, §26), tools/cwbot.mjs (§18 Online bots),
+   scoring check, §26), tools/cwbot.mjs (§18 Online bots), tools/cwgames.mjs
+   (§30),
    tools/puzzlegen.mjs (§25 Daily Puzzles), tools/pdtest.mjs (the
    President check, §28) and tools/shtest.mjs (the Shithead check, §29).
    .github/workflows/botlab.yml runs the local lab on GitHub's runners;
@@ -394,6 +397,17 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   'done' | 'abandoned' | 'drawn'. Anon RLS: select only ("anon read";
   table grants revoked, select granted); written by cw_cb__close, never
   the page. Nothing rates from it yet.
+- cw_bm_games, cw_pd_games, cw_sh_games, cw_lo_games — closed online Black
+  Maria, President, Shithead and Last Orders games (§30), Dec 2026: id uuid
+  pk, created_at, started_at, finished_at, code, n, players, drinks, bots,
+  devices, timeouts, forfeits, settings (all as cw_cb_games), start_dealer,
+  record, totals, places, winners, status 'done' | 'abandoned' | 'drawn',
+  rules_v. RLS and grants as cw_cb_games; written by cw_gm__close, never
+  the page. cw_ol_tables' game check allows 'blackmaria', 'president',
+  'shithead' and 'lastorders'. cw_gm_create granted to anon and
+  authenticated; cw_gm__load and cw_gm__save to service_role only;
+  cw_gm__key, cw_gm__view and cw_gm__close to no API role. cw_ol_state,
+  cw_ol__draw and cw_ol__sweep route these games to them.
   Cribbage tables, Dec 2026: cw_ol_tables' game check allows 'cribbage'
   and its phase check 'discard', 'peg' and 'show'; a Cribbage table's cur
   is the whole game as jsonb and cw_ol_seats.hand stays empty. cw_cb_create,
@@ -5427,7 +5441,7 @@ OL_RATE, olTalkWait, OL_TALK_MS, OL_TALK_MAX, talk hold, clutch, overBid, underB
 bustOver, youBustOver, bidMeNil, BANTER_MORE, BANTER_HARD, olTod, tod, greeting by clock,
 BANTER_EXTRA, halfway, allMade, allBust, youNil, bottom, youClimb, comeback, tie, aceRuffed,
 trumpLead, hurry, ol.hurried, away, back, replyThanks, replySorry, replySlow, replyBot, replyCard, replyAgain, BANTER_DEEP,
-Hard cast, OL_CAST, olCastOf, olCastByName, olCastName, emCastS, emSpecsT, mum lines,
+Hard cast, OL_CAST, OL_CAST_MORE, olCastOf, olCastByName, olCastName, emCastS, emSpecsT, mum lines,
 family cast, grandkids, babies, shark onesie, OL_BABY_SAY, emKidS, emBabyB, emSpecsR, nice emotes,
 mute, mute chat, mute emotes, public chat, cw_ol_msgs, cw_ol_say,
 cw_ol__msgs, p_msg, OL_EMOTES, OL_QUICK, OL_QK, OL_TONES, tone lines, olToneOf, olQuickText, olToneSits, olTonePick, ol.toneUsed, data-oltone, ol-tones, BANTER, OL_TALK, OL_REACT, OL_QUIET, winEmo, loseEmo, bidEmo, ruff, youTrick,
@@ -5454,9 +5468,10 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
 - Tone lines (Dec 2026): the Chat pane's 12 mood buttons (OL_TONES:
   Hello, Well played, Happy, Smug, Sad, Excuse, Sorry, Mean, Hurry,
   Revenge, Good game, Thinking; each drawn with its emote as your own
-  drink), about 350 lines in all, at least about 30 a tone (Sorry, Hurry,
-  Good game and Thinking topped up, Dec 2026; new lines always go on the
-  end of a list so old keys keep their text). A tap (olTonePick) picks a
+  drink), about 760 lines in all, 50–90 a tone (about 350 until a funnier
+  top-up later in Dec 2026). New lines always go on the end of a list so
+  old keys keep their text, and a list holds at most 100 (cw_ol_say's
+  two-digit index, §3). A tap (olTonePick) picks a
   line for the
   moment and sends it as one quick message, line and paired emote
   together. OL_TONES[tone].say maps a situation (olToneSits: a any, p game
@@ -5615,9 +5630,20 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   named before Dec 2026 still pulls drink faces. olEmoLabel reads a
   member's own emote names (mad, beer, and the babies' cry and dead)
   through olCastName; other emotes keep their usual names. Banter: say
-  holds a member's lines on greet, take, made, bust, wonBig and lostBig,
-  and olBotSay picks from them a third of the time on those events, with
-  a no-repeat list per bot. The emote gallery lists them under the Nans.
+  holds a member's lines on greet, take, taken, made, bust, wonBig,
+  lostBig, lead and bottom, and olBotSay picks from them a third of the
+  time on those events, with a no-repeat list per bot. OL_CAST_MORE,
+  OL_CAST_DEEP and OL_CAST_WIDE (keyed by a member's first name, or baby
+  for OL_BABY_SAY) are appended to those pools at load, sized by how often
+  an event fires: about 24 take, 16 made and bust, 12 taken, 10 lead and
+  bottom, 9 greet, 7 wonBig and lostBig (taken, lead and bottom from Dec
+  2026). That is deliberately more than a one-in-three share needs, so the
+  share can be raised later without repeats. Made and
+  bust lines can't use {me}: those events pass it empty. The babies also
+  get youMade and youBust, and their extra lines are fake-outs that
+  start grown-up and lapse into baby talk, which covers them saying Easy's
+  ordinary BANTER lines two-thirds of the time. The emote gallery lists
+  them under the Nans.
 - Emote gallery (admin only): an Emotes fold under the Bot lab in the
   Practice panel (emoLabHTML, wired in prWire). It shows one chosen drink's
   12 emotes, then each Nan's 12 in a chosen outfit, with a pause switch to
@@ -5974,8 +6000,8 @@ pass), Medium 30 / 10, Hard 120 / 30. Main thread, not yet timed.
 bmBotMove plays safe on any error (its first 3 cards; its first legal
 card). bmKick paces as brKick: BOT_GAP between cards, 150ms between bot
 passes, after any hold, overlay or drag.
-Not built: server and online play (phase 3), online bots (4), Hall of Fame
-and Elo (5), a Bot lab, the Hearts option, Twist.
+Online with server bots, saved, not rated: §30 (Dec 2026).
+Not built: Hall of Fame and Elo (5), a Bot lab, the Hearts option, Twist.
 
 ════════════════════════════════════════════════════════════
 §25  DAILY PUZZLES
@@ -6185,7 +6211,8 @@ cw_cb__show and cw_cb__peg, 16 all-auto games through the referee with
 random claims (every deal adds up to the score), and the online path with
 bots through the public functions to a saved row, all rolled back;
 node tools/cwbot.mjs plays bot games at each level from cw_cb__know's
-view before it writes.
+view before it writes. cw-bot's CRIB stays null until that tool has run;
+while it is null, every Cribbage bot move fails and waits out the bot clock.
 Not built: Hall of Fame and Elo (5, shared decision 1), Watch, Open tables
 listing, a Bot lab, claims in pegging, the three-deal pairing cycle, Twist.
 
@@ -6243,9 +6270,9 @@ hand as sure and unseen cards by their chance of arriving), plus 50 for a
 move that wins the round (loWinsWith). Easy adds 0.6 noise and plays at
 random 30% of the time, Medium 0.15 noise, Hard none. loKick moves 750ms
 after the human's play; any error falls back to a legal move (loMoves).
-Not built: a check script, a Bot lab, server and online
-play (phase 3), online bots (4), Hall of Fame and Elo (5; a 2-player game
-built for two gets its own ladder, §0 invariant 9), Twist.
+Online with server bots, saved, not rated: §30 (Dec 2026).
+Not built: a check script, a Bot lab, Hall of Fame and Elo (5; a 2-player
+game built for two gets its own ladder, §0 invariant 9), Twist.
 
 ════════════════════════════════════════════════════════════
 §28  PRESIDENT
@@ -6318,8 +6345,9 @@ Check: node tools/pdtest.mjs on the Mac. Plays (pdCheck), the deal, a
 scripted 4-player hand (passes, clears, leads after going out, finishing
 order, points, the swap), then 400 bot-only games at 4–7 seats through the
 referee and pdView; it logs each level's share of the points.
-Not built: server and online play (phase 3), online bots (4), Hall of Fame
-and Elo (5), a Bot lab, revolution, Twist (Scum drinks).
+Online with server bots, saved, not rated: §30 (Dec 2026).
+Not built: Hall of Fame and Elo (5), a Bot lab, revolution, Twist (Scum
+drinks).
 
 ════════════════════════════════════════════════════════════
 §29  SHITHEAD
@@ -6391,6 +6419,73 @@ swap, scripted turns (drawing, a 10 burn, four of a kind across plays,
 pick-up, face-up then blind, a failed and a good flip, the Shithead), then
 400 bot-only games at 2–5 seats checking no card is ever in two places; it
 logs how often each level ends Shithead against a fair share.
-Not built: server and online play (phase 3), online bots (4), Hall of Fame
-and Elo (5; the brief's headline stat is losses as Shithead), 6–7 players
-on the six-suit deck, the 7 rule and 8 skip options, Twist.
+Online with server bots, saved, not rated: §30 (Dec 2026).
+Not built: Hall of Fame and Elo (5; the brief's headline stat is losses as
+Shithead), 6–7 players on the six-suit deck, the 7 rule and 8 skip
+options, Twist.
+
+════════════════════════════════════════════════════════════
+§30  CARD GAME SERVER (CW-GAMES)
+KEYWORDS: cw-games, cw_gm_create, cw_gm__load, cw_gm__save, cw_gm__view,
+cw_gm__close, cw_gm__key, cw_bm_games, cw_pd_games, cw_sh_games,
+cw_lo_games, GM, GAMES, tools/cwgames.mjs, olGm, olGmKick, gmOnline,
+gmWire, gmOnHTML, gmSaved, gmEndHTML, loAct, loView, OL_GAME_NAME, admin
+════════════════════════════════════════════════════════════
+Black Maria (§23), President (§28), Shithead (§29) and Last Orders (§27)
+online, Dec 2026, admin only. One referee for all four instead of four
+plpgsql ports: the cw-games Edge Function runs the page's own referee, view
+and bot functions, copied in by tools/cwgames.mjs between its games engine
+markers. The online rules are therefore Practice's, and the bots come
+with them (brief phases 3 and 4 together).
+Table: a cw_ol_tables row, game 'blackmaria' | 'president' | 'shithead' |
+'lastorders' (key bm, pd, sh, lo by cw_gm__key). cur = { m (the whole game
+as Practice holds it), v (each seat's view, by seat), due (seats owing a
+move), bot (the bot seat to move, or null), step (changes when the clock
+should restart), ms (the move clock), until (an automatic step's time:
+Last Orders' next round, 9s after a round ends), rec (what is saved),
+round }. cw_ol__view reads only top-level keys, so it never sees m.
+Settings: o (President hands; Last Orders expert, rounds), min, playMs 30s,
+swapMs 60s (passes, give-backs, Shithead's swap), awayMs 8s, botMs 10s.
+Seats: Black Maria 3–5, President 4–7, Shithead 2–5, Last Orders 2.
+Flow: cw_gm_create (anon) opens a lobby. Seats, bots, votes, leave and
+rejoin are §16's cw_ol_* functions; olSend calls them, ignores the view
+they return and polls. Deal, moves and kicks go to cw-games as { op:
+"start" | "move" | "kick", code, token, fn, a }. It reads the table with
+cw_gm__load (service role; a token must be a seat), applies the move to m
+through the game's adapter (GAMES in the engine block), and writes with
+cw_gm__save (service role). That refuses a stale version (cw-games reloads
+and retries, four tries), assigns seats on the deal, counts timeouts, logs
+events, sets the clock as cw_cb__save does (a person due: ms, or awayMs
+when everyone due is away; bots only: botMs; a lone person with bots:
+none) and closes the game when m ends. A kick needs no token, as cw-bot
+doesn't: it moves the due bot (every bot due in a pass or swap at once),
+or after the deadline plays each due person's safe move (the adapter's
+auto) or the automatic step.
+View: cw_ol_state returns cw_gm__view for these games and never ticks
+them. That is the seat's view from cur.v with the table's code, status,
+version, settings (turnMs = cur.ms), deadline, botNext and players (the
+view's players merged with each seat's live fields), plus cw_ol__pz and
+chat. Watching is refused (olWatch).
+Page: olSend sends v.gm moves to olGm. olBotKick hands v.gm tables to
+olGmKick, which kicks once per version: for a bot after the usual pause,
+else once the deadline passes, retrying an idle answer. bmAct/bmView,
+pdAct/pdView and shAct/shView take the seat (0 in Practice). loAct and
+loView are Last Orders' online pair; loView turns the board so you are
+side 0 for loHTML, and loWire sends lo_play and lo_next. Each Practice
+fold has Online with bots and Host a table (gmOnHTML, gmOnline, gmWire);
+done screens say saved, not rated (gmSaved), with Deal again only in
+Practice. olUndoWhat and olBanter stay out.
+Saved: cw_gm__close writes cw_<key>_games (§3) at the end, on a draw vote
+or at the 6-hour sweep. rec: startDealer, totals (by seat; none for
+Shithead), places (1 is best, ties shared), winners (seats; kept only when
+done), record (Black Maria and President: every round as Practice keeps
+it; Shithead: order out, the Shithead, burns, plays; Last Orders: the
+options and every round's result).
+Deploy: node tools/cwgames.mjs plays all-bot games of each through the
+copy (JSON round trips, every seat's view, timed-out moves) and writes
+nothing if a game stalls or a bot falls back to safe play. Then paste
+supabase/functions/cw-games/index.ts into the dashboard's Edge Functions
+editor as cw-games with Verify JWT on (§17). Re-run and redeploy after any
+change to a copied function.
+Not built: Hall of Fame and Elo (5), Watch, Open tables listing, rematch,
+a clock shown on the Last Orders board, Twist.
