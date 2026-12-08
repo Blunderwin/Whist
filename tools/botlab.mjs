@@ -45,6 +45,8 @@ const VARIANTS = [
   { key:"V4PX8", level:"hard", v:4, cfg:{ plain:true, samples:1920 }, what:"V4P, eight times the play-outs" },
   { key:"V4PX8B", level:"hard", v:4, cfg:{ plain:true, samples:1920, bidSamples:864 }, what:"V4PX8, four times the bid samples" },
   { key:"V4PX8SB", level:"hard", v:4, cfg:{ plain:true, spr:1.4, samples:1920, bidSamples:864 }, what:"V4PX8, spread ×1.4, four times the bid samples" },
+  { key:"V4PX8E", level:"hard", v:4, cfg:{ plain:true, samples:1920, est2:1 }, what:"V4PX8, fitted bid model" },
+  { key:"V4PX8EJ", level:"hard", v:4, cfg:{ plain:true, samples:1920, est2:1, hjit:0.15 }, what:"V4PX8, fitted bid model, rivals 15% random in play-outs" },
   { key:"V4PB8", level:"hard", v:4, cfg:{ plain:true, bidSamples:1728 }, what:"V4P, eight times the bid samples" },
   { key:"V4PB20", level:"hard", v:4, cfg:{ plain:true, bidSamples:4320 }, what:"V4P, twenty times the bid samples" },
   { key:"V4PR", level:"hard", v:4, cfg:{ plain:true, reply:true }, what:"V4P, later bidders' best reply" },

@@ -26,7 +26,7 @@ const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,   bidSamples:0,   voids:false, weigh:false, temp:0 },
   medium: { eps:0,   bidNoise:0, samples:12,  bidSamples:12,  voids:true,  weigh:false, temp:1, v3:{ samples:30, bidSamples:30, weigh:true, temp:0.5 } },
   hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true, v4:{ plain:true, samples:1920 } },
-  expert:     { eps:0, bidNoise:0, samples:240, bidSamples:216, voids:true, weigh:true,  temp:0, own:true, team:true, exact:{ cards:16, samples:40 }, v4:{ sumt:1, last:1, exact:null, samples:960, bidSamples:864 } },
+  expert:     { eps:0, bidNoise:0, samples:240, bidSamples:216, voids:true, weigh:true,  temp:0, own:true, team:true, exact:{ cards:16, samples:40 }, v4:{ sumt:1, last:2, made:20, wild:2, exact:null, samples:960, bidSamples:864 } },
   impossible: { eps:0, bidNoise:0, samples:1,   bidSamples:1,   voids:true, weigh:false, temp:0, own:true, team:true, peek:true, exact:{ cards:28, samples:1 }, v4:{ sumt:1, exact:{ cards:28, samples:1, nodes:2000000 } } }
 };
 const BOT_PERSONAS = [
@@ -190,13 +190,13 @@ function bExact(k, B, hs, bids, won, trick, turn, t, first){
   if(!team || !team.includes(false) || hs.reduce((a,h)=> a + h.length, 0) > B.cards){ B.dead = true; return null; }
   hs = hs.map(h=> h.slice()); won = won.slice();
   let tk = trick.slice();
-  const foes = team.flatMap((x,q)=> x ? [] : [q]), memo = new Map();
+  const foes = team.flatMap((x,q)=> x ? [] : [q]), memo = B.memo || new Map();
   const live = c=> tk.some(e=> e.c===c) || hs.some(h=> h.includes(c));
   const go = (s, f, a, b)=>{
     if(--B.n < 0 || (B.until && !(B.n & 4095) && performance.now() > B.until)) throw B;
     const h = hs[s];
     if(!h.length) return [bUtil(k, bids, won), won.slice()];
-    const key = f==null && !tk.length ? s + "|" + won.join() + "|" + hs.map(x=> x.join()).join("/") : null, hit = key && memo.get(key);
+    const key = f==null && !tk.length ? (B.memo ? t + "|" + bids.join() + "|" : "") + s + "|" + won.join() + "|" + hs.map(x=> x.join()).join("/") : null, hit = key && memo.get(key);
     if(hit && (hit.f===0 || (hit.f > 0 ? hit.r[0] >= b : hit.r[0] <= a))) return hit.r;
     const max = team[s], a0 = a, b0 = b;
     let moves = [f];
@@ -267,7 +267,7 @@ function bOut(k, B, hs, bids, won, trick, turn, t, first){
 }
 function bTry(k, X, N, run){
   if(X && (k.team ? k.team.includes(false) : X.solo && k.v >= 4 && k.trumps!=null) && k.counts.reduce((a,x)=> a + x, 0) <= X.cards){
-    const B = { n:X.nodes || B_EXACT, cards:X.cards, until:k.until }, S = run(B, X.samples);
+    const B = { n:X.nodes || B_EXACT, cards:X.cards, until:k.until, memo:X.share ? new Map() : null }, S = run(B, X.samples);
     B_STATS.exact++;
     if(!B.dead) return S;
     B_STATS.dead++;
@@ -306,7 +306,7 @@ function bUtil(k, bids, won, at = k.me){
     let v = 0, mine = -Infinity, foe = -Infinity;
     for(let s=0;s<k.n;s++){
       const x = roundScore(bids[s], won[s], k.settings), y = ys[s] = k.tot[s] + x;
-      if(k.team[s]){ v += x + (bids[s]===won[s] ? (X && X.made || B_MADE) : 0); mine = Math.max(mine, y); }
+      if(k.team[s]){ v += x + (bids[s]===won[s] ? (X && X.made || B_MADE) : bids[s]==null ? 0 : -(X && X.wild || 0) * Math.abs(bids[s] - won[s])); mine = Math.max(mine, y); }
       else { v -= lam ? lam * x : x; foe = Math.max(foe, y); }
     }
     if(lam && X.last) for(let s=0;s<k.n;s++) if(k.team[s]) for(let q=0;q<k.n;q++) if(!k.team[q]) v += X.last * 4 * sc / (1 + Math.exp((ys[q] - ys[s])/sc));
@@ -379,7 +379,7 @@ function botBid(k){
   const later = order.slice(order.indexOf(k.me)+1);
   const hookOn = k.settings.hook && !(k.lastHand && k.settings.relaxLast);
   const zero = Array(n).fill(0), own = k.v >= 2 && C.own, mates = !!(k.all && k.team), fan = k.v >= 4 && C.spread, reply = k.v >= 4 && C.reply, otr = k.v >= 4 && C.otr, e2 = k.v >= 4 && C.est2;
-  const S = bTry(k, C.exact, C.bidSamples, (B, N)=>{
+  const S = bTry(k, C.exact && C.exact.bid ? { ...C.exact, cards:C.exact.bid } : C.exact, C.bidSamples, (B, N)=>{
     const U = opts.map(()=> 0), UT = opts.map(()=> [0,0,0,0,0]);
     let W = 0;
     for(let i=0; i<N && !(i && k.until && performance.now() > k.until); i++){

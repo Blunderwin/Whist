@@ -3120,10 +3120,12 @@ last, lone last, IMPNL, IMPNL3, EXPL, V4PB20, deadline, k.until, seat line,
 average place, player-count round, sumt, EXPT, EXPTL, IMPNT, IMPNTL,
 strong lone seat, lone Impossible, long shards, short shards, run 6,
 EXTLR, EXTLR4, EXTLR8, V4PX8B, V4PX8SB, V4 bump, open version, v4,
+wild, wild busts, Fair Expert, E20LW2, left squeeze, bots by place, EXTM20,
 online bump, whist engine markers, p_admin, one person only, all, bots,
 IMPT32, IMPT32X, wider Impossible, ladder check, MED4, EASY4, ms,
 lab deadline, share, exact.bid, IMPT32S, IMPT32B, IMPNTD, IMPT32D,
-IMPT32SD, IMPT32BD,
+IMPT32SD, IMPT32BD, IMPT32BH, run 14, est2, B_EST2, hjit, V4PEJ, V4PE,
+V4PX8E, V4PX8EJ,
 Hard overnight candidates, V4PR, V4PRB, V4PE8, wq, V4PQ1, V4PQ5, hjit,
 V4PJ5, V4PJ15, otr, V4PO, est2, bEst2, bFeat, B_EST2, estfit.mjs,
 tools/estfit.mjs, V4PE, V4PEW, fitted bid model, V4PJ25, V4PEJ,
@@ -3736,9 +3738,16 @@ separated by a blank line: one workflow shards them all (256 shards at
 most), and each run gets its own merge, report (named actions-N, N its
 place in run.txt) and commit. A run over 120 minutes a shard is long:
 long shards and short shards are separate jobs, each merging once its
-own shards are done, so short runs report hours before a long one; short
-shards are held to 20 less the long shards' count (the 20-job cap below),
-so long shards start at once beside them. minutes 0 counts as short. The
+own shards are done. Short shards play first, then long ones (shard-long
+needs shard-short, and runs even if a short shard failed), each group
+with every runner under the 20-job cap below: the same total time as
+the other order, with short runs reporting hours earlier. A run with no
+short shards starts its long ones at once; with few shards in all, long
+ones wait up to a short run's length. History: until Dec 2026 short
+shards ran beside long ones under a max-parallel fixed at the run's
+start, and run 14's 20 long shards held its 20 short ones to one at a
+time (about 33 hours); it was cancelled and its short runs re-pushed.
+minutes 0 counts as short. The
 merges retry their push, as they may commit at once. Each shard is a 4-vCPU runner playing games ÷
 shards with --look 0 and writing its pairs (--out); the last job merges
 them (--merge DIR, which refuses shards of different setups), shows the
@@ -3827,6 +3836,9 @@ levels in a lone run.
   points, made %, average place (1 first, ties shared) and wins, raw, so
   read against the reference in the same run; the verdict stays the
   same-deals points and win share.
+- wild (team levels): bUtil charges a team seat wild for each trick its
+  contract misses by, so a wild bid to grab trumps (bid 9, take 2) costs
+  more than a miss by one. Off unless set. Shipped at 2 (Fair Expert).
 Deadline (Dec 2026, engine, no version gate): k.until, a performance.now()
 time, stops botBid's, botTrumps' and botPlay's sample loops after the
 first sample once passed, and bExact / bSolo (checked every 4096 nodes)
@@ -3836,8 +3848,9 @@ the auto-move. Unset (page, lab), nothing changes. At the bump, cw-bot's
 think sets it about 1.5s after the engine starts (know's k.until).
 Picking winners (Dec 2026): Hard by same-deals points a game, then win
 share; its seat line (made %, average place) explains a result, never
-decides it. Expert by fewer lone makes, bots made and lone last, margin
-only as tie-break. Impossible by fewer lone makes and margin together: lone
+decides it. Expert by bot points with lone won and lone last held, then
+fewer wild busts and the left bot's gap (Fair Expert, below; until then
+fewer lone makes, bots made and lone last). Impossible by fewer lone makes and margin together: lone
 last sits at 100% and lone makes near their floor, so a bigger margin, the
 bots visibly outplaying you, is the gain left (decided Dec 2026, IMPT32).
 Stronger and slower wins within budget: Hard about
@@ -3846,13 +3859,13 @@ Practice, online every move under cw-bot's 2s CPU cap.
 V4 bump, page (Dec 2026): BOT_VERSION 4. Each level's winners sit in its
 BOT_CFG v4 object, which bCfg merges over the level (and its v3) for a
 seat at k.v >= 4, so a V3 seat plays V3 exactly (engine check --upto 3):
-Hard V4PX8 (plain, samples 1920), Expert EXTLR4 (sumt 1, last 1, no
-exact endings, samples 960, bid samples 864; EXPTL until the Mac
-combination check), Impossible IMPNT (sumt 1, exact
+Hard V4PX8 (plain, samples 1920), Expert E20LW2 (sumt 1, last 2, made
+20, wild 2, no exact endings, samples 960, bid samples 864; EXTLR4 until
+Fair Expert, EXPTL before that), Impossible IMPNT (sumt 1, exact
 from 28 cards on 2M nodes; IMPT32 failed its timing, wider check below). Easy and Medium take the V4 engine (bRoll4)
 with no new settings; Medium at V4 is unmeasured. botlab.mjs leaves v4
 out of every variant, so a variant stays its cfg over the flagless level
-and V4PX8, EXTLR4 and IMPNT are the shipped bots. V4 stays open (Bot
+and V4PX8, E20LW2 and IMPNT are the shipped bots. V4 stays open (Bot
 version, above).
 Online bump (Dec 2026): cw-bot plays V4 at every level, its engine
 written by tools/cwbot.mjs (Server bots, below), with k.until 1.5s after
@@ -3983,6 +3996,24 @@ the Actions run still reads EXTLR4 against EXTLR8. Hard (2,273 pairs):
 V4PX8B +0.4 ±0.3 points a game, −0.2 ±1.2 win share at ×1.4 ms; Hard
 stays V4PX8 until the Actions run reads V4PX8B and V4PX8SB. Ladder check
 next: MED4 and EASY4 (the shipped Medium and Easy) against V4PX8.
+Fair Expert (Dec 2026): player feedback was that Expert bullied rather
+than outplayed. The bot on the person's left (next to play) gave up its
+own contract to crash theirs, and bots bid wild to grab trumps and bust
+by many tricks, since a miss scores the same however wide. Goal: harder
+to beat by making contracts, not by crashing yours. The lone report
+gained two blocks: bots by place from the lone seat (left the seat after
+it, right the seat before, across those between; points and made %) and
+wild busts (bot contracts missed by 3 or more tricks, a game). Readings
+(Mac, 4 players, lone V2, 360 min, about 5,400 pairs a match-up):
+EXTLR4 bots 72.5, lone won 4%, last 68%, wild busts 1.69, left 6.3
+below across and right; E20LW2 76.1, 5%, 65%, 1.11, left 2.3 below.
+Lone MED4 (120 min, about 4,000 pairs): EXTLR4 73.7, won 1%, last 86%,
+busts 1.83; E20LW2 77.6, 2%, 84%, 1.12. made alone (EXTM20, E20W2,
+E20W4) raised bot points most but lone won rose to 6–7% and last fell to
+58–61%; last 2 or 3 held them; wild 4 cut busts further but softened the
+bots; 8× play-outs (E20X8) added nothing. E20L3W4 tied E20LW2, which
+had more bot points and a smaller left gap. E20LW2 replaced EXTLR4 in
+BOT_CFG.expert.v4, online too. Unmeasured at 3 and 6 players.
 Wider Impossible (Dec 2026, candidates): exact.cards is a card total
 over all hands, so 32 covers a 3-player game from its first bid (30
 cards) and a 4-player game from the hand of 8. IMPT32 (IMPNT from 32
@@ -4007,10 +4038,26 @@ in exact: share keeps one bExact memo over a decision's solves, keyed by
 trumps and bids too (each candidate card re-solved the positions after
 the first trick from scratch); bid solves bids from fewer cards than
 play (botBid), since a bid solves the whole hand per bid and trump.
-IMPT32S and IMPT32B test them without a deadline; the Actions run puts
-IMPNTD (IMPNT as cw-bot plays it) against IMPT32D, IMPT32SD and
-IMPT32BD, all under 1.5s, at 4 and 3 players. Ship a winner only if it
-leads IMPNTD under the deadline, then re-time it with tools/cwbot.mjs.
+Mac speed read (Dec 2026, 10 min, about 28 pairs): IMPT32S 270 ms a move
+against IMPT32's 273 (share saves no time: its key work cancels the
+reuse), IMPT32B 203 ms (bids are the heavy moves). The Actions run puts
+IMPNTD (IMPNT as cw-bot plays it) against IMPT32D, IMPT32BD (1.5s) and
+IMPT32BH (0.75s, a server twice the Mac's time), at 4 and 3 players.
+Ship a winner only if it leads IMPNTD under the deadline, then re-time
+it with tools/cwbot.mjs.
+Run 14 (Actions, Dec 2026, 300 minutes, about 36,000 pairs a match-up):
+Hard against V4P: V4PEJ (est2 1, hjit 0.15) +1.0 ±0.1 points a game,
++1.7 ±0.3 win share at ×1.1 ms; V4PE (est2 alone) +0.9, +1.2; V4PJ15
+and V4PJ25 +0.3; V4PJ5 +0.1; V4PE8 and V4PQ1 flat; V4PQ5 −0.1 and the
+lone MED making 1.1 points of share more; V4PRB −1.3, dropped. Against
+a lone MED: V4PEJ +1.6 ±0.3 margin, +0.6 fewer lone makes; V4PE +1.4,
++0.9. est2 bids bolder: wild busts (bot contracts missed by 3 or more)
+1.41 a game for V4PEJ against 1.07, for more points overall. B_EST2 is
+fitted at 4 players only; elsewhere bEst2 falls back to bEst, so est2
+does nothing at 3, 5 or 6 players until those sizes are fitted (the
+player-count round). Next: V4PX8E and V4PX8EJ against the shipped
+V4PX8; the winner goes into BOT_CFG.hard.v4. tools/cwbot.mjs copies
+B_EST2, bFeat and bEst2 for it.
 Ladder check (Dec 2026,
 15 min, against V4PX8): V2 −1.6 ±0.8 points a game, −3.6 ±2.4 win share;
 MED −10.5, MED4 −11.6 ±1.0, −19.8 ±2.8; EASY4 −21.8 ±0.8, −42.9 ±1.7.

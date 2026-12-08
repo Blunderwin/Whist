@@ -17,7 +17,6 @@ jobs:
       short: ${{ steps.m.outputs.short }}
       longruns: ${{ steps.m.outputs.longruns }}
       shortruns: ${{ steps.m.outputs.shortruns }}
-      room: ${{ steps.m.outputs.room }}
     steps:
       - uses: actions/checkout@v5
       - id: m
@@ -45,17 +44,15 @@ jobs:
           (( $(jq length <<< "$m") <= 256 )) || { echo "256 shards at most across all runs"; exit 1; }
           long=$(jq -c '[.[] | select((.minutes | tonumber) > 120)]' <<< "$m")
           short=$(jq -c '[.[] | select((.minutes | tonumber) <= 120)]' <<< "$m")
-          nl=$(jq length <<< "$long")
           {
             echo "long=$(jq -c '{ include:. }' <<< "$long")"
             echo "short=$(jq -c '{ include:. }' <<< "$short")"
             echo "longruns=$(jq -c '[.[].r] | unique' <<< "$long")"
             echo "shortruns=$(jq -c '[.[].r] | unique' <<< "$short")"
-            echo "room=$(( nl < 20 ? 20 - nl : 1 ))"
           } >> "$GITHUB_OUTPUT"
-  shard-long:
-    needs: plan
-    if: ${{ needs.plan.outputs.longruns != '[]' }}
+          shard-long:
+            needs: [plan, shard-short]
+            if: ${{ !cancelled() && needs.plan.outputs.longruns != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy:
@@ -89,7 +86,6 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
-      max-parallel: ${{ fromJSON(needs.plan.outputs.room) }}
       matrix: ${{ fromJSON(needs.plan.outputs.short) }}
     steps:
       - uses: actions/checkout@v5
