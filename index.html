@@ -1355,6 +1355,10 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .lo-hand .lo-c i{font-size:13px;margin-bottom:6px}
 .lo-hand .lo-c.sel{transform:translateY(-10px);box-shadow:inset 0 -7px 0 var(--lc),0 0 0 2.5px var(--gold),0 8px 16px -4px rgba(0,0,0,.6)}
 .lo-hand .lo-c[disabled]{opacity:.5;cursor:default}
+.lo-hand .lo-c:not([disabled]){touch-action:none}
+.lo-hand .lo-c.drag{z-index:6;cursor:grabbing;transition:none;will-change:transform;transform:translate(var(--dx,0px),var(--dy,0px)) scale(1.06)!important;box-shadow:inset 0 -7px 0 var(--lc),0 0 0 2px var(--gold),0 18px 28px -10px rgba(0,0,0,.7)}
+.lo-hand .lo-c.drag.going{opacity:0;transition:opacity .2s}
+.lo-col.drop{background:rgba(246,214,107,.24);box-shadow:inset 0 0 0 2px var(--gold)}
 @keyframes loIn{from{opacity:0;transform:scale(1.35)}}
 @keyframes loWon{40%{transform:scale(1.45)}}
 .tbl.lo-tbl .lo-felt{background:repeating-linear-gradient(90deg,rgba(255,235,200,.035) 0 1px,transparent 1px 7px,rgba(0,0,0,.05) 7px 9px,transparent 9px 23px),linear-gradient(180deg,#6a3d1c,#45250f 55%,#2e180a);
@@ -1377,6 +1381,34 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .lo-clock path.h{stroke-width:2.2}
 @media (prefers-reduced-motion:no-preference){ .lo-clk.bell .lo-clock{animation:loBell .5s ease-in-out 4} }
 @keyframes loBell{25%{transform:rotate(14deg)}75%{transform:rotate(-14deg)}}
+@media (orientation:landscape) and (max-height:500px),(orientation:portrait) and (max-width:500px){
+  html .tbl.lo-tbl:not(.ol-board){position:fixed;inset:0;z-index:40;display:grid;grid-template:"hand felt bar" auto "hand felt act" minmax(0,1fr)/auto minmax(0,1fr) 132px;gap:8px;width:auto;height:auto;min-height:0;padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));background:#1c1109}
+  .tbl.lo-tbl .ol-bar{grid-area:bar;display:grid;grid-template-columns:1fr 1fr 28px;align-items:center;gap:6px 4px;min-height:0;padding:6px 4px}
+  .tbl.lo-tbl .ol-bar .lo-clk,.tbl.lo-tbl .ol-bar .ol-bc:nth-child(4){grid-column:1/-1}
+  .tbl.lo-tbl .ol-bar .ol-bc:nth-child(-n+2) em{display:none}
+  .tbl.lo-tbl .ol-bar .ol-quit{grid-row:1;grid-column:3;width:28px;height:28px;font-size:18px}
+  .tbl.lo-tbl .lo-felt{grid-area:felt;min-height:0;max-height:none;margin:0;padding:10px 6px;gap:4px}
+  .tbl.lo-tbl .lo-sd .lo-c{max-width:60px;height:32px}
+  .tbl.lo-tbl .lo-sd .lo-c b{font-size:19px}
+  .tbl.lo-tbl .lo-sd .lo-c i{font-size:12px}
+  .tbl.lo-tbl .ol-act{grid-area:act;align-items:flex-start;min-height:0;padding:8px 10px;overflow-y:auto;overscroll-behavior:contain}
+  .tbl.lo-tbl .ol-act .say{font-size:14px}
+  .tbl.lo-tbl .ol-act.mine .say{font-size:15px}
+  .tbl.lo-tbl .ol-act .say .q{font-size:12.5px}
+  .tbl.lo-tbl .ol-act .row{flex-wrap:wrap;gap:6px}
+  .tbl.lo-tbl .say .pint{width:40px}
+  .tbl.lo-tbl .say .glass{height:46px}
+  .tbl.lo-tbl .lo-hand{grid-area:hand;flex-direction:column;flex-wrap:nowrap;justify-content:center;gap:5px;padding:0 16px 0 2px}
+  .tbl.lo-tbl .lo-hand::before{left:auto;right:3px;top:10px;bottom:10px;width:6px;height:auto;background:linear-gradient(90deg,#f3d681,#a8781f 60%,#6e4c12)}
+  .tbl.lo-tbl .lo-hand .lo-c{flex:0 1 46px;width:42px;height:auto;min-height:0}
+  .tbl.lo-tbl .lo-hand .lo-c b{font-size:20px}
+  .tbl.lo-tbl .lo-hand .lo-c i{font-size:12px;margin-bottom:4px}
+  .tbl.lo-tbl .lo-hand .lo-c.sel{transform:translateX(8px)}
+}
+@media (orientation:portrait) and (max-width:500px){
+    html .tbl.lo-tbl:not(.ol-board){inset:auto;top:0;left:100vw;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:rotate(90deg);padding:max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px)) max(8px,env(safe-area-inset-top,0px))}
+    .tbl.lo-tbl .lo-hand .lo-c.drag{transform:translate(var(--dy,0px),calc(-1 * var(--dx,0px))) scale(1.06)!important}
+  }
 .gm-rules{padding:2px 2px 6px;font-size:14px;line-height:1.45;text-align:left}
 .gm-rules h4{margin:12px 0 4px;font-family:"Cinzel";font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ash)}
 .gm-rules h4:first-child{margin-top:4px}
@@ -16701,13 +16733,33 @@ function loWire(){
   const nx = $("#loNext"); if(nx) nx.onclick = ()=>{ ol.loSel = ol.loPeek = null; if(on) return olAct(()=> olSend("lo_next", {})); loNextRound(M); render(); loKick(); };
   const quit = ()=>{ if(M.status==="play" && M.winner==null && !confirm("Leave this game?")) return; clearTimeout(M.timer); ol.lo = null; render(); };
   ["#loQuit", "#loQuitB"].forEach(id=>{ const q = $(id); if(q) q.onclick = quit; });
-  $$("#app [data-locard]").forEach(b=> b.onclick = ()=>{ const c = b.dataset.locard; ol.loSel = ol.loSel===c ? null : c; ol.loPeek = null; olBuzz(8); render(); });
+  const live = ()=> M.turn===0 && M.winner==null && M.status==="play";
+  const put = (c, m, b)=>{
+    if(on){
+      const k = M.mk[m];
+      if(k.owner!=null || k.side[0].length >= LO_NEED){ olRefuse(b, k.owner!=null ? "That marker is claimed" : "Your side of that marker is full"); return false; }
+      ol.loSel = ol.loPeek = null; olBuzz(8); olAct(()=> olSend("lo_play", { p_card:c, p_m:m })); return true;
+    }
+    try{ loPlay(M, 0, c, m); }catch(e){ olRefuse(b, e.message); return false; }
+    ol.loSel = ol.loPeek = null; olBuzz(8); render(); loKick(); return true;
+  };
+  const hit = ev=> document.elementsFromPoint(ev.clientX, ev.clientY).map(el=> el.closest("[data-lom]")).find(Boolean) || null;
+  $$("#app [data-locard]").forEach(b=>{
+    b.onclick = ()=>{ if(Date.now() - (ol.dragAt || 0) < 400) return; const c = b.dataset.locard; ol.loSel = ol.loSel===c ? null : c; ol.loPeek = null; olBuzz(8); render(); };
+    b.onpointerdown = e=>{
+      if(!live() || !M.hands[0].includes(b.dataset.locard)) return;
+      olFling(e, b, t=> put(b.dataset.locard, +t.dataset.lom, t), hit);
+      let hov = null;
+      const mv = ev=>{ const t = b.classList.contains("drag") ? hit(ev) : null; if(t!==hov){ if(hov) hov.classList.remove("drop"); hov = t; if(hov) hov.classList.add("drop"); } };
+      const up = ()=>{ if(hov) hov.classList.remove("drop"); hov = null; b.removeEventListener("pointermove", mv); };
+      b.addEventListener("pointermove", mv);
+      ["pointerup", "pointercancel"].forEach(t=> b.addEventListener(t, up, { once:true }));
+    };
+  });
   $$("#app [data-lom]").forEach(b=> b.onclick = ()=>{
     const m = +b.dataset.lom, c = M.hands[0].includes(ol.loSel) ? ol.loSel : null;
-    if(!c || M.turn!==0 || M.winner!=null || M.status!=="play"){ ol.loPeek = ol.loPeek===m ? null : m; render(); return; }
-    if(on){ ol.loSel = ol.loPeek = null; olBuzz(8); olAct(()=> olSend("lo_play", { p_card:c, p_m:m })); return; }
-    try{ loPlay(M, 0, c, m); }catch(e){ olRefuse(b, e.message); return; }
-    ol.loSel = ol.loPeek = null; olBuzz(8); render(); loKick();
+    if(!c || !live()){ ol.loPeek = ol.loPeek===m ? null : m; render(); return; }
+    put(c, m, b);
   });
 }
 // Full rules for each of the Other games (§31): a fold under the panel's overview.
