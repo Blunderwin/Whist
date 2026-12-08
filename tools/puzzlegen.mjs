@@ -51,8 +51,6 @@ function writeList(list){
   const html = readFileSync(PAGE, "utf8"), body = list.length ? `[\n${list.map(p=> JSON.stringify(p)).join(",\n")}\n]` : "[]";
   writeFileSync(PAGE, html.replace(/(\/\/ PZ:BEGIN[^\n]*\nconst PZ = )\[[\s\S]*?\](;\n\/\/ PZ:END)/, (_, a, b)=> a + body + b));
 }
-// Older puzzles carried the real deal (x, and its made % as o's fourth value). The real hands are luck, never shown: dropped.
-const clean = p=>{ if(!p.x) return p; const { x, ...q } = p; return { ...q, o:q.o.map(a=> a.slice(0, 3)) }; };
 // Explanations (§25): pznotes.json maps a day to { h, e }; e goes into that day's puzzle only while its hand is still h.
 function notes(list){
   if(!existsSync(NOTES)) return list;
@@ -74,7 +72,7 @@ function specFor(day){
 
 async function main(){
   parse(process.argv.slice(2));
-  let list = notes(readList(readPage()).map(clean));
+  let list = notes(readList(readPage()));
   if(O.redo){ const today = londonDay(Date.now()); list = list.filter(p=> p.day <= today); }
   const have = new Set(list.map(p=> p.day)), used = new Set(list.map(p=> p.sid).filter(Boolean)), days = [];
   for(let d = londonDay(Date.now()); days.length < O.days; d = nextDay(d)) if(!have.has(d)) days.push(d);
@@ -274,7 +272,7 @@ function attempt(spec){
   const nm = bShuf(NAMES.slice()).slice(0, n);
   nm[you] = "You";
   const p = { t, n, c:cards, d:c.dealerIndex, s:you, nm, h:c.dealt[you].join(""), b:c.bids.slice(), tr:t==="play" ? c.trumps : null, ld:c.lead,
-    pl:[...c.plays.flatMap(x=> x.cards), ...P.trick].map(e=> e.c).join(""), o:g, hb:hard, mb:mid, k:O.pub, lv:O.level };
+    pl:[...c.plays.flatMap(x=> x.cards), ...P.trick].map(e=> e.c).join(""), o:g, hb:hard, mb:mid, k:O.pub, lv:O.level, x:c.dealt.map(h=> h.join("")) };
   if(sc){ p.sid = sc.sid; if(sc.q) p.q = sc.q; }
   return p;
 }

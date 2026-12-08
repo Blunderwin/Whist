@@ -2104,13 +2104,14 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho, six suits, onlineSix
   localStorage: on iOS a Safari tab and the home-screen app count as two,
   and private browsing, cleared site data or Safari's 7-day storage expiry
   for unused sites mints a new device.
-- Six-suit tables (§16): no bots. The engine numbers cards 0-51 with four
-  13-bit suit masks a seat; a port needs cards 0-77, six masks in bRoll4
-  and bPick4, the suit loops in bPick4, bRand4 and bBestTrump, the void
-  bits, bExact and refitted bid models, then the cw-bot copy and the lab
-  tools. Nothing reads state.games.onlineSix yet: give the games a view of
-  their own once a few dozen exist. Hosting is admin only; open it to
-  everyone once it has been played.
+- Six-suit tables (§16): bots play the drinks deck at the Practice table
+  only. Online six-suit tables still refuse bots: that needs a cw-bot
+  re-copy (tools/cwbot.mjs) and cw_ol_add_bot to allow six. On six suits
+  the bots bid and call by bEst and bBestTrump, tuned on four, with the
+  fitted models off: a six-suit fit and a lab tier come first. Nothing
+  reads state.games.onlineSix yet: give the games a view of their own
+  once a few dozen exist. Hosting is admin only; open it to everyone once
+  it has been played.
 - Animations. The shelf's pour is built (§9 Pour). Not built: permanent
   loops (flame flicker via litFlame, fizz, steam) on unlock glasses (§15);
   the winner panel's entrance, played once from a one-shot flag set by
@@ -2751,7 +2752,7 @@ hofScope, withOnlineGames, Real cards, On phones, card record, forfeit, forfeits
 left_at, cw_ol__close, cw_ol__sweep, device, devices, turnMs, awayMs,
 table mode, At the table, board, Be the table, ol.watch, olWatch, OL_BOARD,
 olBoardHTML, olTM, plate, trick pile, ol-flash, olGrow, flick, fling, olSweep, olFree, olLinger, ol.linger, linger, OL_BOX_WAIT, ol.boxAt, ol-bsf, bids so far, ol-quit, no scroll, ol-lock, game menu, olMenuHTML, ol.menu, ol-menu, pause, ol.paused, olPause, votes, vote, cw_ol_vote, pauseReq, pause_req, paused_at, vote_block, voteBlock, olVoteHTML, olCanVote, olVoteOpen, olOut, OL_VOTE, ol-pz, ask to pause, carry on, draw, drawn, offer a draw, olDraw, cw_ol__draw, timed out, out, someone else next, idle, idleMs, wasTable, olOff, cqw, cw_ol_set_table, cw_ol_order, ord, watch,
-six suits, drinks deck, Deck row, ol.suits, OL_SUIT4, OL_SUIT6, OL_SIX, OL_DRINK_SUITS, olSix, olSuitName, olSuitTxt, sx pip, sk- colours,
+six suits, drinks deck, Deck row, ol.suits, ol.prSuits, prdeck, six-suit practice, OL_SUIT4, OL_SUIT6, OL_SIX, OL_DRINK_SUITS, olSix, olSuitName, olSuitTxt, sx pip, sk- colours,
 spectate, Watch / be the table, screen_seen, Make this device the table, Whist /
 Bridge switch, ol.hostGame, cw_ol_game, OL_GAME_KEY, Games in progress,
 olLiveHTML, olMineHTML, ol-mine, ol.live, ol.liveOpen, ol-live, rejoin,
@@ -2803,7 +2804,7 @@ form's Deck row (Standard / Drinks, ol.suits) sends p_suits 6 to
 cw_ol_create, and the server deals S H D C G L (§3). Every suit is a
 drink: S Stout, H Red Wine, C Mojito, D Rosé, G G&T, L Lager
 (OL_DRINK_SUITS). render() sets olSix from the view's settings.suits
-(online tab only, never practice or Bridge) and points OL_SUIT at
+(online tab, the Practice table included, never Bridge) and points OL_SUIT at
 OL_SUIT6 or OL_SUIT4, so every OL_SUIT lookup draws the table's deck.
 OL_SUIT6 pips are one-colour SVGs (class sx) coloured by sk-S … sk-L,
 with a faint white edge so the dark ones read on the felt; each has its
@@ -2820,6 +2821,15 @@ Stats: splitOnline puts six-suit games in state.games.onlineSix, out of
 the Hall of Fame, Elo, history and every per-suit stat; nothing reads
 that list yet. The done screen says "saved, not rated: drinks deck" and
 shows no Championship tag or timed-out Elo line.
+Practice (Dec 2026, admin only): the Practice panel's Deck row (prdeck,
+ol.prSuits) deals the drinks deck on the phone against any bot level;
+never saved. prNew stamps settings.suits 6 and caps the first hand with
+startCap(n, suits), as the server does; prDeck deals the first four or
+all six of BS (SHDCGL); prTrumps takes G and L. The engine reads
+settings.suits in bSample's pool and in botBid's and botTrumps' trump
+calls (bBestTrump's ns), and bRoll4 keeps six slots a seat. bCfg turns
+off est2, est3, ftr, ftw and fsd, fitted on four suits. Four-suit play is
+unchanged by design, so no BOT_VERSION bump; the engine check proves it.
 Rules as played: dealt one at a time from the dealer's left; left of the
 dealer bids first, the dealer last and hooked (relaxed on the final hand,
 §5); highest bidder picks trumps, ties to the first to reach the bid; left
@@ -2928,7 +2938,7 @@ Page:
   can be watched. Rows read cw_ol_lobbies' o (§3) for Cribbage's goal,
   President's hands and Last Orders' rounds. The other games' Host a table
   has Whist's Table row (Private / Public, ol.pub, shared with Whist's Host
-  form); their Online with bots stays private. History: until Dec 2026 it
+  form; Public by default since Dec 2026); their Online with bots stays private. History: until Dec 2026 it
   listed Whist or Bridge only, and the other games were always private.
 - Games in progress (olLiveHTML, Dec 2026): a fold under Open tables in
   #olLobbies, loaded with it (cw_ol_live, §3). Your own games in play come
@@ -3518,7 +3528,7 @@ dealt and refereed on the phone and never saved. Online games with bots
 against each other, ignoring bot seats (§10), and nothing else reads
 them: no Elo over the table, stats, awards or unlocks.
 Practice: a fold on the Online home (prFold, shared with the Bridge
-panel; open by default only while offline, netUp; a tap on its summary
+panel and the other games, §31; open by default only while offline, netUp; a tap on its summary
 sets ol.prOpen until a reload or until netSeen sees the device go offline) picks players (2–7, you
 plus bots), first hand (capped by startCap) and one level for the table
 (ol.prLevel from PR_LEVELS, Easy to Impossible; Hard by default), then Deal. prSeat seats you at slot 0 and gives each bot a
@@ -3636,7 +3646,7 @@ What a bot knows (prKnow): its own hand plus public facts — bids, trumps
 and who picked, tricks won, every card played this round, card counts,
 voids (a seat that didn't follow a led suit has none left), game totals
 and the hook's banned bid. Never another hand, except at Impossible (k.all, Expert and Impossible, below).
-Engine (Bots V1): cards are 0–51 (suit × 13 + rank, suits SHDC as BS).
+Engine (Bots V1): cards are 0–51, 0–77 on the drinks deck (suit × 13 + rank, suits SHDCGL as BS; four-suit decks use SHDC).
 bPolicy is a fast contract-aware player with two rules. Leading, it plays
 its highest-ranked card when it wants tricks (a trump breaks a tie), else
 its lowest by power (rank, trumps above every side suit). Following,
@@ -4150,7 +4160,7 @@ dealing samples (bDeal, bSample) about 15%, bEst and bBestTrump about 5%,
 bUtil about 2%.
 Bit-pattern play-outs (V4 candidate, Dec 2026): for a seat at k.v >= 4,
 bOut and the bid search's team rollouts play out on bRoll4 in place of
-bRollout. Each hand is four 13-bit suit patterns in a scratch Int32Array
+bRollout. Each hand is six 13-bit suit patterns (two empty off the drinks deck) in a scratch Int32Array
 kept on the function (bRoll4.m, bRoll4.c), so nothing is copied per
 card; bPick4 is bPick on them, hold and cheap included, and bFoilC is
 bFoil on card counts. One difference: between equal cards of two suits
@@ -5220,7 +5230,7 @@ settled and intuited rules) as BR_RULES, one ordered table in index.html.
 Bots (phase 5, Dec 2026): the engine and the practice table; online
 tables in Online bots, below.
 - Practice mode (ol.brMode): With bots (default) seats you South with
-  bots North, East and West at one level (ol.brLevel, Medium by default)
+  bots North, East and West at one level (ol.brLevel, Hard by default)
   (brSeats: your name or "You", bot names from botNames, a random
   persona each); Hot seat is the phase 2 table. players[i].bot is
   {level, persona} or null.
@@ -5634,8 +5644,11 @@ Player PINs).
   A <head> script does the same from the caches before first paint, so
   there is no flash. Runs at boot, on a saved setting, a PIN change, a new
   Your name, and a system theme change.
-- Bot level: sets ol.botLevel, ol.prLevel and ol.brLevel, but only at boot
-  or when that setting is saved, so a pick at a table lasts until reload.
+- Bot level: sets every game's level (ol.botLevel, prLevel, brLevel,
+  bmLevel, pdLevel, shLevel, loLevel, cbLevel), but only at boot or when
+  that setting is saved, so a pick at a table lasts until reload. All
+  start at Hard. History: until Dec 2026 Bridge and the other games
+  started at Medium and the setting reached only Whist and Bridge.
 - Suit order: olSuitSeq feeds olSortHand (Whist, Practice, Bridge hands
   and dummy). With trumps on the left, trumps lead and an alternating
   base still alternates (the default ♦ ♣ ♥ ♠ does: hearts trumps read
@@ -6346,9 +6359,10 @@ Status: Dec 2026. The page and a Node tool; no schema, nothing online.
   only), ld (first lead), pl (cards played so far, in order), o
   ([answer, made %, average points ×10, % that took too many tricks]),
   hb and mb (Hard's and Medium's own answers), k and lv (deals and level
-  it was graded on), e (the explanation, from tools/pznotes.json), and
-  sid and q for scripted ones. Older lines also carried x (the real
-  deal) and its made % as o's fourth value; the tool strips both.
+  it was graded on), e (the explanation, from tools/pznotes.json), sid
+  and q for scripted ones, and x (the real deal: every seat's hand as
+  dealt, yours included), which only Play it out reads. Lines made
+  before x came back (8 Dec 2026 and earlier) have none.
 - Tables (specFor): types rotate by day (bid, trumps, play); each day
   draws 3 to 7 players and 2 cards up to the most that table deals (10,
   or 52 over the players), 4 at least for a play puzzle. A day with
@@ -6386,17 +6400,20 @@ Status: Dec 2026. The page and a Node tool; no schema, nothing online.
   deals, the play-outs and the two columns. The likely deals are the
   answer: every
   layout that fits what you could see, weighted by the bids. The real
-  hands are one such layout, so luck, and are never shown or kept.
-  History: the real deal's hands and made % were once shown and read as
-  contradicting the bars.
+  hands are one way the cards could lie, so luck: they never set the
+  grade and the results never show them; Play it out deals them.
+  History: the real deal's hands and made % were once shown here and
+  read as contradicting the bars, so x was dropped; it came back in Dec
+  2026 for Play it out only.
 - Play it out (pzStart; Play it out under the results, #pzPlay): your
   locked answer played to the end of the hand on the Practice table
   (§17), against lv bots, never saved. Seats turn so you sit at 0. The
-  deal: 64 fills of the unseen cards that fit the counts and shown voids
-  (pzFill), drawn from a generator seeded by the day (pzRng), one picked
-  in proportion to bWeight as puzzlegen's fit does. So everyone gets the
-  same deal that day, until the engine or that day's line changes.
-  Nothing is stored in PZ. The bids, trumps and tricks before the puzzle
+  deal: the real one (x), the same for everyone (P.pz.real; the done
+  screen says so). A line without x falls back to 64 fills of the
+  unseen cards that fit the counts and shown voids (pzFill), drawn from
+  a generator seeded by the day (pzRng), one picked in proportion to
+  bWeight as puzzlegen's fit does, the same for everyone until the
+  engine or that day's line changes. The bids, trumps and tricks before the puzzle
   replay as given (you as a Professor bot, then your seat handed to you),
   then the answer. P.one ends the game after that hand (prPlay);
   otherwise it is hand 1 of c, as graded, so the hook, k.left and the
@@ -6451,11 +6468,14 @@ Status: Dec 2026. The page and a Node tool; no schema, nothing online.
   how often it wins you the trump pick. With no why entry, or no clear
   reason in it, say what you need and give the numbers; never guess a
   line of play. Mention the runner-up when it is within 0.5 points (it
-  grades green too), and the Hard bot when it picked wrong. Plain text
-  (the page escapes it), suit symbols ♠♥♦♣, card names like K♠, under
-  300 characters, no real hands (there are none) and no "the bots"
-  except as the opponents. Say "usually" when a thing holds most of
-  the time: Play it out shows one deal, which can go either way.
+  grades green too), and the Hard bot when it picked wrong. At 192
+  deals a made % is good to about ±4 and an average to about ±0.4
+  points, so treat a gap under about 8% made or 0.5 points as noise and
+  build no reason on it. Plain text (the page escapes it), suit symbols
+  ♠♥♦♣, card names like K♠, under 300 characters, nothing from the real
+  hands in x, and no "the bots" except as the opponents. Say "usually"
+  when a thing holds most of the time: Play it out shows one deal,
+  which can go either way.
   Deliver a new batch as one regen block (>>+ the first time, >>!
   after), every existing note kept, keys in day order; a fix to a few
   notes can come as hunks. Then the user runs node tools/puzzlegen.mjs
@@ -6722,14 +6742,25 @@ ahead of every ol.local view; no chat or banter. Columns, one per marker,
 with the bot's side above and yours below (.lo-col, .lo-sd, .lo-mk; chips
 .lo-c in the colour's hue). Bar: markers each, the clock, Round when a
 match, and a close button. Pub theme (Dec 2026): the felt is a wooden bar
-top with a brass rim; markers are beer mats (gold and tilted to you when
-yours, dark with a red ring when theirs); the tray is a chalkboard; the
+top with a brass rim; the bar is a dark wood plank with brass trim; chips
+and hand cards are cream card stock; markers are beer mats (gold and tilted
+to you when yours, dark with a red ring when theirs). Each column has five
+rows (.lo-col: their mat slot, their side, the open mat, your side, your mat
+slot), so a won mat moves to its winner's edge, where a line of three reads
+along it, while every card stays put. The tray is a chalkboard in a wood
+frame, ringed gold on your turn, with a brass button and chalk-outline
+ghosts; the clock's face is cream with dark hands in either theme; the
 hand sits under a brass rail. Sideways (Dec 2026): on a phone (landscape
 up to 500px tall, or portrait up to 500px wide, turned 90° in CSS as table
 mode's board is, §16) the table fills the screen: the hand in one column
-down the left with the rail beside it, the board in the middle, the bar
-(You and the bot side by side, then the clock and Round) and the tray
-stacked down the right. Tablets and desktop keep the stacked layout. The
+down the left with the rail beside it, the board in the middle (28px mats),
+the bar (You and the bot side by side, then the clock and Round) and the
+tray stacked down a 150px column on the right; the tray's buttons stick to
+its foot and a round end's shelf shrinks, so they never scroll away.
+History: until Dec 2026 a won mat moved by grid order and pushed its
+column's cards with it, the clock's hands took --ink (invisible in dark),
+and the chalkboard hid your-turn glow. Tablets and desktop keep the
+stacked layout. The
 clock (.lo-clk, in place of Deck) runs
 10:40 to 11:00 as the deck empties; when the last card is drawn it rings
 for 2.5s (ol.loBell, keyed by code, round and first player) with "Last
@@ -6749,9 +6780,10 @@ logistic of the expected formation gap from loEst, which weighs the bot's
 hand as sure and unseen cards by their chance of arriving), plus 50 for a
 move that wins the round (loWinsWith). LO_LV holds the levels (noise, rand,
 scale the logistic's width, bonus 50, nb 0.5, reply, rs; tuned in §32):
-Easy adds 0.6 noise (and played at random 30% of the time until Dec 2026),
-Medium 0.15 noise, both scale 30; Hard no noise, scale 90 (30 until Dec
-2026, then 45). reply (off; §32 found it flat and up to 10x slower): the
+Easy 0.6 noise and 15% random moves, Medium 0.15 noise, both scale 90;
+Hard no noise, scale 300 (until Dec 2026 all three at scale 30, so Easy
+and Medium won 2–3% against a wider Hard; Hard then 45, then 90). reply
+(off; §32 found it flat and up to 10x slower): the
 top reply moves
 each lose the opponent's best answer on any marker, averaged over rs
 sampled hands of unseen cards. loKick moves 750ms
@@ -6847,8 +6879,8 @@ each level as switches: single, exact, twos, hold, keep2, pass, end2, give1,
 boss; tuned in §32). boss (Hard since Dec 2026) counts this hand's
 plays: a boss is a play no unseen cards can match or beat, led or followed
 with when after it at most one group in hand could be beaten. Any
-level goes out when one play empties its hand. Lead: Easy its lowest card
-alone; Medium and Hard their lowest rank whole, 2s last; Hard with two
+level goes out when one play empties its hand. Lead: every level its
+lowest rank whole, 2s last (Easy one card alone until Dec 2026); Hard with two
 ranks left, one of them 2s, plays the 2s to keep the lead. Follow: Easy the
 lowest rank that beats, breaking sets, and passes 8% of the time (15%
 until Dec 2026); Medium
@@ -6949,7 +6981,7 @@ the pile's last three plays; a burn or pick-up is called on the felt.
 Done: the ace panel, finishing order with the Shithead last, Deal again.
 Bots (shBotSwaps, shBotPlay; rule-based, as the brief recommends; SH_LV
 holds the levels: swap, rand, burn, at, press, seven; tuned in §32). seven
-(off until §32 measures it): 1 plays a 7 when the next seat is on its
+(Hard 1 since Dec 2026, §32; else 0): 1 plays a 7 when the next seat is on its
 face-up row with nothing 7 or lower, no 2 and no 10 there, so it must pick
 up; 2 also keeps 7s back while another ordinary rank goes. press (off;
 §32 found it no better, and the run with it stalled 29 lab games):
@@ -7082,11 +7114,15 @@ code still joins any game.
 - A new game: one panel: its name, Your name (or Playing as), its rules
   and options (the xxPanelHTML functions, now plain panel bodies), a Full
   rules fold under the overview (gmRulesHTML: the deal, play, special
-  cards, scoring and winning, by game; Dec 2026), then gmActsHTML: Online
-  with bots and Host a table (data-gmon;
-  Cribbage's cbOnBots / cbOnHost), Practice (the old Deal button, its id
-  kept), a hint, and the Table code box to join. Offline: the note and
-  Practice only. Rejoin strips (#olMine) as at Whist. Bot labs stay admin
+  cards, scoring and winning, by game; Dec 2026), then gmActsHTML (online
+  only): the Table row, Online with bots and Host a table (data-gmon;
+  Cribbage's cbOnBots / cbOnHost) and a hint, then the Table code box to
+  join. Practice is a prFold (§17) in its own panel under Open tables:
+  one Deal button, keeping each game's id (bmDeal, pdDeal, shDeal, cbDeal,
+  loDeal) and dealing from the panel's settings; folded online, open
+  offline. Offline: the note and the options, then the fold. History:
+  until Dec 2026 Practice was a button beside the online ones. Rejoin
+  strips (#olMine) as at Whist. Bot labs stay admin
   only (§14).
 - Done screens (gmSaved; Cribbage's gained it): not saved in Practice;
   drawn by vote · saved, not rated; saved, not rated with people on fewer
@@ -7213,6 +7249,22 @@ shipped from it:
 - Shithead: press no better, and that run stalled 29 pairs (most likely
   press; not shipped). Medium had become the same bot as Hard; rand 0.2 is
   a guess.
+Fourth run (Mac, 2026-12-08 22:30–22:48) and what shipped from it:
+- President Easy single false: 12% wins (pass 0.08 alone 9%, 0.15 6%).
+  Medium −4.7 points of win share against Hard, clear.
+- Shithead Hard seven 1: +0.03 ±0.02 places; seven 2 worse. Medium rand
+  0.2 sits between (−3.7 against Hard, Easy −15.6). 14 pairs stalled with
+  press off, so press wasn't the cause; most likely the 7-or-lower rule
+  (no stalls before it). The lab now saves the first stalled game
+  (-stall report).
+- Cribbage Easy under 0.1: about 30% wins at 2 players (0 39%, 0.3 12%).
+  look 160 no better than 80; look 0 slightly worse.
+- Last Orders Hard scale 300: +59 against 90 (1000 the same). Easy and
+  Medium won 2–3% at scale 30; at 90 both match Hard 90 (Medium +14.5,
+  Easy flat), so both moved to 90 and Easy gained 15% random moves, a
+  guess.
+- Black Maria: ms 400 costs nothing (no budget flat). Easy 7% wins
+  against the stronger Hard.
 - Shipping needs index.html on main and cwgames.mjs and cwbot.mjs re-run,
   with cw-games and cw-bot redeployed together, so Practice and online
   play the same bots.

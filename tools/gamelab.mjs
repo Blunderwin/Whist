@@ -37,7 +37,7 @@ const VARIANTS = [
   { key:"BMHSO", game:"blackmaria", level:"hard", cfg:{ smart:true, opass:true }, what:"BMHS with the others passing their costliest cards" },
   { key:"BMHSP", game:"blackmaria", level:"hard", cfg:{ smart:true, opass:true, pass:60 }, what:"BMHSO with 2x the pass samples" },
   { key:"BMHT", game:"blackmaria", level:"hard", cfg:{ smart:true, opass:true, play:2000, pass:500, ms:100 }, what:"BMHSO on a 100ms budget a move" },
-  { key:"PDE", game:"president", level:"easy", cfg:{}, what:"President Easy as shipped: passes 8%" },
+  { key:"PDE", game:"president", level:"easy", cfg:{}, what:"President Easy as shipped: leads whole ranks, passes 8%" },
   { key:"PDE15", game:"president", level:"easy", cfg:{ pass:.15 }, what:"President Easy passing 15% of the time" },
   { key:"PDM", game:"president", level:"medium", cfg:{}, what:"President Medium as shipped" },
   { key:"PDH", game:"president", level:"hard", cfg:{}, what:"President Hard as shipped: counts cards, keeps 2s while over 6 cards" },
@@ -53,7 +53,7 @@ const VARIANTS = [
   { key:"SHM", game:"shithead", level:"medium", cfg:{}, what:"Shithead Medium as shipped: random 1 time in 5" },
   { key:"SHM10", game:"shithead", level:"medium", cfg:{ rand:.1 }, what:"Shithead Medium random 1 time in 10" },
   { key:"SHM35", game:"shithead", level:"medium", cfg:{ rand:.35 }, what:"Shithead Medium random 35% of the time" },
-  { key:"SHH", game:"shithead", level:"hard", cfg:{}, what:"Shithead Hard as shipped: no 10 burn rule" },
+  { key:"SHH", game:"shithead", level:"hard", cfg:{}, what:"Shithead Hard as shipped: no 10 burn rule, plays the 7 attack" },
   { key:"SHH8", game:"shithead", level:"hard", cfg:{ burn:8 }, what:"Shithead Hard burning on a pile of 8 or more" },
   { key:"SHHK", game:"shithead", level:"hard", cfg:{ at:"K" }, what:"Shithead Hard burning only when its lowest is K or higher" },
   { key:"SHE50", game:"shithead", level:"easy", cfg:{ rand:.5 }, what:"Shithead Easy playing at random half the time" },
@@ -62,7 +62,8 @@ const VARIANTS = [
   { key:"SHHP8", game:"shithead", level:"hard", cfg:{ burn:8, press:"J" }, what:"SHHP burning on a pile of 8 or more" },
   { key:"SHH7", game:"shithead", level:"hard", cfg:{ seven:1 }, what:"Shithead Hard playing a 7 on a next seat whose face-up cards can't follow it" },
   { key:"SHH7K", game:"shithead", level:"hard", cfg:{ seven:2 }, what:"SHH7 keeping 7s back while another ordinary rank goes" },
-  { key:"CBE", game:"cribbage", level:"easy", cfg:{}, what:"Cribbage Easy as shipped: 10% random, no crib samples, undercounts 30%" },
+  { key:"CBE", game:"cribbage", level:"easy", cfg:{}, what:"Cribbage Easy as shipped: 10% random, no crib samples, undercounts 10%" },
+  { key:"CBEU20", game:"cribbage", level:"easy", cfg:{ under:.2 }, what:"Cribbage Easy undercounting 20%" },
   { key:"CBEU10", game:"cribbage", level:"easy", cfg:{ under:.1 }, what:"Cribbage Easy undercounting 10%" },
   { key:"CBEU0", game:"cribbage", level:"easy", cfg:{ under:0 }, what:"Cribbage Easy that never undercounts" },
   { key:"CBM", game:"cribbage", level:"medium", cfg:{}, what:"Cribbage Medium as shipped: 24 crib samples" },
@@ -80,11 +81,16 @@ const VARIANTS = [
   { key:"CBHL80", game:"cribbage", level:"hard", cfg:{ look:80 }, what:"Cribbage Hard pegging by search, 80 sampled hands" },
   { key:"CBE5", game:"cribbage", level:"easy", cfg:{ wild:.05 }, what:"Cribbage Easy 5% random" },
   { key:"CBE10C", game:"cribbage", level:"easy", cfg:{ crib:24 }, what:"Cribbage Easy weighing the cribs (24 samples)" },
-  { key:"LOE", game:"lastorders", level:"easy", cfg:{}, what:"Last Orders Easy as shipped: noise only" },
+  { key:"LOE", game:"lastorders", level:"easy", cfg:{}, what:"Last Orders Easy as shipped: width 90, noise 0.6, 15% random" },
+  { key:"LOER0", game:"lastorders", level:"easy", cfg:{ rand:0 }, what:"Last Orders Easy with no random moves" },
+  { key:"LOER30", game:"lastorders", level:"easy", cfg:{ rand:.3 }, what:"Last Orders Easy 30% random" },
+  { key:"LOM300", game:"lastorders", level:"medium", cfg:{ scale:300 }, what:"Last Orders Medium, logistic width 300" },
+  { key:"LOHZ05", game:"lastorders", level:"hard", cfg:{ noise:.05 }, what:"Last Orders Hard with 0.05 noise" },
+  { key:"LOHZ15", game:"lastorders", level:"hard", cfg:{ noise:.15 }, what:"Last Orders Hard with 0.15 noise" },
   { key:"LOM", game:"lastorders", level:"medium", cfg:{}, what:"Last Orders Medium as shipped" },
   { key:"LOM90", game:"lastorders", level:"medium", cfg:{ scale:90 }, what:"Last Orders Medium, logistic width 90" },
   { key:"LOE90", game:"lastorders", level:"easy", cfg:{ scale:90 }, what:"Last Orders Easy, logistic width 90" },
-  { key:"LOH", game:"lastorders", level:"hard", cfg:{}, what:"Last Orders Hard as shipped: logistic width 90" },
+  { key:"LOH", game:"lastorders", level:"hard", cfg:{}, what:"Last Orders Hard as shipped: logistic width 300" },
   { key:"LOHS20", game:"lastorders", level:"hard", cfg:{ scale:20 }, what:"Last Orders Hard, logistic width 20" },
   { key:"LOHS45", game:"lastorders", level:"hard", cfg:{ scale:45 }, what:"Last Orders Hard, logistic width 45" },
   { key:"LOHN0", game:"lastorders", level:"hard", cfg:{ nb:0 }, what:"Last Orders Hard ignoring claimed neighbours" },
@@ -168,7 +174,7 @@ function main(){
   if(!load(src, console, { fn:Math.random }, { fn:Math.random })[o.game]) throw new Error(`The engine has no lab adapter for ${o.game}`);
   const ups = vs.slice(1).map(a=> ({ a, b:vs[0], stop:null })), per = Math.max(1, Math.round(o.games / 2 / ups.length));
   const sent = ups.map(()=> 0), got = ups.map(()=> []), res = [], t0 = Date.now(), cost = Object.fromEntries(STATS.map(k=> [k, VARIANTS.map(()=> 0)]));
-  let done = false, paintAt = 0, busy = 0, stalled = 0;
+  let done = false, paintAt = 0, busy = 0, stalled = 0, stuck = null;
   const finish = ()=>{
     if(done) return;
     done = true;
@@ -178,6 +184,7 @@ function main(){
     const text = report(run);
     console.log("\n" + text);
     if(o.save && res.length) console.log(`\nSaved to ${save(text, o.game + "-mac")}`);
+    if(o.save && stuck) console.log(`The first stalled game saved to ${save(JSON.stringify(stuck, null, 1), o.game + "-stall")}`);
     process.exit(0);
   };
   const send = w=>{
@@ -199,7 +206,7 @@ function main(){
     w.on("message", m=>{
       busy--;
       for(const k of STATS) m[k].forEach((x, i)=>{ cost[k][i] = k==="slow" ? Math.max(cost[k][i], x) : cost[k][i] + x; });
-      if(m.stalled) stalled++;
+      if(m.stalled){ stalled++; stuck ||= m.stuck; }
       else { res.push({ a:m.a, b:m.b, d:m.d }); const i = ups.findIndex(u=> u.a===m.a); got[i].push(m.d); check(i); }
       if(Date.now() - paintAt > 5000){
         paintAt = Date.now();
@@ -270,13 +277,17 @@ function worker(){
   parentPort.on("message", ([a, b])=>{
     const S = Object.fromEntries(STATS.map(k=> [k, VARIANTS.map(()=> 0)])), d = [0, 0], ds = seed(), dm = seed(), sd = Array.from({length:n}, seed);
     errs.fill(0);
-    let stalled = 0;
+    let stalled = 0, stuck = null;
     for(const flip of [false, true]){
       const seat = Array.from({length:n}, (_, i)=> (i % 2===0)!==flip ? a : b), gens = sd.map(x=> seeded(...x)), mk = seeded(...dm);
       deal.fn = seeded(...ds); rand.fn = mk;
       const M = G.make(seat.map((x, i)=> ({ name:"Seat " + i, drink:null, bot:{ level:VARIANTS[x].level, persona:"gambler" } })), o);
       for(let k=0; M.status==="play"; k++){
-        if(k > 20000){ stalled = 1; break; }
+        if(k > 20000){
+          stalled = 1;
+          stuck = { seats:seat.map(x=> VARIANTS[x].key), tail:(M.log || []).slice(-60), at:Object.fromEntries(Object.entries(M).filter(([x])=> !["log", "dealt", "hist", "rounds", "players", "timer", "moving", "kicked"].includes(x))) };
+          break;
+        }
         if(G.timed(M)){ rand.fn = mk; G.step(M); continue; }
         const s = G.who(M);
         if(s < 0) throw new Error(`${game}: nobody to move`);
@@ -294,7 +305,7 @@ function worker(){
       d[0] += side(i=> score[i]) / 2; d[1] += side(i=> win[i]) / 2;
       seat.forEach((x, i)=>{ S.hg[x]++; S.ht[x] += score[i]; S.hw[x] += win[i]; S.hl[x] += last[i]; });
     }
-    parentPort.postMessage({ a, b, d, stalled, ...S, errs:errs.slice() });
+    parentPort.postMessage({ a, b, d, stalled, stuck, ...S, errs:errs.slice() });
   });
 }
 
