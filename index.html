@@ -538,6 +538,7 @@ dialog.how::backdrop{background:rgba(11,11,13,.55)}
 .ol-code{font-family:"Space Mono";font-size:42px;font-weight:700;letter-spacing:.3em;padding-left:.3em;text-align:center;margin:8px 0 2px;color:var(--ink)}
 .ol-join .btn{flex:0 0 auto;width:auto}
 .ol-join input{font-family:"Space Mono";text-transform:uppercase;letter-spacing:.3em}
+.ol-open .hof-head{margin-bottom:12px}
 .ol-list{list-style:none;margin:6px 0 0;padding:0}
 .ol-list li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .ol-list li > span{flex:1;min-width:0;overflow-wrap:break-word}
@@ -2815,6 +2816,8 @@ function brSheet(deals, form){
   document.addEventListener("visibilitychange", ()=>Devices.touch());
   document.addEventListener("visibilitychange", ()=>olPoll());
   addEventListener("resize", olTurned);
+  addEventListener("orientationchange", olTurned);
+  if(window.visualViewport) visualViewport.addEventListener("resize", olTurned);
   Devices.touch();
   render();
   setInterval(olPoll, OL_POLL_MS);
@@ -9681,12 +9684,21 @@ function olTalkWait(v){
   const at = (ol.botSaidAt || 0) - ol.skew, now = Date.now();
   return v && !v.bridge && !v.deadline && at > now && v.players.filter(p=> !p.bot).length===1 ? Math.min(OL_TALK_MAX, at + OL_TALK_MS - now) : 0;
 }
-// Turning the phone (a width change): iOS keeps a scroll from sideways, where the table isn't locked, and upright with body fixed every tap lands off. Scroll to the top and redraw (§16).
+// Turning the phone: iOS keeps a scroll from sideways, where the table isn't locked, and upright with body fixed every tap lands off. Width is read once things settle, the lock comes off to scroll to the top, then render relocks (§16).
 let olW = innerWidth, olRotT = null;
 function olTurned(){
-  if(innerWidth===olW) return;
-  olW = innerWidth; clearTimeout(olRotT);
-  olRotT = setTimeout(()=>{ if(state.tab==="online" && document.body.classList.contains("ol-on")){ window.scrollTo(0, 0); render(); } }, 300);
+  clearTimeout(olRotT);
+  olRotT = setTimeout(()=>{
+    if(innerWidth===olW) return;
+    if(ol.dragging){ olRotT = setTimeout(olTurned, 300); return; }
+    olW = innerWidth;
+    if(state.tab!=="online" || !document.body.classList.contains("ol-on")) return;
+    const de = document.documentElement;
+    de.classList.remove("ol-lock");
+    window.scrollTo(0, 0); de.scrollTop = 0; document.body.scrollTop = 0;
+    void de.offsetHeight;
+    render();
+  }, 350);
 }
 // A finished trick stays on the felt at least 1.4s (2.8s on the board), then lingers (ol.linger) while the table moves on, and sweeps to its winner
 // when the next card is played (olApply). A hand's or the game's last trick sweeps at once.
@@ -10246,7 +10258,7 @@ function olTableSub(t, all, live){
 }
 function olOpenHTML(){
   const all = !!ol.lobAll;
-  return `<section class="panel">
+  return `<section class="panel ol-open">
     <div class="hof-head"><h2>Open tables</h2><button type="button" class="btn sm ghost" id="olRefresh">Refresh</button></div>
     <div class="seg sp-mode" role="group" aria-label="Which tables"><button type="button" class="btn sm ghost segbtn" data-ollob="0" aria-pressed="${!all}">${esc(OL_GAME_NAME[olGameKey()] || "This game")}</button><button type="button" class="btn sm ghost segbtn" data-ollob="1" aria-pressed="${all}">All games</button></div>
     <div id="olLobbies">${olLobbiesHTML()}</div>

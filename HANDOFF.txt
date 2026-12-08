@@ -2759,7 +2759,7 @@ olRejoin, olKept, olKeep, Playing as, olNotMe, Online bots, Step away,
 olAway,
 cw_ol_kept, cw_ol_live, cw_ol_rejoin, undo, olUndoWhat, cw_ol__undo,
 cw_ol__undo_what, rematch, cw_ol_rematch, nextDealer, ol.endHold, OL_END_MS,
-Your lead, ol.leadAt, ol-bc, ol-bb, olTurned, rotate, olDocTitle, tab title, hidTick,
+Your lead, ol.leadAt, ol-bc, ol-bb, olTurned, rotate, orientationchange, visualViewport, olDocTitle, tab title, hidTick,
 olFun, olFunHTML, olFunEvs, olFunLeft, OL_FUN_MS, fun splash, crash splash, hooked splash, crashed, hooked,
 olOpenHTML, olGameKey, olSeen, olTableSub, ol.lobAll, data-ollob, All games
 ════════════════════════════════════════════════════════════
@@ -3014,9 +3014,14 @@ Page:
   can't jitter. Body pads left and right by the safe-area insets, so sideways
   on a notched phone the edge seat chips clear the camera cut-out; table
   mode's hand spacing (.tbl.tm --ov) subtracts the same insets. Turning the
-  phone (a width change, olTurned) scrolls to the top and redraws: iOS kept
-  a scroll from sideways, where the page isn't locked, which offset every
-  tap once upright (Dec 2026).
+  phone (olTurned, on resize, orientationchange and visualViewport resize)
+  waits 350ms for things to settle, then if the width changed drops
+  html.ol-lock, scrolls to the top, forces a layout and redraws (render
+  relocks); mid-drag it waits for the drag to end. iOS kept a scroll from
+  sideways, where the page isn't locked, which offset every tap once
+  upright. History: the first fix (Dec 2026) scrolled while still locked,
+  a no-op on a fixed body, and read the width at the event, before iOS
+  updated it.
 - Bid box (Dec 2026): when it's your bid the Whist box fills the felt
   (inset 8px, over the seats), and in table mode the space down to the hand.
   It waits OL_BOX_WAIT (1.6s; 1s until Dec 2026) after the latest bid before yours was first
