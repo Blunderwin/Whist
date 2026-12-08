@@ -11,7 +11,7 @@ const WHIST = ["OL_RANKS", "roundScore", "bidOrder", "highestBidder", "BOT_VERSI
   "B_EXACT", "B_MADE", "B_STATS", "B_EST2", "B_EST3", "B_CALL", "bFeat", "bEst2", "bFeat3", "bEst3", "bCallF", "bCallP", "bShuffle", "bBeats", "bLegal", "bPolicy", "bPick", "bRollout", "bFoil", "bFoilC", "bRoll4", "bPick4", "bRand4", "bExact",
   "bSolo", "bOut", "bTry", "bEst", "bBestTrump", "bChoose", "bUtil", "bDeal", "bSample", "bWeight", "bCfg", "botBid", "botTrumps", "botPlay"];
 
-const NAMES = ["OL_SUIT", "BR_NAMES", "brIsBid", "brRankOf", "brStrainHTML", "brCallHTML", "brLastBid", "brCalls", "BR_HCP", "brEval", "brSup", "brKeys",
+const NAMES = ["OL_SUIT4", "BR_NAMES", "brIsBid", "brRankOf", "brStrainHTML", "brCallHTML", "brLastBid", "brCalls", "BR_HCP", "brEval", "brSup", "brKeys",
   "brLen", "brUp", "brLegal", "brCheap", "brQStep", "brOpenIs", "brNat1", "brS2", "brPre", "brB1", "brBGen", "brRkEnd", "brNewSuits", "brLongest", "brFitLow",
   "brNewG", "brShown", "brCtx", "brRk", "brMissing", "brDown", "brFits", "brSuitToShow", "BR_RULES", "brWhen", "brCallsOf", "brOwner", "brMemo", "brExplain",
   "brBook", "brShowsHTML", "brWhyHTML", "brTrickPts", "brUnder", "brParts", "brDealScore", "brHonours", "brChicagoVul", "brVul", "brSheet",
@@ -94,7 +94,7 @@ const put = (s, start, end, text)=>{
   if(a < 0 || b < a) throw new Error(`cw-bot/index.ts has no ${start.slice(7)} markers`);
   return s.slice(0, a) + text + s.slice(b);
 };
-const block = `${START}: written by tools/cwbot.mjs from index.html; don't edit by hand.\nconst BRIDGE = (()=>{\n${NAMES.map(x=> grab(html, x)).join("\n")}\n${SERVER}\n})();\n`;
+const block = `${START}: written by tools/cwbot.mjs from index.html; don't edit by hand.\nconst BRIDGE = (()=>{\n${NAMES.map(x=> grab(html, x)).join("\n")}\nconst OL_SUIT = OL_SUIT4;\n${SERVER}\n})();\n`;
 const wblock = `${WSTART}: written by tools/cwbot.mjs from index.html; don't edit by hand.\n${WHIST.map(x=> grab(html, x)).join("\n")}\n`;
 const cblock = `${CSTART}: written by tools/cwbot.mjs from index.html; don't edit by hand.\nconst CRIB = (()=>{\n${CRIB.map(x=> grab(html, x)).join("\n")}\n${CB_SERVER}\n})();\n`;
 

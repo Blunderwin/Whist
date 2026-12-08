@@ -683,6 +683,10 @@ html[data-frank] .ol-empty{display:none}
 .olc .ix.ixb{top:auto!important;left:auto!important;bottom:5px;right:4px;transform:rotate(180deg)}
 .olc .pp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-style:normal;font-size:27px}
 .olc.r{color:#c8102e}
+.sx{display:inline-block;width:.8em;height:1em;vertical-align:-.1em;fill:currentColor;stroke:rgba(255,255,255,.6);stroke-width:.9;paint-order:stroke;overflow:visible}
+.sk-S{color:#2b1b12}.sk-H{color:#8c1131}.sk-C{color:#22904a}.sk-D{color:#d6538a}.sk-G{color:#2470c8}.sk-L{color:#c88a00}
+.ol-empty .sx{opacity:.3}
+.ol-suits.six{grid-template-columns:repeat(4,minmax(0,1fr))}
 .olc.tr::after{content:"";position:absolute;left:5px;width:40%;bottom:4px;height:3px;border-radius:1.5px;background:var(--gold)}
 .ol-trick .olc{position:absolute;transform:translate(-50%,-50%) rotate(var(--rot,0deg))}
 .ol-trick .olc.top{box-shadow:0 0 0 2px rgba(232,181,44,.6),0 4px 8px -3px rgba(0,0,0,.55)}
@@ -1241,6 +1245,7 @@ body:has(.tbl.tm) .wrap{max-width:none}
   font-family:"Space Mono";font-weight:700;line-height:1;font-variant-emoji:text;box-shadow:inset 0 -4px 0 var(--lc),0 0 0 1px rgba(21,22,27,.2),0 2px 4px -1px rgba(0,0,0,.45)}
 .lo-c b{font-size:17px}
 .lo-c i{font-style:normal;font-size:10px}
+.lo-c i .sx{width:1.2em;height:1.5em}
 .lo-mk{align-self:center;justify-self:center;display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:rgba(8,30,18,.55);border:1.5px solid rgba(246,214,107,.55);
   color:var(--gold-lite);font-family:"Cinzel";font-size:13px;font-weight:700;transition:transform .3s}
 .lo-col.mine .lo-mk{background:var(--gold);border-color:var(--gold-lite);color:var(--ink);transform:translateY(4px)}
@@ -3102,12 +3107,13 @@ function linkGame(g){
   if(g.winner) r.winner = leaders(r).winners.map(i=> out[i]).join(" & ");
   return r;
 }
-// Finished online games with 2+ people and no bot below Hard feed the Hall of Fame; the rest only the rating (§17).
+// Finished online games with 2+ people and no bot below Hard feed the Hall of Fame; the rest only the rating (§17). Six-suit games (§16) go to onlineSix, which nothing reads yet.
 function splitOnline(gs){
-  const bots = g=> (Array.isArray(g.bots) ? g.bots : []).filter(Boolean);
-  const kept = g=> g.status!=="drawn" && g.players.length - bots(g).length >= 2 && bots(g).every(b=> b.level==="hard");
+  const bots = g=> (Array.isArray(g.bots) ? g.bots : []).filter(Boolean), six = g=> (g.settings || {}).suits===6;
+  const kept = g=> !six(g) && g.status!=="drawn" && g.players.length - bots(g).length >= 2 && bots(g).every(b=> b.level==="hard");
   state.games.online = gs.filter(kept);
-  state.games.onlineBots = gs.filter(g=> !kept(g));
+  state.games.onlineBots = gs.filter(g=> !six(g) && !kept(g));
+  state.games.onlineSix = gs.filter(six);
 }
 function relinkGames(){
   state.games.online = (state.games.online || []).map(linkGame);
@@ -3143,6 +3149,8 @@ function olDocTitle(){
 function render(){
   if(state.tab==="online" && ol.dragging && Date.now() - ol.dragging < 15000){ ol.redraw = true; ol.dragRaf = ol.dragRaf || requestAnimationFrame(()=>{ ol.dragRaf = 0; if(ol.dragging) olDragPaint(); }); return; }
   ol.redraw = false;
+  olSix = state.tab==="online" && !ol.local && !!ol.view && !ol.view.bridge && (ol.view.settings || {}).suits===6;
+  OL_SUIT = olSix ? OL_SUIT6 : OL_SUIT4;
   setTab();
   paintMe();
   syncWakeLock();
@@ -9198,11 +9206,26 @@ function wireStats(){
    draws what cw_ol_state returns; a hand only ever reaches its owner.
    --------------------------------------------------------------- */
    const OL_KEY = "cw_online", OL_NAME_KEY = "cw_ol_name", OL_GAME_KEY = "cw_ol_game", OL_POLL_MS = 1000, OL_TURN_MS = 30000;
-const OL_SUIT = { S:"\u2660\uFE0E", H:"\u2665\uFE0E", D:"\u2666\uFE0E", C:"\u2663\uFE0E" };
+   const OL_SUIT4 = { S:"\u2660\uFE0E", H:"\u2665\uFE0E", D:"\u2666\uFE0E", C:"\u2663\uFE0E" };
+   // Six-suit tables (§16): every suit is a drink, a one-colour pip coloured by its sk- class. render() sets olSix and points OL_SUIT at the table in view.
+   const OL_GLASS = `<path d="M4 5h8l-.7 14H4.7z"/>`, OL_HEAD = `<path d="M3 1h10l-.2 2.6H3.2z" fill-opacity=".4"/>`;
+   const OL_DRINK_SUITS = {
+     S:["Stout", OL_HEAD + `<path d="M3.2 4h9.6c-.3 1.7-.5 3.3-.2 5 .4 3 .2 6-.6 10H4.2c-.8-4-1-7-.6-10 .3-1.7.1-3.3-.4-5z"/>`],
+     H:["Red Wine", `<path d="M6.6 1h2.8v4.2c0 1.3 3.1 2 3.1 4.6V19h-9V9.8c0-2.6 3.1-3.3 3.1-4.6z"/>`],
+     C:["Mojito", OL_GLASS + `<path d="M8.6 6.5 12.6.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M5.5 5c-.5-2 .8-3.6 2.6-3.6-.2 2-1 3.2-2.6 3.6z"/>`],
+     D:["Rosé", `<path d="M2.5 8h11l-1 11h-9z" fill-opacity=".45"/><path d="M3 11.5h10l-.68 7.5H3.68z"/>`],
+     G:["G&T", OL_GLASS + `<circle cx="11.8" cy="4.6" r="3.2"/><circle cx="11.8" cy="4.6" r="1.9" fill="#fff" fill-opacity=".5"/>`],
+     L:["Lager", OL_HEAD + `<path d="M3.3 4h9.4l-1.2 15h-7z"/>`]
+   };
+   const OL_SIX = "SHCDGL";
+   const OL_SUIT6 = Object.fromEntries(Object.entries(OL_DRINK_SUITS).map(([k, [, d]])=> [k, `<svg class="sx sk-${k}" viewBox="0 0 16 20" aria-hidden="true">${d}</svg>`]));
+   let OL_SUIT = OL_SUIT4, olSix = false;
+   const olSuitName = k=> olSix ? (OL_DRINK_SUITS[k] || [""])[0] : (SUITS.find(x=> x[0]===k) || [])[2] || "";
+   const olSuitTxt = k=> olSix ? olSuitName(k) : OL_SUIT[k];
 const OL_RANKS = "23456789TJQKA";
 const OL_GAME_NAME = { whist:"Whist", bridge:"Bridge", cribbage:"Cribbage", blackmaria:"Black Maria", president:"President", shithead:"Shithead", lastorders:"Last Orders" };
 const OL_OTHER_KEY = "cw_ol_other", OTHER_GAMES = [["bridge","Bridge"],["blackmaria","Black Maria"],["president","President"],["shithead","Shithead"],["cribbage","Cribbage"],["lastorders","Last Orders"]];
-const ol = { code:null, token:null, view:null, err:"", busy:false, polling:false, form:"", joinCode:"", seats:4, cards:10, pub:false,
+const ol = { code:null, token:null, view:null, err:"", busy:false, polling:false, form:"", joinCode:"", seats:4, cards:10, pub:false, suits:4,
   lobbies:null, lobbyTick:0, live:null, liveOpen:null, skew:0, sel:null, hold:null, holdT:null, seenTrick:null, shown:new Set(), dealt:null, peek:false, turnKey:null, bidAt:null, warned:null,
   local:null, prSeats:4, prCards:10, prLevel:"hard", prMore:false, botLevel:"hard", botT:null, botAt:null, sheet:false, sheetY:0, brForm:"rubber", brLv:null,
   hostGame:LS.get(OL_GAME_KEY)==="bridge" ? "bridge" : "whist", other:"bridge", cbHof:"2", brPartner:"", brWhy:null, brHint:false, brMode:"bots", brLevel:"medium", brBest:true, brAlways:true, ann:null, annT:null, pre:null, brPre:null, watch:false,
@@ -9237,8 +9260,8 @@ function olBoot(){
 }
 
 const olRank = c=> OL_RANKS.indexOf(c[0]);
-const olRed = c=> c[1]==="H" || c[1]==="D";
-const olIx = (c, b)=> `<span class="${b ? "ix ixb" : "ix"}"${b ? ' aria-hidden="true"' : ""}>${c[0]==="T" ? "10" : c[0]}<i>${OL_SUIT[c[1]]}</i></span>`;
+const olRed = c=> !olSix && (c[1]==="H" || c[1]==="D");
+const olIx = (c, b)=> `<span class="${b ? "ix ixb" : "ix"}${olSix ? " sk-" + c[1] : ""}"${b ? ' aria-hidden="true"' : ""}>${c[0]==="T" ? "10" : c[0]}<i>${OL_SUIT[c[1]]}</i></span>`;
 const olFace = c=> `${olIx(c, false)}<i class="pp">${OL_SUIT[c[1]]}</i>${olIx(c, true)}`;
 const olCardName = c=> `<span class="${olRed(c) ? "r" : ""}">${c[0]==="T" ? "10" : c[0]}${OL_SUIT[c[1]]}</span>`;
 function olBuzz(p){ try{ if(navigator.vibrate) navigator.vibrate(p); }catch{} }
@@ -9264,6 +9287,7 @@ function olPlayHint(v){
 const SUIT_ORDERS = ["DCHS","SHCD","HSDC","CDSH","SHDC"];
 function olSuitSeq(tr){
   const p = myPrefs(), base = SUIT_ORDERS.includes(p.suits) ? p.suits : "DCHS";
+  if(olSix) return tr && OL_SIX.includes(tr) && p.trumpsLeft!==false ? tr + OL_SIX.replace(tr, "") : OL_SIX;
   if(!tr || !"SHDC".includes(tr) || p.trumpsLeft===false) return base;
   const red = s=> s==="H" || s==="D", rest = [...base].filter(s=> s!==tr);
   if(![...base].every((s,i)=> !i || red(s)!==red(base[i-1]))) return tr + rest.join("");
@@ -9366,7 +9390,7 @@ async function olHost(){
   if(!await unlockPlayer(name, `${name} has a PIN. Enter it to play as them.`)) return;
   const r = ol.hostGame==="bridge"
     ? await Online.rpc("cw_br_create", { p_name:name, p_drink:drinkFor(name), p_public:ol.pub, p_form:ol.brForm, p_device:deviceId() })
-    : await Online.rpc("cw_ol_create", { p_name:name, p_drink:drinkFor(name), p_public:ol.pub, p_seats:ol.seats, p_cards:ol.cards, p_device:deviceId() });
+    : await Online.rpc("cw_ol_create", { p_name:name, p_drink:drinkFor(name), p_public:ol.pub, p_seats:ol.seats, p_cards:ol.cards, p_device:deviceId(), ...(state.admin && ol.suits===6 ? { p_suits:6 } : {}) });
   PlayerDirectory.upsert([name]);
   await olEnter(r);
 }
@@ -9452,8 +9476,8 @@ function olApply(v){
   ol.view = v; ol.err = ""; ol.peek = false;
   if(msgs) olMsgsIn(msgs);
   olBanter(prev, v);
-  if(!v.bridge && !v.drawn && v.status==="done" && prev && prev.code===v.code && prev.status==="play"){
-    const fin = (v.rounds || []).at(-1) || {};
+  if(!v.bridge && !v.drawn && Array.isArray(v.rounds) && v.status==="done" && prev && prev.code===v.code && prev.status==="play"){
+    const fin = v.rounds.at(-1) || {};
     ol.endHold = { ...prev, status:"done", end:true, hand:[], trick:[], lastTrick:v.lastTrick, rounds:v.rounds || prev.rounds, tricks:fin.tricks || prev.tricks, turn:null, deadline:null, paused:false, pauseReq:null };
     clearTimeout(ol.endT);
     ol.endT = setTimeout(()=>{ ol.endHold = null; if(state.tab==="online") render(); }, Math.max(ol.watch ? 2800 : 2400, olTalkWait(v)) + 450 + OL_END_MS);
@@ -9713,10 +9737,37 @@ function ddPanelHTML(){
 // Daily puzzle (§25 Daily Puzzles): one decision a day from PZ, graded ahead by tools/puzzlegen.mjs. Answers stay on this phone (PZ_KEY).
 // PZ:BEGIN (tools/puzzlegen.mjs rewrites this block; one puzzle a line)
 const PZ = [
-{"day":"2026-12-08","t":"trumps","n":4,"c":9,"d":3,"s":0,"nm":["You","Margaret","Jean","Clive"],"h":"ASKSQSJS4HADKDQD6C","b":[7,1,0,0],"tr":null,"ld":0,"pl":"","o":[["S",65,138],["H",4,36],["D",71,141],["C",6,43],["N",56,131]],"hb":"N","mb":null,"k":48,"lv":"hard","sid":"nt79","q":"Seven of nine, and you lead. Which trumps get you exactly there?"},
-{"day":"2026-12-13","t":"play","n":7,"c":5,"d":6,"s":5,"nm":["Dorothy","Joan","Tegan","Reuben","June","You","Gordon"],"h":"QH4S2C7SAH","b":[0,0,2,1,0,0,3],"tr":"C","ld":0,"pl":"KCAS7C9C3C2CACKD4D3DADTD8DAHQDJD5D","o":[["7S",88,89,12],["4S",87,88,13],["QH",100,100,0]],"hb":"QH","mb":"7S","k":192,"lv":"hard"},
-{"day":"2026-12-15","t":"trumps","n":3,"c":6,"d":2,"s":0,"nm":["You","Ian","Beryl"],"h":"TDAD5S8D7HKS","b":[4,0,0],"tr":null,"ld":0,"pl":"","o":[["S",29,64,26],["H",14,43,11],["D",56,95,15],["C",13,35,7],["N",16,50,33]],"hb":"C","mb":"H","k":192,"lv":"hard"},
-{"day":"2026-12-17","t":"bid","n":3,"c":4,"d":1,"s":1,"nm":["Ken","You","Gwen"],"h":"3D8D5D5S","b":[1,null,0],"tr":null,"ld":2,"pl":"","o":[[0,53,62,47],[1,21,31,34],[2,61,83,27],[4,15,39,0]],"hb":0,"mb":0,"k":192,"lv":"hard"}
+{"day":"2026-12-08","t":"trumps","n":4,"c":9,"d":3,"s":0,"nm":["You","Margaret","Jean","Clive"],"h":"ASKSQSJS4HADKDQD6C","b":[7,1,0,0],"tr":null,"ld":0,"pl":"","o":[["S",65,138],["H",4,36],["D",71,141],["C",6,43],["N",56,131]],"hb":"N","mb":null,"k":48,"lv":"hard","sid":"nt79","q":"Seven of nine, and you lead. Which trumps get you exactly there?","e":"♦ trumps reach seven 71% of the time (14.1 points): A♦ K♦ Q♦ are your trumps and your four top spades are side winners. ♠ trumps is a close second at 13.8. The Hard bot's no trumps makes 56%, with only the 4♥ and 6♣ in hearts and clubs."},
+{"day":"2026-12-09","t":"trumps","n":5,"c":8,"d":1,"s":0,"nm":["You","Heather","Georgia","Vince","Leanne"],"h":"QC2DQH5S6SKSJSTH","b":[4,0,0,0,3],"tr":null,"ld":2,"pl":"","o":[["S",59,96,8],["H",22,48,4],["D",5,23,1],["C",7,23,0],["N",34,62,7]],"hb":"S","mb":"H","k":192,"lv":"hard","e":"K♠ J♠ 6♠ 5♠ make ♠ your only real trump suit: 59% made, 9.6 points. ♥ trumps with just Q♥ 10♥ falls short 74% of the time, and no trumps manages only 34%."},
+{"day":"2026-12-10","t":"play","n":7,"c":6,"d":2,"s":1,"nm":["Patrick","You","Stanley","Arthur","Lewis","Eleanor","Wendy"],"h":"2SACJDQCAS6S","b":[0,4,0,0,0,3,0],"tr":"S","ld":3,"pl":"8CTH4C9C7CQCTC2SAD4STS9S3S5S7D6HJH6DJD3DTD","o":[["AS",43,87,51],["6S",69,106,0],["AC",81,119,0]],"hb":"6S","mb":"6S","k":192,"lv":"hard","e":"You need two of the last three. A♣ makes 81% (11.9 points): it usually wins, and A♠ is a sure second. The Hard bot's 6♠ makes 69%, and A♠ first overshoots 51% of the time by letting your 6♠ win too."},
+{"day":"2026-12-11","t":"bid","n":4,"c":6,"d":0,"s":2,"nm":["Jacob","Moira","You","Hamish"],"h":"8S4HTD7S3H2H","b":[null,1,null,null],"tr":null,"ld":1,"pl":"","o":[[0,64,69,36],[1,40,47,17],[2,17,26,5],[3,8,19,2],[4,3,18,0],[5,0,17,0],[6,0,19,0]],"hb":0,"mb":2,"k":192,"lv":"hard","e":"Nothing above 10♦, and someone else will pick trumps: bid 0 makes 64% (6.9 points). Bid 1 falls short 43% of the time and scores 4.7; anything higher is worse."},
+{"day":"2026-12-12","t":"trumps","n":5,"c":7,"d":3,"s":4,"nm":["Mabel","Kathleen","Angus","Ava","You"],"h":"JD9STDKDAD8H5C","b":[1,0,0,1,4],"tr":null,"ld":4,"pl":"","o":[["S",14,31,1],["H",17,34,1],["D",66,110,34],["C",13,29,1],["N",46,92,53]],"hb":"D","mb":"N","k":192,"lv":"hard","e":"A♦ K♦ J♦ 10♦ make ♦ the clear pick: 66% made, 11.0 points. The risk is overshooting (34%), not falling short. No trumps overshoots 53% of the time, and any other suit falls short over 80%."},
+{"day":"2026-12-13","t":"play","n":7,"c":5,"d":6,"s":5,"nm":["Dorothy","Joan","Tegan","Reuben","June","You","Gordon"],"h":"QH4S2C7SAH","b":[0,0,2,1,0,0,3],"tr":"C","ld":0,"pl":"KCAS7C9C3C2CACKD4D3DADTD8DAHQDJD5D","o":[["7S",88,89,12],["4S",87,88,13],["QH",100,100,0]],"hb":"QH","mb":"7S","k":192,"lv":"hard","e":"You can't win this trick, so shed your danger card now. Throwing Q♥ leaves only 7♠ and 4♠ and makes your nil every time (10.0 points); keep it and it wins a later trick 12–13% of the time."},
+{"day":"2026-12-14","t":"bid","n":7,"c":5,"d":4,"s":0,"nm":["You","Dennis","Noah","Logan","Lorna","Hamish","Millie"],"h":"2DJC3DTDKS","b":[null,null,null,null,null,1,2],"tr":null,"ld":5,"pl":"","o":[[0,66,70,34],[1,49,56,7],[2,15,23,2],[3,20,38,1],[4,4,22,0],[5,0,18,0]],"hb":0,"mb":1,"k":192,"lv":"hard","e":"At a seven-player table K♠ and J♣ are far from sure winners: bid 0 makes 66% (7.0 points). Bid 1 scores 5.6, falling short 44% of the time."},
+{"day":"2026-12-15","t":"trumps","n":3,"c":6,"d":2,"s":0,"nm":["You","Ian","Beryl"],"h":"TDAD5S8D7HKS","b":[4,0,0],"tr":null,"ld":0,"pl":"","o":[["S",29,64,26],["H",14,43,11],["D",56,95,15],["C",13,35,7],["N",16,50,33]],"hb":"C","mb":"H","k":192,"lv":"hard","e":"A♦ 10♦ 8♦ make ♦ trumps the best bet: 56% made, 9.5 points. ♠ is next at 29% (6.4). The Hard bot's ♣, a suit you hold none of, makes just 13%."},
+{"day":"2026-12-16","t":"play","n":4,"c":7,"d":1,"s":3,"nm":["Georgia","Sean","Kirsty","You"],"h":"AHQHKDJDQD4S5D","b":[0,0,4,5],"tr":"D","ld":2,"pl":"QC4SJS5CJCJD9DAC5D2D6DTDASKD9SKH","o":[["AH",53,95,0],["QH",53,95,0],["QD",63,105,0]],"hb":"QD","mb":"QH","k":192,"lv":"hard","e":"You need all three tricks and A♦ is still out. Leading Q♦ first makes 63% (10.5 points); leading either heart first makes 53%."},
+{"day":"2026-12-17","t":"bid","n":3,"c":4,"d":1,"s":1,"nm":["Ken","You","Gwen"],"h":"3D8D5D5S","b":[1,null,0],"tr":null,"ld":2,"pl":"","o":[[0,53,62,47],[1,21,31,34],[2,61,83,27],[4,15,39,0]],"hb":0,"mb":0,"k":192,"lv":"hard","e":"Bid 2 tops Ken's 1, so you pick trumps and your three diamonds usually take two: 61% made, 8.3 points. The Hard bot's 0 makes 53% and loses its nil 47% of the time."},
+{"day":"2026-12-18","t":"trumps","n":5,"c":4,"d":4,"s":0,"nm":["You","Raj","Jasmine","Beryl","Nathan"],"h":"TS5DASJC","b":[2,0,1,0,0],"tr":null,"ld":0,"pl":"","o":[["S",74,96,20],["H",23,33,1],["D",41,54,4],["C",54,68,8],["N",58,76,18]],"hb":"S","mb":"D","k":192,"lv":"hard","e":"A♠ 10♠ make ♠ the pick: 74% made, 9.6 points. No trumps is next at 58%; ♥, a suit you don't hold, makes 23%."},
+{"day":"2026-12-19","t":"play","n":3,"c":4,"d":1,"s":0,"nm":["You","Dennis","Sophie"],"h":"6CKC9SQC","b":[4,1,0],"tr":"C","ld":2,"pl":"7CKCJC","o":[["9S",36,68,0],["QC",66,102,0],["6C",41,72,0]],"hb":"QC","mb":"6C","k":192,"lv":"hard","e":"You need every trick and A♣ is still out, though with 12 cards dealt it often isn't in play. Leading Q♣ makes 66% (10.2 points); 6♣ first makes 41% and 9♠ first 36%."},
+{"day":"2026-12-20","t":"bid","n":5,"c":2,"d":0,"s":1,"nm":["Norman","You","Patrick","Maisie","Sinead"],"h":"7SQD","b":[null,null,null,null,null],"tr":null,"ld":1,"pl":"","o":[[0,78,80,22],[1,34,38,1],[2,39,51,0]],"hb":0,"mb":2,"k":192,"lv":"hard","e":"Two middling cards and four players after you: bid 0 makes 78% (8.0 points). Bid 1 falls short 65% of the time."},
+{"day":"2026-12-21","t":"trumps","n":6,"c":8,"d":5,"s":0,"nm":["You","Beryl","Bill","Jim","Jacob","Edith"],"h":"KDQC2C2DAS7H8CAC","b":[4,0,0,1,0,2],"tr":null,"ld":0,"pl":"","o":[["S",10,34,0],["H",8,30,0],["D",24,52,1],["C",81,120,4],["N",64,99,7]],"hb":"D","mb":"D","k":192,"lv":"hard","e":"A♣ Q♣ 8♣ 2♣ make ♣ trumps the clear pick, with A♠ beside them: 81% made, 12.0 points. No trumps is next at 64%; the Hard bot's ♦ makes only 24%."},
+{"day":"2026-12-22","t":"play","n":3,"c":10,"d":2,"s":1,"nm":["Ethan","You","Joyce"],"h":"QSASQC7H4S8H6H2H7CAH","b":[6,7,3],"tr":"H","ld":0,"pl":"5CQCKC3HJH7H3S","o":[["AS",12,64,0],["QS",21,77,0],["4S",4,54,0]],"hb":"QS","mb":"AS","k":192,"lv":"hard","e":"You've lost the first two and need seven of the last eight, so almost everything. Q♠ makes 21% (7.7 points), keeping A♠ back; cashing A♠ now makes 12%, and 4♠ just 4%."},
+{"day":"2026-12-23","t":"bid","n":6,"c":8,"d":2,"s":1,"nm":["Zara","You","Sheila","Iain","Colin","Isaac"],"h":"QS4S2HTCKC9SASQH","b":[1,null,null,0,4,1],"tr":null,"ld":3,"pl":"","o":[[0,65,73,35],[1,70,83,18],[2,56,73,8],[3,29,47,1],[4,7,27,0],[5,57,102,6],[6,21,68,2],[7,2,46,0],[8,0,46,0]],"hb":5,"mb":0,"k":192,"lv":"hard","e":"Bid 5 tops Colin's 4, so you pick trumps, and A♠ Q♠ 9♠ 4♠ make a trump suit. That makes 57% for 10.2 points, beating a quiet bid 1 (70%, 8.3)."},
+{"day":"2026-12-24","t":"trumps","n":4,"c":8,"d":0,"s":0,"nm":["You","Dave","Wyn","Oliver"],"h":"KD5C9H6DJD3CKHJS","b":[3,2,2,2],"tr":null,"ld":1,"pl":"","o":[["S",23,43,5],["H",44,68,8],["D",59,89,19],["C",32,55,9],["N",48,76,18]],"hb":"D","mb":"C","k":192,"lv":"hard","e":"K♦ J♦ 6♦ is your best suit, and ♦ trumps make 59% for 8.9 points. No trumps manages 48% and ♥ (K♥ 9♥) 44%."},
+{"day":"2026-12-25","t":"play","n":4,"c":8,"d":1,"s":1,"nm":["Tamsin","You","Kieran","Sheila"],"h":"5C3CKC7SAD5D9C4C","b":[0,5,2,4],"tr":"C","ld":2,"pl":"8CJCTCKC5C6CACTD4D8D5D2D8H7SAH4HASKS9S3C","o":[["AD",59,104,0],["9C",74,121,0],["4C",59,104,0]],"hb":"9C","mb":"4C","k":192,"lv":"hard","e":"You need all three, and Q♣ is the only trump above your 9♣ still out. Leading 9♣ makes 74% (12.1 points); A♦ or 4♣ first makes 59%."},
+{"day":"2026-12-26","t":"bid","n":6,"c":2,"d":0,"s":3,"nm":["Charlie","Pauline","Linda","You","Noah","Vince"],"h":"QD3H","b":[null,0,0,null,null,null],"tr":null,"ld":1,"pl":"","o":[[0,85,87,15],[1,48,53,3],[2,3,7,0]],"hb":0,"mb":1,"k":192,"lv":"hard","e":"Q♦ is no sure winner against five other hands: bid 0 makes 85% (8.7 points). Bid 1 scores 5.3."},
+{"day":"2026-12-27","t":"trumps","n":3,"c":8,"d":1,"s":1,"nm":["Callum","You","Jodie"],"h":"2C6C6DQD9SKS8S7S","b":[2,6,5],"tr":null,"ld":2,"pl":"","o":[["S",8,47,1],["H",0,14,0],["D",1,24,1],["C",1,26,0],["N",4,28,1]],"hb":"S","mb":"N","k":192,"lv":"hard","e":"Six is a stretch with this hand, so this is damage control. K♠ 9♠ 8♠ 7♠ make ♠ the only hope: 8% made, but 4.7 points because a missed bid still scores its tricks. Every other choice makes 4% or less."},
+{"day":"2026-12-28","t":"play","n":7,"c":6,"d":5,"s":4,"nm":["Gail","Tegan","Oliver","Sandra","You","Stuart","Alan"],"h":"5SKH2H3D8H5C","b":[2,0,1,0,0,1,0],"tr":"H","ld":6,"pl":"KDTDJD2DQD3D5D3HAHQHJHKCKH4HAS7S8STS5SKSQS9S3S4C4S","o":[["8H",3,13,97],["2H",25,34,75],["5C",36,44,64]],"hb":"2H","mb":"2H","k":192,"lv":"hard","e":"Discarding 5♣ keeps your nil alive most often: 36% made, 4.4 points. Trumping with 2♥, the Hard bot's pick, makes 25%, relying on Stuart or Alan to overtrump; 8♥ almost always wins the trick."},
+{"day":"2026-12-29","t":"bid","n":5,"c":5,"d":4,"s":0,"nm":["You","Alison","Shirley","Emily","Sheila"],"h":"KS3CQDTC2D","b":[null,null,null,null,null],"tr":null,"ld":0,"pl":"","o":[[0,47,55,53],[1,69,78,8],[2,35,48,4],[3,18,35,3],[4,7,27,1],[5,1,19,0]],"hb":1,"mb":2,"k":192,"lv":"hard","e":"K♠ and Q♦ usually earn one trick between them: bid 1 makes 69% (7.8 points). Bid 0 takes a trick 53% of the time, and 2 makes only 35%."},
+{"day":"2026-12-30","t":"trumps","n":3,"c":7,"d":1,"s":0,"nm":["You","Emily","Elaine"],"h":"2DQCAH9CQH6C6S","b":[4,0,2],"tr":null,"ld":2,"pl":"","o":[["S",31,59,4],["H",44,79,13],["D",16,42,6],["C",56,95,17],["N",39,77,30]],"hb":"H","mb":"H","k":192,"lv":"hard","e":"Q♣ 9♣ 6♣ are your longest suit, and as trumps they make 56% (9.5 points). The Hard bot's ♥, with only A♥ Q♥, makes 44%."},
+{"day":"2026-12-31","t":"play","n":7,"c":4,"d":4,"s":6,"nm":["Peggy","Freya","Pamela","Terry","Debbie","Eileen","You"],"h":"7CACAHQC","b":[0,0,0,0,1,0,4],"tr":"C","ld":5,"pl":"3S7C8SJHQSAS9S","o":[["AH",67,104,0],["AC",93,132,0],["QC",74,111,0]],"hb":"AC","mb":"QC","k":192,"lv":"hard","e":"You need all three tricks. Leading A♣ makes 93% (13.2 points), drawing trumps while your Q♣ and A♥ wait. Q♣ first makes 74%, A♥ first 67%."},
+{"day":"2027-01-01","t":"bid","n":4,"c":3,"d":0,"s":3,"nm":["Peggy","Gavin","Sheila","You"],"h":"4D9S9H","b":[null,0,1,null],"tr":null,"ld":1,"pl":"","o":[[0,65,69,35],[1,28,32,9],[2,9,15,1],[3,4,12,0]],"hb":0,"mb":1,"k":192,"lv":"hard","e":"No card above a nine: bid 0 makes 65% (6.9 points). Bid 1 makes only 28%, falling short 63% of the time."},
+{"day":"2027-01-02","t":"trumps","n":6,"c":4,"d":3,"s":5,"nm":["Rhys","Derek","Bethan","Fiona","Seren","You"],"h":"3HAHQD3C","b":[0,0,0,0,1,2],"tr":null,"ld":4,"pl":"","o":[["S",17,25,0],["H",68,88,13],["D",46,59,1],["C",34,45,1],["N",51,67,11]],"hb":"H","mb":"D","k":192,"lv":"hard","e":"A♥ 3♥ make ♥ the pick: 68% made, 8.8 points. No trumps is next at 51%, and ♦ for your Q♦ makes 46%."},
+{"day":"2027-01-03","t":"play","n":4,"c":8,"d":1,"s":3,"nm":["Hollie","Callum","Rita","You"],"h":"2DJH9D2S4SAS6DTS","b":[0,1,5,1],"tr":"C","ld":2,"pl":"TCTS7CQC7SJS","o":[["AS",73,86,24],["4S",56,63,8],["2S",56,64,9]],"hb":"AS","mb":"2S","k":192,"lv":"hard","e":"You hold no trumps, so A♠ is your likeliest trick: playing it now makes 73% (8.6 points). Ducking with 4♠ or 2♠ makes 56%."},
+{"day":"2027-01-04","t":"bid","n":7,"c":3,"d":2,"s":4,"nm":["Wendy","Tamsin","Bill","Eleanor","You","Robbie","Reuben"],"h":"JH9H5H","b":[null,null,null,0,null,null,null],"tr":null,"ld":3,"pl":"","o":[[0,82,85,18],[1,14,21,26],[2,56,72,12],[3,29,51,0]],"hb":2,"mb":2,"k":192,"lv":"hard","e":"Three middling hearts rarely win a trick at a seven-player table: bid 0 makes 82% (8.5 points). The Hard bot's 2, which may win the trump pick for ♥, makes 56% for 7.2; bid 1 is worst at 14%."},
+{"day":"2027-01-05","t":"trumps","n":6,"c":2,"d":5,"s":0,"nm":["You","Wayne","Rhys","Ruby","Lily","Joan"],"h":"KHJD","b":[2,0,0,0,0,1],"tr":null,"ld":0,"pl":"","o":[["S",2,6,0],["H",43,56,0],["D",34,44,0],["C",2,6,0],["N",59,74,0]],"hb":"N","mb":"H","k":192,"lv":"hard","e":"No trumps makes 59% (7.4 points), as nobody can trump your K♥ or J♦. ♥ trumps makes 43% and ♦ 34%; a suit you don't hold makes 2%."},
+{"day":"2027-01-06","t":"play","n":5,"c":10,"d":3,"s":1,"nm":["Reuben","You","Emily","Kieran","Barry"],"h":"5H3STS7SJC2H4HKC3HJH","b":[4,0,5,1,2],"tr":"D","ld":4,"pl":"QD5DJC9DJD8SQS3S9SJS4STS6S8DAS6D3DTD","o":[["7S",66,70,34],["JH",57,61,43],["5H",55,60,45],["4H",55,59,45],["3H",56,60,44],["2H",55,60,45],["KC",98,98,2]],"hb":"KC","mb":"7S","k":192,"lv":"hard","e":"You can't follow or win this trick, so throw your biggest danger. Discarding K♣ makes your nil 98% of the time (9.8 points); shedding 7♠ makes 66%, and any heart about 56%."},
+{"day":"2027-01-07","t":"bid","n":6,"c":8,"d":0,"s":3,"nm":["Aisha","Archie","Rosie","You","Leon","Jim"],"h":"QD2D5HJDAH2S6CQC","b":[null,0,4,null,null,null],"tr":null,"ld":1,"pl":"","o":[[0,44,54,56],[1,81,92,14],[2,50,65,5],[3,21,40,2],[4,5,22,0],[5,2,29,0],[6,0,27,0],[7,0,27,0],[8,0,28,0]],"hb":1,"mb":2,"k":192,"lv":"hard","e":"A♥ is your one likely trick, and Rosie's 4 will probably take the trump pick: bid 1 makes 81% (9.2 points). Bid 2 makes 50%, and bid 0 takes a trick 56% of the time."}
 ];
 // PZ:END
 const PZ_KEY = "cw_pz";
@@ -9881,7 +9932,8 @@ function olHomeHTML(fb){
     </div>`;
   const host = `
     ${br ? scoring : size}
-    ${segGrp("Table", "olpub", [["0","Private"],["1","Public"]], ol.pub ? "1" : "0", `${ol.pub ? "Listed under Open tables for anyone to join." : "Only people with the code can join."} ${br ? "Four players in two partnerships. 30 seconds to call, 60 to play." : "The first hand is cut to fit the table when you deal: 13 for two, 10 for three to five, 8 for six, 7 for seven."}`)}
+    ${!br && state.admin ? segGrp("Deck", "oldeck", [["4","Standard"],["6","Drinks"]], ol.suits===6 ? "6" : "4", ol.suits===6 ? "Six drink suits, 78 cards: Stout, Red Wine, Mojito, Rosé, G&T and Lager. No bots." : "") : ""}
+    ${segGrp("Table", "olpub", [["0","Private"],["1","Public"]], ol.pub ? "1" : "0", `${ol.pub ? "Listed under Open tables for anyone to join." : "Only people with the code can join."} ${br ? "Four players in two partnerships. 30 seconds to call, 60 to play." : state.admin && ol.suits===6 ? "The first hand is cut to fit the table when you deal: 13 for two, 10 for three to seven." : "The first hand is cut to fit the table when you deal: 13 for two, 10 for three to five, 8 for six, 7 for seven."}`)}
     <button type="button" class="btn" id="olCreate" style="margin-top:12px">Open a table</button>`;
   const bots = br ? `
     ${scoring}
@@ -9945,7 +9997,7 @@ function olLobbiesHTML(){
   if(!L) return `<div class="picker-hint">Couldn't load tables. Check your signal.</div>`;
   if(!L.length) return `<div class="picker-hint">No public tables right now. Host one.</div>` + olLiveHTML();
   return `<ul class="ol-list">${L.map(t=>{ const ps = t.players || [], full = ps.length>=t.maxSeats, br = t.game==="bridge";
-    return `<li><span><b>${esc(t.host || "?")}</b> · <span class="mono">${esc(t.code)}</span><br><small>${ps.length} of ${t.maxSeats} seated · ${t.game==="bridge" ? `Bridge · ${t.form==="chicago" ? "Chicago" : "Rubber"}` : `first hand ${t.startCards}`} · ${esc(ps.join(", "))}</small></span>${full && !br ? `<button type="button" class="btn sm ghost" data-olwatch="${esc(t.code)}">Watch</button>` : `<button type="button" class="btn sm" data-oljoin="${esc(t.code)}"${full ? " disabled" : ""}>${full ? "Full" : "Join"}</button>`}</li>`; }).join("")}</ul>` + olLiveHTML();
+    return `<li><span><b>${esc(t.host || "?")}</b> · <span class="mono">${esc(t.code)}</span><br><small>${ps.length} of ${t.maxSeats} seated · ${t.game==="bridge" ? `Bridge · ${t.form==="chicago" ? "Chicago" : "Rubber"}` : `first hand ${t.startCards}${t.suits===6 ? " · drinks deck" : ""}`} · ${esc(ps.join(", "))}</small></span>${full && !br ? `<button type="button" class="btn sm ghost" data-olwatch="${esc(t.code)}">Watch</button>` : `<button type="button" class="btn sm" data-oljoin="${esc(t.code)}"${full ? " disabled" : ""}>${full ? "Full" : "Join"}</button>`}</li>`; }).join("")}</ul>` + olLiveHTML();
 }
 // Games in progress (§16): your own games in play first, Rejoin by a kept seat token, then recent public Whist games to Watch. Bridge can't be watched, so at Bridge only yours show.
 function olLiveHTML(){
@@ -9962,12 +10014,12 @@ function olLobbyHTML(v, fb){
   return `<section class="panel">
     <div class="hof-head"><h2>Table</h2><span class="pill">${tm ? "At the table" : v.public ? "Public" : "Private"}</span></div>
     <div class="ol-code">${esc(v.code)}</div>
-    <div class="sub" style="text-align:center">${ps.length} of ${v.maxSeats} seated · ${br ? `Bridge · ${v.settings.form==="chicago" ? "Chicago" : "Rubber"}` : gm ? esc(gmLobbySub(v)) : cb ? `Cribbage · first to ${v.o.goal}${v.o.multi ? " · multi-crib" : ""}${v.o.comp ? " · competitive crib" : ""}` : `first hand ${sc} card${sc===1 ? "" : "s"}`}</div>
+    <div class="sub" style="text-align:center">${ps.length} of ${v.maxSeats} seated · ${br ? `Bridge · ${v.settings.form==="chicago" ? "Chicago" : "Rubber"}` : gm ? esc(gmLobbySub(v)) : cb ? `Cribbage · first to ${v.o.goal}${v.o.multi ? " · multi-crib" : ""}${v.o.comp ? " · competitive crib" : ""}` : `first hand ${sc} card${sc===1 ? "" : "s"}${v.settings.suits===6 ? " · drinks deck" : ""}`}</div>
     ${ol.watch ? `<div class="picker-hint" style="text-align:center;margin-top:10px">${tm ? "This screen is the table." : "Watching."} The game shows here once the host deals.</div>` : `<button type="button" class="btn ghost" id="olShare" style="margin-top:12px">Share the link</button>${tm && !v.isHost ? `<button type="button" class="btn ghost" id="olBeTable" style="margin-top:8px">Make this device the table</button>` : ""}`}
     ${v.isHost && !br && !cb && !gm ? `<div class="seg sp-mode" style="margin-top:12px"><button type="button" class="btn sm ghost segbtn" data-oltm="0" aria-pressed="${!tm}">Online</button><button type="button" class="btn sm ghost segbtn" data-oltm="1" aria-pressed="${tm}">At the table</button></div><div class="picker-hint">${tm ? "Everyone in one room, phones as hands. Put an iPad or spare screen in the middle: Online, Join a game, this code, Watch / be the table. 90 seconds a turn." : "Played from anywhere. 30 seconds a turn."}</div>` : ""}
     ${tm ? `<div class="picker-hint" style="text-align:center;margin-top:6px">${v.screen ? "Table screen connected." : "No table screen yet."}</div>` : ""}
     <ul class="standings ol-seats">${ps.map((p,i)=>`<li data-sn="${i}"${p.name===v.meName ? ' class="is-live"' : ""}><span><span class="pos">${i+1}</span><span class="ol-lg" aria-hidden="true">${drinkSVG(DRINKS.some(d=> d.key===p.drink) ? p.drink : drinkFor(p.name), 85, "lg" + i)}</span>${esc(p.name)}</span><span class="pts">${[p.host ? "host" : "", p.bot ? "bot · " + ((PR_LEVELS.find(l=> l[0]===p.bot) || [])[1] || p.bot) : "", p.name===v.meName ? "you" : ""].filter(Boolean).join(" · ")}${v.isHost && tm ? ` ${mv(i, -1)}${mv(i, 1)}` : ""}${v.isHost && p.bot ? ` <button type="button" class="btn sm ghost" data-oldrop="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">&times;</button>` : ""}</span></li>`).join("")}</ul>
-    ${v.isHost && !full ? `<div class="row" style="margin-top:12px"><select id="olBotLv" aria-label="Bot level">${(Ls=> Ls.map(([k,l])=>`<option value="${k}"${k===(Ls.some(x=> x[0]===ol.botLevel) ? ol.botLevel : "hard") ? " selected" : ""}>${l}</option>`).join(""))(state.admin && !br && !cb && !gm ? PR_LEVELS : BOT_LEVELS)}</select><button type="button" class="btn ghost" id="olAddBot">Add a bot</button></div>` : ""}
+    ${v.isHost && !full && v.settings.suits!==6 ? `<div class="row" style="margin-top:12px"><select id="olBotLv" aria-label="Bot level">${(Ls=> Ls.map(([k,l])=>`<option value="${k}"${k===(Ls.some(x=> x[0]===ol.botLevel) ? ol.botLevel : "hard") ? " selected" : ""}>${l}</option>`).join(""))(state.admin && !br && !cb && !gm ? PR_LEVELS : BOT_LEVELS)}</select><button type="button" class="btn ghost" id="olAddBot">Add a bot</button></div>` : ""}
     ${v.isHost && br
       ? `<label class="fld" for="brPartner">Your partner</label><select id="brPartner">${[["", "Drawn at random"], ...ps.filter(p=> p.name!==v.meName).map(p=> [p.name, p.name])].map(([k,l])=>`<option value="${esc(k)}"${k===ol.brPartner ? " selected" : ""}>${esc(l)}</option>`).join("")}</select><button type="button" class="btn" id="brStart" style="margin-top:12px"${full ? "" : " disabled"}>Deal</button><div class="picker-hint" style="text-align:center;margin-top:6px">Bridge needs four. Partners sit opposite; seats and the first dealer are drawn at random.</div>`
       : v.isHost
@@ -10115,7 +10167,7 @@ function olTableHTML(v, fb){
   const mid = (hand.length - 1) / 2, step = hand.length>1 ? Math.min(3.2, 26/(hand.length - 1)) : 0;
   let sg = 0;
   const handHTML = hand.map((c,i)=>{
-    const k = i - mid, sn = (SUITS.find(x=> x[0]===c[1]) || [])[2] || "", brk = i>0 && c[1]!==hand[i-1][1];
+    const k = i - mid, sn = olSuitName(c[1]), brk = i>0 && c[1]!==hand[i-1][1];
     if(brk) sg++;
     return `<button type="button" class="olc${olRed(c) ? " r" : ""}${c[1]===v.trumps ? " tr" : ""}${brk ? " sg" : ""}${myPlay && !legal.has(c) ? " no" : ""}${ol.sel===c ? " sel" : ""}${ol.back===c ? " back" : ol.moved===c ? " ret" : ""}${deal ? " deal" : ""}" data-olcard="${c}" aria-label="${({ A:"Ace", K:"King", Q:"Queen", J:"Jack", T:"10" })[c[0]] || c[0]} of ${sn}"${myPlay && !legal.has(c) ? ' aria-disabled="true"' : ""} style="--r:${(k*step).toFixed(1)}deg;--y:${(k*k*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}">${olFace(c)}</button>`;
   }).join("");
@@ -10128,7 +10180,7 @@ function olTableHTML(v, fb){
   let annHTML = "";
   if(ann && ann.kind==="trumps" && ann.r===v.roundIdx && v.trumps!=null){
     const by = v.trumpsBy, t = v.trumps;
-    annHTML = `<button type="button" class="ol-ann${ann.fresh ? " in" : ""}" id="olAnn"><span class="ol-ann-in"><span class="tc${t==="N" ? " nt" : t==="H" || t==="D" ? " r" : ""}">${t==="N" ? "NT" : OL_SUIT[t]}</span><span class="h">${t==="N" ? "No trumps" : ((SUITS.find(x=> x[0]===t) || [])[2] || "") + " are trumps"}</span><span class="by">${by===v.me ? "Your call" : `<b>${esc(names[by] || "")}</b> called it`} on a bid of ${bids[by] ?? "?"}</span><span class="ol-ann-bids">${seq.map(s=> `<span${s===by ? ' class="on"' : ""}><i>${nameOf(s)}</i><b>${bids[s] ?? "–"}</b></span>`).join("")}</span><small>${bidSum} bid of ${v.cards} · ${diff ? `${Math.abs(diff)} ${diff>0 ? "over" : "under"}` : "even"}</small></span></button>`;
+    annHTML = `<button type="button" class="ol-ann${ann.fresh ? " in" : ""}" id="olAnn"><span class="ol-ann-in"><span class="tc${t==="N" ? " nt" : t==="H" || t==="D" ? " r" : ""}">${t==="N" ? "NT" : OL_SUIT[t]}</span><span class="h">${t==="N" ? "No trumps" : olSuitName(t) + (olSix ? " is trumps" : " are trumps")}</span><span class="by">${by===v.me ? "Your call" : `<b>${esc(names[by] || "")}</b> called it`} on a bid of ${bids[by] ?? "?"}</span><span class="ol-ann-bids">${seq.map(s=> `<span${s===by ? ' class="on"' : ""}><i>${nameOf(s)}</i><b>${bids[s] ?? "–"}</b></span>`).join("")}</span><small>${bidSum} bid of ${v.cards} · ${diff ? `${Math.abs(diff)} ${diff>0 ? "over" : "under"}` : "even"}</small></span></button>`;
   } else if(annR){
     const t = annR.trumps;
     annHTML = `<button type="button" class="ol-ann${ann.fresh ? " in" : ""}" id="olAnn"><span class="ol-ann-in wide"><span class="h">Hand ${ann.r + 1} done</span><span class="by">${annR.cards} card${annR.cards===1 ? "" : "s"}${t ? ` · ${t==="N" ? "no trumps" : `<span class="${t==="H" || t==="D" ? "r" : ""}">${OL_SUIT[t]}</span> trumps`}` : ""}</span>${ol.sheet ? "" : shelf(g, tot, ld, null, ol.local ? null : "online", v.players.map(p=> p.drink))}<span class="ol-ann-res"><span class="hd"><i></i><em>Took</em><b>Pts</b><small>Total</small></span>${seq.map(s=> `<span class="${annR.bids[s]===annR.tricks[s] ? "made" : "miss"}${s===v.me ? " me" : ""}"><i>${nameOf(s)}</i><em>${annR.tricks[s]}/${annR.bids[s]}</em><b>+${roundScore(annR.bids[s], annR.tricks[s], v.settings)}</b><small>${tot[s]}</small></span>`).join("")}</span></span></button>`;
@@ -10161,14 +10213,14 @@ function olTableHTML(v, fb){
       say = "Pick trumps";
       clearTimeout(ol.boxT);
       if(fw > 0) ol.boxT = setTimeout(()=>{ if(state.tab==="online") render(); }, fw);
-      else ctl = `<h3>Pick trumps</h3><p>You bid highest</p><div class="ol-suits">${[...SUITS.slice(1), SUITS[0]].map(([k,sym,nm])=>`<button type="button" class="ol-suit${k==="H" || k==="D" ? " r" : ""}${k==="N" ? " nt" : ""}" data-olsuit="${k}" aria-label="${nm}"><b>${sym}</b><small>${k==="N" ? "none" : cnt(k) + " held"}</small></button>`).join("")}</div>`;
+      else ctl = `<h3>Pick trumps</h3><p>You bid highest</p><div class="ol-suits${olSix ? " six" : ""}">${[...(olSix ? [...OL_SIX].map(k=> [k, OL_SUIT[k], olSuitName(k)]) : SUITS.slice(1)), SUITS[0]].map(([k,sym,nm])=>`<button type="button" class="ol-suit${k==="H" || k==="D" ? " r" : ""}${k==="N" ? " nt" : ""}" data-olsuit="${k}" aria-label="${nm}"><b>${sym}</b><small>${k==="N" ? "none" : cnt(k) + " held"}</small></button>`).join("")}</div>`;
     } else say = `${who} is picking trumps…`;
   } else say = mine ? `<span id="olHint">${olPlayHint(v)}</span>` : `${who} to play…${ol.sel ? `<br><span class="q">${olPlayHint(v)}</span>` : ol.pre ? `<br><span class="q">${olCardName(ol.pre.c)} queued${ol.pre.lead ? " to lead" : ""} · tap it ${tm ? "above your hand" : "on the table"} to take it back</span>` : ""}`;
   const bk = ctl ? v.roundIdx + v.phase : null;
   if(bk && (!ol.boxAt || ol.boxAt.k!==bk)) ol.boxAt = { k:bk, t:Date.now() };
   const ba = bk ? Date.now() - ol.boxAt.t : Infinity, box = ctl ? `<div class="ol-box${ba < 520 ? ` pop" style="--bx:-${ba}ms` : ""}">${ctl}</div>` : "";
   const peekBtn = hold || lg || ctl ? "" : `<button type="button" class="ol-peek" id="olPeek" aria-pressed="${!!peek}"${v.lastTrick ? "" : " disabled"}>Last</button>`;
-  const felt = `<div class="ol-felt${n>=6 ? " many" : n===5 ? " n5" : ""}">${centre.length ? "" : `<div class="ol-empty" aria-hidden="true">${["S","H","C","D"].map(k=>`<span${k==="H" || k==="D" ? ' class="r"' : ""}>${OL_SUIT[k]}</span>`).join("")}</div>`}${seats}<div class="ol-trick">${slot}${ghost}${trick}</div>${call ? `<div class="ol-call">${call}</div>` : ""}${box}${peekBtn}${olChatBtn(v)}${annHTML}${leadHTML}${funHTML}</div>`;
+  const felt = `<div class="ol-felt${n>=6 ? " many" : n===5 ? " n5" : ""}">${centre.length ? "" : `<div class="ol-empty" aria-hidden="true">${(olSix ? [...OL_SIX] : ["S","H","C","D"]).map(k=>`<span${k==="H" || k==="D" ? ' class="r"' : ""}>${OL_SUIT[k]}</span>`).join("")}</div>`}${seats}<div class="ol-trick">${slot}${ghost}${trick}</div>${call ? `<div class="ol-call">${call}</div>` : ""}${box}${peekBtn}${olChatBtn(v)}${annHTML}${leadHTML}${funHTML}</div>`;
   const mk = ct(me);
   const meCol = `<div class="ol-me${ahead(me) ? " lead" : ""}" data-sn="${me}"><span class="ol-top">${rk[me]}<span class="nm">${esc(names[me] || "")}</span>${v.dealer===me ? '<span class="dl" title="Dealer">D</span>' : ""}</span>${kHTML(mk, me)}</div>`;
   const quit = olMenuHTML(v);
@@ -10223,7 +10275,7 @@ function olBoardHTML(v, fb){
   let annHTML = "";
   if(ann && ann.kind==="trumps" && ann.r===v.roundIdx && v.trumps!=null){
     const by = v.trumpsBy, t = v.trumps, diff = bidSum - v.cards;
-    annHTML = `${tc(t)}<span class="h">${t==="N" ? "No trumps" : ((SUITS.find(x=> x[0]===t) || [])[2] || "") + " are trumps"}</span><span class="by"><b>${esc(names[by] || "")}</b> called it on a bid of ${bids[by] ?? "?"}</span>${v.lead!=null ? `<span class="by"><b>${esc(names[v.lead] || "")}</b> leads</span>` : ""}<span class="ol-ann-bids">${names.map((nm, s)=> `<span${s===by ? ' class="on"' : ""}><i>${esc(nm)}</i><b>${bids[s] ?? "–"}</b></span>`).join("")}</span><small>${bidSum} bid of ${v.cards} · ${diff ? `${Math.abs(diff)} ${diff>0 ? "over" : "under"}` : "even"}</small>`;
+    annHTML = `${tc(t)}<span class="h">${t==="N" ? "No trumps" : olSuitName(t) + (olSix ? " is trumps" : " are trumps")}</span><span class="by"><b>${esc(names[by] || "")}</b> called it on a bid of ${bids[by] ?? "?"}</span>${v.lead!=null ? `<span class="by"><b>${esc(names[v.lead] || "")}</b> leads</span>` : ""}<span class="ol-ann-bids">${names.map((nm, s)=> `<span${s===by ? ' class="on"' : ""}><i>${esc(nm)}</i><b>${bids[s] ?? "–"}</b></span>`).join("")}</span><small>${bidSum} bid of ${v.cards} · ${diff ? `${Math.abs(diff)} ${diff>0 ? "over" : "under"}` : "even"}</small>`;
   } else if(ann && (ann.kind==="hand" || ann.kind==="pad")){
     annHTML = `<span class="h">${ann.kind==="hand" ? `Hand ${ann.r + 1} done` : "Scores"}</span>${shelf(g, tot, ld, null, "online", v.players.map(p=> p.drink))}${ledger(ann.kind==="hand" ? ann.r : -1)}`;
   }
@@ -10237,7 +10289,7 @@ function olDoneHTML(v){
   const bots = v.players.some(p=> p.bot), people = v.players.filter(p=> !p.bot).length;
   const w = ld.winners.map(i=> esc(g.players[i])).join(" &amp; ");
   const pos = i=> 1 + ld.totals.filter(x=> x > ld.totals[i]).length, made = i=> R.filter(r=> r.bids[i]===r.tricks[i]).length;
-  const you = v.me==null ? "" : v.drawn ? ((v.out || []).includes(v.meName) && people>=2 ? "You were timed out, so you still lose Elo." : "") : pos(v.me)===1 ? (ld.winners.length>1 ? "You share the win." : "You win.") : `You finish ${["","1st","2nd","3rd"][pos(v.me)] || pos(v.me) + "th"} on ${ld.totals[v.me]}.`;
+  const you = v.me==null ? "" : v.drawn ? (!olSix && (v.out || []).includes(v.meName) && people>=2 ? "You were timed out, so you still lose Elo." : "") : pos(v.me)===1 ? (ld.winners.length>1 ? "You share the win." : "You win.") : `You finish ${["","1st","2nd","3rd"][pos(v.me)] || pos(v.me) + "th"} on ${ld.totals[v.me]}.`;
   const trg = t=> `<span class="${t==="H" || t==="D" ? "r" : ""}">${t==="N" ? "NT" : OL_SUIT[t] || "–"}</span>`;
   const hbh = `<details class="fold"><summary><span>Hand by hand</span></summary><div class="fold-body"><div class="pad"><table class="ol-hbh"><thead><tr><th></th>${R.map(r=>`<th>${r.cards}<br>${trg(r.trumps)}</th>`).join("")}</tr></thead><tbody>${g.players.map((p,i)=>`<tr${v.me===i ? ' class="editing"' : ""}><td class="rh">${esc(p)}</td>${R.map(r=>`<td><span class="${r.bids[i]===r.tricks[i] ? "made" : ""}">${r.tricks[i]}/${r.bids[i]}</span></td>`).join("")}</tr>`).join("")}</tbody></table></div></div></details>`;
   return `<section class="panel ace">
@@ -10245,10 +10297,10 @@ function olDoneHTML(v){
   <span class="idx br" aria-hidden="true">A<svg class="pip"><use href="#pip"/></svg></span>
     <div class="winner">
       <svg class="cup-ace" viewBox="0 0 100 100" aria-hidden="true"><use href="#aceSpade"/></svg>
-      ${!ol.local && !bots && isChampionship(g) ? `<div class="champ-tag">Championship ${CHAMP_ICON}</div>` : ""}
+      ${!ol.local && !olSix && !bots && isChampionship(g) ? `<div class="champ-tag">Championship ${CHAMP_ICON}</div>` : ""}
       <h2>${v.drawn ? "Drawn by agreement" : `${w} win${ld.winners.length===1 ? "s" : ""}`}</h2>
       ${you ? `<div class="sub">${you}</div>` : ""}
-      <div class="sub">${ol.local ? esc(v.code) : `Table ${esc(v.code)}`} · ${tableTag(g.players.length, R.length)}${(v.settings || {}).table ? " · at the table" : ""} · ${ol.local ? "not saved" : bots && people<2 ? "saved, not rated: bots played" : v.drawn ? "saved, no Elo lost except by anyone timed out" : bots ? "saved, rated without the bots" : "saved to the online Hall of Fame"}</div>
+      <div class="sub">${ol.local ? esc(v.code) : `Table ${esc(v.code)}`} · ${tableTag(g.players.length, R.length)}${olSix ? " · drinks deck" : ""}${(v.settings || {}).table ? " · at the table" : ""} · ${ol.local ? "not saved" : olSix ? "saved, not rated: drinks deck" : bots && people<2 ? "saved, not rated: bots played" : v.drawn ? "saved, no Elo lost except by anyone timed out" : bots ? "saved, rated without the bots" : "saved to the online Hall of Fame"}</div>
       ${v.tut ? `<div class="sub">${brSay(WH_TUT.at(-1).after)}</div>` : ""}
       <div class="suits" aria-hidden="true"><span>&spades;&#xFE0E;</span><span class="r">&hearts;&#xFE0E;</span><span>&clubs;&#xFE0E;</span><span class="r">&diams;&#xFE0E;</span></div>
     </div>
@@ -10297,7 +10349,7 @@ function olPreSeat(v, c){
 function olPreNo(v, h, c){
   const t = v.trick || [], hand = (v.bridge ? (h===v.seat ? v.eyeHand : v.dummyHand) : v.hand) || [];
   if(!t.length || t.some(e=> e.s===h) || c[1]===t[0].c[1] || !hand.some(x=> x[1]===t[0].c[1])) return "";
-  return `Follow suit: ${v.bridge && h!==v.seat ? "dummy has" : "you have"} ${OL_SUIT[t[0].c[1]]}.`;
+  return `Follow suit: ${v.bridge && h!==v.seat ? "dummy has" : "you have"} ${olSuitTxt(t[0].c[1])}.`;
 }
 function olRefuse(b, msg){
   if(b){ b.classList.remove("nope"); void b.offsetWidth; b.classList.add("nope"); }
@@ -10343,7 +10395,7 @@ function olPreCheck(v){
   const t = v.trick || [];
   if(p.lead && t.length) return drop("you lost the lead");
   if(!p.lead && !t.length) return drop("you're on lead");
-  if(!olLegal(v).has(p.c)) return drop(`follow suit, you have ${OL_SUIT[t[0].c[1]]}`);
+  if(!olLegal(v).has(p.c)) return drop(`follow suit, you have ${olSuitTxt(t[0].c[1])}`);
   if(ol.hold || Date.now() < (ol.preWait || 0)) return;
   const c = p.c;
   setTimeout(()=>{ if(ol.view===v && !ol.busy){ ol.sent = ol.land = { c, h:v.me, r:v.roundIdx, at:Date.now() }; olPlayCard(null, c); } }, 0);
@@ -10477,6 +10529,7 @@ function wireOnline(){
   const seats = $("#olSeats"); if(seats) seats.onchange = ()=>{ ol.seats = +seats.value; };
   const cards = $("#olCards"); if(cards) cards.onchange = ()=>{ ol.cards = +cards.value; };
   $$("#app [data-olpub]").forEach(b=> b.onclick = ()=>{ ol.pub = b.dataset.olpub==="1"; render(); });
+  $$("#app [data-oldeck]").forEach(b=> b.onclick = ()=>{ ol.suits = +b.dataset.oldeck; render(); });
   const code = $("#olCode");
   if(code){
     code.oninput = ()=>{ ol.joinCode = code.value.trim().toUpperCase(); };
@@ -10565,7 +10618,7 @@ function wireOnline(){
     const v = ol.view, c = b.dataset.olcard;
     if(!v || ol.busy || Date.now() - (ol.dragAt || 0) < 400) return;
     const h = olPreSeat(v, c), legal = olLegal(v);
-    const no = h!=null ? olPreNo(v, h, c) : legal.has(c) || !legal.size || !(v.hand || []).includes(c) ? "" : `Follow suit: you have ${OL_SUIT[v.trick[0].c[1]]}.`;
+    const no = h!=null ? olPreNo(v, h, c) : legal.has(c) || !legal.size || !(v.hand || []).includes(c) ? "" : `Follow suit: you have ${olSuitTxt(v.trick[0].c[1])}.`;
     if(no) return olRefuse(b, no);
     if(h==null && !legal.has(c)) return;
     if(ol.sel!==c && (e.pointerType || ol.ptr)!=="mouse"){
@@ -14900,7 +14953,9 @@ function gmT(M){ const now = Date.now(), t = M.at ? now - M.at : null; M.at = no
 // Black Maria (§23): Practice on the phone, held in ol.local with bm true so the §16 table plumbing carries it.
 const BM_TR = "CDHSN", BM_K = 3, BM_CARDS = 10;
 const BM_PASS = n=> n===5 ? [1, -1, 2, -2, 1] : [1, -1, 1, -1, 1];
-const BM_LV = { easy:{ play:6, pass:2 }, medium:{ play:30, pass:10 }, hard:{ play:120, pass:30 } };
+// Levels (§23, tuned in §32's lab): play / pass samples; smart rollouts (dump the costliest losing card, take a forced trick with the costliest);
+// opass (the other seats' sampled passes are their costliest cards); ms (a time budget a move once 8 play or 2 pass samples are in; 0 none).
+const BM_LV = { easy:{ play:6, pass:2, smart:false, opass:false, ms:0 }, medium:{ play:30, pass:10, smart:false, opass:false, ms:0 }, hard:{ play:120, pass:30, smart:false, opass:false, ms:0 } };
 const bmPts = c=> c[1]==="H" ? 1 : c==="QS" ? 13 : c==="KS" || c==="AS" ? 10 : 0;
 function bmCards(n){ const all = []; for(const r of OL_RANKS) for(const s of "CDHS") all.push(r + s); return all.slice(52 - BM_CARDS*n); }
 function bmDeck(n){
@@ -15007,38 +15062,48 @@ function bmSample(M, s, see){
   }
   return null;
 }
-function bmRoll(H, trick, turn, tr, pts0){
-  const n = H.length, pts = pts0.slice();
+function bmRoll(H, trick, turn, tr, pts0, smart){
+  const n = H.length, pts = pts0.slice(), cost = y=> bmPts(y)*20 + olRank(y);
   let t = trick.slice();
   for(;;){
     if(t.length===n){ const w = olTop(t, tr).s; for(const e of t) pts[w] += bmPts(e.c); t = []; turn = w; }
     if(!t.length && !H[turn].length) return pts;
-    const L = bmLegal(H[turn], t), x = L[Math.floor(Math.random()*L.length)];
+    const L = bmLegal(H[turn], t);
+    let x = L[Math.floor(Math.random()*L.length)];
+    if(smart && t.length && L.length > 1){
+      const lose = L.filter(y=> olTop([...t, { s:turn, c:y }], tr).s!==turn);
+      if(lose.length) x = lose.reduce((a, y)=> cost(y) > cost(a) ? y : a);
+      else if(t.length===n - 1) x = L.reduce((a, y)=> cost(y) > cost(a) ? y : a);
+      else x = L.reduce((a, y)=> olRank(y) < olRank(a) ? y : a);
+    }
     H[turn].splice(H[turn].indexOf(x), 1); t.push({ s:turn, c:x }); turn = (turn + 1) % n;
   }
 }
 function bmBotPlay(M, s, lv){
-  const c = M.cur, legal = bmLegal(c.hands[s], M.trick);
+  const c = M.cur, legal = bmLegal(c.hands[s], M.trick), L = BM_LV[lv], t0 = Date.now();
   if(legal.length===1) return legal[0];
   const see = bmSee(M, s), sum = legal.map(()=> 0);
-  for(let k=0;k<BM_LV[lv].play;k++){
+  for(let k=0;k<L.play;k++){
+    if(L.ms && k >= 8 && Date.now() - t0 > L.ms) break;
     const D = bmSample(M, s, see);
     if(!D) break;
-    legal.forEach((x, i)=>{ const H = D.map(a=> a.slice()); H[s].splice(H[s].indexOf(x), 1); sum[i] += bmRoll(H, [...M.trick, { s, c:x }], (s + 1) % M.n, c.trumps, c.pts)[s]; });
+    legal.forEach((x, i)=>{ const H = D.map(a=> a.slice()); H[s].splice(H[s].indexOf(x), 1); sum[i] += bmRoll(H, [...M.trick, { s, c:x }], (s + 1) % M.n, c.trumps, c.pts, L.smart)[s]; });
   }
   let b = 0; sum.forEach((x, i)=>{ if(x < sum[b]) b = i; });
   return legal[b];
 }
 function bmBotPass(M, s, lv){
-  const c = M.cur, n = M.n, h = c.hands[s], mine = new Set(h), pool = bmCards(n).filter(x=> !mine.has(x)), combos = [];
+  const c = M.cur, n = M.n, h = c.hands[s], mine = new Set(h), pool = bmCards(n).filter(x=> !mine.has(x)), combos = [], L = BM_LV[lv], t0 = Date.now();
+  const worst = x=> x.slice().sort((a, b)=> bmPts(b) - bmPts(a) || olRank(b) - olRank(a)).slice(0, BM_K);
   for(let i=0;i<h.length;i++) for(let j=i+1;j<h.length;j++) for(let k=j+1;k<h.length;k++) combos.push([h[i], h[j], h[k]]);
   const sum = combos.map(()=> 0);
-  for(let k=0;k<BM_LV[lv].pass;k++){
-    const P = bShuffle(pool.slice()), D = c.hands.map((x, t)=> t===s ? null : P.splice(0, x.length)), out = D.map(x=> x ? bShuffle(x.slice()).slice(0, BM_K) : null);
+  for(let k=0;k<L.pass;k++){
+    if(L.ms && k >= 2 && Date.now() - t0 > L.ms) break;
+    const P = bShuffle(pool.slice()), D = c.hands.map((x, t)=> t===s ? null : P.splice(0, x.length)), out = D.map(x=> x ? (L.opass ? worst(x) : bShuffle(x.slice()).slice(0, BM_K)) : null);
     combos.forEach((cb, i)=>{
       const H = D.map((x, t)=> t===s ? h.filter(y=> !cb.includes(y)) : x.filter(y=> !out[t].includes(y)));
       for(let t=0;t<n;t++) H[(t + c.dir + n) % n].push(...(t===s ? cb : out[t]));
-      sum[i] += bmRoll(H, [], c.lead, c.trumps, Array(n).fill(0))[s];
+      sum[i] += bmRoll(H, [], c.lead, c.trumps, Array(n).fill(0), L.smart)[s];
     });
   }
   let b = 0; sum.forEach((x, i)=>{ if(x < sum[b]) b = i; });
@@ -15359,28 +15424,42 @@ function pdView(M, me = 0){
     give:sw && myGive && !myGive.cs ? { k:myGive.k, to:myGive.to } : null, owing:sw ? c.swaps.filter(w=> !w.auto && !w.cs).map(w=> w.from) : [],
     moves:c.swaps.filter(w=> w.cs && (w.from===me || (w.to===me && (w.auto || !sw)))).map(w=> ({ ...w, cs:w.cs.slice() })), gameId:null };
 }
-// Bots (§28): rule-based. Give back the lowest cards, singletons first above Easy.
+// Bots (§28): rule-based, every level difference a switch in PD_LV (tuned in §32's lab). single: lead one card, not the whole rank; exact:
+// follow with a set of the pile's size first (twos: never 2s); hold: pass rather than break a set while holding more than hold cards (0
+// never); keep2: pass rather than follow with 2s while holding more than keep2 (0 never); pass: a chance of passing anyway; end2: with two
+// ranks left, lead the 2s; give1: give back singletons first; boss: count this hand's plays and lead or follow with a play no unseen cards
+// can match or beat when, after it, at most one group in hand could still be beaten.
+const PD_LV = {
+  easy:{ single:true, exact:false, twos:false, hold:0, keep2:0, pass:.15, end2:false, give1:false, boss:false },
+  medium:{ single:false, exact:true, twos:false, hold:0, keep2:0, pass:0, end2:false, give1:true, boss:false },
+  hard:{ single:false, exact:true, twos:true, hold:5, keep2:0, pass:0, end2:true, give1:true, boss:false }
+};
 function pdBotGive(h, k, lv){
   const cnt = {}; for(const c of h) cnt[c[0]] = (cnt[c[0]] || 0) + 1;
-  return h.slice().sort((a, b)=> (lv!=="easy" ? (cnt[a[0]] > 1) - (cnt[b[0]] > 1) : 0) || pdRank(a) - pdRank(b)).slice(0, k);
+  return h.slice().sort((a, b)=> ((PD_LV[lv] || PD_LV.hard).give1 ? (cnt[a[0]] > 1) - (cnt[b[0]] > 1) : 0) || pdRank(a) - pdRank(b)).slice(0, k);
 }
 // A play for seat s, or null to pass.
 function pdBotPlay(M, s, lv){
-  const c = M.cur, h = c.hands[s], G = pdGroups(h), top = c.pile.at(-1), two = g=> g[0][0]==="2";
+  const L = PD_LV[lv] || PD_LV.hard, c = M.cur, h = c.hands[s], G = pdGroups(h), top = c.pile.at(-1), two = g=> g[0][0]==="2", seen = {};
+  if(L.boss){ for(const x of h) seen[x[0]] = (seen[x[0]] || 0) + 1; for(const e of c.log || []) if(e.cs) for(const x of e.cs) seen[x[0]] = (seen[x[0]] || 0) + 1; }
+  const boss = (q, k)=> [...PD_RANKS.slice(PD_RANKS.indexOf(q))].every(r=> 4 - (seen[r] || 0) < k);
+  const plan = (g, k)=> pdGroups(h.filter(x=> !g.slice(0, k).includes(x))).filter(x=> !boss(x[0][0], x.length)).length <= 1;
   if(!top){
     if(G.length===1) return G[0];
-    if(lv==="hard" && G.length===2 && two(G[1])) return G[1];
+    if(L.boss){ const b = G.find(g=> boss(g[0][0], g.length) && plan(g, g.length)); if(b) return b; }
+    if(L.end2 && G.length===2 && two(G[1])) return G[1];
     const g = G.find(x=> !two(x)) || G[0];
-    return lv==="easy" ? [g[0]] : g;
+    return L.single ? [g[0]] : g;
   }
   const k = top.cs.length, ok = G.filter(g=> g.length >= k && pdRank(g[0]) >= pdRank(top.cs[0]));
   if(!ok.length) return null;
   const fin = ok.find(g=> g.length===k && k===h.length);
   if(fin) return fin;
-  let g;
-  if(lv==="easy") g = Math.random() < .15 ? null : ok[0];
-  else if(lv==="medium") g = ok.find(x=> x.length===k) || ok[0];
-  else g = ok.find(x=> x.length===k && !two(x)) || (h.length <= 5 ? ok[0] : null);
+  if(L.boss){ const b = ok.find(g=> boss(g[0][0], k) && plan(g, k)); if(b) return b.slice(0, k); }
+  if(L.pass && Math.random() < L.pass) return null;
+  let g = L.exact ? ok.find(x=> x.length===k && !(L.twos && two(x))) : null;
+  if(!g && (!L.hold || h.length <= L.hold)) g = ok[0];
+  if(g && L.keep2 && two(g) && h.length > L.keep2) g = null;
   return g ? g.slice(0, k) : null;
 }
 // The bot seat to move: a give-back still due, else the bot on turn; -1 when it's a person's move.
@@ -15733,7 +15812,15 @@ function shView(M, me = 0){
     roundIdx:0, rounds:[], dealer:M.dealer, phase:M.phase, turn:live ? M.turn : null, trick:M.trick.slice(), trickNo:M.trickNo, lastTrick:M.lastTrick, trumps:null,
     top:shTop(M.trick), can:live && M.turn===me ? shCan(M, me) : false, ready:M.ready.slice(), out:M.out.slice(), plays:M.plays, burns:M.burns, flip:M.flip, fx:M.fx || null, dir:M.dir || 1, shithead:M.shithead, gameId:null };
 }
-// Bots (§29): rule-based. At the swap the best three of hand and face-up go face up; in play the lowest ordinary rank that goes, 2s and 10s kept back.
+// Bots (§29): rule-based, every level difference in SH_LV (tuned in §32's lab). swap: put the best three of hand and face-up face up; rand: a
+// chance of playing any group that goes; burn: play a 10 on a pile of burn or more (0 never) when the lowest ordinary rank that goes is at or
+// above at; press (a rank, "" off): against a next seat on its face-up row, the lowest group none of its up cards can follow (no 7 or 8); on
+// its blind row, the highest group at or above press. Otherwise the lowest ordinary rank whole, then one 2, then one 10.
+const SH_LV = {
+  easy:{ swap:false, rand:1, burn:0, at:"Q", press:"" },
+  medium:{ swap:true, rand:0, burn:0, at:"Q", press:"" },
+  hard:{ swap:true, rand:0, burn:5, at:"Q", press:"" }
+};
 function shBotSwaps(M, s){
   const want = shSort([...M.hands[s], ...M.up[s]]).slice(-SH_K), H = M.hands[s].slice(), U = M.up[s].slice(), out = [];
   for(const c of want) if(H.includes(c)){ const u = U.find(x=> !want.includes(x)); out.push([c, u]); H[H.indexOf(c)] = u; U[U.indexOf(u)] = c; }
@@ -15741,13 +15828,21 @@ function shBotSwaps(M, s){
 }
 // A play (cards), { flip:i }, or null to pick up.
 function shBotPlay(M, s, lv){
-  const src = shSrc(M, s), top = shTop(M.trick);
+  const L = SH_LV[lv] || SH_LV.hard, src = shSrc(M, s), top = shTop(M.trick);
   if(src==="down") return { flip:Math.floor(Math.random()*M.down[s].length) };
   const G = shGroups(shFrom(M, s)).filter(g=> shGoes(top, g[0]));
   if(!G.length) return null;
-  if(lv==="easy") return G[Math.floor(Math.random()*G.length)];
+  if(L.rand && Math.random() < L.rand) return G[Math.floor(Math.random()*G.length)];
   const plain = G.filter(g=> g[0][0]!=="2" && g[0][0]!=="T"), ten = G.find(g=> g[0][0]==="T");
-  if(lv==="hard" && ten && M.trick.length >= 5 && (!plain.length || shRank(plain[0][0]) >= shRank("Q"))) return [ten[0]];
+  if(L.burn && ten && M.trick.length >= L.burn && (!plain.length || shRank(plain[0][0]) >= shRank(L.at))) return [ten[0]];
+  if(L.press && plain.length > 1){
+    const d = M.dir || 1, mid = g=> g[0][0]==="7" || g[0][0]==="8";
+    let nx = -1;
+    for(let k=1;k<=M.n && nx < 0;k++){ const u = ((s + d*k) % M.n + M.n) % M.n; if(u!==s && !M.out.includes(u)) nx = u; }
+    const ns = nx >= 0 ? shSrc(M, nx) : null;
+    if(ns==="up" && M.up[nx].every(u=> u[0]!=="2" && u[0]!=="T")){ const g = plain.find(x=> !mid(x) && M.up[nx].every(u=> shRank(u) < shRank(x[0]))); if(g) return g; }
+    if(ns==="down" && !mid(plain[plain.length - 1]) && shRank(plain[plain.length - 1][0]) >= shRank(L.press)) return plain[plain.length - 1];
+  }
   if(plain.length) return plain[0];
   return [G[0][0]];
 }
@@ -15759,7 +15854,7 @@ function shDue(M){
 function shBotMove(M){
   const s = shDue(M), lv = M.players[s].bot.level;
   try{
-    if(M.phase==="swap"){ if(lv!=="easy") for(const [h, u] of shBotSwaps(M, s)) shSwap(M, s, h, u); shReady(M, s); return; }
+    if(M.phase==="swap"){ if((SH_LV[lv] || SH_LV.hard).swap) for(const [h, u] of shBotSwaps(M, s)) shSwap(M, s, h, u); shReady(M, s); return; }
     const p = shBotPlay(M, s, lv);
     if(!p) shPick(M, s); else if(p.flip!=null) shFlip(M, s, p.flip); else shPlay(M, s, p);
   }catch(e){
@@ -15931,9 +16026,11 @@ function shWire(){
 // Last Orders (§27; admin only): two players, nine markers, Practice against one bot. Held in ol.lo, apart from ol.local and the §16 trick table. Never saved.
 const LO_COL = "ROYGBV", LO_NEED = 3, LO_HAND = 6, LO_MK = 9;
 const LO_ALL = [...LO_COL].flatMap(k=> [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n=> n + k));
-const LO_HUE = { R:"#c8102e", O:"#d9620b", Y:"#b38600", G:"#1f8a4c", B:"#1d46a0", V:"#6b3fa0" };
-const LO_PIP = { R:"\u25CF", O:"\u25B2", Y:"\u2605", G:"\u25A0", B:"\u25C6", V:"\u271A" };
-const LO_CNAME = { R:"red", O:"orange", Y:"yellow", G:"green", B:"blue", V:"purple" };
+// The colours are drinks (§27), drawn with the six-suit pips (§16); the letters stay as the server deals them.
+const LO_DRINK = { R:"H", O:"L", Y:"D", G:"C", B:"G", V:"S" };
+const LO_HUE = { R:"#8c1131", O:"#c88a00", Y:"#d6538a", G:"#22904a", B:"#2470c8", V:"#2b1b12" };
+const LO_PIP = Object.fromEntries(Object.entries(LO_DRINK).map(([k, d])=> [k, OL_SUIT6[d]]));
+const LO_CNAME = Object.fromEntries(Object.entries(LO_DRINK).map(([k, d])=> [k, OL_DRINK_SUITS[d][0]]));
 const LO_KIND = ["High total", "Straight", "Flush", "Triple", "Straight flush"];
 const loNum = c=> +c[0];
 const loTop = (cs, k)=> cs.map(loNum).sort((a, b)=> b - a).slice(0, k).reduce((a, b)=> a + b, 0);
@@ -16106,13 +16203,13 @@ function loEst(F, need, sure, maybe, q){
   for(const [v, p] of opts){ e += rest*p*v; rest *= 1 - p; }
   return e + rest*base;
 }
-function loOdds(mine, his, first, hand, unseen, qMe, qOp){
+function loOdds(mine, his, first, hand, unseen, qMe, qOp, scale = 30){
   const N = LO_NEED;
   if(mine.length===N && his.length===N){ const a = loVal(mine), b = loVal(his); return a > b || (a===b && first) ? 1 : 0; }
   if(mine.length===N && loBest(his, N, unseen) <= loVal(mine)) return 1;
   if(his.length===N && loBest(mine, N, [...hand, ...unseen]) <= loVal(his)) return 0;
   const d = loEst(mine, N, hand, unseen, qMe) - loEst(his, N, [], unseen, qOp);
-  return 1 / (1 + Math.exp(-d / 30));
+  return 1 / (1 + Math.exp(-d / scale));
 }
 function loWinsWith(M, s, c, m){
   const k = M.mk[m], at = k.at[s];
@@ -16122,33 +16219,57 @@ function loWinsWith(M, s, c, m){
   k.side[s].pop(); k.at[s] = at;
   return own.filter(Boolean).length >= 5 || own.some((x, j)=> x && own[j + 1] && own[j + 2]);
 }
-function loBotPick(M, s){
+// Bot levels (§27, tuned in §32's lab): noise (0 to noise added to each move's value), rand (a chance of any legal move), scale (the
+// logistic's width in formation points), bonus (for a move that wins the round), nb (the weight each claimed neighbour adds to a marker),
+// reply (0 off: the best reply candidates each lose the opponent's best answer, averaged over rs sampled hands of unseen cards).
+const LO_LV = {
+  easy:{ noise:.6, rand:.3, scale:30, bonus:50, nb:.5, reply:0, rs:6 },
+  medium:{ noise:.15, rand:0, scale:30, bonus:50, nb:.5, reply:0, rs:6 },
+  hard:{ noise:0, rand:0, scale:30, bonus:50, nb:.5, reply:0, rs:6 }
+};
+function loBotPick(M, s, L = LO_LV.hard){
   const hand = M.hands[s], seen = loOnTable(M);
   hand.forEach(c=> seen.add(c));
   const unseen = LO_ALL.filter(c=> !seen.has(c)), u = Math.max(1, unseen.length), dl = M.deck.length;
   const qMe = Math.min(1, dl/2/u), qOp = Math.min(1, (M.hands[1 - s].length + dl/2)/u);
   const open = M.mk.map((k, m)=> k.owner==null ? m : -1).filter(m=> m >= 0);
-  const w = M.mk.map((k, m)=> 1 + .5*[m - 1, m + 1].filter(j=> M.mk[j] && M.mk[j].owner!=null).length);
-  const odds = (m, h, after)=>{ const k = M.mk[m]; return loOdds(after || k.side[s], k.side[1 - s], k.at[s]!=null && k.at[1 - s]!=null && k.at[s] < k.at[1 - s], h, unseen, qMe, qOp); };
+  const w = M.mk.map((k, m)=> 1 + L.nb*[m - 1, m + 1].filter(j=> M.mk[j] && M.mk[j].owner!=null).length);
+  const odds = (m, h, after)=>{ const k = M.mk[m]; return loOdds(after || k.side[s], k.side[1 - s], k.at[s]!=null && k.at[1 - s]!=null && k.at[s] < k.at[1 - s], h, unseen, qMe, qOp, L.scale); };
   const opts = [];
   for(const c of hand){
     const h = hand.filter(x=> x!==c), base = open.map(m=> odds(m, h)), sum = base.reduce((a, p, i)=> a + w[open[i]]*p, 0);
     open.forEach((m, i)=>{
       const k = M.mk[m];
       if(k.side[s].length >= LO_NEED) return;
-      opts.push({ c, m, v:sum - w[m]*base[i] + w[m]*odds(m, h, [...k.side[s], c]) + (loWinsWith(M, s, c, m) ? 50 : 0) });
+      opts.push({ c, m, v:sum - w[m]*base[i] + w[m]*odds(m, h, [...k.side[s], c]) + (loWinsWith(M, s, c, m) ? L.bonus : 0) });
     });
   }
-  return opts;
+  const oh = M.hands[1 - s].length;
+  if(!L.reply || opts.length < 2 || !oh) return opts;
+  const S = Array.from({length:L.rs}, ()=> bShuffle(unseen.slice()).slice(0, oh)), top = opts.slice().sort((a, b)=> b.v - a.v).slice(0, L.reply);
+  for(const o of top){
+    const k = M.mk[o.m], h = hand.filter(x=> x!==o.c);
+    k.side[s].push(o.c);
+    const room = open.filter(m=> M.mk[m].side[1 - s].length < LO_NEED), before = room.map(m=> odds(m, h));
+    let hurt = 0;
+    for(const H of S){
+      let worst = 0;
+      room.forEach((m, j)=>{ const km = M.mk[m]; for(const y of H){ km.side[1 - s].push(y); const d = w[m]*(before[j] - odds(m, h)); km.side[1 - s].pop(); if(d > worst) worst = d; } });
+      hurt += worst;
+    }
+    k.side[s].pop();
+    o.v -= hurt / S.length;
+  }
+  return top;
 }
 function loBotMove(M){
-  const s = M.turn, lv = M.players[s].bot.level, noise = lv==="easy" ? .6 : lv==="medium" ? .15 : 0;
+  const s = M.turn, L = LO_LV[M.players[s].bot.level] || LO_LV.hard;
   let opts = [];
-  try{ opts = loBotPick(M, s); }catch(e){ console.warn("Last Orders bot failed, playing safe:", e); }
+  try{ opts = loBotPick(M, s, L); }catch(e){ console.warn("Last Orders bot failed, playing safe:", e); }
   if(!opts.length) opts = loMoves(M, s).map(o=> ({ ...o, v:0 }));
   if(!opts.length) return;
-  opts.forEach(o=>{ o.r = o.v + noise*Math.random(); });
-  const b = lv==="easy" && Math.random() < .3 ? opts[Math.floor(Math.random()*opts.length)] : opts.reduce((a, o)=> o.r > a.r ? o : a);
+  opts.forEach(o=>{ o.r = o.v + L.noise*Math.random(); });
+  const b = L.rand && Math.random() < L.rand ? opts[Math.floor(Math.random()*opts.length)] : opts.reduce((a, o)=> o.r > a.r ? o : a);
   loPlay(M, s, b.c, b.m);
 }
 function loKick(){
@@ -16349,7 +16470,11 @@ function cbPegPts(seq, o){
 }
 const CB_CLAIM_MS = 9000, CB_PEG_END_MS = 1600;
 const CB_HOUSE = ["comp", "longFlush", "starterFlush", "pegFlush"];
-const CB_LV = { easy:{ crib:0, wild:.4 }, medium:{ crib:24, wild:0 }, hard:{ crib:120, wild:0 } };
+// Bot levels (§26, tuned in §32's lab): crib (samples for the cribs in the throw), wild (a chance of a random throw or peg), smart (keep a pair
+// to answer with, avoid run set-ups), under (a chance of undercounting a claim), counter (a chance of counter-claiming a miss), flush (with
+// pegging flushes on, the weight on a card that leaves 3+ of a suit back to back for the next player to extend; 0 ignores it), look (0 off:
+// pegging searches the next seat's best reply over look sampled hands, and at 2 players its own answer, in place of the penalties).
+const CB_LV = { easy:{ crib:0, wild:.4, smart:false, under:.3, counter:0, flush:0, look:0 }, medium:{ crib:24, wild:0, smart:false, under:0, counter:.5, flush:0, look:0 }, hard:{ crib:120, wild:0, smart:true, under:0, counter:1, flush:0, look:0 } };
 const CB_ALL = [...OL_RANKS].flatMap(r=> [..."CDHS"].map(s=> r + s));
 const cbSay = x=> `${x.k}${/run|flush/.test(x.k) ? " for" : ""} ${x.p}`;
 const cbSide = (M, s)=> M.n===4 ? s % 2 : s;
@@ -16525,28 +16650,49 @@ function cbBotThrow(M, s, lv){
   return best;
 }
 function cbBotPeg(M, s, lv){
-  const c = M.cur, P = c.peg, h = c.hands[s], ok = h.filter(x=> P.count + cbVal(x) <= 31);
-  if(ok.length===1 || Math.random() < CB_LV[lv].wild) return ok[Math.floor(Math.random()*ok.length)];
-  const seq = P.seq.map(e=> e.c), seen = [...h, ...P.played.map(e=> e.c), c.starter], hard = lv==="hard";
+  const c = M.cur, P = c.peg, h = c.hands[s], ok = h.filter(x=> P.count + cbVal(x) <= 31), L = CB_LV[lv];
+  if(ok.length===1 || Math.random() < L.wild) return ok[Math.floor(Math.random()*ok.length)];
+  const seq = P.seq.map(e=> e.c), seen = [...h, ...P.played.map(e=> e.c), c.starter], hard = L.smart, fl = M.o.pegFlush ? L.flush : 0;
+  let nx = -1, nl = 0;
+  for(let k=1;k<M.n && nx < 0;k++){ const t = (s + k) % M.n, left = 4 - P.played.filter(e=> e.s===t).length; if(left > 0){ nx = t; nl = left; } }
+  const S = [];
+  if(L.look && nx >= 0){
+    const gone = new Set([...seen, ...((c.discards && c.discards[s]) || [])]), pool = CB_ALL.filter(y=> !gone.has(y));
+    for(let k=0;k<L.look;k++) S.push(bShuffle(pool.slice()).slice(0, nl));
+  }
   let best = ok[0], bv = -Infinity;
   for(const x of ok){
     const t = P.count + cbVal(x), r = cbPegPts([...seq, x], M.o), un = 4 - seen.filter(y=> y[0]===x[0]).length, last = seq.length ? cbRk(seq[seq.length - 1]) : 0;
     let v = 10*r.total + .1*cbVal(x);
-    if(t===5 || t===21) v -= 6;
-    else if(t > 5 && t < 15 || t > 21 && t < 31) v -= 1;
-    v -= un*(r.parts.some(p=> /pair/.test(p.k)) ? 1.6 : .7);
-    if(hard && h.some(y=> y!==x && y[0]===x[0])) v += 2.5;
-    if(hard && last && last!==cbRk(x) && Math.abs(last - cbRk(x)) <= 2) v -= 1.5;
-    if(!seq.length) v += cbVal(x)===5 ? -5 : cbVal(x) < 5 ? 1 : 0;
+    if(S.length){
+      const q = [...seq, x], rest = h.filter(y=> y!==x), ans = (u, q2)=> rest.reduce((a, z)=> u + cbVal(z) <= 31 ? Math.max(a, cbPegPts([...q2, z], M.o).total) : a, 0);
+      let opp = 0, back = 0;
+      if(t < 31) for(const H of S){
+        let bo = -1, by = null;
+        for(const y of H) if(t + cbVal(y) <= 31){ const p = cbPegPts([...q, y], M.o).total; if(p > bo){ bo = p; by = y; } }
+        if(by){ opp += bo; if(M.n===2) back += ans(t + cbVal(by), [...q, by]); }
+        else if(M.n===2) back += ans(t, q) || (rest.every(z=> t + cbVal(z) > 31) ? 1 : 0);
+      }
+      v += 10*(back - opp)/S.length;
+    } else {
+      if(t===5 || t===21) v -= 6;
+      else if(t > 5 && t < 15 || t > 21 && t < 31) v -= 1;
+      v -= un*(r.parts.some(p=> /pair/.test(p.k)) ? 1.6 : .7);
+      if(fl){ const q = [...seq, x]; let f = 1; while(f < q.length && q[q.length - 1 - f][1]===x[1]) f++; if(f >= 3) v -= fl*(f + 1)*(13 - seen.filter(y=> y[1]===x[1]).length)/13; }
+      if(hard && h.some(y=> y!==x && y[0]===x[0])) v += 2.5;
+      if(hard && last && last!==cbRk(x) && Math.abs(last - cbRk(x)) <= 2) v -= 1.5;
+      if(!seq.length) v += cbVal(x)===5 ? -5 : cbVal(x) < 5 ? 1 : 0;
+    }
     if(v > bv){ bv = v; best = x; }
   }
   return best;
 }
 function cbBotClaim(x, lv){
-  if(lv==="easy" && x.parts.length && Math.random() < .3) return x.total - x.parts[Math.floor(Math.random()*x.parts.length)].p;
+  const u = CB_LV[lv].under;
+  if(u && x.parts.length && Math.random() < u) return x.total - x.parts[Math.floor(Math.random()*x.parts.length)].p;
   return x.total;
 }
-const cbBotCounter = (x, lv)=> x.total > x.level && (lv==="hard" || lv==="medium" && Math.random() < .5) ? x.total : null;
+const cbBotCounter = (x, lv)=> x.total > x.level && CB_LV[lv].counter && Math.random() < CB_LV[lv].counter ? x.total : null;
 function cbBotNext(M){
   const c = M.cur, x = M.phase==="show" ? c.shows[c.showAt] : null, bot = s=> !!M.players[s].bot;
   if(M.status!=="play") return -1;

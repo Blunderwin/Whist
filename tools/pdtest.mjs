@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
 
 const NAMES = ["gmT", "PD_RANKS", "PD_SUITS", "pdRank", "pdRw", "pdCards", "pdSort", "pdBest", "pdTitle", "pdName", "pdDeck", "pdGroups", "pdCheck", "pdNew", "pdDeal",
-  "pdGive", "pdPlay", "pdPass", "pdNext", "pdClear", "pdEnd", "pdView", "pdBotGive", "pdBotPlay", "pdDue", "pdBotMove"];
+  "pdGive", "pdPlay", "pdPass", "pdNext", "pdClear", "pdEnd", "pdView", "PD_LV", "pdBotGive", "pdBotPlay", "pdDue", "pdBotMove"];
 
 // One top-level definition from index.html, by name, as tools/bridgetest.mjs reads it.
 function grab(html, name){

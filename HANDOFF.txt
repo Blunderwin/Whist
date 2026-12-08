@@ -225,7 +225,9 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   written by cw_ol__close, never the page. tableName("online") /
   gamesKey("online") route Storage.getGames to it, done and drawn games;
   splitOnline puts drawn, bots-only and Easy or Medium bot tables in
-  state.games.onlineBots, which only the rating reads (§17, §16 Votes).
+  state.games.onlineBots, which only the rating reads (§17, §16 Votes),
+  and six-suit games (settings.suits 6) in state.games.onlineSix, which
+  nothing reads yet (§16 Six-suit tables, Dec 2026).
 - Challenges (§24), Dec 2026. cw_daily — day date pk, decks jsonb (ten
   shuffled 52-card decks, one a hand), dealer int, created_at; made by the
   day's first cw_dd_start. cw_dd_runs — table_id uuid pk (the cw_ol_tables
@@ -295,6 +297,14 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   left, or the table screen (screen_seen), was seen within 7s before the
   deadline. cw_ol__tick and cw_br__tick use it to freeze an unwatched bot
   clock (§16 Turn timer). Added Dec 2026.
+  Six-suit deck (§16 Six-suit tables), Dec 2026: cw_ol_create takes
+  p_suits (int, default 4, last argument; the six-argument version was
+  dropped; granted to anon and authenticated, revoked from public) and
+  stamps settings.suits 4 or 6; a missing suits means 4. At 6,
+  cw_ol__deal adds suit letters G and L (78 cards), cw_ol__trumps accepts
+  them, cw_ol_start caps startCards at 13 × suits / n (10 max, 13 for two
+  players) and cw_ol_add_bot refuses. cw_ol_lobbies also returns suits.
+  The page draws all six suits as drinks (§16 Six-suit tables).
 - cw_bridge_games — closed Bridge games: id, created_at, started_at,
   finished_at, code, players (jsonb by seat N E S W), drinks, settings
   (form, bidMs, playMs, awayMs), start_dealer, deals (each deal's full
@@ -1219,7 +1229,9 @@ not rated. n is the people; the deal-share factor keeps the whole table
 names and null in pre / d / gn, so table records (which need every seat
 ranked) skip it. eloRatings adds state.games.onlineBots (drawn, bots-only
 and Easy or Medium bot tables) when handed state.games.online itself (by identity;
-withOnlineGames passes the same array as whist).
+withOnlineGames passes the same array as whist). Six-suit games
+(state.games.onlineSix, §16 Six-suit tables) are in neither list, so they
+are never rated and never reach the Hall of Fame.
 How one game is rated. Each pair at the table is a head-to-head: finishing
 above someone scores 1 against them, a tie ½, below 0. Actual is the sum
 over the n − 1 opponents; expected is the sum of
@@ -2036,7 +2048,7 @@ surfaces
 
 ════════════════════════════════════════════════════════════
 §13  OPEN ITEMS
-KEYWORDS: open, todo, RLS, schema comment, windows bolitho
+KEYWORDS: open, todo, RLS, schema comment, windows bolitho, six suits, onlineSix
 ════════════════════════════════════════════════════════════
 - RLS lets anyone with the page overwrite any finished game (anon update on
   all rows). Re-editing a finished game relies on that upsert, so tightening
@@ -2073,6 +2085,13 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   localStorage: on iOS a Safari tab and the home-screen app count as two,
   and private browsing, cleared site data or Safari's 7-day storage expiry
   for unused sites mints a new device.
+- Six-suit tables (§16): no bots. The engine numbers cards 0-51 with four
+  13-bit suit masks a seat; a port needs cards 0-77, six masks in bRoll4
+  and bPick4, the suit loops in bPick4, bRand4 and bBestTrump, the void
+  bits, bExact and refitted bid models, then the cw-bot copy and the lab
+  tools. Nothing reads state.games.onlineSix yet: give the games a view of
+  their own once a few dozen exist. Hosting is admin only; open it to
+  everyone once it has been played.
 - Animations. The shelf's pour is built (§9 Pour). Not built: permanent
   loops (flame flicker via litFlame, fizz, steam) on unlock glasses (§15);
   the winner panel's entrance, played once from a one-shot flag set by
@@ -2713,6 +2732,7 @@ hofScope, withOnlineGames, Real cards, On phones, card record, forfeit, forfeits
 left_at, cw_ol__close, cw_ol__sweep, device, devices, turnMs, awayMs,
 table mode, At the table, board, Be the table, ol.watch, olWatch, OL_BOARD,
 olBoardHTML, olTM, plate, trick pile, ol-flash, olGrow, flick, fling, olSweep, olFree, olLinger, ol.linger, linger, OL_BOX_WAIT, ol.boxAt, ol-bsf, bids so far, ol-quit, no scroll, ol-lock, game menu, olMenuHTML, ol.menu, ol-menu, pause, ol.paused, olPause, votes, vote, cw_ol_vote, pauseReq, pause_req, paused_at, vote_block, voteBlock, olVoteHTML, olCanVote, olVoteOpen, olOut, OL_VOTE, ol-pz, ask to pause, carry on, draw, drawn, offer a draw, olDraw, cw_ol__draw, timed out, out, someone else next, idle, idleMs, wasTable, olOff, cqw, cw_ol_set_table, cw_ol_order, ord, watch,
+six suits, drinks deck, Deck row, ol.suits, OL_SUIT4, OL_SUIT6, OL_SIX, OL_DRINK_SUITS, olSix, olSuitName, olSuitTxt, sx pip, sk- colours,
 spectate, Watch / be the table, screen_seen, Make this device the table, Whist /
 Bridge switch, ol.hostGame, cw_ol_game, OL_GAME_KEY, Games in progress,
 olLiveHTML, olMineHTML, ol-mine, ol.live, ol.liveOpen, ol-live, rejoin,
@@ -2757,6 +2777,29 @@ Server (tables in §3):
   cw_ol_live and cw_ol_rejoin (Games in progress, §3), cw_ol_rematch (Done).
   Moves lock the table row, so double taps and
   racing polls serialise.
+Six-suit tables (Dec 2026, admin only; first planned as the four suits
+plus Stout and Lager, built as six drinks): the host
+form's Deck row (Standard / Drinks, ol.suits) sends p_suits 6 to
+cw_ol_create, and the server deals S H D C G L (§3). Every suit is a
+drink: S Stout, H Red Wine, C Mojito, D Rosé, G G&T, L Lager
+(OL_DRINK_SUITS). render() sets olSix from the view's settings.suits
+(online tab only, never practice or Bridge) and points OL_SUIT at
+OL_SUIT6 or OL_SUIT4, so every OL_SUIT lookup draws the table's deck.
+OL_SUIT6 pips are one-colour SVGs (class sx) coloured by sk-S … sk-L,
+with a faint white edge so the dark ones read on the felt; each has its
+own shape (tulip pint, bottle, highball with straw, tumbler, highball
+with lime, straight pint). olRed is false at six suits and olIx colours
+the rank by its sk- class. Names come from olSuitName ("Stout is
+trumps"), plain-text messages from olSuitTxt. The hand sorts in OL_SIX
+order (Stout, Red Wine, Mojito, Rosé, G&T, Lager), trumps first with
+Trumps on the left; §21's four-suit orders don't apply. The trumps
+picker shows six suits and NT four to a row (ol-suits six). The lobby
+and the done screen say "drinks deck"; the lobby hides Add a bot and the
+server refuses one; Open tables says it too (cw_ol_lobbies sends suits).
+Stats: splitOnline puts six-suit games in state.games.onlineSix, out of
+the Hall of Fame, Elo, history and every per-suit stat; nothing reads
+that list yet. The done screen says "saved, not rated: drinks deck" and
+shows no Championship tag or timed-out Elo line.
 Rules as played: dealt one at a time from the dealer's left; left of the
 dealer bids first, the dealer last and hooked (relaxed on the final hand,
 §5); highest bidder picks trumps, ties to the first to reach the bid; left
@@ -4728,7 +4771,8 @@ page triggers moves; online
 games with 2+ people and only Hard bots count in the Hall of Fame without their bot seats; every table with 2+ people rates only its people (§10); splitOnline (boot, olApply) keeps finished games with 2+ people and
 no bot below Hard in state.games.online, and puts drawn, bots-only and
 Easy or Medium bot tables in state.games.onlineBots, which only the rating
-reads (§10): weaker bots would inflate scores, wins and records. Hard is
+reads (§10): weaker bots would inflate scores, wins and records. Six-suit
+games go to state.games.onlineSix instead (§16 Six-suit tables). Hard is
 rated 1623 (BOT_ELO), so a Hard table never flatters anyone. Timed-out
 people keep the dumb auto-move; only the host
 adds bots, in the lobby. Bridge tables use the same function and
@@ -4769,9 +4813,7 @@ varies anyway), then posts {code} to
 cw-bot once per table version (ol.botAt, reset by olEnter and olForget, as
 versions restart per table) and polls; a failed ping is left
 to the bot clock. Storage.getGames("online") loads every done and drawn
-game; splitOnline (boot, olApply) keeps finished games with 2+ people in
-state.games.online, bots or not, and puts drawn and bots-only tables in
-state.games.onlineBots, which only the rating reads (§10). linkGame names
+game, and splitOnline sorts them as under Decisions above. linkGame names
 each bot seat "Name (bot)" (BOT_TAG), so a bot never merges with a person
 of the same name, and isBotName drops those seats from game counts
 (hofGamesByName), the Hall of Fame (players, head-to-head, rivalries,
@@ -6173,8 +6215,12 @@ tries). bmBotPlay plays out every legal card over the same sampled deals;
 bmBotPass every 3-card pass (120 from ten), with the other seats' passes
 drawn at random. bmRoll plays every seat's cards at random to the round's
 end. The option with the fewest points to the bot wins. Levels
-(BOT_LEVELS keys, BM_LV) differ only in samples: Easy 6 / 2 (play /
-pass), Medium 30 / 10, Hard 120 / 30. Main thread, not yet timed.
+(BOT_LEVELS keys, BM_LV; tuned in §32) differ only in samples: Easy 6 / 2
+(play / pass), Medium 30 / 10, Hard 120 / 30. BM_LV's Hard levers, off
+until §32 picks them: smart (rollouts dump the costliest losing card and
+take a forced trick with their costliest), opass (the other seats' sampled
+passes are their costliest cards, not random) and ms (a time budget a
+move, after 8 play or 2 pass samples). Main thread.
 bmBotMove plays safe on any error (its first 3 cards; its first legal
 card). bmKick paces as brKick: BOT_GAP between cards, 150ms between bot
 passes, after any hold, overlay or drag.
@@ -6388,10 +6434,21 @@ over sampled fills of unseen cards and a starter (its own side's crib for
 it, any other against). Pegging by rules (cbBotPeg): points now ×10;
 don't leave 5 or 21 for a ten-card, nor a count a card can make 15 or 31;
 don't offer a pair (a pair royal worse). Hard also keeps a pair to answer
-with and avoids run set-ups. CB_LV: Easy throws and plays at random 2
-times in 5 and ignores the cribs; Medium 24 crib samples; Hard 120. Claims:
-Hard and Medium exact, Easy undercounts 3 times in 10; Hard counter-claims
-every miss, Medium half of them, Easy never. A failed bot move plays safe.
+with and avoids run set-ups (smart). CB_LV holds every level difference
+(crib, wild, smart, under, counter; tuned in §32): Easy throws and plays at
+random 2 times in 5 and ignores the cribs; Medium 24 crib samples; Hard
+120. Claims: Hard and Medium exact, Easy undercounts 3 times in 10 (under);
+Hard counter-claims every miss, Medium half of them, Easy never (counter).
+House rules need no bot change: the throw and crib samples score through
+cbShow with the table's options, pegging through cbPegPts. Pegging's
+defence prices a pegging flush left open (3+ of a suit back to back) only
+through CB_LV flush, 0 at every level until §32 measures it. CB_LV look (0
+until measured) replaces the penalties with a search: the next seat's best
+reply over look sampled hands of unseen cards and, at 2 players, the bot's
+best answer, both scored by cbPegPts with the table's options, so every
+scoring rule, house rules included, counts for and against. It reads only
+what cw_cb__know sends (the pegging so far, the starter, its hand), so
+cw-bot plays it too. A failed bot move plays safe.
 Checked Dec 2026: Hard beats Easy about 7 in 8 at 2 players; a move takes
 under 10ms.
 Check: node tools/cribbagetest.mjs runs cbShow and cbPegPts against
@@ -6456,7 +6513,7 @@ length with options on stays 121 until a lab measures points a deal.
 ════════════════════════════════════════════════════════════
 §27  LAST ORDERS
 KEYWORDS: last orders, lo, ol.lo, LO_COL, LO_NEED, LO_HAND, LO_MK, LO_ALL,
-LO_HUE, LO_PIP, LO_CNAME, LO_KIND, loNum, loTop, loName, loOnTable, loVal,
+LO_HUE, LO_PIP, LO_CNAME, LO_DRINK, drinks, LO_KIND, loNum, loTop, loName, loOnTable, loVal,
 loBest, loPool, loCanClaim, loWon, loEnd, loClaims, loCanPlay, loMoves,
 loNew, loDeal, loPlay, loNext, loNextRound, loAtLeast, loEst, loOdds,
 loWinsWith, loBotPick, loBotMove, loKick, loStart, loPanelHTML, loSideText,
@@ -6468,8 +6525,13 @@ Status: phases 2–5 (§31), Dec 2026, for the base game
 and Expert claims: Practice against one bot, online (§30), rated with a
 Hall of Fame (§31). Admin only while it is tested (§31). No check script.
 Rules:
-- 54 cards: six colours (LO_COL: red, orange, yellow, green, blue,
-  purple, each with its own pip, LO_PIP) numbered 1–9. Two players, 6 cards
+- 54 cards: six colours numbered 1–9, shown as the six drinks of the
+  Whist six-suit deck (§16 Six-suit tables). Cards keep their colour
+  letters (LO_COL "ROYGBV") as dealt and saved; LO_DRINK maps them to
+  drinks (R Red Wine, O Lager, Y Rosé, G Mojito, B G&T, V Stout), and
+  LO_PIP, LO_CNAME and LO_HUE take the drink's pip, name and colour.
+  History: until Dec 2026 they showed as red, orange, yellow, green, blue
+  and purple with shape pips. Two players, 6 cards
   each (LO_HAND), nine markers in a row (LO_MK). The first player is
   random and alternates by round.
 - A turn: play one card on your side of any unclaimed marker, three a side
@@ -6503,8 +6565,12 @@ open markers of a weight (1, plus 0.5 for each claimed neighbour) times its
 chance of winning that marker (loOdds: certain from loBest proofs, else a
 logistic of the expected formation gap from loEst, which weighs the bot's
 hand as sure and unseen cards by their chance of arriving), plus 50 for a
-move that wins the round (loWinsWith). Easy adds 0.6 noise and plays at
-random 30% of the time, Medium 0.15 noise, Hard none. loKick moves 750ms
+move that wins the round (loWinsWith). LO_LV holds the levels (noise, rand,
+scale 30 the logistic's width, bonus 50, nb 0.5, reply, rs; tuned in §32):
+Easy adds 0.6 noise and plays at random 30% of the time, Medium 0.15
+noise, Hard none. reply (0 until §32 measures it): the top reply moves
+each lose the opponent's best answer on any marker, averaged over rs
+sampled hands of unseen cards. loKick moves 750ms
 after the human's play; any error falls back to a legal move (loMoves).
 Online with server bots: §30. Elo and Hall of Fame (its own 2-player
 ladder, §0 invariant 9): §31.
@@ -6571,7 +6637,11 @@ holds Play, and Pass when following; at the swap it holds Give. Until the
 first play the tray lists the cards you gave and got. The felt shows the
 pile's last three plays, the top one ringed. Scores: hand by hand, the
 highest total led. Done: the ace panel, highest first, Deal again.
-Bots (pdBotPlay, pdBotGive; rule-based, as the brief recommends): any
+Bots (pdBotPlay, pdBotGive; rule-based, as the brief recommends; PD_LV holds
+each level as switches: single, exact, twos, hold, keep2, pass, end2, give1,
+boss; tuned in §32). boss (off until §32 measures it) counts this hand's
+plays: a boss is a play no unseen cards can match or beat, led or followed
+with when after it at most one group in hand could be beaten. Any
 level goes out when one play empties its hand. Lead: Easy its lowest card
 alone; Medium and Hard their lowest rank whole, 2s last; Hard with two
 ranks left, one of them 2s, plays the 2s to keep the lead. Follow: Easy the
@@ -6606,7 +6676,8 @@ Status: phases 1–5 (§31), Dec 2026: rules core with a
 check script, Practice with bots, online (§30), rated with a Hall of Fame
 (§31; 2-player games stay out). Admin only while it is tested (§31).
 2–5 players on 52
-cards; 6–7 wait on the 78-card deck (briefs/six-suits.md).
+cards; 6–7 would need the 78-card deck, which is Whist only for now
+(§16 Six-suit tables).
 Rules (the brief's house default; its open options off):
 - Each seat gets 3 face down, 3 face up and 3 in hand (shNew; pdDeck
   shuffles). Before play everyone swaps hand and face-up cards at once
@@ -6652,7 +6723,11 @@ rank; tap a picked card to drop it. Cards that can't go dim on your turn.
 The box on the felt holds Ready, Play or Pick up, or Flip. The felt shows
 the pile's last three plays; a burn or pick-up is called on the felt.
 Done: the ace panel, finishing order with the Shithead last, Deal again.
-Bots (shBotSwaps, shBotPlay; rule-based, as the brief recommends): at the
+Bots (shBotSwaps, shBotPlay; rule-based, as the brief recommends; SH_LV
+holds the levels: swap, rand, burn, at, press; tuned in §32). press (off
+until §32 measures it): against a next seat on its face-up row, the lowest
+group none of its up cards can follow, never a 7 or 8; on its blind row,
+the highest group at or above press. At the
 swap Medium and Hard put their best three by shVal (10s, 2s, then high)
 face up; Easy doesn't swap. Easy plays any group that goes; Medium and
 Hard the lowest ordinary rank whole, else one 2, else one 10; Hard plays a
@@ -6668,8 +6743,8 @@ logs how often each level ends Shithead against a fair share.
 Online with server bots: §30. Elo and Hall of Fame (headline: Times the
 Shithead): §31.
 Name: Shithead on screen, public repo or not: it's what people call it.
-Not built: 6–7 players on the 78-card six-suit deck (each card unique, no
-double deck; briefs/six-suits.md), Twist.
+Not built: 6–7 players on the 78-card six-suit drinks deck (each card
+unique, no double deck; §16 Six-suit tables), Twist.
 
 ════════════════════════════════════════════════════════════
 §30  CARD GAME SERVER (CW-GAMES)
@@ -6856,11 +6931,27 @@ draws rated for forfeiters, figures from the full records (§13), Twist.
 ════════════════════════════════════════════════════════════
 §32  GAME LAB
 KEYWORDS: game lab, gamelab, tools/gamelab.mjs, other games lab, GM_NAMES,
-CB_NAMES, LAB_SRC, LAB, BM_LV, CB_LV, same deals, seat swap, game=, o=,
-slowest move, stalled, BME, BMM, BMH, BMH60, BMH240, BMHP, PDE, PDM, PDH,
-SHE, SHM, SHH, CBE, CBM, CBH, CBH400, CBM0, LOE, LOM, LOH
+CB_NAMES, LAB_SRC, LAB, BM_LV, PD_LV, SH_LV, CB_LV, LO_LV, level tables,
+Easy target, same deals, seat swap, game=, o=, slowest move, stalled, BME,
+BMM, BMH, BMH60, BMH240, BMHP, BMHP60, BMHP240, BME12, BME20, PDE, PDM,
+PDH, PDH0, PDH0K, PDM2, PDEP, SHE, SHM, SHH, SHH8, SHHK, SHE50, SHES, CBE,
+CBM, CBH, CBH400, CBM0, CBE20, CBE10, CBMS, CBHF, CBHF5, LOE, LOM, LOH, LOHS20, LOHS45,
+LOHN0, LOHN1, LOE15, LOE0, BMHS, BMHSO, BMHSP, BMHT, PDHB, PDHBK, SHHP,
+SHHP8, CBHL, CBHL80, LOHR, LOHR8, Hard levers, baseline
 ════════════════════════════════════════════════════════════
-Status: built Dec 2026, not yet run (no game lab report in lab/reports).
+Status: built Dec 2026. First baselines (Mac, 2026-12-08, reports
+-blackmaria-mac to -shithead-mac): no engine errors or stalls.
+- President: Hard is the weakest level (13% wins against 25% fair; Easy
+  and Medium +1.4 and +1.6 points a game, clear): its follow rule passes
+  unless it holds an exact non-2 set, until 5 cards. Open (§13).
+- Shithead: Medium edges Hard (+0.10 places, clear); Hard's 10 on a pile
+  of 5+ costs it.
+- Black Maria: strength rises with samples, mostly the pass (4x pass
+  +6.3 penalties a game, 2x all +4.4); 4x pass's slowest move is 522ms on
+  the Mac, near cw-games' cap at server speed. Shipped Hard's 190ms.
+- Cribbage: Medium within a peg of Hard; 400 crib samples add nothing,
+  so the throw is saturated and pegging is the lever. Easy wins 5%.
+- Last Orders: levels ordered (Hard 77%, Medium 42%, Easy 3% of wins).
 What: tools/gamelab.mjs, the local lab (§17) for Black Maria (§23),
 President (§28), Shithead (§29), Cribbage (§26) and Last Orders (§27). Node
 18+ on the Mac, or sharded on GitHub's runners through botlab.yml. It
@@ -6876,9 +6967,11 @@ partners share one), then swap. Decks (the engine's crypto) draw from one
 seeded stream, the deal's other draws (first dealer, Last Orders' shuffle)
 from a second, and with --crn 1 each seat's bot from its own, replayed for
 the swap.
-Variant: a game, a level and cfg, which overrides that level's row of
-BM_LV or CB_LV before each of its moves. President, Shithead and Last
-Orders have no level table, so their variants are the levels as shipped.
+Variant: a game, a level and cfg, which overrides that level's row of the
+game's level table (BM_LV, PD_LV, SH_LV, CB_LV, LO_LV) before each of its
+moves. The tables hold the shipped levels, and every level difference is a
+value in them, so tuning ships as a change to a table. Easy target: about
+20–30% of wins against Hard at 2 players, about 10–15% at 4 (fair 25%).
 Options: --players (default 4; Cribbage and Last Orders 2), --o
 key:value,... into the game's options (President hands; Last Orders
 expert, rounds; Cribbage goal, multi, longFlush, starterFlush, pegFlush,
@@ -6897,7 +6990,14 @@ Actions: a run in lab/run.txt with game= goes to gamelab.mjs, o= as its
 options; players defaults to the game's; first, search and lone don't
 apply. The merge job picks the tool from the shards' lab field. Same
 19-shard cap as the Whist lab.
-Not built: level tables for President, Shithead and Last Orders so their
-rules can be varied; candidate policies (Black Maria rule-guided rollouts
-and a trumps-aware pass, Shithead pile memory and 10/2 timing, President
-card counting); a page lab fold; lone-seat runs.
+Hard levers (Dec 2026, in the level tables, off at every level until a run
+picks them): Black Maria smart, opass, ms (§23); President boss (§28);
+Shithead press (§29); Cribbage look (§26); Last Orders reply (§27). Shipping
+one is a change to the table's hard row, then cwgames.mjs and cwbot.mjs and
+a redeploy. Baseline: compare a lever only against the shipped Hard in the
+same run (same deals); runs share no deals, so the first baselines are a
+guide, not a reference. Black Maria's pass was always trump-aware: its
+rollouts use the round's trumps.
+Not built: Cribbage win-probability play near the goal; Last Orders holding
+back formation cards; Shithead pile memory; a page lab fold; lone-seat
+runs.

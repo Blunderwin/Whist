@@ -26,7 +26,7 @@ shape. Rummy is out of scope.
 - CLAUDE.md: read-only mode, the bolitho diff format, the composite.
 - HANDOFF §0 (invariant 9, duels), §3, §10, §16 (Online Play), §17 (Bots &
   Practice), §18 (Bridge, the model for a second game), §21 (suit order).
-- briefs/six-suits.md: the Stout and Lager pips and the 78-card deck.
+- HANDOFF §16 Six-suit tables: the drink-suit pips and the 78-card deck.
 
 ## Where things stand (checked Dec 2026)
 - A second game already exists: Bridge is a cw_ol_tables row with game
@@ -131,8 +131,8 @@ Later: Twist, where Scum drinks.
 
 ## Game 3: Shithead (phases 1–2 built for 2–5 players, admin only; HANDOFF §29)
 Rules (house default):
-- 2–5 players on 52 cards; 6–7 on the 78-card six-suit deck from
-  briefs/six-suits.md (each card unique, no double deck).
+- 2–5 players on 52 cards; 6–7 on the 78-card six-suit drinks deck
+  (HANDOFF §16 Six-suit tables; each card unique, no double deck).
 - Each player gets 3 face down, 3 face up on them, 3 in hand. Before
   play anyone may swap hand cards with their face-up cards.
 - Play the same rank or higher than the top of the pile, any number of

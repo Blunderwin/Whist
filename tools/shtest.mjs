@@ -5,7 +5,7 @@ import { webcrypto } from "node:crypto";
 
 const NAMES = ["gmT", "OL_RANKS", "PD_RANKS", "PD_SUITS", "pdRw", "pdCards", "pdDeck", "pdName", "SH_K", "shRank", "shVal", "shSort", "shTop", "shGoes", "shCheck",
   "shGroups", "shNew", "shSwap", "shReady", "shSrc", "shFrom", "shCan", "shNext", "shOut", "shLay", "shPlay", "shTake", "shPick", "shFlip", "shView",
-  "shBotSwaps", "shBotPlay", "shDue", "shBotMove"];
+  "SH_LV", "shBotSwaps", "shBotPlay", "shDue", "shBotMove"];
 
 // One top-level definition from index.html, by name, as tools/bridgetest.mjs reads it.
 function grab(html, name){
