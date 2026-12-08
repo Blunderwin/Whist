@@ -4,10 +4,10 @@
 // back. Node 18+ on the Mac. Run after any change to those functions, then redeploy cw-games.
 // node tools/cwgames.mjs
 import { readFileSync, writeFileSync } from "node:fs";
-import { webcrypto } from "node:crypto";
+import { webcrypto, createHash } from "node:crypto";
 import { grab, readPage } from "./labengine.mjs";
 
-const NAMES = ["OL_RANKS", "olRank", "olTop", "bShuffle",
+const NAMES = ["gmT", "OL_RANKS", "olRank", "olTop", "bShuffle",
   "BM_TR", "BM_PASS", "BM_LV", "bmPts", "bmCards", "bmDeck", "bmTo", "bmLegal", "bmNew", "bmDeal", "bmPass", "bmPlay", "bmAct", "bmView", "bmSee", "bmSample",
   "bmRoll", "bmBotPlay", "bmBotPass", "bmBotMove",
   "PD_RANKS", "PD_SUITS", "pdRank", "pdRw", "pdCards", "pdSort", "pdBest", "pdTitle", "pdDeck", "pdGroups", "pdCheck", "pdNew", "pdDeal", "pdGive", "pdPlay",
@@ -59,7 +59,7 @@ const GAMES = {
     sim:M=> M.phase==="swap", ms:M=> M.phase==="swap" ? "swapMs" : "playMs",
     step:M=> [M.phase, M.trickNo, M.trick.length, M.turn, M.plays].join("."), round:M=> 0,
     rec:M=> ({ startDealer:M.dealer, totals:null, places:M.players.map((_, s)=> M.out.indexOf(s) + 1), winners:M.out.length ? [M.out[0]] : [],
-      record:{ order:M.out, shithead:M.shithead, burns:M.burns, plays:M.plays } }) },
+      record:{ order:M.out, shithead:M.shithead, burns:M.burns, plays:M.plays, dealt:M.dealt || null, log:M.log || [] } }) },
   lastorders:{ min:2, max:2,
     make:(P, o)=> loNew(P, o), act:(M, s, fn, a)=> loAct(M, fn, a, s), view:(M, s)=> loView(M, s),
     due:M=> M.status==="play" && M.winner==null ? [M.turn] : [],
@@ -69,12 +69,13 @@ const GAMES = {
     timed:M=>{ M.nextAt = null; loNextRound(M); },
     sim:M=> false, ms:M=> "playMs",
     step:M=> [M.round, M.moveNo, M.winner].join("."), round:M=> M.round,
-    rec:M=> ({ startDealer:M.first, ...gmRec(M.scores.slice(), false, { expert:M.expert, rounds:M.rounds, results:M.results }) }) },
+    rec:M=> ({ startDealer:M.first, ...gmRec(M.scores.slice(), false, { expert:M.expert, rounds:M.rounds, results:M.results, hist:M.hist || [] }) }) },
 };`;
 
 const html = readPage();
 const START = "// >>> games engine", END = "// <<< games engine";
-const block = `${START}: written by tools/cwgames.mjs from index.html; don't edit by hand.\nconst GM = (()=>{\n${NAMES.map(x=> grab(html, x)).join("\n")}\n${GM_SERVER}\nreturn { GAMES };\n})();\n`;
+const src = NAMES.map(x=> grab(html, x)).join("\n"), BV = createHash("sha256").update(src).digest("hex").slice(0, 8);
+const block = `${START}: written by tools/cwgames.mjs from index.html; don't edit by hand.\nconst GM = (()=>{\n${src}\n${GM_SERVER}\nreturn { GAMES, BV:"${BV}" };\n})();\n`;
 
 const warns = [];
 const con = { ...console, warn:(...a)=>{ warns.push(a.map(String).join(" ")); } };
@@ -119,4 +120,4 @@ const file = new URL("../supabase/functions/cw-games/index.ts", import.meta.url)
 const a = ts.indexOf(START), b = ts.indexOf(END);
 if(a < 0 || b < a) throw new Error("cw-games/index.ts has no games engine markers");
 writeFileSync(file, ts.slice(0, a) + block + ts.slice(b));
-console.log(`cw-games' engine written: ${NAMES.length} definitions, ${games} all-bot games through the copy. Slowest bot move: ${Object.entries(slow).map(([k, v])=> `${k} ${v.toFixed(0)}ms`).join(", ")}. Cap 2000ms. Redeploy cw-games.`);
+console.log(`cw-games' engine written: ${NAMES.length} definitions, ${games} all-bot games through the copy. Slowest bot move: ${Object.entries(slow).map(([k, v])=> `${k} ${v.toFixed(0)}ms`).join(", ")}. Cap 2000ms. Engine ${BV}. Redeploy cw-games.`);

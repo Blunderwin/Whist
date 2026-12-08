@@ -43,6 +43,7 @@ SECTION INDEX
 §28  President
 §29  Shithead
 §30  Card Game Server (cw-games)
+§31  Other Games — Switch, Hall of Fame & Elo
 
 ════════════════════════════════════════════════════════════
 §0  GLOBAL INVARIANTS
@@ -91,6 +92,8 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
    built for two (Cribbage at 2, briefs/future-games.md decision 1) gets
    its own 2-player Elo and Hall of Fame, apart from the same game at 3+
    and never mixed with Whist or Twist duels, which stay out as above.
+   Last Orders is two-player only and has its one ladder; Shithead at 2 is
+   a duel and stays out (§31).
 
 ════════════════════════════════════════════════════════════
 §1  PRODUCT & DEPLOY
@@ -100,12 +103,12 @@ signIn, signOut, Who am I
 ════════════════════════════════════════════════════════════
 A phone-first pub scorekeeper for Contract Whist. Three tabs: Real cards
 (data-view and state.tab "whist"), Online (labelled On phones; it holds
-Practice with bots and table mode too; Whist or Bridge server-dealt, §16;
-open to all since Dec 2026) and Stats (the Hall of Fame, §10). The Real
-cards tab's Whist / Bridge / Twist switch
+Practice with bots and table mode too; Whist, Bridge and five more games
+server-dealt, §16, §31; open to all since Dec 2026) and Stats (the Hall of
+Fame, §10). The Real cards tab's Whist / Bridge / Twist switch
 picks the straight game, a Bridge score card for real cards (§19 OTT) or
-Twist (the same game plus drinks, §6); the Online tab's Whist / Bridge
-switch (§16 Online Play) picks which game its home page offers. (Until Dec 2026
+Twist (the same game plus drinks, §6); the Online tab's Whist / Other games
+switch (§16 Online Play, §31) picks which game its home page offers. (Until Dec 2026
 Twist was its own fourth tab, and Real cards was labelled Whist; then In
 person / On screen until Dec 2026.)
 Up to 13 players (maxPlayersFor); 7 online.
@@ -388,15 +391,18 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   dropped so PostgREST has one candidate.
 - cw_cb_games — closed online Cribbage games (§26 Saved), Dec 2026: id
   uuid pk, created_at, started_at, finished_at, code, n, players, drinks,
-  bots (levels by seat, null for a person; the column is null when no bot
-  sat), devices, timeouts, forfeits (all jsonb by seat), settings (the
+  bots (each seat's bot as cw_online_games keeps it: level and persona,
+  plus v at §30's games, the cw-games engine hash; null for a person; the
+  column is null when no bot sat; levels only until Dec 2026, before any
+  game was saved), devices, timeouts, forfeits (all jsonb by seat), settings (the
   table's, o the options included), start_dealer, cuts (the cut for deal
   by seat), sides (seats per side: [[0,2],[1,3]] at four, else one each),
   deals (every deal's record, the last marked partial when the game ended
   in it), scores (by side), winner (side index, null unless done), status
-  'done' | 'abandoned' | 'drawn'. Anon RLS: select only ("anon read";
+  'done' | 'abandoned' | 'drawn', rules_v (default 1, added Dec 2026).
+  Anon RLS: select only ("anon read";
   table grants revoked, select granted); written by cw_cb__close, never
-  the page. Nothing rates from it yet.
+  the page. Rated in the Hall of Fame (§31).
 - cw_bm_games, cw_pd_games, cw_sh_games, cw_lo_games — closed online Black
   Maria, President, Shithead and Last Orders games (§30), Dec 2026: id uuid
   pk, created_at, started_at, finished_at, code, n, players, drinks, bots,
@@ -407,7 +413,14 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   'shithead' and 'lastorders'. cw_gm_create granted to anon and
   authenticated; cw_gm__load and cw_gm__save to service_role only;
   cw_gm__key, cw_gm__view and cw_gm__close to no API role. cw_ol_state,
-  cw_ol__draw and cw_ol__sweep route these games to them.
+  cw_ol__draw and cw_ol__sweep route these games to them. Rated in the
+  Hall of Fame (§31).
+  cw_ol_start refuses every game but Whist (Dec 2026; it refused only
+  Bridge and Cribbage, so a host's token could deal Whist hands into a
+  Black Maria, President, Shithead or Last Orders lobby, stuck until the
+  6-hour sweep). cw_ol_bid and cw_ol_trumps need no guard: these tables
+  keep phase null, and cw_ol__bid and cw_ol__trumps refuse anything but
+  bid and trumps; cw_ol_rematch and cw_ol_set_table were Whist only.
   Cribbage tables, Dec 2026: cw_ol_tables' game check allows 'cribbage'
   and its phase check 'discard', 'peg' and 'show'; a Cribbage table's cur
   is the whole game as jsonb and cw_ol_seats.hand stays empty. cw_cb_create,
@@ -678,7 +691,7 @@ tile tap and was emptied by picking one drink.)
 
 ════════════════════════════════════════════════════════════
 §9  GAME SCREEN — SHELF, ENTRY, SCOREPAD, WINNER
-KEYWORDS: viewGame, shelf, drinkSVG, DRINKS, drinkFor, drink of choice,
+KEYWORDS: viewGame, shelf, drinkSVG, DRINKS, drinkFor, drink of choice, pour, SHELF, shelfTick, gmShelf, gameShelf, Glasses, pdPourHTML, exchange pour, lobby glasses, ol-lg,
 drink picker, harp, GRAVITY, stoutOver, STOUT_GLASS, beerOver, dewDrop,
 NONIC, MUG, mugLens, IPA_TULIP, WEIZEN, TANKARD, steinLens, riseCol, crown,
 crownAlways, bare, scale, tilt, straw, unlock glasses, LAGERPINT, TODDY_MUG, WHISKY_TUMBLER, ROCKS, SANGRIA_JUG, fillAt, sambucaLit, litFlame, flameTongue, flaming drinks,
@@ -942,6 +955,47 @@ drinks line. Streak marks: 🔥n for 2+ wins in a row, ❄️n (U+2744 U+FE0F) f
 games without a win; without U+FE0F it drew as a text glyph. Names wrap to
 two lines, then ellipsise; .pint is a flex column and .name's
 margin-bottom:auto keeps every score level across the shelf.
+Pour (Dec 2026): a glass's level eases to its new value instead of jumping,
+so glasses fill and drain as the standings move. SHELF.at holds each
+glass's shown pct and SHELF.to its target, keyed by mode, game id, slot and
+name; shelf() draws the shown pct and shelfTick redraws a moving glass's
+drinkSVG once per whole percent on requestAnimationFrame, about 0.5s to
+settle. A glass's first sighting draws at its level, and reduced motion
+draws every glass at its level. Keys live for the page load, so a pour cut
+off by a tab switch or a poll carries on from where it was.
+Shelves by game (Dec 2026): shelf takes optional levels (lv, 0–100 a seat)
+and fill (a glass seen for the first time pours from empty). gmShelf draws
+another game's shelf, by default each seat's share of the top score;
+gameShelf(v) picks the levels from an online or Practice view:
+- Whist online: the hand-done panel and scores sheet, plus the done screen.
+- Black Maria: reversed. Everyone starts full and penalty points drink it
+  down, against the worst total or 13 (the Q♠), whichever is more; lowest
+  glows. This round's points count as they're taken, so the sheet drains
+  trick by trick. Round-done panel, scores sheet, done screen.
+- President: places points, share of the top. Hand-done panel, scores
+  sheet, done screen.
+- Shithead: cards still held (hand, face up, face down) against the most
+  held or 9, so a glass drains as you shed and a pick-up refills it; first
+  out glows. A Glasses button in the bar opens it live; done screen.
+- Cribbage: score out of the game (121 or 61), not relative, so only the
+  winner tops out; partners share a level. Scores sheet, done screen.
+- Bridge, online and OTT: the side's total, partners level. It lives in
+  brSheetHTML (brLedgerHTML is the score table), so the scores sheet, the
+  done panel and every OTT screen carry it.
+- Last Orders: markers held out of 5, the round's winner full, above the
+  result when a round ends. Keyed by round, so each round pours from empty;
+  a match's last round shows match points instead.
+Each shelf numbers its glasses' clip ids (SHELF.n), so two shelves on one
+screen (a round-done panel under the scores sheet) never share an id.
+Lobby glasses (Dec 2026): each seat in the lobby (olLobbyHTML) shows a small
+glass of its drink, 85% full.
+The exchange pour (Dec 2026): through President's swap phase, once the
+hand-done panel has gone, pdPourHTML puts Scum's glass and the President's
+on the felt in place of the empty-felt suits. Scum's tips over and drains
+80 → 20 while the President's fills 30 → 90, through SHELF so a poll doesn't
+restart it; the tilt plays once a hand (ol.pdPour holds its start) and not
+under reduced motion. Theatre only: the levels don't touch points.
+Not built: a gulp on Twist's shelf when drinks land.
 Names in game (Dec 2026): the game screen shows first names only, via
 shortNames(g.players). That covers the shelf, entry rows, deal note, trumps
 picker, Twist hand-offs and recap, scorepad head, and the winner panel with
@@ -2014,13 +2068,17 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   localStorage: on iOS a Safari tab and the home-screen app count as two,
   and private browsing, cleared site data or Safari's 7-day storage expiry
   for unused sites mints a new device.
-- Animations, not built. render() rebuilds the page on every tap, so CSS
-  animations restart each render. Shelf: tween fill levels by redrawing a
-  changed glass's drinkSVG over ~400ms from the last pct per game and slot;
-  permanent loops (flame flicker via litFlame, fizz, steam) on unlock glasses
-  (§15). Winner panel: entrance animation played once, from a one-shot flag
-  set by finishIfDone on first finish only. All behind
+- Animations. The shelf's pour is built (§9 Pour). Not built: permanent
+  loops (flame flicker via litFlame, fizz, steam) on unlock glasses (§15);
+  the winner panel's entrance, played once from a one-shot flag set by
+  finishIfDone on first finish only. render() rebuilds the page on every
+  tap, so CSS animations restart each render. All behind
   prefers-reduced-motion:no-preference, like elo-shine.
+- Shelves by game (§9) are untested on phones. Last Orders' sits in a
+  no-scroll table and may push the hand down on short screens; Shithead's
+  face-up and face-down counts come from the seat view (count, up, down).
+  President's exchange pour sits mid-felt and may touch the Give box on
+  short screens.
 - Seating and hand sizes (§10) are Whist only. Twist would need the same
   tallies, hook block and post-pass in computeStatsTwist (none of it needs
   trumps). Bid before / after per hand for non-neighbours isn't built: for
@@ -2098,16 +2156,16 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho
   game tables never check them, so the console gets round them. Setup's
   drink picker and Rematch don't ask; offline, Setup skips the prompt. No
   email reset.
-- Future games: briefs/future-games.md plans Black Maria, President,
-  Shithead, Cribbage and Last Orders on the Bridge model (§18). Black Maria (§23),
-  Last Orders (§27), President (§28) and Shithead (§29) are at phase 2,
-  Practice with bots, admin only, never saved. Cribbage (§26) is at phase
-  4, online with server bots, admin only, every online game saved to
-  cw_cb_games and none rated yet. Settled
-  Dec 2026: 2-player games built for two get their own ladder (§0,
-  invariant 9). Ratings and Hall of Fame wait, but every finished game is
-  stored from its server phase on with enough to backdate them (brief,
-  decision 2).
+- Other games (§31): Black Maria, President, Shithead, Cribbage and Last
+  Orders opened to everyone, rated and in the Hall of Fame in Dec 2026,
+  before any online game of them had been saved. Test one online game of
+  each with two people, a forfeit, a draw vote and 4-player Cribbage.
+  Losing then walking away leaves an abandoned, unrated game, as at Whist.
+  briefs/future-games.md still holds the Hearts option, the Cribbage
+  pairing cycle and six-suit Shithead: move them to §23, §26 and §29, then
+  delete the brief.
+- Figures from the full records (§31 Saved records): Shithead pick-ups
+  and blind flips, thinking time, Black Maria's Q♠ taken.
 
 ════════════════════════════════════════════════════════════
 §14  ADMIN MODE
@@ -2168,10 +2226,9 @@ Gated features:
   Online switch were admin only; then Bridge (§18: the Bridge panel, the
   Host form's Whist / Bridge switch, olHost's bridge tables and the Hall
   of Fame's Online › Bridge button) was, until it opened to everyone.
-- Black Maria (§23), Cribbage (§26), Last Orders (§27), President (§28)
-  and Shithead (§29). Their folds in the Bridge panel
-  show only in admin mode, as every game from briefs/future-games.md will
-  until it opens on Other games.
+- History: Black Maria (§23), Cribbage (§26), Last Orders (§27), President
+  (§28) and Shithead (§29) were admin-only folds in the Bridge panel until
+  Dec 2026, when they opened to everyone on Other games (§31).
 - Pace flag (§9 Pace). Hall of Fame Recent games rows of a flagged game get a
   red "⚑ fast", and the game page shows paceHTML: total, per hand and the
   quickest run, in red when flagged.
@@ -2750,8 +2807,10 @@ Page:
 - Online tab (On phones), between Real cards and Hall of Fame. viewOnline picks home,
   connecting, lobby (code, share link, seats, host deals), table, done or
   closed. Home (olHomeHTML), top to bottom: Rejoin strips for your own
-  games in play (#olMine, see Games in progress), the Whist / Bridge switch
-  (ol.hostGame, localStorage cw_ol_game, like the §19 switch), Play online
+  games in play (#olMine, see Games in progress), the Whist / Other games
+  switch (ol.hostGame, localStorage cw_ol_game, like the §19 switch; Other
+  games adds a six-game grid and, past Bridge, a panel a game, §31; what
+  follows is Whist's and Bridge's), Play online
   (name, then Host a game / Join a game / Online bots, labelled With bots
   until Dec 2026, ol.form; each form's
   options are labelled rows of segmented buttons, segGrp, as in the Bridge
@@ -3278,7 +3337,8 @@ Online, then In person / On screen.) Online
 runs the same viewStats / wireStats inside withOnlineGames, which swaps
 state.games to {whist: the online games, twist: [], table: the real games}
 for that render. Online has its own Elo, awards, records, Championship and
-100 Club, never mixed with games over the table. Twist and the Players
+100 Club, never mixed with games over the table; Other games (§31) holds
+Bridge's and the five new games' own. Twist and the Players
 dataset switch are hidden there. Online games unlock no drinks.
 Judgement calls: random seating online, the host's order at the table; 7 seats at most; tap twice to play on touch, click once with a mouse;
 deliberately dumb auto-moves; a leaver's seat stays. Lobbies leave the
@@ -4923,7 +4983,7 @@ ends by raising "passed" or "failed", so it leaves nothing behind. The
 cw_br__* helpers can't be called by the personal-db MCP (execute revoked),
 so the scoring query runs in the SQL editor only.
 Online page (phase 3, Dec 2026):
-- Hosting: the Online home's Whist / Bridge switch (ol.hostGame, §16
+- Hosting: the Online home's Whist / Other games › Bridge (ol.hostGame, §16
   Online Play) at Bridge swaps Seats and First hand for Rubber / Chicago
   (ol.brForm); olHost calls cw_br_create. Open tables lists a Bridge table as "Bridge · Rubber" or
   "Bridge · Chicago" (cw_ol_lobbies' game and form). Joining is Whist's.
@@ -5131,7 +5191,8 @@ stand in for people who time out.
   the stand-in starts comes back idle. No ping while a claim is up.
 Hall of Fame (phase 7, Dec 2026): Hall of Fame › Online › Bridge, in the
 slot Twist takes over the table, so the Online switch reads Whist,
-Bridge, Players, Ratings (admin only until Dec 2026, §14). Decisions:
+Other games, Players, Ratings; this is Other games › Bridge (§31; the
+button read Bridge until Dec 2026, and was admin only before, §14). Decisions:
 separate from Whist's stats;
 people only, games with a bot left out (cw_bridge_games.bots, filled by
 cw_br__close; the page asks for status done and bots=is.null); names as
@@ -5942,14 +6003,12 @@ BM_LV, bmPts, bmCards, bmDeck, bmTo, bmLegal, bmNew, bmDeal, bmPass,
 bmPlay, bmAct, bmView, bmSee, bmSample, bmRoll, bmBotPlay, bmBotPass,
 bmBotMove, bmKick, olKickLocal, bmBegin, bmStart, bmPanelHTML,
 bmTableHTML, bmDoneHTML, bmWire, ol.bmSel, ol.bmSeats, ol.bmLevel,
-ol.bmOpen, data-bmpass, bm_pass, Other games, flat Monte Carlo, random
-rollouts, admin only
+data-bmpass, bm_pass, Other games, flat Monte Carlo, random
+rollouts
 ════════════════════════════════════════════════════════════
-Status: phase 2 of briefs/future-games.md (Practice with bots), Dec 2026.
-Admin only (§14): a Black Maria fold in the Bridge panel on the On phones
-home, above the Bot lab. Not in the game for anyone else. When it opens it
-goes in on the Whist / Bridge switch, whose Bridge side becomes Other
-games. Never saved; no server, Elo or Hall of Fame yet.
+Status: phases 2–5 of briefs/future-games.md, Dec 2026: Practice with bots,
+online (§30), rated with a Hall of Fame (§31). Open to everyone on On
+phones › Other games › Black Maria (§31); admin only until Dec 2026.
 Rules: 3–5 players, 10 cards each (BM_CARDS), five rounds.
 - The deal is the top 10 × players cards (bmCards; lowest out first by
   rank, then ♣ ♦ ♥ ♠): 4 players 40 (no 2s, 3s, 4s), 5 players 50 (no 2♣
@@ -5964,7 +6023,7 @@ Rules: 3–5 players, 10 cards each (BM_CARDS), five rounds.
   led (olTop); the winner leads. The first dealer is random; the deal
   moves one along each round.
 - bmPts: each ♥ 1, K♠ 10, A♠ 10, Q♠ 13, to the trick's winner (41 a round
-  at 3 players, 43 at 4, 45 at 5). Lowest total after five rounds wins;
+  at 3 players, 43 at 4, 46 at 5). Lowest total after five rounds wins;
   ties share.
 Referee: ol.local holds M with bm true, and the §16 table plumbing
 carries it as it does Practice and Bridge. olSend routes to bmAct (a pass
@@ -6000,8 +6059,8 @@ pass), Medium 30 / 10, Hard 120 / 30. Main thread, not yet timed.
 bmBotMove plays safe on any error (its first 3 cards; its first legal
 card). bmKick paces as brKick: BOT_GAP between cards, 150ms between bot
 passes, after any hold, overlay or drag.
-Online with server bots, saved, not rated: §30 (Dec 2026).
-Not built: Hall of Fame and Elo (5), a Bot lab, the Hearts option, Twist.
+Online with server bots: §30. Elo and Hall of Fame: §31.
+Not built: a Bot lab, the Hearts option, Twist.
 
 ════════════════════════════════════════════════════════════
 §25  DAILY PUZZLES
@@ -6065,15 +6124,15 @@ cbResHTML, cbWire, cbOnline, cw_cb_move, cw_cb_create, cw_cb_start,
 cw_cb__view, cw_cb__know, cw_cb__save, cw_cb__tick, cw_cb__close,
 cw_cb__auto, cw_cb__do, cw_cb__step, cw_cb__pending, cw_cb__botnext,
 cw_cb_games, cbcuts, cbcut, botNext, myDeadline, cb-clock, CRIB, ol.cbSel,
-ol.cbPad, ol.cbO, ol.cbSeats, ol.cbLevel, ol.cbOpen,
-tools/cribbagetest.mjs, tools/cwbot.mjs, admin only
+ol.cbPad, ol.cbO, ol.cbSeats, ol.cbLevel,
+tools/cribbagetest.mjs, tools/cwbot.mjs
 ════════════════════════════════════════════════════════════
-Status: phases 2–4 of briefs/future-games.md, Dec 2026: Practice with
-bots, the server (online tables refereed in SQL) and online bots through
-cw-bot. Admin only (§14): a Cribbage fold in the Bridge panel on the On
-phones home, under Black Maria's. Online games are saved to cw_cb_games
-(§3); Practice never is. No Elo or Hall of Fame yet; every saved game
-keeps enough to backdate them (brief, decision 2).
+Status: phases 2–5 of briefs/future-games.md, Dec 2026: Practice with
+bots, the server (online tables refereed in SQL), online bots through
+cw-bot, and Elo and a Hall of Fame (§31: 2 players its own ladder, 3 and
+4 another). Open to everyone on On phones › Other games › Cribbage (§31);
+admin only until Dec 2026. Online games are saved to cw_cb_games (§3);
+Practice never is.
 Rules (house default):
 - 2 players: six each, two to the dealer's crib. 3: five each, one to the
   crib, one from the deck. 4: partners opposite (side = seat % 2), five
@@ -6213,8 +6272,8 @@ bots through the public functions to a saved row, all rolled back;
 node tools/cwbot.mjs plays bot games at each level from cw_cb__know's
 view before it writes. cw-bot's CRIB stays null until that tool has run;
 while it is null, every Cribbage bot move fails and waits out the bot clock.
-Not built: Hall of Fame and Elo (5, shared decision 1), Watch, Open tables
-listing, a Bot lab, claims in pegging, the three-deal pairing cycle, Twist.
+Not built: Watch, Open tables listing, a Bot lab, claims in pegging, the
+three-deal pairing cycle, Twist.
 
 ════════════════════════════════════════════════════════════
 §27  LAST ORDERS
@@ -6224,13 +6283,13 @@ loBest, loPool, loCanClaim, loWon, loEnd, loClaims, loCanPlay, loMoves,
 loNew, loDeal, loPlay, loNext, loNextRound, loAtLeast, loEst, loOdds,
 loWinsWith, loBotPick, loBotMove, loKick, loStart, loPanelHTML, loSideText,
 loPeekText, loHTML, loWire, ol.loSel, ol.loPeek, ol.loShown, ol.loLevel,
-ol.loExpert, ol.loRounds, ol.loOpen, data-lom, data-locard, markers, early
-claim, Expert, match play, stall, Schotten Totten, admin only
+ol.loExpert, ol.loRounds, data-lom, data-locard, markers, early
+claim, Expert, match play, stall, Schotten Totten
 ════════════════════════════════════════════════════════════
-Status: phase 2 of briefs/future-games.md (Practice against one bot), Dec
-2026, for the base game and Expert claims. Admin only (§14): a Last Orders
-fold in the Bridge panel, under Cribbage's. Never saved; no check script,
-server, Elo or Hall of Fame yet.
+Status: phases 2–5 of briefs/future-games.md, Dec 2026, for the base game
+and Expert claims: Practice against one bot, online (§30), rated with a
+Hall of Fame (§31). Open to everyone on On phones › Other games › Last
+Orders (§31); admin only until Dec 2026. No check script.
 Rules:
 - 54 cards: six colours (LO_COL: red, orange, yellow, green, blue,
   purple, each with its own pip, LO_PIP) numbered 1–9. Two players, 6 cards
@@ -6270,9 +6329,9 @@ hand as sure and unseen cards by their chance of arriving), plus 50 for a
 move that wins the round (loWinsWith). Easy adds 0.6 noise and plays at
 random 30% of the time, Medium 0.15 noise, Hard none. loKick moves 750ms
 after the human's play; any error falls back to a legal move (loMoves).
-Online with server bots, saved, not rated: §30 (Dec 2026).
-Not built: a check script, a Bot lab, Hall of Fame and Elo (5; a 2-player
-game built for two gets its own ladder, §0 invariant 9), Twist.
+Online with server bots: §30. Elo and Hall of Fame (its own 2-player
+ladder, §0 invariant 9): §31.
+Not built: a check script, a Bot lab, Twist.
 
 ════════════════════════════════════════════════════════════
 §28  PRESIDENT
@@ -6281,13 +6340,13 @@ pdBest, pdTitle, pdName, pdDeck, pdGroups, pdCheck, pdNew, pdDeal, pdGive,
 pdPlay, pdPass, pdNext, pdClear, pdEnd, pdAct, pdView, pdBotGive,
 pdBotPlay, pdDue, pdBotMove, pdKick, pdBegin, pdStart, pdPanelHTML,
 pdTableHTML, pdDoneHTML, pdWire, ol.pdSel, ol.pdSeats, ol.pdHands,
-ol.pdLevel, ol.pdOpen, data-pdcard, pd_play, pd_pass, pd_give, pile,
-exchange, swap, Scum, tools/pdtest.mjs, admin only
+ol.pdLevel, data-pdcard, pd_play, pd_pass, pd_give, pile,
+exchange, swap, Scum, tools/pdtest.mjs
 ════════════════════════════════════════════════════════════
-Status: phases 1 and 2 of briefs/future-games.md (rules core with a check
-script, Practice with bots), Dec 2026. Admin only (§14): a President fold
-in the Bridge panel on the On phones home, under Last Orders'. Never saved;
-no server, Elo or Hall of Fame yet. The pd prefix (the brief's shared
+Status: phases 1–5 of briefs/future-games.md, Dec 2026: rules core with a
+check script, Practice with bots, online (§30), rated with a Hall of Fame
+(§31). Open to everyone on On phones › Other games › President (§31);
+admin only until Dec 2026. The pd prefix (the brief's shared
 decision 3) also names the player page's side (state.pdTab, data-pdtab,
 .pd-glass); no President name meets those.
 Rules (the brief's house default; its open points at the recommendations):
@@ -6345,9 +6404,8 @@ Check: node tools/pdtest.mjs on the Mac. Plays (pdCheck), the deal, a
 scripted 4-player hand (passes, clears, leads after going out, finishing
 order, points, the swap), then 400 bot-only games at 4–7 seats through the
 referee and pdView; it logs each level's share of the points.
-Online with server bots, saved, not rated: §30 (Dec 2026).
-Not built: Hall of Fame and Elo (5), a Bot lab, revolution, Twist (Scum
-drinks).
+Online with server bots: §30. Elo and Hall of Fame: §31.
+Not built: a Bot lab, revolution, Twist (Scum drinks).
 
 ════════════════════════════════════════════════════════════
 §29  SHITHEAD
@@ -6356,15 +6414,15 @@ shCheck, shGroups, shNew, shSwap, shReady, shSrc, shFrom, shCan, shNext,
 shOut, shLay, shPlay, shTake, shPick, shFlip, shAct, shView, shBotSwaps,
 shBotPlay, shDue, shBotMove, shKick, shBegin, shStart, shPanelHTML,
 shTableHTML, shDoneHTML, shWire, ol.shSel, ol.shSeats, ol.shLevel,
-ol.shOpen, data-shcard, data-shrow, data-shdown, sh_swap, sh_ready,
+data-shcard, data-shrow, data-shdown, sh_swap, sh_ready,
 sh_play, sh_pick, sh_flip, burn, pick up, face up, face down, blind,
-.olc.fd, tools/shtest.mjs, admin only
+.olc.fd, tools/shtest.mjs
 ════════════════════════════════════════════════════════════
-Status: phases 1 and 2 of briefs/future-games.md (rules core with a check
-script, Practice with bots), Dec 2026. Admin only (§14): a Shithead fold in
-the Bridge panel on the On phones home, under President's. Never saved; no
-server, Elo or Hall of Fame yet. 2–5 players on 52 cards; 6–7 wait on the
-78-card deck (briefs/six-suits.md).
+Status: phases 1–5 of briefs/future-games.md, Dec 2026: rules core with a
+check script, Practice with bots, online (§30), rated with a Hall of Fame
+(§31; 2-player games stay out). Open to everyone on On phones › Other
+games › Shithead (§31); admin only until Dec 2026. 2–5 players on 52
+cards; 6–7 wait on the 78-card deck (briefs/six-suits.md).
 Rules (the brief's house default; its open options off):
 - Each seat gets 3 face down, 3 face up and 3 in hand (shNew; pdDeck
   shuffles). Before play everyone swaps hand and face-up cards at once
@@ -6419,9 +6477,9 @@ swap, scripted turns (drawing, a 10 burn, four of a kind across plays,
 pick-up, face-up then blind, a failed and a good flip, the Shithead), then
 400 bot-only games at 2–5 seats checking no card is ever in two places; it
 logs how often each level ends Shithead against a fair share.
-Online with server bots, saved, not rated: §30 (Dec 2026).
-Not built: Hall of Fame and Elo (5; the brief's headline stat is losses as
-Shithead), 6–7 players on the six-suit deck, the 7 rule and 8 skip
+Online with server bots: §30. Elo and Hall of Fame (headline: Times the
+Shithead): §31.
+Not built: 6–7 players on the six-suit deck, the 7 rule and 8 skip
 options, Twist.
 
 ════════════════════════════════════════════════════════════
@@ -6429,10 +6487,10 @@ options, Twist.
 KEYWORDS: cw-games, cw_gm_create, cw_gm__load, cw_gm__save, cw_gm__view,
 cw_gm__close, cw_gm__key, cw_bm_games, cw_pd_games, cw_sh_games,
 cw_lo_games, GM, GAMES, tools/cwgames.mjs, olGm, olGmKick, gmOnline,
-gmWire, gmOnHTML, gmSaved, gmEndHTML, loAct, loView, OL_GAME_NAME, admin
+gmWire, gmActsHTML, gmSaved, gmEndHTML, loAct, loView, OL_GAME_NAME
 ════════════════════════════════════════════════════════════
 Black Maria (§23), President (§28), Shithead (§29) and Last Orders (§27)
-online, Dec 2026, admin only. One referee for all four instead of four
+online, Dec 2026 (admin only until they opened, §31). One referee for all four instead of four
 plpgsql ports: the cw-games Edge Function runs the page's own referee, view
 and bot functions, copied in by tools/cwgames.mjs between its games engine
 markers. The online rules are therefore Practice's, and the bots come
@@ -6471,21 +6529,125 @@ olGmKick, which kicks once per version: for a bot after the usual pause,
 else once the deadline passes, retrying an idle answer. bmAct/bmView,
 pdAct/pdView and shAct/shView take the seat (0 in Practice). loAct and
 loView are Last Orders' online pair; loView turns the board so you are
-side 0 for loHTML, and loWire sends lo_play and lo_next. Each Practice
-fold has Online with bots and Host a table (gmOnHTML, gmOnline, gmWire);
-done screens say saved, not rated (gmSaved), with Deal again only in
-Practice. olUndoWhat and olBanter stay out.
+side 0 for loHTML, and loWire sends lo_play and lo_next. Each game's panel
+has Online with bots and Host a table (gmActsHTML, gmOnline, gmWire, §31);
+done screens say whether the game was saved and rated (gmSaved, §31), with
+Deal again only in Practice. olUndoWhat and olBanter stay out.
 Saved: cw_gm__close writes cw_<key>_games (§3) at the end, on a draw vote
 or at the 6-hour sweep. rec: startDealer, totals (by seat; none for
 Shithead), places (1 is best, ties shared), winners (seats; kept only when
-done), record (Black Maria and President: every round as Practice keeps
-it; Shithead: order out, the Shithead, burns, plays; Last Orders: the
-options and every round's result).
+done), record (the whole game, replayable: §31 Saved records), bv (the
+engine hash cwgames.mjs prints, GM.BV; cw_gm__close stamps it on each bot
+seat as v).
 Deploy: node tools/cwgames.mjs plays all-bot games of each through the
 copy (JSON round trips, every seat's view, timed-out moves) and writes
 nothing if a game stalls or a bot falls back to safe play. Then paste
 supabase/functions/cw-games/index.ts into the dashboard's Edge Functions
 editor as cw-games with Verify JWT on (§17). Re-run and redeploy after any
 change to a copied function.
-Not built: Hall of Fame and Elo (5), Watch, Open tables listing, rematch,
-a clock shown on the Last Orders board, Twist.
+Not built: Watch, Open tables listing, rematch, a clock shown on the Last
+Orders board, Twist.
+
+════════════════════════════════════════════════════════════
+§31  OTHER GAMES — SWITCH, HALL OF FAME & ELO
+KEYWORDS: Other games, OTHER_GAMES, ol.other, OL_OTHER_KEY, cw_ol_other,
+otherPickHTML, data-olother, gmActsHTML, gmSaved, gmHofGames, GM_HOF,
+GM_HOF_MIN, GM_ELO_K, GM_GAMES_KEY, cw_games_other, gmNorm, gmStats, GM_X,
+gmTop, gmList, gmWho, gmHowHTML, viewStatsGm, ol.cbHof, data-gmcb,
+state.games.other, phase 5, open to all, saved records, gmT, M.at, t0,
+hist, rec.bv, GM.BV, rules_v
+════════════════════════════════════════════════════════════
+Status: phase 5 of briefs/future-games.md and the opening, Dec 2026. Black
+Maria (§23), President (§28), Shithead (§29), Cribbage (§26) and Last
+Orders (§27) are open to everyone on the On phones tab, rated and in the
+Hall of Fame. No online game of them had been saved when they opened.
+Switch (brief shared decisions 4 and 6): the On phones home reads Whist |
+Other games. The keys stay ol.hostGame "bridge" and cw_ol_game, so old
+saved picks still work. Other games adds a grid of six (otherPickHTML,
+.seg.sp-mode.g3, OTHER_GAMES): Bridge, Black Maria, President, Shithead,
+Cribbage, Last Orders, held in ol.other (localStorage cw_ol_other, Bridge
+by default). The Hall of Fame's On phones › Other games (state.statMode
+"bridge", kept for the same reason) shows the same grid on the same
+ol.other, so a pick in one shows in the other.
+- Bridge: the home as before (§16, §18).
+- A new game: one panel: its name, Your name (or Playing as), its rules
+  and options (the xxPanelHTML functions, now plain panel bodies, no
+  fold), then gmActsHTML: Online with bots and Host a table (data-gmon;
+  Cribbage's cbOnBots / cbOnHost), Practice (the old Deal button, its id
+  kept), a hint, and the Table code box to join. Offline: the note and
+  Practice only. Rejoin strips (#olMine) as at Whist. Bot labs stay admin
+  only (§14).
+- Done screens (gmSaved; Cribbage's gained it): not saved in Practice;
+  drawn by vote · saved, not rated; saved, not rated with people on fewer
+  than two sides or at 2-player Shithead; else saved · rated in the Hall
+  of Fame. It reads v.players[].bot. A game drawn by vote reads A draw
+  with no winner, win marker or Shithead (Black Maria, President and
+  Shithead done screens); Last Orders shows gmEndHTML whenever v.drawn,
+  and its match end carries the gmSaved line.
+Data: gmHofGames reads cw_bm_games, cw_pd_games, cw_sh_games, cw_cb_games
+and cw_lo_games (§3), status done, oldest first, at boot and when an
+online gm or Cribbage game finishes (olApply), into state.games.other
+{game: rows}; withOnlineGames carries it. Mirrored to localStorage
+cw_games_other; a failed read uses that game's mirror.
+gmNorm shapes a row: names (a seat on a linked device takes that player's
+name, §14, unless it is already at the table; else as typed), people
+(seats with no bot), side (Cribbage from sides, else the seat), place (1
+best, ties shared; Cribbage from scores by side; a seat in forfeits n + 1,
+below everyone) and len, the game-length weight.
+Ladders: one per game. Cribbage at 2 has its own ladder and Hall of Fame,
+apart from 3 and 4 (§0 invariant 9; the Table switch, data-gmcb,
+ol.cbHof). Last Orders is 2-player only. Shithead at 2 is a duel and stays
+out of everything. Cribbage's options (61, multi-crib, House rules) rate
+together: the brief's two ladders (default and full House) were dropped
+as too thin to start, and ratings replay, so splitting later costs
+nothing.
+Elo (gmStats, games in finish order): every done game with people on two
+or more sides. Pairwise as Whist (§10): 1 against each person on another
+side you finish above, ½ a tie, 0 below; change = k × (actual −
+expected), from ratings going in; partners aren't compared. k = GM_ELO_K
+(32) ÷ √m × len, m the most cross-side opponents anyone at the table has,
+so a game is zero-sum. len: Cribbage √(goal ÷ 121), 61 about 0.71;
+President √(hands ÷ 10); Last Orders √(rounds ÷ 5); else 1. Start 1500;
+ranked after GM_HOF_MIN (3) rated games; peak counts once ranked. Bots are
+never rated, nor is one person with bots. Draws and abandoned games aren't
+loaded, so aren't rated (as Bridge; Whist rates a draw's forfeiters).
+Figures (the other folds): games of 2+ people with every bot at Hard
+(Whist's splitOnline rule, §17), people's seats only: games, wins (place
+1), average place, and per game (GM_X):
+- Black Maria: Penalties (points a round, share of rounds clean, fewest
+  first); Records: Best game (lowest total).
+- President: Titles (President and Scum shares of hands, from each
+  round's order); Records: Most points.
+- Shithead: Times the Shithead (record.shithead). A win is going out
+  first.
+- Cribbage: Points (the side's points a deal, then pegging, hand and
+  crib; partners share their side's), skunks given and taken (under 91,
+  or 31 at 61); Records: Best deal, Biggest win.
+- Last Orders: Rounds (won, markers held a round, wins by five markers).
+viewStatsGm: the heading pill (Cribbage adds · 2 or · 3–4), Cribbage's
+Table switch, a one-line note, then folds: Ratings (with gmHowHTML),
+Results, the game's own, Records where it has any, Recent games (last 10,
+by place). Rows open nothing.
+Saved records (Dec 2026, before any online game was saved): each saved
+record replays its game. gmT (copied to cw-games) gives a move's t, ms
+since the game's last move (M.at), so a person's thinking time; a phase
+everyone plays at once (passes, give-backs, Shithead's swap) times from
+its deal (t0). A timed-out move's t is the clock (timeouts counts them).
+- Black Maria: each round adds plays (every trick: lead, win, cards
+  {s, c, t}) and passMs by seat. bmView strips both.
+- President: each hand adds log ({s, cs, t}; cs null for a pass), and each
+  give-back swap gains t. pdView strips log.
+- Shithead: record adds dealt (down, up, hands, the deck's order) and log:
+  {s, k:"ready", up (the face-up row kept), t}, {s, k:"play", cs, from,
+  t}, {s, k:"pick", n, t}, {s, k:"flip", c, ok, t}.
+- Last Orders: record adds hist, one a round: deal (the shuffled order;
+  hands come off the front, draws off the back), log ({s, c, m, t}),
+  claimed ({m, s, at}). Kept apart from results, so loView is unchanged.
+Bot seats are saved whole (level, persona) by cw_gm__close and
+cw_cb__close; §30's games add v, the engine hash. Cribbage's bots carry
+no version, as Bridge's (cw-bot sends none). gmStats reads a bot's level
+from either shape. The fields only add, so rules_v stays 1; writes are
+||=-guarded for a game in play at a redeploy. No bot simulates through the
+referees, so its practice copy can't write into the real log.
+Not built: player pages and drill-downs, rating cards, drink unlocks,
+draws rated for forfeiters, figures from the full records (§13), Twist.

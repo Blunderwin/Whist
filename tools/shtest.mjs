@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
 
-const NAMES = ["OL_RANKS", "PD_RANKS", "PD_SUITS", "pdRw", "pdCards", "pdDeck", "pdName", "SH_K", "shRank", "shVal", "shSort", "shTop", "shGoes", "shCheck",
+const NAMES = ["gmT", "OL_RANKS", "PD_RANKS", "PD_SUITS", "pdRw", "pdCards", "pdDeck", "pdName", "SH_K", "shRank", "shVal", "shSort", "shTop", "shGoes", "shCheck",
   "shGroups", "shNew", "shSwap", "shReady", "shSrc", "shFrom", "shCan", "shNext", "shOut", "shLay", "shPlay", "shTake", "shPick", "shFlip", "shView",
   "shBotSwaps", "shBotPlay", "shDue", "shBotMove"];
 

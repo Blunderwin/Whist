@@ -7,6 +7,7 @@ const CORS = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers"
 
 // >>> games engine: written by tools/cwgames.mjs from index.html; don't edit by hand.
 const GM = (()=>{
+function gmT(M){ const now = Date.now(), t = M.at ? now - M.at : null; M.at = now; return t; }
 const OL_RANKS = "23456789TJQKA";
 const olRank = c=> OL_RANKS.indexOf(c[0]);
 function olTop(trick, tr){
@@ -37,7 +38,7 @@ function bmDeal(M){
   const n = M.n, dealer = (M.startDealer + M.roundIdx) % n, d = bmDeck(n), hands = Array.from({length:n}, ()=> []);
   for(let i=0;i<d.length;i++) hands[(dealer + 1 + i) % n].push(d[i]);
   M.cur = { dealerIndex:dealer, trumps:BM_TR[M.roundIdx], dir:BM_PASS(n)[M.roundIdx], deck:d, hands, dealt:hands.map(h=> h.slice()), passes:Array(n).fill(null),
-    pts:Array(n).fill(0), tricks:Array(n).fill(0), plays:[], lead:(dealer + 1) % n };
+    pts:Array(n).fill(0), tricks:Array(n).fill(0), plays:[], lead:(dealer + 1) % n, passMs:Array(n).fill(null), t0:Date.now() };
   Object.assign(M, { phase:"pass", turn:null, trick:[], trickNo:0 });
 }
 function bmPass(M, s, cards){
@@ -46,10 +47,11 @@ function bmPass(M, s, cards){
   if(c.passes[s]) throw new Error("Already passed.");
   if(!Array.isArray(cards) || cards.length!==BM_K || new Set(cards).size!==BM_K || cards.some(x=> !h.includes(x))) throw new Error(`Pick ${BM_K} cards from your hand.`);
   c.passes[s] = cards.slice();
+  if(c.passMs) c.passMs[s] = Date.now() - c.t0;
   if(c.passes.every(Boolean)){
     for(let t=0;t<M.n;t++) c.hands[t] = c.hands[t].filter(x=> !c.passes[t].includes(x));
     for(let t=0;t<M.n;t++) c.hands[bmTo(M, t)].push(...c.passes[t]);
-    Object.assign(M, { phase:"play", turn:c.lead });
+    Object.assign(M, { phase:"play", turn:c.lead, at:Date.now() });
   }
   M.version++;
 }
@@ -59,7 +61,7 @@ function bmPlay(M, s, card){
   if(i < 0) throw new Error("That card isn't in your hand.");
   if(!bmLegal(h, M.trick).includes(card)) throw new Error("Follow suit.");
   h.splice(i, 1);
-  M.trick.push({ s, c:card });
+  M.trick.push({ s, c:card, t:gmT(M) });
   if(M.trick.length===M.n){
     const w = olTop(M.trick, c.trumps).s;
     for(const e of M.trick) c.pts[w] += bmPts(e.c);
@@ -68,7 +70,7 @@ function bmPlay(M, s, card){
     M.lastTrick = { r:M.roundIdx, no:M.trickNo, win:w, cards:M.trick };
     M.trick = []; M.trickNo++; M.turn = w;
     if(!c.hands[w].length){
-      M.rounds.push({ dealerIndex:c.dealerIndex, trumps:c.trumps, dir:c.dir, pts:c.pts.slice(), tricks:c.tricks.slice(), passes:c.passes.map(p=> p.slice()), dealt:c.dealt });
+      M.rounds.push({ dealerIndex:c.dealerIndex, trumps:c.trumps, dir:c.dir, pts:c.pts.slice(), tricks:c.tricks.slice(), passes:c.passes.map(p=> p.slice()), dealt:c.dealt, passMs:c.passMs || null, plays:c.plays });
       M.roundIdx++;
       if(M.roundIdx >= BM_TR.length){ M.status = "done"; M.phase = null; M.turn = null; }
       else bmDeal(M);
@@ -85,7 +87,7 @@ function bmView(M, me = 0){
   const c = M.cur, n = M.n, play = M.phase==="play";
   return { bm:true, code:"Black Maria", status:M.status, public:false, maxSeats:n, settings:{}, version:M.version, now:Date.now(), deadline:null,
     players:M.players.map((p,i)=> ({ name:p.name, seat:i, host:i===me, drink:p.drink || null, bot:p.bot ? p.bot.level : null, away:false, timeouts:0, live:true, count:c.hands[i].length })),
-    me, meName:M.players[me].name, isHost:true, hand:c.hands[me].slice(), roundIdx:M.roundIdx, startDealer:M.startDealer, rounds:M.rounds.map(r=> ({ ...r })),
+    me, meName:M.players[me].name, isHost:true, hand:c.hands[me].slice(), roundIdx:M.roundIdx, startDealer:M.startDealer, rounds:M.rounds.map(({ plays, passMs, ...r })=> r),
     cards:BM_CARDS, dealer:c.dealerIndex, suit:c.trumps, trumps:play ? c.trumps : null, dir:c.dir, lead:c.lead, phase:M.phase, turn:M.status==="play" && play ? M.turn : null,
     trick:M.trick.slice(), trickNo:M.trickNo, lastTrick:M.lastTrick, pts:c.pts.slice(), tricks:c.tricks.slice(),
     passed:c.passes[me] ? c.passes[me].slice() : null, waiting:M.phase==="pass" ? c.passes.map((p, s)=> p ? -1 : s).filter(s=> s >= 0) : [],
@@ -211,8 +213,8 @@ function pdDeal(M){
     }
   }
   const lead = prev ? prev.order[n - 1] : (dealer + 1) % n;
-  M.cur = { dealerIndex:dealer, hands, dealt, swaps, out:[], passed:Array(n).fill(false), pile:[], lastBy:null, lead, plays:0 };
-  Object.assign(M, { phase:prev ? "swap" : "pd", turn:prev ? null : lead, trick:[], trickNo:0 });
+  M.cur = { dealerIndex:dealer, hands, dealt, swaps, out:[], passed:Array(n).fill(false), pile:[], lastBy:null, lead, plays:0, log:[], t0:Date.now() };
+  Object.assign(M, { phase:prev ? "swap" : "pd", turn:prev ? null : lead, trick:[], trickNo:0, at:Date.now() });
 }
 function pdGive(M, s, cards){
   if(M.status!=="play" || M.phase!=="swap") throw new Error("Not swapping now.");
@@ -220,9 +222,10 @@ function pdGive(M, s, cards){
   if(!w) throw new Error("Nothing for you to give.");
   if(!Array.isArray(cards) || cards.length!==w.k || new Set(cards).size!==w.k || cards.some(x=> !h.includes(x))) throw new Error(`Pick ${w.k} card${w.k===1 ? "" : "s"} from your hand.`);
   w.cs = cards.slice();
+  if(c.t0) w.t = Date.now() - c.t0;
   if(c.swaps.every(x=> x.cs)){
     for(const x of c.swaps) if(!x.auto){ c.hands[x.from] = c.hands[x.from].filter(y=> !x.cs.includes(y)); c.hands[x.to].push(...x.cs); }
-    Object.assign(M, { phase:"pd", turn:c.lead });
+    Object.assign(M, { phase:"pd", turn:c.lead, at:Date.now() });
   }
   M.version++;
 }
@@ -237,6 +240,7 @@ function pdPlay(M, s, cards){
   c.pile.push({ s, cs:cards.slice() });
   cards.forEach((x, i)=> M.trick.push({ s, c:x, j, i, k:cards.length }));
   c.lastBy = s; c.plays++;
+  (c.log ||= []).push({ s, cs:cards.slice(), t:gmT(M) });
   if(!c.hands[s].length) c.out.push(s);
   if(c.hands.filter(x=> x.length).length < 2) pdEnd(M); else pdNext(M, s);
   M.version++;
@@ -246,6 +250,7 @@ function pdPass(M, s){
   const c = M.cur;
   if(!c.pile.length) throw new Error("You're on lead: play something.");
   c.passed[s] = true;
+  (c.log ||= []).push({ s, cs:null, t:gmT(M) });
   pdNext(M, s);
   M.version++;
 }
@@ -267,7 +272,7 @@ function pdEnd(M){
   if(left >= 0) c.out.push(left);
   const pts = Array(n).fill(0);
   c.out.forEach((s, k)=>{ pts[s] = n - 1 - k; });
-  M.rounds.push({ dealerIndex:c.dealerIndex, order:c.out.slice(), pts, swaps:c.swaps.map(w=> ({ ...w, cs:w.cs.slice() })), dealt:c.dealt });
+  M.rounds.push({ dealerIndex:c.dealerIndex, order:c.out.slice(), pts, swaps:c.swaps.map(w=> ({ ...w, cs:w.cs.slice() })), dealt:c.dealt, log:c.log || [] });
   M.lastTrick = { r:M.roundIdx, no:M.trickNo, win:c.lastBy, cards:M.trick, end:true };
   M.trick = []; M.roundIdx++;
   if(M.roundIdx >= M.nHands){ M.status = "done"; M.phase = null; M.turn = null; }
@@ -284,7 +289,7 @@ function pdView(M, me = 0){
   const myGive = c.swaps.find(w=> !w.auto && w.from===me);
   return { pd:true, code:"President", status:M.status, public:false, maxSeats:n, settings:{}, version:M.version, now:Date.now(), deadline:null,
     players:M.players.map((p,i)=> ({ name:p.name, seat:i, host:i===me, drink:p.drink || null, bot:p.bot ? p.bot.level : null, away:false, timeouts:0, live:true, count:c.hands[i].length })),
-    me, meName:M.players[me].name, isHost:true, hand:c.hands[me].slice(), roundIdx:M.roundIdx, nHands:M.nHands, startDealer:M.startDealer, rounds:R.map(r=> ({ ...r })),
+    me, meName:M.players[me].name, isHost:true, hand:c.hands[me].slice(), roundIdx:M.roundIdx, nHands:M.nHands, startDealer:M.startDealer, rounds:R.map(({ log, ...r })=> r),
     dealer:c.dealerIndex, phase:M.phase, turn:M.status==="play" && !sw ? M.turn : null, trick:M.trick.slice(), trickNo:M.trickNo, lastTrick:M.lastTrick, trumps:null,
     top:top ? { s:top.s, cs:top.cs.slice() } : null, passed:c.passed.slice(), out:c.out.slice(), plays:c.plays,
     titles:prev ? Array.from({length:n}, (_, s)=> pdTitle(prev.order.indexOf(s), n)) : null,
@@ -342,8 +347,9 @@ function shCheck(top, cs){
 }
 function shGroups(h){ const g = new Map(); for(const c of shSort(h)){ if(!g.has(c[0])) g.set(c[0], []); g.get(c[0]).push(c); } return [...g.values()]; }
 function shNew(players){
-  const n = players.length, d = pdDeck(), take = ()=> Array.from({length:n}, ()=> d.splice(0, SH_K));
-  return { sh:true, n, players, dealer:Math.floor(Math.random()*n), down:take(), up:take(), hands:take(), deck:d, ready:Array(n).fill(false), out:[], status:"play", phase:"swap", version:1,
+  const n = players.length, d = pdDeck(), take = ()=> Array.from({length:n}, ()=> d.splice(0, SH_K)), down = take(), up = take(), hands = take(), cp = R=> R.map(x=> x.slice());
+  return { sh:true, n, players, dealer:Math.floor(Math.random()*n), down, up, hands, deck:d, dealt:{ down:cp(down), up:cp(up), hands:cp(hands), deck:d.slice() }, log:[], t0:Date.now(),
+    ready:Array(n).fill(false), out:[], status:"play", phase:"swap", version:1,
     turn:null, trick:[], trickNo:0, lastTrick:null, roundIdx:0, rounds:[], plays:0, burns:0, flip:null, shithead:null, timer:null, moving:null, kicked:null };
 }
 function shSwap(M, s, h, u){
@@ -356,7 +362,8 @@ function shSwap(M, s, h, u){
 function shReady(M, s){
   if(M.status!=="play" || M.phase!=="swap" || M.ready[s]) throw new Error("Not swapping now.");
   M.ready[s] = true;
-  if(M.ready.every(Boolean)) Object.assign(M, { phase:"sh", turn:(M.dealer + 1) % M.n });
+  (M.log ||= []).push({ s, k:"ready", up:M.up[s].slice(), t:M.t0 ? Date.now() - M.t0 : null });
+  if(M.ready.every(Boolean)) Object.assign(M, { phase:"sh", turn:(M.dealer + 1) % M.n, at:Date.now() });
   M.version++;
 }
 const shSrc = (M, s)=> M.hands[s].length ? "hand" : M.up[s].length ? "up" : M.down[s].length ? "down" : null;
@@ -397,6 +404,7 @@ function shPlay(M, s, cs){
   if(no) throw new Error(no);
   if(src==="hand") M.hands[s] = F.filter(c=> !cs.includes(c)); else M.up[s] = F.filter(c=> !cs.includes(c));
   M.flip = null;
+  (M.log ||= []).push({ s, k:"play", cs:cs.slice(), from:src, t:gmT(M) });
   shLay(M, s, cs);
   M.version++;
 }
@@ -411,6 +419,7 @@ function shPick(M, s){
   if(!M.trick.length) throw new Error("The pile is empty: play anything.");
   if(shCan(M, s)) throw new Error("You can play: pick up only when nothing goes.");
   M.flip = null;
+  (M.log ||= []).push({ s, k:"pick", n:M.trick.length, t:gmT(M) });
   shTake(M, s);
   M.version++;
 }
@@ -421,6 +430,7 @@ function shFlip(M, s, i){
   if(!Number.isInteger(i) || i < 0 || i >= D.length) throw new Error("Pick a face-down card.");
   const c = D.splice(i, 1)[0], ok = shGoes(shTop(M.trick), c);
   M.flip = { s, c, ok };
+  (M.log ||= []).push({ s, k:"flip", c, ok, t:gmT(M) });
   if(ok) shLay(M, s, [c]);
   else { M.trick.push({ s, c, j:M.trick.length ? M.trick[M.trick.length - 1].j + 1 : 0, i:0, k:1 }); shTake(M, s); }
   M.version++;
@@ -536,6 +546,7 @@ function loEnd(M, w, how){
   const held = [0, 1].map(s=> M.mk.filter(k=> k.owner===s).length), pts = held.map((h, s)=> s===w ? 5 : h);
   Object.assign(M, { winner:w, how });
   M.results.push({ winner:w, how, held, pts });
+  const H = (M.hist || []).at(-1); if(H) H.claimed = M.claimed.slice();
   M.scores = M.scores.map((x, s)=> x + pts[s]);
   if(M.results.length >= M.rounds) M.status = "done";
 }
@@ -547,14 +558,15 @@ function loClaims(M, s){
 const loCanPlay = (M, s)=> M.hands[s].length > 0 && M.mk.some(k=> k.owner==null && k.side[s].length < LO_NEED);
 function loMoves(M, s){ const out = []; for(const c of M.hands[s]) M.mk.forEach((k, m)=>{ if(k.owner==null && k.side[s].length < LO_NEED) out.push({ c, m }); }); return out; }
 function loNew(players, o){
-  const M = { lo:true, players, expert:!!o.expert, rounds:o.rounds || 1, round:0, scores:[0, 0], results:[], first:Math.floor(Math.random()*2), status:"play", timer:null, version:0 };
+  const M = { lo:true, players, expert:!!o.expert, rounds:o.rounds || 1, round:0, scores:[0, 0], results:[], hist:[], first:Math.floor(Math.random()*2), status:"play", timer:null, version:0 };
   loDeal(M);
   return M;
 }
 function loDeal(M){
   const d = bShuffle(LO_ALL.slice());
+  (M.hist ||= []).push({ deal:d.slice(), log:[] });
   Object.assign(M, { deck:d, hands:[d.splice(0, LO_HAND), d.splice(0, LO_HAND)], mk:Array.from({length:LO_MK}, ()=> ({ side:[[], []], at:[null, null], owner:null })),
-    turn:(M.first + M.round) % 2, moveNo:0, winner:null, how:null, last:null, pass:null, claimed:[] });
+    turn:(M.first + M.round) % 2, moveNo:0, winner:null, how:null, last:null, pass:null, claimed:[], at:Date.now() });
 }
 function loPlay(M, s, c, m){
   if(M.status!=="play" || M.winner!=null || M.turn!==s) throw new Error("Not your turn.");
@@ -563,6 +575,7 @@ function loPlay(M, s, c, m){
   if(!k || k.owner!=null) throw new Error("That marker has been claimed.");
   if(k.side[s].length >= LO_NEED) throw new Error(`Your side of marker ${m + 1} is full.`);
   h.splice(i, 1);
+  const H = (M.hist || []).at(-1); if(H) H.log.push({ s, c, m, t:gmT(M) });
   k.side[s].push(c);
   if(k.side[s].length===LO_NEED) k.at[s] = M.moveNo;
   Object.assign(M, { moveNo:M.moveNo + 1, last:{ s, c, m }, pass:null });
@@ -724,7 +737,7 @@ const GAMES = {
     sim:M=> M.phase==="swap", ms:M=> M.phase==="swap" ? "swapMs" : "playMs",
     step:M=> [M.phase, M.trickNo, M.trick.length, M.turn, M.plays].join("."), round:M=> 0,
     rec:M=> ({ startDealer:M.dealer, totals:null, places:M.players.map((_, s)=> M.out.indexOf(s) + 1), winners:M.out.length ? [M.out[0]] : [],
-      record:{ order:M.out, shithead:M.shithead, burns:M.burns, plays:M.plays } }) },
+      record:{ order:M.out, shithead:M.shithead, burns:M.burns, plays:M.plays, dealt:M.dealt || null, log:M.log || [] } }) },
   lastorders:{ min:2, max:2,
     make:(P, o)=> loNew(P, o), act:(M, s, fn, a)=> loAct(M, fn, a, s), view:(M, s)=> loView(M, s),
     due:M=> M.status==="play" && M.winner==null ? [M.turn] : [],
@@ -734,9 +747,9 @@ const GAMES = {
     timed:M=>{ M.nextAt = null; loNextRound(M); },
     sim:M=> false, ms:M=> "playMs",
     step:M=> [M.round, M.moveNo, M.winner].join("."), round:M=> M.round,
-    rec:M=> ({ startDealer:M.first, ...gmRec(M.scores.slice(), false, { expert:M.expert, rounds:M.rounds, results:M.results }) }) },
+    rec:M=> ({ startDealer:M.first, ...gmRec(M.scores.slice(), false, { expert:M.expert, rounds:M.rounds, results:M.results, hist:M.hist || [] }) }) },
 };
-return { GAMES };
+return { GAMES, BV:"845dc04a" };
 })();
 // <<< games engine
 
@@ -754,7 +767,7 @@ const shuffle = a=>{ const r = new Uint32Array(a.length); crypto.getRandomValues
 function pack(G, L, M){
   const n = M.players.length, b = G.bot(M), until = G.until ? G.until(M) : null;
   return { m:M, v:Array.from({length:n}, (_, s)=> G.view(M, s)), due:G.due(M), bot:M.status==="play" && b >= 0 ? b : null, step:G.step(M),
-    ms:+((L.settings || {})[G.ms(M)] || 30000), until, rec:{ v:1, ...G.rec(M) }, round:G.round(M) };
+    ms:+((L.settings || {})[G.ms(M)] || 30000), until, rec:{ v:1, bv:GM.BV, ...G.rec(M) }, round:G.round(M) };
 }
 const save = (L, M, G, x)=> rpc("cw_gm__save", { p_id:L.id, p_version:L.version, p_cur:pack(G, L, M), p_order:x.order || null, p_timed:x.timed || [],
   p_actor:x.actor ?? null, p_evs:x.evs || [], p_sid:x.sid ?? null });
