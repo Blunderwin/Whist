@@ -108,7 +108,7 @@ signIn, signOut, Who am I
 A phone-first pub scorekeeper for Contract Whist. Three tabs: Real cards
 (data-view and state.tab "whist"), Online (it holds
 Practice with bots and table mode too; Whist, Bridge and five more games
-server-dealt, §16, §31; all but Bridge and Last Orders admin only while tested) and Stats (the Hall of
+server-dealt, §16, §31; President and Shithead admin only while tested) and Stats (the Hall of
 Fame, §10). The Real cards tab's Whist / Bridge / Twist switch
 picks the straight game, a Bridge score card for real cards (§19 OTT) or
 Twist (the same game plus drinks, §6); the Online tab's Whist / Other games
@@ -3129,7 +3129,7 @@ Page:
   Other games panel's included (online only), with a switch: the game in
   view (olGameKey: Whist, else ol.other) or All games (ol.lobAll, not kept
   across reloads). All games tags each row with its game (olTableSub); out
-  of admin mode it holds Whist and Bridge only (olSeen), as the switch
+  of admin mode it holds Whist and otherGames() only (olSeen), as the switch
   does. The one-game view counts the tables open at other games. A full
   Whist table offers Watch; any other full table reads Full, as only Whist
   can be watched. Rows read cw_ol_lobbies' o (§3) for Cribbage's goal,
@@ -6689,8 +6689,8 @@ data-bmpass, bm_pass, bmswap, BM_SWAP_MS, pass reveal, Other games, flat Monte C
 rollouts
 ════════════════════════════════════════════════════════════
 Status: phases 2–5 (§31), Dec 2026: Practice with bots,
-online (§30), rated with a Hall of Fame (§31). Admin only while it is
-tested (§31).
+online (§30), rated with a Hall of Fame (§31). Open to everyone since
+Dec 2026 (admin only before, §31).
 Rules: 3–5 players, 10 cards each (BM_CARDS), five rounds.
 - The deal is the top 10 × players cards (bmCards; lowest out first by
   rank, then ♣ ♦ ♥ ♠): 4 players 40 (no 2s, 3s, 4s), 5 players 50 (no 2♣
@@ -6952,7 +6952,7 @@ tools/cribbagetest.mjs, tools/cwbot.mjs
 Status: phases 2–5 (§31), Dec 2026: Practice with
 bots, the server (online tables refereed in SQL), online bots through
 cw-bot, and Elo and a Hall of Fame (§31: 2 players its own ladder, 3 and
-4 another). Admin only while it is tested (§31). Online games are saved
+4 another). Open to everyone since Dec 2026 (admin only before, §31). Online games are saved
 to cw_cb_games (§3);
 Practice never is.
 Rules (house default):
@@ -7575,7 +7575,7 @@ Not built: Watch, rematch, a clock shown on the Last Orders board, Twist.
 ════════════════════════════════════════════════════════════
 §31  OTHER GAMES — SWITCH, HALL OF FAME & ELO
 KEYWORDS: Other games, OTHER_GAMES, ol.other, OL_OTHER_KEY, cw_ol_other,
-otherPickHTML, data-olother, OTHER_OPEN, otherGames, otherSaved, olSeen,
+otherPickHTML, data-olother, OTHER_OPEN, otherGames, otherSaved, olSeen, .gpick,
 gmActsHTML, gmSaved, gmHofGames, GM_HOF,
 GM_HOF_MIN, GM_ELO_K, GM_GAMES_KEY, cw_games_other, gmNorm, gmStats, GM_X,
 gmTop, gmList, gmWho, gmHowHTML, viewStatsGm, ol.cbHof, data-gmcb,
@@ -7592,22 +7592,27 @@ record from the first game (§3), the bm pd sh cb lo prefixes, the Other
 games switch and admin-only until each opened (below).
 Status: phase 5, Dec 2026. Black Maria (§23), President (§28), Shithead
 (§29), Cribbage (§26) and Last Orders (§27) are built, rated and in the
-Hall of Fame. Last Orders is open to everyone; the other four are admin
-only while they are tested (see Admin gate below). History: all five
-opened to everyone in Dec 2026, then went back behind admin mode (no
-online game of them had been saved); Last Orders reopened alone, Dec 2026.
+Hall of Fame. Black Maria, Cribbage and Last Orders are open to everyone;
+President and Shithead are admin only while they are tested (see Admin
+gate below). History: all five opened to everyone in Dec 2026, then went
+back behind admin mode (no online game of them had been saved); Last
+Orders reopened alone, then Black Maria and Cribbage, Dec 2026.
 Switch (brief shared decisions 4 and 6): the Online home reads Whist |
 Other games, for everyone. The keys stay ol.hostGame "bridge" and
 cw_ol_game, so old saved picks still work. Other games adds a grid of
-otherGames() (otherPickHTML; .seg.sp-mode.g3 when more than two): in
-admin mode all of OTHER_GAMES, Bridge, Black Maria, President, Shithead,
-Cribbage, Last Orders; out of it Bridge and Last Orders. The pick is held
+otherGames() (otherPickHTML; .seg.sp-mode.g3 when more than two, except
+four, which sit 2×2): in admin mode all of OTHER_GAMES, Bridge, Black
+Maria, President, Shithead, Cribbage, Last Orders; out of it Bridge, Black
+Maria, Cribbage and Last Orders. The grid wears .gpick: pill buttons in
+plain type on a light fill, the picked one ringed and lettered in gold, so
+it reads as a second level under the Whist | Other games switch (solid ink,
+Cinzel capitals) rather than a copy of it. The pick is held
 in ol.other (localStorage cw_ol_other, Bridge by default). The Hall of
 Fame's Online › Other games (state.statMode "bridge", kept for the same
 reason) shows the same grid on the same ol.other, so a pick in one shows
 in the other.
 Admin gate: OTHER_OPEN lists the games open to everyone (bridge,
-lastorders); otherGames() is OTHER_GAMES filtered to it out of admin
+blackmaria, cribbage, lastorders); otherGames() is OTHER_GAMES filtered to it out of admin
 mode. olSeen shows Open tables of Whist and otherGames() only. ol.other is
 otherSaved(): cw_ol_other when otherGames() holds it, else Bridge, on load
 and both ways through toggleAdmin. A table code still joins any game.

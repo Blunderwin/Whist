@@ -161,6 +161,8 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,7
 .seg.sp-mode.g5{grid-template-columns:repeat(6,minmax(0,1fr))}
 .seg.sp-mode.g5 .segbtn{grid-column:span 2}
 .seg.sp-mode.g5 .segbtn:nth-child(n+4){grid-column:span 3}
+.seg.gpick .segbtn{font-family:inherit;text-transform:none;letter-spacing:.02em;font-size:13px;font-weight:600;border-radius:999px;background:var(--card-2);border-color:var(--line);padding:8px 10px}
+.seg.gpick .segbtn[aria-pressed="true"]{background:var(--card);color:var(--gold-dk);border-color:var(--gold);box-shadow:0 0 0 1px var(--gold);font-weight:700}
 .seg.ott{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;margin:0 0 6px}
 .seg.ott .segbtn{width:100%;padding-left:2px;padding-right:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ott-pad .r{color:var(--red)}
@@ -9657,7 +9659,7 @@ function wireStats(){
 const OL_RANKS = "23456789TJQKA";
 const OL_GAME_NAME = { whist:"Whist", bridge:"Bridge", cribbage:"Cribbage", blackmaria:"Black Maria", president:"President", shithead:"Shithead", lastorders:"Last Orders" };
 const OL_OTHER_KEY = "cw_ol_other", OTHER_GAMES = [["bridge","Bridge"],["blackmaria","Black Maria"],["president","President"],["shithead","Shithead"],["cribbage","Cribbage"],["lastorders","Last Orders"]];
-const OTHER_OPEN = ["bridge","lastorders"];
+const OTHER_OPEN = ["bridge","blackmaria","cribbage","lastorders"];
 const otherGames = ()=> OTHER_GAMES.filter(([k])=> state.admin || OTHER_OPEN.includes(k));
 const otherSaved = ()=> (k=> otherGames().some(([x])=> x===k) ? k : "bridge")(LS.get(OL_OTHER_KEY));
 const ol = { code:null, token:null, view:null, err:"", busy:false, polling:false, form:"", joinCode:"", seats:4, cards:10, pub:true, suits:4,
@@ -10555,7 +10557,7 @@ function segGrp(lab, attr, opts, cur, hint){
 // The Other games picker (§31): otherGames(), on the Online home and in the Hall of Fame alike. Out of admin mode only OTHER_OPEN.
 function otherPickHTML(){
   const gs = otherGames();
-  return `<div class="seg sp-mode${gs.length > 2 ? " g3" : ""}" role="group" aria-label="Game">${gs.map(([k, l])=> `<button type="button" class="btn sm ghost segbtn" data-olother="${k}" aria-pressed="${ol.other===k}">${l}</button>`).join("")}</div>`;
+  return `<div class="seg sp-mode gpick${gs.length > 2 && gs.length !== 4 ? " g3" : ""}" role="group" aria-label="Game">${gs.map(([k, l])=> `<button type="button" class="btn sm ghost segbtn" data-olother="${k}" aria-pressed="${ol.other===k}">${l}</button>`).join("")}</div>`;
 }
 function olHomeHTML(fb){
   const br = ol.hostGame==="bridge", f = ol.form, me = LS.get(ME_KEY);
@@ -17312,7 +17314,7 @@ async function gmOnline(game, bots){
 function gmWire(){
   $$("#app [data-gmon]").forEach(b=> b.onclick = ()=>{ const [g, x] = b.dataset.gmon.split(":"); olAct(()=> gmOnline(g, x==="1")); });
 }
-// Cribbage (§26, admin only): Practice on the phone, held in ol.local with cb true so the §16 table plumbing carries it. cbShow and cbPegPts are pure, checked by tools/cribbagetest.mjs.
+// Cribbage (§26): Practice on the phone, held in ol.local with cb true so the §16 table plumbing carries it. cbShow and cbPegPts are pure, checked by tools/cribbagetest.mjs.
 const CB_RK = "A23456789TJQK";
 const CB_SET = ["", "", "pair", "pair royal", "double pair royal"];
 const cbRk = c=> CB_RK.indexOf(c[0]) + 1;
