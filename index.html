@@ -103,13 +103,11 @@ nav.tabs > button[hidden]{display:none}
 nav.crumb{position:sticky;top:env(safe-area-inset-top,0px);z-index:25;display:flex;align-items:center;gap:8px;min-height:46px;margin:0 -16px 14px;padding:6px 16px;
   background:color-mix(in srgb,var(--paper) 90%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 1px 0 var(--line)}
 nav.crumb::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:env(safe-area-inset-top,0px);background:var(--paper)}
-.crumb-back{flex:none;display:grid;place-items:center;width:34px;height:34px;padding:0 0 3px;border:none;border-radius:999px;background:var(--card);color:var(--ink);font-size:24px;line-height:1;box-shadow:0 0 0 1px var(--line-2)}
-.crumb-back[hidden]{display:none}
-.crumb-path{flex:1;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden;white-space:nowrap;font-family:"Cinzel";font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ash);cursor:pointer}
+.crumb-path{flex:1;align-self:stretch;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden;white-space:nowrap;font-family:"Cinzel";font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ash);cursor:pointer}
 .crumb-path .cr{min-width:1.5em;overflow:hidden;text-overflow:ellipsis}
 .crumb-path .cr:last-child{flex:none;max-width:70%;color:var(--ink);font-weight:700}
 .crumb-path .sep{flex:none;color:var(--line-2)}
-.crumb-path .cr-up{border:none;background:none;padding:0;font:inherit;letter-spacing:inherit;text-transform:inherit;color:var(--blue);cursor:pointer}
+.crumb-path .cr-up{align-self:stretch;border:none;background:none;padding:0;font:inherit;letter-spacing:inherit;text-transform:inherit;color:var(--blue);cursor:pointer}
 .crumb-path.fit .cr{flex:none;max-width:none;overflow:visible}
 
 .panel{background:var(--card);color:var(--ink);border-radius:var(--r);padding:18px;margin-bottom:16px;
@@ -2159,9 +2157,8 @@ body:has(.tbl.tm) .wrap{max-width:none}
     </symbol>
 </svg>
 <div class="wrap">
-  <nav class="crumb" id="crumb" aria-label="Where you are">
-      <button type="button" class="crumb-back" id="crumbBack" aria-label="Back" hidden>&lsaquo;</button>
-      <span class="crumb-path" id="crumbPath"></span>
+    <nav class="crumb" id="crumb" aria-label="Where you are">
+        <span class="crumb-path" id="crumbPath"></span>
       <button type="button" class="me-chip" id="meChip"></button>
   </nav>
 
@@ -2863,7 +2860,6 @@ function brSheet(deals, form){
   wireTabs();
   $("#hand").onclick = toggleAdmin;
   $("#meChip").onclick = ()=> LS.get(ME_KEY) ? openMe("stats") : signIn();
-  $("#crumbBack").onclick = ()=>{ const b = $("#app").querySelector(CRUMB_BACK); if(b) b.click(); };
   $("#crumb").onclick = e=>{ const u = e.target.closest(".cr-up"); if(u) crumbUp(+u.dataset.cr); else if(!e.target.closest("button")) window.scrollTo({ top:0, behavior:"smooth" }); };
   addEventListener("resize", fitMe);
   if(document.fonts) document.fonts.ready.then(fitMe);
@@ -2912,7 +2908,7 @@ function fitMe(){
   else b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5a7 7 0 0 1 14 0"/></svg>`;
   if(crumbNow.length > 2 && over()) crumbDraw(crumbAll.slice(-2));
 }
-// The page bar (§11 Page bar): where you are, tab first, and a back arrow that taps the page's own Back button.
+// The page bar (§11 Page bar): where you are, tab first; the level above the page taps the page's own Back button.
 const CRUMB_BACK = "#closeAward,#closeGameDetail,#closeDetail,#baBack,#olBack";
 function crumbs(){
   if(state.tab==="stats"){
@@ -2940,17 +2936,17 @@ function crumbs(){
   return ["Real cards", state.tab==="twist" ? "Twist" : "Whist", state.active[state.tab] ? "Game" : "New game"];
 }
 function crumbSettings(){ return state.tab==="stats" && !!state.playerDetail && state.pdTab==="settings" && !state.gameDetail; }
-let crumbNow = [], crumbAll = [];
+let crumbNow = [], crumbAll = [], crumbHasBack = false;
 function paintCrumb(){
-  const back = $("#crumbBack"); if(!back || !$("#crumbPath")) return;
+  if(!$("#crumbPath")) return;
   crumbAll = crumbs().filter(x=> Array.isArray(x) ? x[0] : x).map(x=> Array.isArray(x) ? x : [x, null]);
-  back.hidden = !$("#app").querySelector(CRUMB_BACK);
+  crumbHasBack = !!$("#app").querySelector(CRUMB_BACK);
   fitMe();
 }
 function crumbDraw(s){
-  const path = $("#crumbPath"), back = $("#crumbBack"); if(!path || !back) return;
+  const path = $("#crumbPath"); if(!path) return;
   crumbNow = s;
-  path.innerHTML = s.map(([t, go], i)=> i < s.length - 1 && (go || (i===s.length - 2 && !back.hidden)) ? `<button type="button" class="cr cr-up" data-cr="${i}">${esc(t)}</button>` : `<span class="cr">${esc(t)}</span>`).join(`<span class="sep" aria-hidden="true">&rsaquo;</span>`);
+  path.innerHTML = s.map(([t, go], i)=> i < s.length - 1 && (go || (i===s.length - 2 && crumbHasBack)) ? `<button type="button" class="cr cr-up" data-cr="${i}">${esc(t)}</button>` : `<span class="cr">${esc(t)}</span>`).join(`<span class="sep" aria-hidden="true">&rsaquo;</span>`);
 }
 // A page-bar level: the one just above taps the page's own Back (its scroll comes back), any other runs its go and lands at the top.
 function crumbUp(i){
