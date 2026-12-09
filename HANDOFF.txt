@@ -2075,6 +2075,9 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho, six suits, onlineSix
 - The schema comment above CONFIG in index.html duplicates §3; candidate for
   deletion so this file is the only record.
 - Bolitho's Windows peer has no project map (§12).
+- Bot mood online (§22 Bot mood): cw-bot would have to send each bot seat's
+  lowest and highest odds a hand, and cw_ol_state return them as bo; the
+  page already reads v.bo. Top the four mood pools up to 30 first.
 - Bolitho keeps the old block's indentation when it replaces one, so a change
   that only moves spaces can't be made with a hunk. Cosmetic drift to fix in
   the editor: the stats settings block (NORM_STANDARD_CARDS through
@@ -2806,10 +2809,19 @@ drink: S Stout, H Red Wine, C Mojito, D Rosé, G G&T, L Lager
 (OL_DRINK_SUITS). render() sets olSix from the view's settings.suits
 (online tab, the Practice table included, never Bridge) and points OL_SUIT at
 OL_SUIT6 or OL_SUIT4, so every OL_SUIT lookup draws the table's deck.
-OL_SUIT6 pips are one-colour SVGs (class sx) coloured by sk-S … sk-L,
+OL_SUIT6 pips are solid one-colour SVGs (class sx) coloured by sk-S … sk-L,
 with a faint white edge so the dark ones read on the felt; each has its
-own shape (tulip pint, bottle, highball with straw, tumbler, highball
-with lime, straight pint). olRed is false at six suits and olIx colours
+own outline (tulip pint, stemmed wine glass, highball with straw,
+bottle, tumbler with lime wheel, handled mug), and the closest colour
+pairs get the most different ones (wine glass v bottle, highball v
+tumbler, pint v mug), so the suits still tell apart without colour.
+(Until Dec 2026 Red Wine was a bottle, Rosé a tumbler, G&T a highball
+and Lager a straight pint.) Colours are card inks: Stout the theme ink
+and Red Wine the card red (so they match spades and hearts), Mojito
+green and G&T the theme blue as in a four-colour deck, Rosé magenta and
+Lager amber; all at least 4:1 on the white card. §27's LO_HUE repeats
+them and must stay in step. (Until Dec 2026: brown, burgundy, mint,
+pink, sky blue and mustard, with translucent heads.) olRed is false at six suits and olIx colours
 the rank by its sk- class. Names come from olSuitName ("Stout is
 trumps"), plain-text messages from olSuitTxt. The hand sorts in OL_SIX
 order (Stout, Red Wine, Mojito, Rosé, G&T, Lager), trumps first with
@@ -3672,7 +3684,9 @@ Levels (BOT_CFG): one engine, with less search lower down.
 - Hard: 240 samples (216 for bids), each weighted by how well the deal fits
   every bid made so far (bWeight; the picker's judged with its call), in
   bidding, trumps and play; temperature 0, so always its best-scoring
-  option. More samples stopped paying at this size.
+  option. More samples stopped paying at this size. botPlay also leaves
+  k.odds for Practice's bot mood (§22 Bot mood); play is unchanged, and
+  cw-bot's copy doesn't have it.
 Expert and Impossible (Dec 2026, Practice only): PR_LEVELS adds them to
 the Practice picker behind a More… button after Hard (ol.prMore, set by it and
 kept until a reload; the picker also opens while either is the level),
@@ -5706,7 +5720,8 @@ olTone, olHash, olSalt, olSay, olMsgsIn, olHears, olMuted, olMuteGet,
 olMuteSet, cw_ol_mute, olChatOK, olChatBtn, olChatLink, olChatOpen,
 olChatClose, olChatPaint, olChatReset, olFxPaint, olDock, olBotSay,
 olBotReply, olBanter, olFirst, ol.msgs, ol.msgId, ol.unread, ol.chat, ol.botSaidAt, ol.botSaid,
-lead, brag, gap, paired emote, m.emo,
+lead, brag, gap, paired emote, m.emo, bot mood, olMood, P.bo, v.bo, k.odds, takeMadeLast, rest,
+madeEasy, madeLucky, bustCruel, bustDoomed, live mood,
 data-sn, ol-bub, olEmo, ol-dock, ol-chatb, ol-chatl, olChatBox, emote art,
 OL_EMO_KIT, olEmoArt, ol-emo, ema, emHalo, emDefs, d.face, drink faces,
 Nans, Bunny, Gloria, Kamala, Abuela, Yiayia, outfits, olNanOrder, peek,
@@ -5992,7 +6007,8 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   already beating it, is never "taken" (until Dec 2026 a high card dumped
   under a winner still counted); if none lands, an everyday
   line: the winning bot says take, takeMade when the trick makes its bid
-  exactly, takeLate when it can no longer make it (more still needed than
+  exactly (takeMadeLast instead with one card left, where the tone has it;
+  {rest} the tricks left in the hand), takeLate when it can no longer make it (more still needed than
   tricks left); or a bot says taken about a person's trick, takenMade when
   it makes their bid, takenLate when they can no longer make it, youOver
   when it first puts them past it and youOverMore after that ({by} how far
@@ -6130,6 +6146,42 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   way a bid is wrong, since it doesn't actually judge the hand. History:
   until Dec 2026 a bot that had just missed its own bid could mock yours,
   and a miss either way drew the same pool.
+  Mid-hand, a bid is reached, never made: takeMade and takenMade both say
+  so, every tone (Dec 2026). Impossible's takenMade, like its bidMe, may
+  say it knows your cards but never judges them (winners, can't duck), as
+  the line doesn't read them.
+- Bot mood (Dec 2026): takeMade never fires on a hand's last trick, so its
+  lines say the bid is reached, not made, and own up to the ducking left;
+  Expert's 36 and the worst 13 of nice's were rewritten too; evil's stay,
+  as Impossible sees every hand and solves the endgame, so "made" is earned.
+  Hard's 54 were rewritten so (about half said the hand was won: "Now I
+  disappear", "rest of the hand's yours"), and takeMadeLast (Hard, 30
+  lines, under the 54 trick-event floor as it fires rarely) covers one
+  card left. Hard's take and overTrick lines stay as they are: they brag
+  about the trick, not the hand, and tying them to the odds would bring
+  the tells back. Hand-end mood, Hard, Practice only: botPlay
+  sets k.odds, the chosen card's weighted share of sampled deals ending
+  exactly on its bid (a forced card sets none); prBotMove keeps each
+  seat's lowest and highest a hand in P.bo, indexed by the hand's place in
+  P.rounds; prView sends it as v.bo. At the hand's result olMood picks, in
+  place of made or bust/bustOver (hot still wins at a streak milestone):
+  made with lo .75+ madeEasy (never in doubt), made with lo under .3
+  madeLucky (jammy, owned up to), missed with hi .75+ bustCruel (had it,
+  lost it), missed short with hi under .25 bustDoomed (dud from the deal);
+  else the usual pool. Only a tone with the pool uses it (Hard today); a
+  hand with no odds falls back. Online views carry no bo, as cw-bot sends
+  none, so the usual pools play there (§13). Floors 20 each, under Hard's
+  30 for a hand event, as they fire only in Practice. bustCruel and
+  bustDoomed are in OL_SAD and OL_DOWN.
+  Hand-end only by design: nothing is said until the hand is over, so it
+  gives away nothing about a bot's cards. Live mood, not built, kept for
+  other games: the same k.odds read during play (brag above about .75,
+  nervy between, gloom under about .25) would pick in-play lines. In
+  Contract Whist that is a tell: a bot saying it's safe tells you not to
+  bother stuffing it, one saying it's doomed that its hand is weak. It
+  suits a game where nobody can act on a player's confidence. Online it
+  needs the server bot to send each seat's odds in the state, as phones
+  never see bot hands.
 
 ════════════════════════════════════════════════════════════
 §24  CHALLENGES
@@ -6702,7 +6754,7 @@ loPeekText, loHTML, loWire, ol.loSel, ol.loPeek, ol.loShown, ol.loLevel,
 ol.loRounds, data-lom, data-locard, markers, early, theme,
 pub, beer mats, clock, last orders bell, ol.loBell, Time please,
 claim, Expert, match play, stall, Schotten Totten, sideways, landscape,
-drag, olFling, lo-col.drop
+drag, olFling, lo-col.drop, flip, column wash, --mk-open, --mk-bg
 ════════════════════════════════════════════════════════════
 Status: phases 2–5 (§31), Dec 2026, for the base game
 (Expert claims built too, offered until Dec 2026; below): Practice against one bot, online (§30), rated with a
@@ -6741,25 +6793,41 @@ Screen: not the §16 table. ol.lo holds the game and viewOnline draws loHTML
 ahead of every ol.local view; no chat or banter. Columns, one per marker,
 with the bot's side above and yours below (.lo-col, .lo-sd, .lo-mk; chips
 .lo-c in the colour's hue). Bar: markers each, the clock, Round when a
-match, and a close button. Pub theme (Dec 2026): the felt is a wooden bar
-top with a brass rim; the bar is a dark wood plank with brass trim; chips
-and hand cards are cream card stock; markers are beer mats (gold and tilted
-to you when yours, dark with a red ring when theirs). Each column has five
+match, and a close button. Pub theme (Dec 2026): the board is the player's
+own felt, pattern and crest (§21 Player Settings), all six colours and
+every pattern checked under the board; the bar is a dark wood plank with
+brass trim; chips and hand cards are cream card stock; markers are beer
+mats (46px, 34px sideways; rings, a card-thick rim, a dark outline): cream
+with red rings when open, gold with a cream edge, a glow and tilted to you
+when yours, red with a cream ring and edge and tilted to them when theirs.
+The cream edge is what keeps their mats visible on claret. Playable and
+drop columns are outlined in cream, not gold, so they show on the gold
+felt. Each column has five
 rows (.lo-col: their mat slot, their side, the open mat, your side, your mat
-slot), so a won mat moves to its winner's edge, where a line of three reads
-along it, while every card stays put. The tray is a chalkboard in a wood
+slot), so a won mat moves to its winner's edge while every card stays put.
+A won column takes a full-height wash, strongest at the winner's end:
+light gold with a gold outline when yours, dark with a red outline when
+theirs. Light against dark, not gold against red, so it shows on the gold
+and claret felts. A line of three glows gold as a block. A mat just won
+(.won) flips: edge-on still showing its open face (--mk-open), then back
+in the winner's (--mk-bg), 0.7s, none under reduced motion. History:
+until Dec 2026 a won mat only popped and the column stayed bare. The tray
+is a slate board in a wood
 frame, ringed gold on your turn, with a brass button and chalk-outline
 ghosts; the clock's face is cream with dark hands in either theme; the
 hand sits under a brass rail. Sideways (Dec 2026): on a phone (landscape
 up to 500px tall, or portrait up to 500px wide, turned 90° in CSS as table
 mode's board is, §16) the table fills the screen: the hand in one column
-down the left with the rail beside it, the board in the middle (28px mats),
+down the left with the rail beside it, the board in the middle,
 the bar (You and the bot side by side, then the clock and Round) and the
 tray stacked down a 150px column on the right; the tray's buttons stick to
 its foot and a round end's shelf shrinks, so they never scroll away.
 History: until Dec 2026 a won mat moved by grid order and pushed its
 column's cards with it, the clock's hands took --ink (invisible in dark),
-and the chalkboard hid your-turn glow. Tablets and desktop keep the
+and the tray hid your-turn glow. Briefly in Dec 2026 the board was a wood
+bar top and the tray a green chalkboard: too much brown, and the green
+tray blurred into the felt once the felt returned. Tablets and desktop
+keep the
 stacked layout. The
 clock (.lo-clk, in place of Deck) runs
 10:40 to 11:00 as the deck empties; when the last card is drawn it rings
