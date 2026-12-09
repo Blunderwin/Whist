@@ -290,7 +290,8 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   phase is auction or play; the phase check allows 'auction'. Added Dec 2026.
   cw_ol_tables.rematch (uuid → cw_ol_tables.id, on delete set null): the
   lobby cw_ol_rematch opened from this finished table (§16 Done). Added Dec
-  2026.
+  2026. cw_ol_rematch drops daily, challenge and again from the copied
+  settings (Dec 2026; it copied them whole before).
   cw_ol_tables.bot_claim (int) and bot_claim_at (timestamptz): unused,
   always null. cw_ol_bot_know is STABLE and claims nothing, so every cw-bot
   ping searches; cw_ol_bot_move's version check lets only the first move
@@ -3293,7 +3294,8 @@ Page:
   hand's tricks and the last trick held 2.4s, 2.8s on the board) until
   OL_END_MS (1s) after its sweep. Not after a draw.
   Rematch (Dec 2026; cw_ol_rematch, cw_ol_tables.rematch): a seated player
-  at a finished online Whist game opens a lobby with the same settings,
+  at a finished online Whist game opens a lobby with the same settings
+  (less daily, challenge and again: a rematch is an ordinary table, §24),
   bots and seat order (each seat's ord is its old seat; settings.nextDealer
   is the old first dealer plus one) and is its host. The view's rematch
   (that lobby's code while it is in lobby or play) turns everyone else's
@@ -6224,7 +6226,9 @@ bench, cw_dd_bench, cw_dd_bench_load, cw_dd_bench_save, ddBench,
 ddBenchHTML, DD_BENCH, data-ddbench, ol.dd.bn, ol.dd.bq, bots in your seat,
 howPicks, howHTML, HOW_HCP, HOW_DAYS, data-how, howk, Crash of the week,
 Perfect game, seeded bots, seeded, think, board hidden, quit in hand,
-quit confirms, olDDQuit, olDDSure
+quit confirms, olDDQuit, olDDSure, mix a table, ddMixHTML, ddMixGames,
+DD_MIX, data-ddmix, ol.dd.mix, One go only, lockAsk, DD_TOP, show all, data-ddall, data-ddallx,
+ddAll, ddAllClose, ol.dd.all, rematch settings
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. Schema and grants: §3 (Challenges).
 - Hand viewer: a sheet (hvBox) that replays a finished online hand card by
@@ -6285,7 +6289,10 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   out the same deck per hand to the same seats.
 - Quit confirms: at a ranked Daily deal table, Leave and Draw ask twice
   (olDDQuit leads with the cost, then olDDSure). Experts and Impossible
-  ask once; a second go gets the plain solo-table prompt.
+  ask once; a second go gets the plain solo-table prompt. Both are browser
+  confirm() boxes, kept on purpose over an in-page dialog: their buttons
+  can't be relabelled, so the text says in capitals what is lost (FORFEIT,
+  LAST) and spells out "OK = quit, Cancel = keep playing".
 - Fairness: a quit counts as last at the score reached (status drawn after
   Leave or a draw vote, abandoned after the 6-hour sweep). The solo Leave
   and End as a draw confirms add olDDQuit's line (Daily deal: 4th and your
@@ -6294,8 +6301,10 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   a lone person (§16 Turn timer, no clock alone). Until Dec 2026 they only
   said "ends here as a draw". Undo needs a
   second person, so there is none against bots. The deck is tied to the
-  table's cw_dd_runs row, not its settings: a rematch copies settings.daily
-  but deals at random, and its game only stays hidden till 6am. Today's
+  table's cw_dd_runs row, not its settings. A rematch drops daily,
+  challenge and again from its settings (Dec 2026), so it is an ordinary
+  table: not in Hand by hand or Same deal, no challenge quit warning, not
+  hidden till 6am. It copied them before; no such game was stored. Today's
   daily games are hidden from anon reads (§3); the board shows names,
   places and scores only.
 - Seeded bots (Dec 2026, cw-bot's think, outside the engine markers): at
@@ -6307,8 +6316,8 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   table's several pings agree. Strength is unchanged: same samples, just
   repeatable. It holds while a move finishes inside k.until (1.5s);
   Hard's slowest is about 20 ms on the Mac, but a move cut short by the
-  deadline stops early and can differ. A rematch carries settings.daily
-  but deals at random, so seeding there is harmless.
+  deadline stops early and can differ. A rematch has no settings.daily,
+  so its bots aren't seeded.
 - Board (cw_dd_board(mode, day)): runs joined to their table and, once
   closed, to the cw_online_games row; totals by cw_dd__tot over the closed
   game's rounds, or the live table's while in play. Daily: {day (the day
@@ -6345,11 +6354,16 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   move times; run it after any change to the bench, the table rules or a
   cwbot.mjs regen, before redeploying.
 - Page: ddPanelHTML on the On phones home, Whist, online only, under Play
-  online: Challenges with a tab per board (ol.dd.tab), the hint, Play (a
-  remembered player only, through unlockPlayer; Daily deal shows your
-  result instead once you've played) and the board. Today's Daily deal
-  board shows blank (up to five greyed rows of dots, no names or scores in
-  the page, with how many have played and what unlocks it) until your first go
+  online: Challenges with a tab per board (ol.dd.tab), the hint, Play
+  (full width; a remembered player only, through unlockPlayer; Daily deal
+  shows your result instead once you've played) and the board. The Daily
+  deal's Play first asks One go only (lockAsk, no PIN rows): one ranked
+  go, play it when you've time to finish, Step away keeps your seat for
+  up to 6 hours, a forfeit places you last; Cancel starts nothing. A late
+  go or a second go doesn't ask. Today's Daily deal board shows blank
+  (always five greyed rows of dots, even before anyone has played, no
+  names or scores in the page, with how many have played and what
+  unlocks it; until Dec 2026 one row per player, up to five) until your first go
   there has finished (a quit counts). This is page only: cw_dd_board
   serves anyone. A quit row reads "quit in hand n", where n is hands + 1,
   because stored hands are finished ones. The Daily deal adds
@@ -6361,7 +6375,22 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   past day into ol.dd.past, and stops once nobody that day is still
   playing. ddPaint redraws just #ddPanel so typing elsewhere on the home
   survives. ddStart sends cw_dd_start, then olEnter like Online bots.
-  Until Dec 2026 the page showed only yesterday's top 3.
+  Every board (today's, Past deals, Experts, Impossible) shows its top
+  DD_TOP (10), plus your own row at its real rank if lower, then Show all
+  N (data-ddall: now:<tab> or the past day) opening a sheet (#ddAll,
+  ol.dd.all) with every row. It closes on the ×, the shade or Esc
+  (ddAllClose), focus back to its button; ddPaint keeps its scroll
+  through a reload. Until Dec 2026 the page showed only yesterday's top 3,
+  then every row.
+- Mix a table (Dec 2026, page only): under Past deals, chips for each
+  board name whose game of that deal this phone has loaded (ddMixGames:
+  settings.daily, not again, earliest finished per name so a rematch
+  isn't taken). Pick 2 to DD_MIX (5); ol.dd.mix holds {day, sel} and
+  resets on a new day. Shows a shelf (gmShelf with a tag line: the
+  board's place on the day, "late" for a late go) and a Hand by hand
+  table, each column that person's own score and bid/won. Bids needn't
+  add up and the hook doesn't apply; trumps aren't shown, as called
+  trumps can differ by game.
 - Stats: these are solo bot tables, so splitOnline puts them in
   onlineBots and the Hall of Fame and Elo never count them (§10, §17).
 

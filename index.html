@@ -182,6 +182,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,7
 .pint.lead .score{color:var(--gold-lite)}
 .pint .streak{font-size:12px}
 .pint .drinks{font-family:"Space Mono";font-size:12px;color:var(--red-lite);min-height:16px}
+.pint .place{color:var(--gold-lite)}
 
 .round-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .round-head .rno{font-family:"Cinzel";font-size:22px;color:var(--ink)}
@@ -5641,7 +5642,7 @@ function shelfTick(now){
   });
   if(moving) SHELF.raf = requestAnimationFrame(shelfTick); else SHELF.t = 0;
 }
-function shelf(g,t,ld,dr,mode,dk,lv,fill){
+function shelf(g,t,ld,dr,mode,dk,lv,fill,tag){
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let pour = false; const sid = ++SHELF.n;
   const lo = Math.min(0, ...t);
@@ -5663,14 +5664,15 @@ function shelf(g,t,ld,dr,mode,dk,lv,fill){
     <div class="name" title="${esc(nm)}">${esc(sn[i])}</div>
       <div class="score">${t[i]}${skTxt?` <span class="streak">${skTxt}</span>`:''}</div>
       ${mode==="twist" ? `<div class="drinks">${dr[i]>0?`&#127866; ${dr[i]}`:''}</div>` : ''}
+      ${tag ? `<div class="drinks place">${tag[i] || ''}</div>` : ''}
     </div>`;
   }).join("");
   if(pour && !SHELF.raf) SHELF.raf = requestAnimationFrame(shelfTick);
   return `<div class="shelf">${pints}</div>`;
 }
-function gmShelf(id, names, drinks, t, lead, h, lv){
+function gmShelf(id, names, drinks, t, lead, h, lv, tag){
   const lo = Math.min(0, ...t), hi = Math.max(1, ...t);
-  return shelf({ id, players:names }, t, { winners:lead, max:1 }, null, h, drinks, lv || t.map(x=> 100*(x - lo)/Math.max(1, hi - lo)), true);
+  return shelf({ id, players:names }, t, { winners:lead, max:1 }, null, h, drinks, lv || t.map(x=> 100*(x - lo)/Math.max(1, hi - lo)), true, tag);
 }
 function gameShelf(v){
   const id = v.gameId || v.code, P = v.players, n = P.length, all = P.map((_, s)=> s), R = v.rounds || [];
@@ -9867,6 +9869,7 @@ async function brOnline(){
 }
 // Challenges (§24): the Daily deal (the day's ten hands, you against three Hard bots, one go) and the Expert and Impossible boards; dealt and scored on the server.
 const DD_MODES = [["daily","Daily deal"],["expert","Experts"],["impossible","Impossible"]];
+const DD_TOP = 10;
 const DD_LEVEL = { daily:"hard", expert:"expert", impossible:"impossible" };
 const DD_HINT = { daily:"Today's ten hands, the same for everyone: you against three Hard bots. One go a day, a new deal at 6am. Ranked by finishing place, then score; quit and you're fourth.", expert:"You against three Expert bots, who play as a team to sink you. New cards every time. Ranked by best finish, then score.", impossible:"Three Impossible bots that see every hand, yours included. Ranked by best score, with how often you dodged last place." };
 const ddOrd = n=> n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th","st","nd","rd"][n % 10] || "th");
@@ -9924,11 +9927,54 @@ function ddBenchHTML(b, day){
   const h = left.length ? Math.min(...left.map(l=> (x[l] && x[l].hand) || 1)) : 10;
   return `<div class="picker-hint"${left.length ? ` data-ddbench="${esc(day)}"` : ""}>Bots in your seat on this deal: ${got}${left.length ? `${got ? "; " : ""}${netUp ? `the rest are playing (hand ${h} of 10)…` : "not played yet."}` : ""}</div>`;
 }
+// Mix a table (§24 Mix a table): up to DD_MIX people's games of one past deal side by side, each with their own bids and tricks.
+const DD_MIX = 5;
+function ddMixGames(day){
+  const by = new Map();
+  hvAll().filter(g=> g.settings && g.settings.daily===day && !g.settings.again && (g.rounds || []).some(r=> r.recorded))
+    .sort((a, b)=> Date.parse(a.finishedAt || 0) - Date.parse(b.finishedAt || 0))
+    .forEach(g=>{ const k = String(g.players[hvHuman(g)] || "").toLowerCase(); if(k && !by.has(k)) by.set(k, g); });
+  return by;
+}
+function ddMixHTML(day, rows){
+  const by = ddMixGames(day), M = ol.dd.mix && ol.dd.mix.day===day ? ol.dd.mix : (ol.dd.mix = { day, sel:[] });
+  const names = rows.map(r=> r.name).filter(n=> by.has(String(n).toLowerCase()));
+  if(names.length < 2) return "";
+  const sel = M.sel.filter(n=> names.includes(n));
+  const chips = names.map(n=>{ const on = sel.includes(n); return `<button type="button" class="chip" data-ddmix="${esc(n)}" aria-pressed="${on}"${!on && sel.length >= DD_MIX ? " disabled" : ""}>${esc(n)}</button>`; }).join("");
+  const head = `<h3 class="sec">Mix a table</h3><div class="picker-hint">Pick up to ${DD_MIX} people who played this deal to see their games as one table. Each keeps their own bids, so they won't add up to the hand, and the hook doesn't apply. Under each glass: where they finished on the day.</div><div class="chip-row">${chips}</div>`;
+  if(sel.length < 2) return head;
+  const gs = sel.map(n=> by.get(String(n).toLowerCase())), seat = gs.map(hvHuman);
+  const t = gs.map((g, k)=> totals(g)[seat[k]]), hi = Math.max(...t), lead = t.map((v, k)=> v===hi ? k : -1).filter(k=> k >= 0);
+  const drinks = gs.map((g, k)=> (Array.isArray(g.drinks) && g.drinks[seat[k]]) || drinkFor(sel[k]));
+  const place = sel.map(n=>{ const r = rows.find(x=> String(x.name).toLowerCase()===String(n).toLowerCase()); return !r || r.place==null ? "" : `${ddOrd(r.place)}${r.late ? " late" : ""}`; });
+  const n = Math.max(...gs.map(g=> g.rounds.length));
+  const body = Array.from({ length:n }, (_, i)=>{
+    const c = gs.find(g=> g.rounds[i]).rounds[i].cards;
+    return `<tr><td class="rh">${c}c</td>${gs.map((g, k)=>{
+      const r = g.rounds[i], s = seat[k];
+      if(!r || !r.recorded) return `<td class="sc">&middot;</td>`;
+      const b = r.bids[s], w = r.tricks[s];
+      return `<td class="sc"><span class="${b!=null && b===w ? "made" : ""}">${roundScore(b, w, g.settings)}</span><br><small style="color:var(--ash)">bid ${b ?? "·"}/${w ?? "·"}</small></td>`;
+    }).join("")}</tr>`;
+  }).join("");
+  return `${head}${gmShelf(`ddmix|${day}`, sel, drinks, t, lead, "ddmix", null, place)}<div class="pad"><table><thead><tr><th>Rnd</th>${sel.map(x=> `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total</td>${t.map(v=> `<td>${v}</td>`).join("")}</tr></tfoot></table></div>`;
+}
 function ddPaint(){
-  const el = $("#ddPanel");
+  const el = $("#ddPanel"), was = $("#ddAll");
   if(!el || state.tab!=="online" || ol.code) return;
+  const y = was ? was.scrollTop : 0;
   el.outerHTML = ddPanelHTML();
   ddWire();
+  const s = $("#ddAll");
+  if(s) s.scrollTop = y;
+}
+function ddAllClose(){
+  const k = ol.dd.all;
+  ol.dd.all = null;
+  ddPaint();
+  const b = k ? $(`#ddPanel [data-ddall="${CSS.escape(k)}"]`) : null;
+  if(b) b.focus({ preventScroll:true });
 }
 function ddWire(){
   pzWire();
@@ -9942,12 +9988,23 @@ function ddWire(){
     finally{ ol.busy = false; }
   };
   const go = $("#ddGo"), late = $("#ddLate");
-  if(go) go.onclick = run(null);
+  if(go) go.onclick = ol.dd.tab!=="daily" ? run(null) : async ()=>{
+    if(ol.busy) return;
+    if(await lockAsk({ title:"One go only", msg:"This is your one ranked go at today's deal, so play it when you've time to finish all ten hands. You can step away mid-game (Step away · keep my seat) and come back within 6 hours, but if you forfeit you're placed last (4th).", fields:[], ok:"Deal me in", check: async ()=> "" })) run(null)();
+  };
   if(late) late.onclick = run(late.dataset.day);
   $$("#ddPanel [data-ddagain]").forEach(b=> b.onclick = run(b.dataset.ddagain, true));
   $$("#ddPanel [data-hvg0]").forEach(b=> b.onclick = ()=> hvOpen(hvFind(b.dataset.hvg0), 0));
   $$("#ddPanel [data-ddday]").forEach(b=> b.onclick = ()=>{ if(!b.dataset.ddday) return; ol.dd.pday = b.dataset.ddday; ddPaint(); });
   $$("#ddPanel [data-ddbench]").forEach(e=> ddBench(e.dataset.ddbench));
+  $$("#ddPanel [data-ddmix]").forEach(b=> b.onclick = ()=>{ const M = ol.dd.mix, n = b.dataset.ddmix; M.sel = M.sel.includes(n) ? M.sel.filter(x=> x!==n) : [...M.sel, n].slice(0, DD_MIX); ddPaint(); });
+  $$("#ddPanel [data-ddall]").forEach(b=> b.onclick = ()=>{ ol.dd.all = b.dataset.ddall; ddPaint(); });
+  $$("#ddPanel [data-ddallx]").forEach(b=> b.onclick = ddAllClose);
+  const sh = $("#ddAll");
+  if(sh){
+    sh.onkeydown = e=>{ if(e.key==="Escape"){ e.preventDefault(); ddAllClose(); } };
+    if(!sh.contains(document.activeElement)) sh.focus({ preventScroll:true });
+  }
   ddLoad(ol.dd.tab);
   if(ol.dd.tab==="daily") ddLoadDay(ddPastDay(ol.dd.data.daily));
 }
@@ -9957,12 +10014,18 @@ function ddPanelHTML(){
   const tabs = `<div class="seg sp-mode g3" role="group" aria-label="Challenge" style="margin-top:12px">${DD_MODES.map(([k, l])=> `<button type="button" class="btn sm ghost segbtn" data-ddtab="${k}" aria-pressed="${t===k}">${l}</button>`).join("")}</div>`;
   const fig = r=> t==="impossible" ? `${r.score}` : r.place==null ? "playing…" : `${ddOrd(r.place)} &middot; ${r.score}`;
   const meta = r=> t==="daily" ? [r.late ? "late, unranked" : "", r.place==null ? `${r.hands} of 10 hands` : r.status!=="done" ? `quit in hand ${Math.min(r.hands + 1, 10)}` : ""].filter(Boolean).join(" &middot; ") : `${r.games} game${r.games===1 ? "" : "s"}${t==="impossible" ? ` &middot; ${r.notLast} not last &middot; best ${ddOrd(r.place)}` : ""}`;
-  const ul = rs=> `<ul class="hof">${rs.map((r, i)=> `<li class="hof-row${String(r.name).toLowerCase()===lo ? " me" : ""}${r.late ? " late" : ""}"><span class="rk">${r.late ? "&ndash;" : i + 1}</span><span><span class="nm">${esc(r.name)}</span>${meta(r) ? `<br><span class="meta">${meta(r)}</span>` : ""}</span><span class="w">${fig(r)}</span><span class="meta"></span></li>`).join("")}</ul>`;
+  const li = (r, i)=> `<li class="hof-row${String(r.name).toLowerCase()===lo ? " me" : ""}${r.late ? " late" : ""}"><span class="rk">${r.late ? "&ndash;" : i + 1}</span><span><span class="nm">${esc(r.name)}</span>${meta(r) ? `<br><span class="meta">${meta(r)}</span>` : ""}</span><span class="w">${fig(r)}</span><span class="meta"></span></li>`;
+  const ul = rs=> `<ul class="hof">${rs.map((r, i)=> li(r, i)).join("")}</ul>`;
+  const top = (rs, key)=>{
+    if(rs.length <= DD_TOP) return ul(rs);
+    const mi = rs.findIndex(r=> String(r.name).toLowerCase()===lo);
+    return `<ul class="hof">${rs.map((r, i)=> i < DD_TOP || i===mi ? li(r, i) : "").join("")}</ul><button type="button" class="btn ghost sm" data-ddall="${esc(key)}" style="margin-top:8px">Show all ${rs.length}</button>`;
+  };
   const wait = `<div class="picker-hint">${netUp ? "Loading…" : "Offline."}</div>`;
-  const shut = t==="daily" && rows && rows.length && !(mine && mine.place!=null);
+  const shut = t==="daily" && !!rows && !(mine && mine.place!=null);
   const why = !me ? "Sign in and play today's deal to see how everyone else did." : mine ? "Finish your go to see how everyone else did." : "Play today's deal to see how everyone else did.";
-  const ghost = !shut ? "" : `<div class="picker-hint">${why} ${rows.length} ${rows.length===1 ? "player" : "players"} so far.</div><ul class="hof" aria-hidden="true">${rows.slice(0, 5).map((r, i)=> `<li class="hof-row late"><span class="rk">${i + 1}</span><span><span class="nm">&bull;&bull;&bull;&bull;&bull;&bull;</span></span><span class="w">&ndash;</span><span class="meta"></span></li>`).join("")}</ul>${rows.length > 5 ? `<div class="picker-hint">and ${rows.length - 5} more</div>` : ""}`;
-  const list = !rows ? wait : shut ? ghost : rows.length ? ul(rows) + (t==="daily" ? ddBenchHTML(d, d.day) : "") : `<div class="picker-hint">${t==="daily" ? "Nobody has played today's deal yet. Be first." : "Nobody yet. Be first."}</div>`;
+  const ghost = !shut ? "" : `<div class="picker-hint">${why} ${rows.length ? `${rows.length} ${rows.length===1 ? "player" : "players"} so far.` : "Nobody has played it yet."}</div><ul class="hof" aria-hidden="true">${Array.from({ length:5 }, (_, i)=> `<li class="hof-row late"><span class="rk">${i + 1}</span><span><span class="nm">&bull;&bull;&bull;&bull;&bull;&bull;</span></span><span class="w">&ndash;</span><span class="meta"></span></li>`).join("")}</ul>${rows.length > 5 ? `<div class="picker-hint">and ${rows.length - 5} more</div>` : ""}`;
+  const list = !rows ? wait : shut ? ghost : rows.length ? top(rows, `now:${t}`) + (t==="daily" ? ddBenchHTML(d, d.day) : "") : `<div class="picker-hint">Nobody yet. Be first.</div>`;
   const pd = t==="daily" ? ddPastDay(d) : null, pb = pd ? D.past[pd] : null, yd = pd ? ddShift(d.day, -1) : null;
   const nb = (day, l)=> `<button type="button" class="btn ghost sm" data-ddday="${day || ""}"${day ? "" : " disabled"}>${l}</button>`;
   const lbl = pd===yd ? "Yesterday" : pd ? new Date(pd + "T12:00:00Z").toLocaleDateString(undefined, { weekday:"short", day:"numeric", month:"short", timeZone:"UTC" }) : "";
@@ -9974,12 +10037,14 @@ function ddPanelHTML(){
   };
   const lateGo = !me || !netUp || !pr || !pr.length ? "" : pm ? (pm.place==null ? `<div class="picker-hint">Your go at this deal is still in play: Rejoin it above.</div>` : ag(pb, pd))
     : `<button type="button" class="btn ghost" id="ddLate" data-day="${pd}" style="margin-top:8px">Play this deal late</button><div class="picker-hint">Missed it? A late go shows greyed out and unranked, as anyone can replay this deal's hands by now.</div>`;
-  const past = !pd ? "" : `<h3 class="sec">Past deals</h3><div class="gnav" style="margin:0 0 8px">${nb(d.first && pd > d.first ? ddShift(pd, -1) : null, "&lsaquo; Older")}<span>${lbl}</span>${nb(pd < yd ? ddShift(pd, 1) : null, "Newer &rsaquo;")}</div>${!pr ? wait : pr.length ? ul(pr) + ddBenchHTML(pb, pd) : `<div class="picker-hint">Nobody played this deal.</div>`}${lateGo}`;
+  const past = !pd ? "" : `<h3 class="sec" style="margin-top:28px">Past deals</h3><div class="gnav" style="margin:0 0 8px">${nb(d.first && pd > d.first ? ddShift(pd, -1) : null, "&lsaquo; Older")}<span>${lbl}</span>${nb(pd < yd ? ddShift(pd, 1) : null, "Newer &rsaquo;")}</div>${!pr ? wait : pr.length ? top(pr, pd) + ddBenchHTML(pb, pd) : `<div class="picker-hint">Nobody played this deal.</div>`}${lateGo}${pr && pr.length ? ddMixHTML(pd, pr) : ""}`;
   const go = !me ? `<div class="picker-hint">Sign in first (Who am I?, top right): the boards need a player with a PIN.</div>`
     : t==="daily" && mine ? `<div class="picker-hint">${mine.place==null ? "Your go is still in play: Rejoin it above." : `You came ${ddOrd(mine.place)} with ${mine.score}. A new deal at 6am.`}</div>${mine.place!=null && netUp ? ag(d, d.day) : ""}`
     : !netUp ? `<div class="picker-hint">Offline: challenges are dealt and scored online, so they need a connection.</div>`
-    : `<button type="button" class="btn" id="ddGo" style="margin-top:12px">${t==="daily" ? "Play today's deal" : t==="expert" ? "Take on the Experts" : "Take on Impossible"}</button>`;
-  return `<section class="panel" id="ddPanel"><h2>Challenges</h2>${tabs}<div class="sub">${DD_HINT[t]}</div>${go}<div class="feedback">${D.err ? `<span class="tag warn">${esc(D.err)}</span>` : ""}</div>${list}${past}${t==="daily" ? hvDailyHTML(pd) : ""}</section>`;
+    : `<button type="button" class="btn" id="ddGo" style="display:flex;width:100%;margin-top:12px">${t==="daily" ? "Play today's deal" : t==="expert" ? "Take on the Experts" : "Take on Impossible"}</button>`;
+  const allOf = D.all && D.all===`now:${t}` && rows && rows.length && !shut ? [rows, t==="daily" ? "Today's deal" : DD_MODES.find(m=> m[0]===t)[1]] : D.all && D.all===pd && pr ? [pr, lbl] : null;
+  const sheet = !allOf ? "" : `<button type="button" class="ol-shade" data-ddallx aria-label="Close board"></button><div class="ol-sheet" id="ddAll" role="dialog" aria-modal="true" aria-label="${allOf[1]}: everyone" tabindex="-1" style="outline:none"><div class="sh-hd"><div><h3>${allOf[1]}</h3><small>${allOf[0].length} players</small></div><button type="button" class="ol-x" data-ddallx aria-label="Close board">&times;</button></div>${ul(allOf[0])}</div>`;
+  return `<section class="panel" id="ddPanel"><h2>Challenges</h2>${tabs}<div class="sub">${DD_HINT[t]}</div>${go}<div class="feedback"${D.err ? "" : ` style="min-height:0;margin:12px 0 0"`}>${D.err ? `<span class="tag warn">${esc(D.err)}</span>` : ""}</div>${list}${past}${t==="daily" ? hvDailyHTML(pd) : ""}${sheet}</section>`;
 }
 // Daily puzzle (§25 Daily Puzzles): one decision a day from PZ, graded ahead by tools/puzzlegen.mjs. Answers stay on this phone (PZ_KEY).
 // PZ:BEGIN (tools/puzzlegen.mjs rewrites this block; one puzzle a line)
@@ -10428,12 +10493,12 @@ function olTM(v){ return v.me!=null && !!(v.settings || {}).table && !!v.screen;
 function olDDQuit(v){
   const s = v.settings || {};
   if(s.again || !(s.daily || s.challenge)) return "";
-  return (s.daily ? "Quit this deal? You finish 4th on its board, and your one go at it is used up." : "Quit this challenge? It goes on the board as a last-place game.") + " To come back later instead, use Step away · keep my seat.";
+  return (s.daily ? "THIS IS YOUR ONLY RANKED ATTEMPT.\n\nAre you sure you want to FORFEIT it? You'll come LAST (4th) on this deal's board and can't get it back." : "QUIT THIS CHALLENGE?\n\nIt goes on the board as a LAST-PLACE game.") + "\n\nOK = quit now.\nCancel = keep playing. To come back later, use Step away · keep my seat.";
 }
 // A ranked Daily deal asks a second time before a quit (§24 Quit confirms).
 function olDDSure(v){
   const s = v.settings || {};
-  return !s.daily || !!s.again || confirm("Are you sure? You will come last on this deal's board, and there's no undo.");
+  return !s.daily || !!s.again || confirm("LAST CHANCE.\n\nOK = FORFEIT your one ranked go and come LAST on this deal's board. There is no undo.\n\nCancel = keep playing.");
 }
 // A contract as pips (§16): one per trick bid, five to a row, blue as won, red past the bid; a zero bid is a ring.
 function olPips(b, w, cls){
