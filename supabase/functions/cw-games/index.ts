@@ -308,7 +308,7 @@ function pdView(M, me = 0){
     moves:c.swaps.filter(w=> w.cs && (w.from===me || (w.to===me && (w.auto || !sw)))).map(w=> ({ ...w, cs:w.cs.slice() })), gameId:null };
 }
 const PD_LV = {
-  easy:{ single:true, exact:false, twos:false, hold:0, keep2:0, pass:.08, end2:false, give1:false, boss:false },
+  easy:{ single:false, exact:false, twos:false, hold:0, keep2:0, pass:.08, end2:false, give1:false, boss:false },
   medium:{ single:false, exact:true, twos:false, hold:0, keep2:0, pass:0, end2:false, give1:true, boss:false },
   hard:{ single:false, exact:true, twos:true, hold:0, keep2:6, pass:0, end2:true, give1:true, boss:true }
 };
@@ -488,7 +488,7 @@ function shView(M, me = 0){
 const SH_LV = {
   easy:{ swap:false, rand:.5, burn:0, at:"Q", press:"", seven:0 },
   medium:{ swap:true, rand:.2, burn:0, at:"Q", press:"", seven:0 },
-  hard:{ swap:true, rand:0, burn:0, at:"Q", press:"", seven:0 }
+  hard:{ swap:true, rand:0, burn:0, at:"Q", press:"", seven:1 }
 };
 function shBotSwaps(M, s){
   const want = shSort([...M.hands[s], ...M.up[s]]).slice(-SH_K), H = M.hands[s].slice(), U = M.up[s].slice(), out = [];
@@ -706,9 +706,9 @@ function loWinsWith(M, s, c, m){
   return own.filter(Boolean).length >= 5 || own.some((x, j)=> x && own[j + 1] && own[j + 2]);
 }
 const LO_LV = {
-  easy:{ noise:.6, rand:0, scale:30, bonus:50, nb:.5, reply:0, rs:6 },
-  medium:{ noise:.15, rand:0, scale:30, bonus:50, nb:.5, reply:0, rs:6 },
-  hard:{ noise:0, rand:0, scale:90, bonus:50, nb:.5, reply:0, rs:6 }
+  easy:{ noise:.6, rand:.15, scale:90, bonus:50, nb:.5, reply:0, rs:6 },
+  medium:{ noise:.15, rand:0, scale:90, bonus:50, nb:.5, reply:0, rs:6 },
+  hard:{ noise:0, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6 }
 };
 function loBotPick(M, s, L = LO_LV.hard){
   const hand = M.hands[s], seen = loOnTable(M);
@@ -823,7 +823,7 @@ const GAMES = {
     step:M=> [M.round, M.moveNo, M.winner].join("."), round:M=> M.round,
     rec:M=> ({ startDealer:M.first, ...gmRec(M.scores.slice(), false, { expert:M.expert, rounds:M.rounds, results:M.results, hist:M.hist || [] }) }) },
 };
-return { GAMES, BV:"a8cefd57" };
+return { GAMES, BV:"c73586d3" };
 })();
 // <<< games engine
 

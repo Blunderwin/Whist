@@ -107,7 +107,7 @@ signIn, signOut, Who am I
 A phone-first pub scorekeeper for Contract Whist. Three tabs: Real cards
 (data-view and state.tab "whist"), Online (labelled On phones; it holds
 Practice with bots and table mode too; Whist, Bridge and five more games
-server-dealt, §16, §31; all but Bridge admin only while tested) and Stats (the Hall of
+server-dealt, §16, §31; all but Bridge and Last Orders admin only while tested) and Stats (the Hall of
 Fame, §10). The Real cards tab's Whist / Bridge / Twist switch
 picks the straight game, a Bridge score card for real cards (§19 OTT) or
 Twist (the same game plus drinks, §6); the Online tab's Whist / Other games
@@ -311,8 +311,10 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   dropped; granted to anon and authenticated, revoked from public) and
   stamps settings.suits 4 or 6; a missing suits means 4. At 6,
   cw_ol__deal adds suit letters G and L (78 cards), cw_ol__trumps accepts
-  them, cw_ol_start caps startCards at 13 × suits / n (10 max, 13 for two
-  players) and cw_ol_add_bot refuses. cw_ol_lobbies also returns suits.
+  them, cw_ol_start caps startCards at 13 × suits / n (10 max) and refuses
+  six suits under 6 seated. cw_ol_create stamps 6 only when p_seats is 6
+  or 7. cw_ol_add_bot takes six-suit tables (it refused them until Dec
+  2026). cw_ol_lobbies also returns suits.
   The page draws all six suits as drinks (§16 Six-suit tables).
 - cw_bridge_games — closed Bridge games: id, created_at, started_at,
   finished_at, code, players (jsonb by seat N E S W), drinks, settings
@@ -2107,9 +2109,8 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho, six suits, onlineSix
   localStorage: on iOS a Safari tab and the home-screen app count as two,
   and private browsing, cleared site data or Safari's 7-day storage expiry
   for unused sites mints a new device.
-- Six-suit tables (§16): bots play the drinks deck at the Practice table
-  only. Online six-suit tables still refuse bots: that needs a cw-bot
-  re-copy (tools/cwbot.mjs) and cw_ol_add_bot to allow six. On six suits
+- Six-suit tables (§16): bots play the drinks deck online and in
+  Practice, 6–7 players only. On six suits
   the bots bid and call by bEst and bBestTrump, tuned on four, with the
   fitted models off: a six-suit fit and a lab tier come first. Nothing
   reads state.games.onlineSix yet: give the games a view of their own
@@ -2801,10 +2802,13 @@ Server (tables in §3):
   cw_ol_live and cw_ol_rejoin (Games in progress, §3), cw_ol_rematch (Done).
   Moves lock the table row, so double taps and
   racing polls serialise.
-Six-suit tables (Dec 2026, admin only; first planned as the four suits
-plus Stout and Lager, built as six drinks): the host
-form's Deck row (Standard / Drinks, ol.suits) sends p_suits 6 to
-cw_ol_create, and the server deals S H D C G L (§3). Every suit is a
+Six-suit tables (Dec 2026, open to everyone; admin only until Dec 2026; first planned as the four suits
+plus Stout and Lager, built as six drinks): 6–7 players only. The Deck
+row (Standard / Drinks, ol.suits) shows on the host and With bots forms
+only at 6 or 7 seats and sends p_suits 6 to cw_ol_create; under 6 the
+choice is kept but not sent. The server stamps six only at 6–7 seats,
+refuses to deal it under 6 seated, and deals S H D C G L (§3); the lobby
+greys Deal and says why. Every suit is a
 drink: S Stout, H Red Wine, C Mojito, D Rosé, G G&T, L Lager
 (OL_DRINK_SUITS). render() sets olSix from the view's settings.suits
 (online tab, the Practice table included, never Bridge) and points OL_SUIT at
@@ -2827,14 +2831,16 @@ trumps"), plain-text messages from olSuitTxt. The hand sorts in OL_SIX
 order (Stout, Red Wine, Mojito, Rosé, G&T, Lager), trumps first with
 Trumps on the left; §21's four-suit orders don't apply. The trumps
 picker shows six suits and NT four to a row (ol-suits six). The lobby
-and the done screen say "drinks deck"; the lobby hides Add a bot and the
-server refuses one; Open tables says it too (cw_ol_lobbies sends suits).
+and the done screen say "drinks deck"; Open tables says it too
+(cw_ol_lobbies sends suits). Server bots play it (cw-bot's copy reads
+settings.suits); until Dec 2026 the lobby hid Add a bot and the server
+refused one.
 Stats: splitOnline puts six-suit games in state.games.onlineSix, out of
 the Hall of Fame, Elo, history and every per-suit stat; nothing reads
 that list yet. The done screen says "saved, not rated: drinks deck" and
 shows no Championship tag or timed-out Elo line.
-Practice (Dec 2026, admin only): the Practice panel's Deck row (prdeck,
-ol.prSuits) deals the drinks deck on the phone against any bot level;
+Practice (Dec 2026, open to everyone; admin only until Dec 2026): the Practice panel's Deck row (prdeck,
+ol.prSuits), shown only at 6 or 7 players, deals the drinks deck on the phone against any bot level;
 never saved. prNew stamps settings.suits 6 and caps the first hand with
 startCap(n, suits), as the server does; prDeck deals the first four or
 all six of BS (SHDCGL); prTrumps takes G and L. The engine reads
@@ -7166,7 +7172,8 @@ Not built: Watch, rematch, a clock shown on the Last Orders board, Twist.
 ════════════════════════════════════════════════════════════
 §31  OTHER GAMES — SWITCH, HALL OF FAME & ELO
 KEYWORDS: Other games, OTHER_GAMES, ol.other, OL_OTHER_KEY, cw_ol_other,
-otherPickHTML, data-olother, gmActsHTML, gmSaved, gmHofGames, GM_HOF,
+otherPickHTML, data-olother, OTHER_OPEN, otherGames, otherSaved, olSeen,
+gmActsHTML, gmSaved, gmHofGames, GM_HOF,
 GM_HOF_MIN, GM_ELO_K, GM_GAMES_KEY, cw_games_other, gmNorm, gmStats, GM_X,
 gmTop, gmList, gmWho, gmHowHTML, viewStatsGm, ol.cbHof, data-gmcb,
 gmRulesHTML, Full rules, .gm-rules,
@@ -7182,21 +7189,26 @@ record from the first game (§3), the bm pd sh cb lo prefixes, the Other
 games switch and admin-only until each opened (below).
 Status: phase 5, Dec 2026. Black Maria (§23), President (§28), Shithead
 (§29), Cribbage (§26) and Last Orders (§27) are built, rated and in the
-Hall of Fame, but admin only again while they are tested (see Admin gate
-below). History: they opened to everyone in Dec 2026, then went back
-behind admin mode; no online game of them had been saved when they opened.
+Hall of Fame. Last Orders is open to everyone; the other four are admin
+only while they are tested (see Admin gate below). History: all five
+opened to everyone in Dec 2026, then went back behind admin mode (no
+online game of them had been saved); Last Orders reopened alone, Dec 2026.
 Switch (brief shared decisions 4 and 6): the On phones home reads Whist |
-Other games. The keys stay ol.hostGame "bridge" and cw_ol_game, so old
-saved picks still work. Other games adds a grid of six (otherPickHTML,
-.seg.sp-mode.g3, OTHER_GAMES): Bridge, Black Maria, President, Shithead,
-Cribbage, Last Orders, held in ol.other (localStorage cw_ol_other, Bridge
-by default). The Hall of Fame's On phones › Other games (state.statMode
-"bridge", kept for the same reason) shows the same grid on the same
-ol.other, so a pick in one shows in the other.
-Admin gate: out of admin mode both switches read Whist | Bridge,
-otherPickHTML draws nothing and ol.other is Bridge (set on load and on
-leaving admin mode in toggleAdmin; entering restores cw_ol_other). A table
-code still joins any game.
+Other games, for everyone. The keys stay ol.hostGame "bridge" and
+cw_ol_game, so old saved picks still work. Other games adds a grid of
+otherGames() (otherPickHTML; .seg.sp-mode.g3 when more than two): in
+admin mode all of OTHER_GAMES, Bridge, Black Maria, President, Shithead,
+Cribbage, Last Orders; out of it Bridge and Last Orders. The pick is held
+in ol.other (localStorage cw_ol_other, Bridge by default). The Hall of
+Fame's On phones › Other games (state.statMode "bridge", kept for the same
+reason) shows the same grid on the same ol.other, so a pick in one shows
+in the other.
+Admin gate: OTHER_OPEN lists the games open to everyone (bridge,
+lastorders); otherGames() is OTHER_GAMES filtered to it out of admin
+mode. olSeen shows Open tables of Whist and otherGames() only. ol.other is
+otherSaved(): cw_ol_other when otherGames() holds it, else Bridge, on load
+and both ways through toggleAdmin. A table code still joins any game.
+Opening another game is adding its key to OTHER_OPEN.
 - Bridge: the home as before (§16, §18).
 - A new game: one panel: its name, Your name (or Playing as), its rules
   and options (the xxPanelHTML functions, now plain panel bodies), a Full
