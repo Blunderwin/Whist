@@ -2979,17 +2979,20 @@ function signIn(){
   return new Promise(done=>{
     const d = document.createElement("dialog");
     d.className = "how";
-    d.innerHTML = `<form class="how-in"><h3>Who am I?</h3><p>Pick your name. If it has a PIN you'll be asked for it; if not, you'll set one.</p><div class="namebox"><input type="text" id="siName" maxlength="24" autocomplete="off" placeholder="Name"><div class="suggest" id="siSug" hidden></div></div><p class="lk-err" aria-live="polite"></p><div class="row"><button type="button" class="btn ghost sm" data-lkx>Cancel</button><button type="submit" class="btn sm">Next</button></div></form>`;
+    d.innerHTML = `<form class="how-in"><h3>Who am I?</h3><p>Enter your full name. If it has a PIN you'll be asked for it; if not, you'll set one.</p><div class="namebox"><input type="text" id="siName" maxlength="24" autocomplete="off" placeholder="Full name"><div class="suggest" id="siSug" hidden></div></div><p class="lk-err" aria-live="polite"></p><div class="row"><button type="button" class="btn ghost sm" data-lkx>Cancel</button><button type="submit" class="btn sm">Next</button></div></form>`;
     document.body.appendChild(d);
     const inp = $("#siName", d), err = $(".lk-err", d), end = v=>{ if(d.open) d.close(); d.remove(); done(v); };
     wireSuggest(inp, $("#siSug", d), allKnownNames(), ()=> [], ()=>{});
     $("[data-lkx]", d).onclick = ()=> end("");
     d.addEventListener("cancel", e=>{ e.preventDefault(); end(""); });
+    inp.addEventListener("input", ()=>{ err.textContent = ""; });
     $("form", d).onsubmit = e=>{
       e.preventDefault();
       const t = inp.value.trim();
-      if(!t || t.includes("+")){ err.textContent = "Type your name."; return; }
-      end(allKnownNames().find(n=> n.toLowerCase()===t.toLowerCase()) || t);
+      if(!t || t.includes("+")){ err.textContent = "Please enter your full name."; return; }
+      const known = allKnownNames().find(n=> n.toLowerCase()===t.toLowerCase());
+      if(!known && !/\s/.test(t)){ err.textContent = "Please enter your full name."; inp.focus(); return; }
+      end(known || t);
     };
     d.showModal(); inp.focus();
   }).then(async t=>{
