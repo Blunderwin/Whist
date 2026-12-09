@@ -13626,9 +13626,9 @@ const BOT_VERSION = 4;
 const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,   bidSamples:0,   voids:false, weigh:false, temp:0 },
   medium: { eps:0,   bidNoise:0, samples:12,  bidSamples:12,  voids:true,  weigh:false, temp:1, v3:{ samples:30, bidSamples:30, weigh:true, temp:0.5 } },
-  hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true, v4:{ plain:true, samples:1920, est2:1, eslot:"r", fsd:1, ftw:0.5 } },
+  hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true, v4:{ plain:true, samples:1920, bidSamples:864, est2:1, eslot:"r", fsd:2, ftw:0.5, hjit:0.15 } },
   expert:     { eps:0, bidNoise:0, samples:240, bidSamples:216, voids:true, weigh:true,  temp:0, own:true, team:true, exact:{ cards:16, samples:40 }, v4:{ sumt:1, last:2, made:20, wild:2, exact:null, samples:960, bidSamples:864 } },
-  impossible: { eps:0, bidNoise:0, samples:1,   bidSamples:1,   voids:true, weigh:false, temp:0, own:true, team:true, peek:true, exact:{ cards:28, samples:1 }, v4:{ sumt:1, exact:{ cards:28, samples:1, nodes:2000000 } } }
+  impossible: { eps:0, bidNoise:0, samples:1,   bidSamples:1,   voids:true, weigh:false, temp:0, own:true, team:true, peek:true, exact:{ cards:28, samples:1 }, v4:{ sumt:1, ms:1500, exact:{ cards:32, samples:1, nodes:5000000, share:true, bid:28 } } }
 };
 const BOT_PERSONAS = [
   { key:"banker",    name:"Banker",    bias:-0.15, grab:0    },
@@ -14340,12 +14340,12 @@ function prKnow(P, s){
     tk.forEach((e,at)=>{ const ci = bcInt(e.c); played.push(ci); playedBy[e.s].push(ci); if(bSuit(ci)!==L) voids[e.s] |= 1 << L; seq.push({ s:e.s, c:ci, at, w:wn[e.s] }); });
     if(win >= 0) wn[win]++;
   }
-  const bot = P.players[s].bot, C = BOT_CFG[bot.level];
+  const bot = P.players[s].bot, C = BOT_CFG[bot.level], X = bCfg({ level:bot.level, v:bot.v || BOT_VERSION, settings:P.settings });
   return { n, me:s, settings:P.settings, cards:c.cards, dealer:c.dealerIndex, lead:c.lead, lastHand:P.roundIdx===P.settings.startCards-1,
     hand:c.hands[s].map(bcInt), bids:c.bids.slice(), trumps:c.trumps==null ? null : BS.indexOf(c.trumps), trumpsBy:c.trumpsBy,
     won:c.tricks.slice(), trick:P.trick.map(e=> ({ s:e.s, c:bcInt(e.c) })), played, playedBy, voids, seq,
     counts:c.hands.map(h=> h.length), tot:totals(prGame(P)), ban:P.phase==="bid" ? prBan(P) : null,
-    persona:bot.persona, level:bot.level, v:bot.v || BOT_VERSION, left:P.settings.startCards - 1 - P.roundIdx, until:C.ms ? performance.now() + C.ms : null,
+    persona:bot.persona, level:bot.level, v:bot.v || BOT_VERSION, left:P.settings.startCards - 1 - P.roundIdx, until:X.ms ? performance.now() + X.ms : null,
     team:C.team ? P.players.map(p=> !!p.bot && p.bot.level===bot.level) : null, all:C.peek ? c.hands.map(h=> h.map(bcInt)) : null, people:P.players.map(p=> !p.bot || !!p.bot.human) };
 }
 function prBotMove(P){

@@ -25,9 +25,9 @@ const BOT_VERSION = 4;
 const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,   bidSamples:0,   voids:false, weigh:false, temp:0 },
   medium: { eps:0,   bidNoise:0, samples:12,  bidSamples:12,  voids:true,  weigh:false, temp:1, v3:{ samples:30, bidSamples:30, weigh:true, temp:0.5 } },
-  hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true, v4:{ plain:true, samples:1920, est2:1, eslot:"r", fsd:1, ftw:0.5 } },
+  hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true, v4:{ plain:true, samples:1920, bidSamples:864, est2:1, eslot:"r", fsd:2, ftw:0.5, hjit:0.15 } },
   expert:     { eps:0, bidNoise:0, samples:240, bidSamples:216, voids:true, weigh:true,  temp:0, own:true, team:true, exact:{ cards:16, samples:40 }, v4:{ sumt:1, last:2, made:20, wild:2, exact:null, samples:960, bidSamples:864 } },
-  impossible: { eps:0, bidNoise:0, samples:1,   bidSamples:1,   voids:true, weigh:false, temp:0, own:true, team:true, peek:true, exact:{ cards:28, samples:1 }, v4:{ sumt:1, exact:{ cards:28, samples:1, nodes:2000000 } } }
+  impossible: { eps:0, bidNoise:0, samples:1,   bidSamples:1,   voids:true, weigh:false, temp:0, own:true, team:true, peek:true, exact:{ cards:28, samples:1 }, v4:{ sumt:1, ms:1500, exact:{ cards:32, samples:1, nodes:5000000, share:true, bid:28 } } }
 };
 const BOT_PERSONAS = [
   { key:"banker",    name:"Banker",    bias:-0.15, grab:0    },

@@ -102,6 +102,8 @@ const VARIANTS = [
   { key:"V4PX8MJ", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:1, ftw:0.5, samples:1920, hjit:0.15 }, what:"V4PX8M, rivals 15% random in play-outs" },
   { key:"V4PX8MB", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:1, ftw:0.5, samples:1920, bidSamples:864 }, what:"V4PX8M, four times the bid samples" },
   { key:"V4PX8MX", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:1, ftw:0.5, samples:1920, rs:2, hjit:0.15, bidSamples:864 }, what:"V4PX8M with every paid lever: resampled from twice the deals, rivals 15% random, four times the bid samples" },
+  { key:"V4PX8M2", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:2, ftw:0.5, samples:1920, bidSamples:864, hjit:0.15 }, what:"Hard as bumped on 9 Dec: V4PX8M with fsd 2, four times the bid samples, rivals 15% random" },
+  { key:"V4PX8MBJ", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:1, ftw:0.5, samples:1920, bidSamples:864, hjit:0.15 }, what:"V4PX8M, four times the bid samples, rivals 15% random (V4PX8M2 at fsd 1)" },
   { key:"V4PMX", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:1, ftw:0.5, rs:2, hjit:0.15, bidSamples:864 }, what:"V4PM with every paid lever: resampled from twice the deals, rivals 15% random, four times the bid samples" },
   { key:"V4PMW3", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:1, ftw:0.5, wd:3 }, what:"V4PM, bid weighting ±1.2 tricks" },
   { key:"V4PMW6", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:1, ftw:0.5, wd:6 }, what:"V4PM, bid weighting ±1.7 tricks" },
@@ -182,7 +184,8 @@ const VARIANTS = [
   { key:"IMPT32D", level:"impossible", v:4, cfg:{ sumt:1, ms:1500, exact:{ cards:32, samples:1, nodes:5000000 } }, what:"Impossible: IMPT32 under a 1.5s deadline" },
   { key:"IMPT32SD", level:"impossible", v:4, cfg:{ sumt:1, ms:1500, exact:{ cards:32, samples:1, nodes:5000000, share:true } }, what:"Impossible: IMPT32S under a 1.5s deadline" },
   { key:"IMPT32BD", level:"impossible", v:4, cfg:{ sumt:1, ms:1500, exact:{ cards:32, samples:1, nodes:5000000, share:true, bid:28 } }, what:"Impossible: IMPT32B under a 1.5s deadline" },
-  { key:"IMPT32BH", level:"impossible", v:4, cfg:{ sumt:1, ms:750, exact:{ cards:32, samples:1, nodes:5000000, share:true, bid:28 } }, what:"Impossible: IMPT32B under a 0.75s deadline (a server twice the Mac's time)" }
+  { key:"IMPT32BH", level:"impossible", v:4, cfg:{ sumt:1, ms:750, exact:{ cards:32, samples:1, nodes:5000000, share:true, bid:28 } }, what:"Impossible: IMPT32B under a 0.75s deadline (a server twice the Mac's time)" },
+  { key:"IMPT32BQ", level:"impossible", v:4, cfg:{ sumt:1, ms:375, exact:{ cards:32, samples:1, nodes:5000000, share:true, bid:28 } }, what:"Impossible: IMPT32B under a 0.375s deadline (a phone at a quarter of a runner)" }
 ];
 
 const shuffle = a=>{ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
