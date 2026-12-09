@@ -106,6 +106,8 @@ const VARIANTS = [
   { key:"V4PMW3", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:1, ftw:0.5, wd:3 }, what:"V4PM, bid weighting ±1.2 tricks" },
   { key:"V4PMW6", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:1, ftw:0.5, wd:6 }, what:"V4PM, bid weighting ±1.7 tricks" },
   { key:"V4PMT1", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:1, ftw:1 }, what:"V4PM, the picker's fitted call at full strength" },
+  { key:"V4PMN3", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:3, ftw:0.5 }, what:"V4PM, later bids guessed with noise of three times the fit's sd" },
+  { key:"V4PMN4", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:4, ftw:0.5 }, what:"V4PM, later bids guessed with noise of four times the fit's sd" },
   { key:"V4PEHO", level:"hard", v:4, cfg:{ plain:true, est2:1, hoff:-0.2 }, what:"V4PE, a person's bids guessed a fifth of a trick lower" },
   { key:"V4PEHP", level:"hard", v:4, cfg:{ plain:true, est2:1, hpol:{ hold:true, cheap:true } }, what:"V4PE, a person plays second hand low and lowest winner in play-outs" },
   { key:"PUND", level:"hard", v:4, person:true, cfg:{ plain:true, est2:1, under:0.3 }, what:"a stand-in person (lone seat): V4PE that bids one under its pick 30% of the time" },

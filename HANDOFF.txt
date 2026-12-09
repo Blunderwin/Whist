@@ -123,7 +123,10 @@ bar), painted by paintMe on every render. With a remembered player (cw_me,
 player page on Stats (openMe, §10 Player page); with none it reads Who am
 I? and opens Sign in (signIn, §20). fitMe shrinks it to a 34px circle (.mini:
 the initial, or a person outline), keeping the name as its title and label,
-only when the path beside it would otherwise be cut short; it reruns on
+only when the path beside it would otherwise be cut short; if three levels
+still don't fit, it then drops the path to the last two (§11 Page bar). It
+measures with .crumb-path.fit, every level at full width, since Safari
+reports no overflow on a clipped button. It reruns on
 every page-bar paint, on resize and once the fonts load. The circle is as
 small as it gets: it never hides on its own. It
 hides with the page bar at a table. Sign out (signOut:
@@ -2088,8 +2091,10 @@ Ornament, all CSS plus one SVG symbol:
   header, which scrolled away; until Nov 2026 each tab wore a suit glyph via
   ::before, which iOS drew as emoji.)
 - Page bar: nav.crumb, sticky at the top under the safe area on every page
-  but a table. crumbs() builds the path from state alone, tab first, and
-  paintCrumb draws its last three levels (Real cards › Whist › New game;
+  but a table. crumbs() builds the path from state alone, tab first;
+  paintCrumb keeps it as crumbAll and fitMe (§1 Me chip) draws (crumbDraw)
+  its last three levels, or two when three won't fit beside the shrunk me
+  chip (Real cards › Whist › New game;
   Online › Other games › Cribbage; Hall of Fame › Real cards › Players,
   then Real cards › Players › name, then Players › name › Game), the last
   in ink. Every level above the page that is a page of its own is a blue
@@ -3684,6 +3689,10 @@ ftw, call read, wds, V4PET, V4PET5, V4PEH6, V4PX8EBW, fit guard, missing fit,
 wdp, rs, resampling, V4PEWP, V4PERS, V4PEWPRS, V4PETRS, person seats,
 k.people, human, hoff, hpol, under, direct, stand-in person, PUND, PHOLD,
 V4PEHO, V4PEHP, people fit, peoplefit.mjs, tools/peoplefit.mjs,
+where the bots stand, start here, next session, next bump, next run,
+model stack, V4PM, V4PX8M, V4PERN, V4PMX, V4PX8MX, V4PMN2, V4PMN3,
+V4PMN4, fsd dose, slot s, V4PMS, V4PMRS, V4PMJ, V4PMB, V4PMW3, V4PMW6,
+V4PMT1, E20LW2M, ship read, 19 at a time, max-parallel, rs clock fix,
 V3, Bots V3, bCfg, v3, calibration, EXP, IMP,
 V4, V4.1, spread, later bidders spread, stochastic rounding, trick timing,
 V4.2, V4.3, V4.4, solo candidates, bSolo, max^n, solo exact, exact.solo, exact.nodes, reply, best reply, read, reading the play, k.seq,
@@ -4892,11 +4901,98 @@ a weighting dose on the stack (V4PMW3 and V4PMW6, wd 3 and 6; V4PMT1,
 ftw 1; V4PERN, no ftw, all against V4PM), V4PX8M against V4PX8 at 5
 players, and more shards on Expert (23), Impossible (11 each) and the
 ×8 next-step block (22); lab/run.txt as committed holds the counts.
-Results: pending. Not run: V4PX8ERS, V4PX8ETRS and
+Short tier (9 Dec 2026, reports 2026-12-09-0345, actions-1 to -6). Hard,
+against V4PE (27,000 pairs a match-up): V4PER +0.4 ±0.1 (+0.6 the day
+before, the top of fifteen), V4PEN1 +0.7, V4PERN +1.0, V4PM +1.2: the
+levers add. Against V4PM (23,000 to 30,000 pairs): V4PMN15 +0.3 ±0.1
+and V4PMN2 +0.5 ±0.1, so fsd is still rising at 2 (V4PMN3, V4PMN4
+next); V4PMB +0.3 at ×2.4, V4PMRS +0.2 at ×1.2, V4PMJ +0.1 ±0.1 at
+×1.2, V4PMX +0.7 ±0.1 at ×3.1, so the paid levers add too; V4PMS −0.1
+±0.1, so one refit was enough and slot s is dropped; V4PMW6 +0.1 ±0.1
+and V4PMW3 −0.2 ±0.1, so wd stays 4; V4PMT1 0.0 and V4PERN −0.1 ±0.1,
+so ftw is worth about 0.1 and stays at 0.5. Expert, against E20LW2 with
+a lone V2 (19,000 pairs): E20LW2M +0.4 ±0.3 margin, E20LW2E, ER and EN
+flat; every one lets the lone seat make more (45% from 43%) while the
+bots score about 1.5 more, wild busts rise (1.11 to about 1.25) and the
+left bot makes 62% from 58%. No Expert change; a lone V2 bids by the
+old model, so this understates the levers against a Hard-like rival.
+Impossible, against IMPNTD with a lone V2: at 4 players (2,500 pairs)
+IMPT32BD +0.8 ±0.2 margin at ×1.5, IMPT32SD +0.7, IMPT32D +0.5, exact
+falling back 8% to 10% against 5%; at 3 players (3,600 pairs) all
+within +0.2 ±0.2. IMPT32BD leads under the deadline; the lone seat
+already wins 0% and is last 100% on a 77-point margin, so no one will
+feel it, but it passed its gate and ships with the next bump (below).
+Long tier: pending. Not run: V4PX8ERS, V4PX8ETRS and
 V4PX20E, overtaken by rs 2 on the stack. Before rs ships anywhere a
 clock runs (k.until: cw-bot's 1.5s, the page's ms), its deal loop
 needs a share of the budget: as written a slow move can spend it all
 dealing and choose from one play-out.
+Where the bots stand (9 Dec 2026, midday): START HERE in a new session.
+Live, page and cw-bot: Hard V4PX8M since the evening of 8 Dec
+(BOT_CFG.hard.v4: plain, samples 1920, est2 1, eslot r, fsd 1, ftw
+0.5), Expert E20LW2, Impossible IMPNT. BOT_VERSION 4, open.
+Still to land. (1) The long tier of the overnight run, due about 19:00
+on 9 Dec: six reports, lab/reports/2026-12-09-*-actions-7 to -12, in
+lab/run.txt's order. 7 is the ship read (V4PX8E, V4PX8ER, V4PX8EN and
+V4PX8M against V4PX8, 4 players); 8, 9 and 10 are V4PX8M against V4PX8
+at 3, 5 and 6 players; 11 the same against a lone MED; 12 the paid
+levers on the ×8 stack (V4PX8MRS, V4PX8MJ, V4PX8MB, V4PX8MX against
+V4PX8M). They are committed to the branch that ran (tobias): pull
+first. (2) The Mac fsd dose, lab/reports/2026-12-09-*-mac.txt: V4PMN3
+and V4PMN4 against V4PMN2, full search, 120 minutes, about ±0.13.
+How to read them. Ship read: V4PX8M clear of 0 against V4PX8 at 4
+players, and not below it at 3, 5, 6 or against the lone MED; then the
+play test stands as the shipped Hard. If a size reads below, look at
+that size's slot r fit first (tools/estfit.mjs; 2 and 7 players have
+never played a lab game). The parts (V4PX8E, ER, EN) say what carries
+to the ×8 base: on 240 play-outs est2 read +0.9 over V4P, slot r +0.4
+and fsd 1 +0.7 over est2, the whole stack +1.2 over est2. Paid levers:
+take each that is clear of 0 against V4PX8M, and all three if V4PX8MX
+reads about their sum (on 240 play-outs: bid samples +0.3 at ×2.4, rs
+2 +0.2 at ×1.2, hjit +0.1 ±0.1 at ×1.2, together +0.7 at ×3.1). Time
+is not Hard's limit (slowest move 28 ms on the Mac against a 1.5s
+deadline), so a clear +0.2 is worth taking. fsd: the best of 2, 3 and
+4 from the Mac run, a tie going to the lower; if 4 is clear of 3, run
+6 and 8 before settling.
+Next bump (one, not several). BOT_CFG.hard.v4: the stack with fsd at
+the dose's pick, plus the paid levers that held (bidSamples 864, hjit
+0.15, rs 2). rs only after its clock fix: botPlay's rs deal loop runs
+to k.until, so give it a share (half the time left to k.until when it
+starts) before rs goes anywhere k.until is set (cw-bot always; the
+page when a level has ms). BOT_CFG.impossible.v4 (decided 9 Dec):
+IMPT32BD's settings, sumt 1, ms 1500, exact cards 32, samples 1, nodes
+5000000, share, bid 28. ms must ship with it: it gives Practice a 1.5s
+deadline, which it has never had, and without it a phone takes seconds
+a move. Open risk: the gate skipped the slow-machine check (IMPT32BH,
+0.75s), so a phone or server slower than an Actions runner may fall
+back more than the 8% measured and play below IMPNT; the check is in
+the next run and going back is the old v4 object. Expert: no change.
+Bump steps: edit BOT_CFG; node tools/cwbot.mjs (writes cw-bot's copy
+and prints each level's slowest move: Hard far under 1500 ms,
+Impossible at or under it); paste supabase/functions/cw-bot/index.ts
+over cw-bot in the dashboard's Edge Functions editor, Verify JWT on;
+commit, merge tobias into main and push (Pages); play one online table
+at each changed level and read cw-bot's logs for CPU-limit, memory or
+play-safe warnings (share keeps one memo a decision: watch memory at
+Impossible). Record the date here: bot.v stays 4, so the date is the
+only mark.
+Next run (lab/run.txt on tobias after the bump, sized 19 at a time).
+The new Hard against V4PX8M and V4PX8 on the ×8 base at 3, 4, 5 and 6
+players and against a lone MED; any fsd step the Mac left open, on the
+×8 base; Impossible on slow machines, lone V2, 4 and 3 players:
+IMPT32BD, IMPT32BH and a quarter-speed key to add (ms 375) against
+IMPNT with no deadline (Practice as it was) and IMPNTD; optionally
+Expert's stack again against a lone V4PX8M, the fair rival a lone V2
+was not. New keys go in tools/botlab.mjs's VARIANTS; smoke each on the
+Mac first (--search 0.25 --look 0 --save 0): any engine error, or a
+variant several points down, stops the push.
+Closed, not to be retested without a new reason: est3, ftr, wds, wdp,
+wd 3 and 6, ftw 1, slot s, hoff, rs past 2, play-outs past ×8. Parked:
+hpol and every people lever, until cw_online_games holds enough hands
+for a fitted play model (tools/peoplefit.mjs is the check; split Hard
+by date at 8 Dec). Loose ends: cw-bot's know sends no people (nothing
+live reads it); lab/reports/2026-12-08-162228-mac.txt is a 40-game
+false start.
 People against Hard (Dec 2026, cw_online_games, one person and Hard
 bots, 192 human bids at 4 players): raw, people bid lower than Hard in
 every hand-size band at 3 and 4 players (4 players: 0.40 / 0.54 on 1 to
