@@ -9906,16 +9906,16 @@ async function ddBench(day){
   if(!netUp || !day || (bq[day] || 0) > Date.now()) return;
   bq[day] = Infinity;
   const url = CONFIG.supabase.url.replace(/\/$/,"") + "/functions/v1/cw-bot";
-  await Promise.allSettled(DD_BENCH.map(async l=>{
-    for(let i = 0; i < 40 && !(bn[l] && bn[l].done); i++){
+  try{
+    for(const l of DD_BENCH) for(let i = 0; i < 80 && !(bn[l] && bn[l].done); i++){
       const r = await fetchT(url, { method:"POST", headers:SupabaseAdapter._h(), body:JSON.stringify({ bench:day, level:l }) }, 15000);
       const j = await r.json().catch(()=> null);
       if(!r.ok || !j || j.error || j.idle) return;
       bn[l] = { done:!!j.done, place:j.place, score:j.score, hand:Math.min((j.hand || 0) + 1, 10) };
       ddPaint();
     }
-  }));
-  bq[day] = Date.now() + 60000;
+  }catch(e){}
+  finally{ bq[day] = Date.now() + 60000; }
 }
 function ddBenchHTML(b, day){
   const x = { ...Object.fromEntries(((b && b.bench) || []).map(e=> [e.level, e])), ...((ol.dd.bn || {})[day] || {}) };

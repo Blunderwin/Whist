@@ -6326,14 +6326,16 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   bots, seeded as live (Seeded bots), so each level's result is fixed per
   day and comparable with a person's. cw-bot runs it on {bench, level}:
   cw_dd_bench_load gives the decks, dealer and the day's first run's table
-  settings (less again); it plays moves for about 0.8s (each move's
-  k.until 600ms through f.ms, inside the 2s CPU cap) through its own
+  settings (less again); it plays moves for about 0.4s (each move's
+  k.until 300ms through f.ms; at 0.8s with the three levels called at
+  once, cw-bot answered 546, its resource limit) through its own
   referee mirroring cw_ol__deal, __bid, __trumps and __play (an illegal
   move plays safe), then cw_dd_bench_save; place and score as the
   board's. The page drives it: ddBenchHTML adds a line under a visible
   board (today's once your first go has finished, any past deal with
   players), tagged data-ddbench until all three are done; ddWire then
-  runs ddBench, which calls each level in parallel (40 calls at most),
+  runs ddBench, which calls the levels one after another (80 calls each
+  at most), never at once, since live bot moves share cw-bot's workers;
   repaints as hands go by (ol.dd.bn) and waits 60s before trying again
   (ol.dd.bq). Two pages at once is harmless: a stale save is refused and
   that page calls again. The deck never reaches the page. A finished

@@ -622,7 +622,7 @@ function benchF(S, B, level){
   const lv = [level, "hard", "hard", "hard"];
   return { n:4, me:S.turn, turn:S.turn, phase:S.phase, settings:B.settings, roundIdx:S.r, bot:{ level:lv[S.turn], persona:"professor" },
     hand:S.hands[S.turn].slice(), cards:S.cards, dealer:S.dealer, bids:S.bids.slice(), tricks:S.tricks.slice(), trumps:S.trumps, trumpsBy:S.trumpsBy,
-    plays:S.plays, trick:S.trick, counts:S.hands.map(h=> h.length), rounds:S.rounds.map(x=> ({ bids:x.bids, tricks:x.tricks })), bots:lv, all:null, ms:600 };
+    plays:S.plays, trick:S.trick, counts:S.hands.map(h=> h.length), rounds:S.rounds.map(x=> ({ bids:x.bids, tricks:x.tricks })), bots:lv, all:null, ms:300 };
 }
 function benchOk(S, f, m){
   if(S.phase==="bid"){ const b = Number(m); return Number.isInteger(b) && b >= 0 && b <= S.cards && b!==ban(f); }
@@ -669,7 +669,7 @@ async function bench(day, level){
     if(!B) return reply({ idle:true });
     if(B.done) return reply({ done:true, place:B.place, score:B.score });
     const S = B.state || benchDeal({ r:0, rounds:[] }, B), t0 = performance.now();
-    while(!S.over && performance.now() - t0 < 800) benchStep(S, B, level);
+    while(!S.over && performance.now() - t0 < 400) benchStep(S, B, level);
     const res = S.over ? benchResult(S, B) : null;
     const saved = await rpc("cw_dd_bench_save", { p_day:day, p_level:level, p_version:B.version, p_state:S, p_place:res ? res.place : null, p_score:res ? res.score : null });
     return reply({ done:!!(res && saved), saved, hand:S.r, ...(res && saved ? res : {}) });

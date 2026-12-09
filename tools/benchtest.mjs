@@ -1,4 +1,4 @@
-// Bench check (§24 Bench): plays cw-bot's Daily deal bench as cw-bot runs it (state through JSON between 800ms slices) on random decks at
+// Bench check (§24 Bench): plays cw-bot's Daily deal bench as cw-bot runs it (state through JSON between 400ms slices) on random decks at
 // each level, checks every game against index.html's Practice referee, and reports slice and move times.
 // node tools/benchtest.mjs               2 deals, each level played twice: the rerun must match
 // node tools/benchtest.mjs --deals 100   100 deals, each level once: average place and score, and head-to-heads on the same cards
@@ -22,7 +22,7 @@ function run(level, B){
     S = JSON.parse(JSON.stringify(S));
     calls++;
     const t0 = performance.now();
-    while(!S.over && performance.now() - t0 < 800){
+    while(!S.over && performance.now() - t0 < 400){
       const m0 = performance.now();
       W.benchStep(S, B, level);
       move = Math.max(move, performance.now() - m0);
@@ -88,5 +88,5 @@ if(many){
     console.log(`${p} against ${q}: board ${bw} better, ${bt} level, ${bl} worse · score alone ${sw} / ${st} / ${sl}`);
   }
 }
-console.log(bad ? `${bad} failed.` : "All OK. The server is slower than the Mac: keep the slowest move well under 600ms.");
+console.log(bad ? `${bad} failed.` : "All OK. The server is about 3x slower than the Mac: keep the slowest move under 100ms here.");
 process.exitCode = bad ? 1 : 0;
