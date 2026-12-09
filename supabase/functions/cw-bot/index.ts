@@ -583,7 +583,7 @@ function know(f){
     won:f.tricks.slice(), trick:f.trick.map(e=> ({ s:e.s, c:bcInt(e.c) })), played, playedBy, voids, seq,
     counts:f.counts, tot, ban:ban(f), persona:BOT_PERSONAS.find(p=> p.key===f.bot.persona) || BOT_PERSONAS[3],
     level, v:BOT_VERSION, left:f.settings.startCards - 1 - f.roundIdx,
-    team:C.team ? (f.bots || []).map(b=> b===level) : null, all:C.peek && f.all ? f.all.map(h=> h.map(bcInt)) : null, until:performance.now() + 1500 };
+    team:C.team ? (f.bots || []).map(b=> b===level) : null, all:C.peek && f.all ? f.all.map(h=> h.map(bcInt)) : null, until:performance.now() + (f.ms || 1500) };
 }
 // Daily deal (§24 Seeded bots): each move seeded from the day and the position, so the same play always meets the same reply.
 function seeded(s){
@@ -606,6 +606,76 @@ function safe(f){
   if(f.phase==="trumps") return "N";
   const led = f.trick.length ? f.trick[0].c[1] : null;
   return f.hand.find(x=> x[1]===led) || f.hand[0];
+}
+
+// Daily deal bench (HANDOFF §24 Bench): an Easy, Medium or Hard bot in seat 0 plays the day's deal against three Hard bots, a slice of moves a
+// call, through a referee mirroring cw_ol__deal, cw_ol__bid, cw_ol__trumps and cw_ol__play. Seeded as live, so each level's result is fixed per day.
+const BENCH_LV = ["easy", "medium", "hard"];
+function benchDeal(S, B){
+  const n = 4, c = +B.settings.startCards - S.r, dl = (B.dealer + S.r) % n, deck = B.decks[S.r];
+  S.hands = Array.from({ length:n }, (_, i)=>{ const o = ((i - dl - 1) % n + n) % n; return Array.from({ length:c }, (_, j)=> deck[o + j*n]); });
+  Object.assign(S, { cards:c, dealer:dl, dealt:S.hands.map(h=> h.slice()), phase:"bid", bids:Array(n).fill(null), tricks:Array(n).fill(0),
+    trumps:null, trumpsBy:null, plays:[], trick:[], turn:(dl + 1) % n });
+  return S;
+}
+function benchF(S, B, level){
+  const lv = [level, "hard", "hard", "hard"];
+  return { n:4, me:S.turn, turn:S.turn, phase:S.phase, settings:B.settings, roundIdx:S.r, bot:{ level:lv[S.turn], persona:"professor" },
+    hand:S.hands[S.turn].slice(), cards:S.cards, dealer:S.dealer, bids:S.bids.slice(), tricks:S.tricks.slice(), trumps:S.trumps, trumpsBy:S.trumpsBy,
+    plays:S.plays, trick:S.trick, counts:S.hands.map(h=> h.length), rounds:S.rounds.map(x=> ({ bids:x.bids, tricks:x.tricks })), bots:lv, all:null, ms:600 };
+}
+function benchOk(S, f, m){
+  if(S.phase==="bid"){ const b = Number(m); return Number.isInteger(b) && b >= 0 && b <= S.cards && b!==ban(f); }
+  if(S.phase==="trumps") return m.length===1 && "NSHDC".includes(m);
+  const h = S.hands[S.turn], led = S.trick.length ? S.trick[0].c[1] : null;
+  return h.includes(m) && (!led || m[1]===led || !h.some(x=> x[1]===led));
+}
+function benchStep(S, B, level){
+  const n = 4, s = S.turn, f = benchF(S, B, level);
+  let m = null;
+  try{ m = String(think(f)); }catch(e){ console.warn("Bench engine failed, playing safe:", e); }
+  if(m==null || !benchOk(S, f, m)) m = String(safe(f));
+  if(S.phase==="bid"){
+    S.bids[s] = Number(m);
+    if(s!==S.dealer){ S.turn = (s + 1) % n; return; }
+    let best = -1;
+    for(let k = 1; k <= n; k++){ const i = (S.dealer + k) % n; if(S.bids[i] > best){ best = S.bids[i]; S.turn = i; } }
+    S.phase = "trumps";
+    return;
+  }
+  if(S.phase==="trumps"){ Object.assign(S, { trumps:m, trumpsBy:s, phase:"play", turn:(S.dealer + 1) % n }); return; }
+  S.hands[s] = S.hands[s].filter(x=> x!==m);
+  S.trick.push({ s, c:m });
+  if(S.trick.length < n){ S.turn = (s + 1) % n; return; }
+  const led = S.trick[0].c[1], sc = e=> e.c[1]===S.trumps ? 100 + OL_RANKS.indexOf(e.c[0]) : e.c[1]===led ? OL_RANKS.indexOf(e.c[0]) : 0;
+  const win = S.trick.reduce((w, e)=> sc(e) > sc(w) ? e : w).s;
+  S.tricks[win]++;
+  S.plays.push({ lead:S.trick[0].s, win, cards:S.trick });
+  S.trick = [];
+  if(S.plays.length < S.cards){ S.turn = win; return; }
+  S.rounds.push({ cards:S.cards, dealerIndex:S.dealer, hands:S.dealt, bids:S.bids, tricks:S.tricks, trumps:S.trumps, trumpsBy:S.trumpsBy, plays:S.plays });
+  S.r++;
+  if(S.r >= +B.settings.startCards) S.over = true; else benchDeal(S, B);
+}
+function benchResult(S, B){
+  const t = [0, 0, 0, 0];
+  for(const r of S.rounds) for(let i = 0; i < 4; i++) t[i] += roundScore(r.bids[i], r.tricks[i], B.settings);
+  return { score:t[0], place:1 + t.slice(1).filter(x=> x > t[0]).length };
+}
+async function bench(day, level){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day) || !BENCH_LV.includes(level)) return reply({ error:"Pick a day and a level" }, 400);
+  try{
+    const B = await rpc("cw_dd_bench_load", { p_day:day, p_level:level });
+    if(!B) return reply({ idle:true });
+    if(B.done) return reply({ done:true, place:B.place, score:B.score });
+    const S = B.state || benchDeal({ r:0, rounds:[] }, B), t0 = performance.now();
+    while(!S.over && performance.now() - t0 < 800) benchStep(S, B, level);
+    const res = S.over ? benchResult(S, B) : null;
+    const saved = await rpc("cw_dd_bench_save", { p_day:day, p_level:level, p_version:B.version, p_state:S, p_place:res ? res.place : null, p_score:res ? res.score : null });
+    return reply({ done:!!(res && saved), saved, hand:S.r, ...(res && saved ? res : {}) });
+  }catch(e){
+    return reply({ error:String(e && e.message || e) }, 500);
+  }
 }
 
 // >>> bridge engine: written by tools/cwbot.mjs from index.html; don't edit by hand.
@@ -1314,8 +1384,9 @@ const reply = (o, status = 200)=> new Response(JSON.stringify(o), { status, head
 
 Deno.serve(async req=>{
   if(req.method==="OPTIONS") return new Response("ok", { headers:CORS });
-  let code = "";
-  try{ code = String((await req.json()).code || "").trim().slice(0, 8); }catch(_){}
+  let code = "", body = {};
+  try{ body = (await req.json()) || {}; code = String(body.code || "").trim().slice(0, 8); }catch(_){}
+  if(!code && body.bench) return bench(String(body.bench), String(body.level || ""));
   if(!code) return reply({ v:BOT_VERSION });
   try{
     const f = await rpc("cw_ol_bot_know", { p_code:code });

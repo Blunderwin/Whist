@@ -18,7 +18,7 @@ function olTop(trick, tr){
 function bShuffle(a){ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
 const BM_TR = "CDHSN", BM_K = 3, BM_CARDS = 10;
 const BM_PASS = n=> n===5 ? [1, -1, 2, -2, 1] : [1, -1, 1, -1, 1];
-const BM_LV = { easy:{ play:20, pass:6, smart:false, opass:false, ms:0 }, medium:{ play:30, pass:10, smart:false, opass:false, ms:0 }, hard:{ play:120, pass:120, smart:true, opass:false, ms:400 } };
+const BM_LV = { easy:{ play:20, pass:6, smart:false, opass:false, ms:0 }, medium:{ play:60, pass:30, smart:false, opass:false, ms:0 }, hard:{ play:120, pass:120, smart:true, opass:false, ms:400 } };
 const bmPts = c=> c[1]==="H" ? 1 : c==="QS" ? 13 : c==="KS" || c==="AS" ? 10 : 0;
 function bmCards(n){ const all = []; for(const r of OL_RANKS) for(const s of "CDHS") all.push(r + s); return all.slice(52 - BM_CARDS*n); }
 function bmDeck(n){
@@ -310,7 +310,7 @@ function pdView(M, me = 0){
 const PD_LV = {
   easy:{ single:false, exact:false, twos:false, hold:0, keep2:0, pass:.08, end2:false, give1:false, boss:false },
   medium:{ single:false, exact:true, twos:false, hold:0, keep2:0, pass:0, end2:false, give1:true, boss:false },
-  hard:{ single:false, exact:true, twos:true, hold:0, keep2:6, pass:0, end2:true, give1:true, boss:true }
+  hard:{ single:false, exact:true, twos:true, hold:0, keep2:6, pass:0, end2:false, give1:true, boss:true }
 };
 function pdBotGive(h, k, lv){
   const cnt = {}; for(const c of h) cnt[c[0]] = (cnt[c[0]] || 0) + 1;
@@ -500,7 +500,8 @@ function shBotPlay(M, s, lv){
   if(src==="down") return { flip:Math.floor(Math.random()*M.down[s].length) };
   const G = shGroups(shFrom(M, s)).filter(g=> shGoes(top, g[0]));
   if(!G.length) return null;
-  if(L.rand && Math.random() < L.rand) return G[Math.floor(Math.random()*G.length)];
+  // Past 300 plays any level sometimes plays at random, so bots left alone can't repeat one cycle of plays and pick-ups for ever (§29).
+  if((L.rand && Math.random() < L.rand) || (M.plays > 300 && Math.random() < .25)) return G[Math.floor(Math.random()*G.length)];
   let plain = G.filter(g=> g[0][0]!=="2" && g[0][0]!=="T");
   const ten = G.find(g=> g[0][0]==="T");
   if(L.burn && ten && M.trick.length >= L.burn && (!plain.length || shRank(plain[0][0]) >= shRank(L.at))) return [ten[0]];
@@ -706,7 +707,7 @@ function loWinsWith(M, s, c, m){
   return own.filter(Boolean).length >= 5 || own.some((x, j)=> x && own[j + 1] && own[j + 2]);
 }
 const LO_LV = {
-  easy:{ noise:.15, rand:0, scale:90, bonus:50, nb:.5, reply:0, rs:6 },
+  easy:{ noise:.6, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6 },
   medium:{ noise:0, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6 },
   hard:{ noise:.15, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6 }
 };
@@ -823,7 +824,7 @@ const GAMES = {
     step:M=> [M.round, M.moveNo, M.winner].join("."), round:M=> M.round,
     rec:M=> ({ startDealer:M.first, ...gmRec(M.scores.slice(), false, { expert:M.expert, rounds:M.rounds, results:M.results, hist:M.hist || [] }) }) },
 };
-return { GAMES, BV:"09bd544a" };
+return { GAMES, BV:"e20c1670" };
 })();
 // <<< games engine
 

@@ -254,6 +254,15 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   read" policy is now settings->>'daily' < cw_dd__today(): today's daily
   games stay hidden until 6am so nobody can read the day's cards early
   (was "true").
+  cw_dd_bench (Dec 2026, §24 Bench) — day date references cw_daily on
+  delete cascade, level 'easy' | 'medium' | 'hard', pk (day, level),
+  version int, state jsonb (the run so far), done, place, score,
+  updated_at; RLS on, no policies, grants revoked from anon and
+  authenticated. cw_dd_bench_load(day, level) and cw_dd_bench_save(day,
+  level, version, state, place, score) are SECURITY DEFINER, execute
+  granted to service_role only (cw-bot); save writes only on a matching
+  version and never over a done row. cw_dd_board's daily result gains
+  bench (that day's rows: level, place, score, done, hand).
 - cw_ol_tables, cw_ol_seats, cw_ol_events — live online tables, seats
   (hands, seat-token hashes) and the action log. RLS on, no anon policies,
   table and sequence grants revoked from anon: reached only through the
@@ -6210,8 +6219,11 @@ hvDaily, hvDailyHTML, hvBox, data-hv, data-hvg, data-hvg0, hand of the week,
 past deals, Older, Newer, ddLoadDay, ddShift, ddPastDay, ol.dd.pday,
 ol.dd.past, data-ddday, late play, unranked, ddLate, cw_dd_runs.late,
 second go, cw_dd_runs.again, settings.again, data-ddagain, offline,
+bench, cw_dd_bench, cw_dd_bench_load, cw_dd_bench_save, ddBench,
+ddBenchHTML, DD_BENCH, data-ddbench, ol.dd.bn, ol.dd.bq, bots in your seat,
 howPicks, howHTML, HOW_HCP, HOW_DAYS, data-how, howk, Crash of the week,
-Perfect game, seeded bots, seeded, think
+Perfect game, seeded bots, seeded, think, board hidden, quit in hand,
+quit confirms, olDDQuit, olDDSure
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. Schema and grants: §3 (Challenges).
 - Hand viewer: a sheet (hvBox) that replays a finished online hand card by
@@ -6270,8 +6282,16 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   which keeps the ord order because nextDealer is set. So the person sits
   in seat 0 with the same dealer every Daily deal, and cw_ol__deal hands
   out the same deck per hand to the same seats.
+- Quit confirms: at a ranked Daily deal table, Leave and Draw ask twice
+  (olDDQuit leads with the cost, then olDDSure). Experts and Impossible
+  ask once; a second go gets the plain solo-table prompt.
 - Fairness: a quit counts as last at the score reached (status drawn after
-  Leave or a draw vote, abandoned after the 6-hour sweep); undo needs a
+  Leave or a draw vote, abandoned after the 6-hour sweep). The solo Leave
+  and End as a draw confirms add olDDQuit's line (Daily deal: 4th and your
+  one go used; Experts and Impossible: a last-place game; nothing on a
+  second go) and point to Step away · keep my seat, as the table waits for
+  a lone person (§16 Turn timer, no clock alone). Until Dec 2026 they only
+  said "ends here as a draw". Undo needs a
   second person, so there is none against bots. The deck is tied to the
   table's cw_dd_runs row, not its settings: a rematch copies settings.daily
   but deals at random, and its game only stays hidden till 6am. Today's
@@ -6300,10 +6320,32 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   notLast}. ddLoadDay keeps fetching a past day while a run or a second
   go there is still in play.
   Place is 1 + seats scoring more than seat 0, ties shared.
+- Bench (Dec 2026): bots in your seat. For each day an Easy, a Medium and
+  a Hard bot each play the deal from seat 0 against the same three Hard
+  bots, seeded as live (Seeded bots), so each level's result is fixed per
+  day and comparable with a person's. cw-bot runs it on {bench, level}:
+  cw_dd_bench_load gives the decks, dealer and the day's first run's table
+  settings (less again); it plays moves for about 0.8s (each move's
+  k.until 600ms through f.ms, inside the 2s CPU cap) through its own
+  referee mirroring cw_ol__deal, __bid, __trumps and __play (an illegal
+  move plays safe), then cw_dd_bench_save; place and score as the
+  board's. The page drives it: ddBenchHTML adds a line under a visible
+  board (today's once your first go has finished, any past deal with
+  players), tagged data-ddbench until all three are done; ddWire then
+  runs ddBench, which calls each level in parallel (40 calls at most),
+  repaints as hands go by (ol.dd.bn) and waits 60s before trying again
+  (ol.dd.bq). Two pages at once is harmless: a stale save is refused and
+  that page calls again. The deck never reaches the page. A finished
+  bench is never replayed, so a later bot change leaves past days as they
+  were.
 - Page: ddPanelHTML on the On phones home, Whist, online only, under Play
   online: Challenges with a tab per board (ol.dd.tab), the hint, Play (a
   remembered player only, through unlockPlayer; Daily deal shows your
-  result instead once you've played) and the board. The Daily deal adds
+  result instead once you've played) and the board. Today's Daily deal
+  board stays hidden, with a count of who has played, until your first go
+  there has finished (a quit counts). This is page only: cw_dd_board
+  serves anyone. A quit row reads "quit in hand n", where n is hands + 1,
+  because stored hands are finished ones. The Daily deal adds
   Past deals: a full board for one earlier day (ol.dd.pday, default
   yesterday), stepped with Older and Newer (the game detail's gnav;
   Older stops at first, Newer at yesterday), then Play this deal late
@@ -6382,8 +6424,8 @@ bmBotPass every 3-card pass (120 from ten), with the other seats' passes
 drawn at random. bmRoll plays every seat's cards at random to the round's
 end. The option with the fewest points to the bot wins. Levels
 (BOT_LEVELS keys, BM_LV; tuned in §32): Easy 20 / 6 samples (play / pass),
-Medium 30 / 10, Hard 120 / 120 with smart rollouts and a 400ms budget
-(Easy 6 / 2, then 12 / 4, and Hard 120 / 30 with random rollouts until Dec 2026). smart:
+Medium 60 / 30, Hard 120 / 120 with smart rollouts and a 400ms budget
+(Easy 6 / 2, then 12 / 4, Medium 30 / 10, and Hard 120 / 30 with random rollouts until Dec 2026). smart:
 rollouts dump the costliest losing card and take a forced trick with their
 costliest. ms: a time budget a move, checked after 8 play or 2 pass
 samples. opass (off; §32 found it worse): the other seats' sampled passes
@@ -6873,8 +6915,8 @@ logistic of the expected formation gap from loEst, which weighs the bot's
 hand as sure and unseen cards by their chance of arriving), plus 50 for a
 move that wins the round (loWinsWith). LO_LV holds the levels (noise, rand,
 scale the logistic's width, bonus 50, nb 0.5, reply, rs; tuned in §32):
-Hard scale 300 with 0.15 noise, Medium scale 300 with none, Easy scale 90
-with 0.15 noise (until Dec 2026 all three at scale 30, so Easy and Medium
+Hard scale 300 with 0.15 noise, Medium scale 300 with none, Easy scale 300
+with 0.6 noise (until Dec 2026 all three at scale 30, so Easy and Medium
 won 2–3% against a wider Hard; Hard then 45, 90, 300 without noise). A
 little noise makes Hard stronger, likely by breaking ties between equal
 moves; random moves only weaken (§32). reply
@@ -6975,8 +7017,9 @@ boss; tuned in §32). boss (Hard since Dec 2026) counts this hand's
 plays: a boss is a play no unseen cards can match or beat, led or followed
 with when after it at most one group in hand could be beaten. Any
 level goes out when one play empties its hand. Lead: every level its
-lowest rank whole, 2s last (Easy one card alone until Dec 2026); Hard with two
-ranks left, one of them 2s, plays the 2s to keep the lead. Follow: Easy the
+lowest rank whole, 2s last (Easy one card alone until Dec 2026). end2 (off
+since Dec 2026; §32 found Hard better without it): with two ranks left, one
+of them 2s, play the 2s to keep the lead. Follow: Easy the
 lowest rank that beats, breaking sets, and passes 8% of the time (15%
 until Dec 2026); Medium
 the lowest exact set, else breaks one; Hard the lowest exact set that
@@ -7378,6 +7421,22 @@ Fifth run (Mac, 2026-12-09 00:51–) and what shipped from it:
 - Cribbage Easy under 0.1: about 27% wins at 2 players. President Easy
   11%. Shithead levels ordered; the stall check stopped early.
 - Black Maria Easy 20 / 6: 11% wins (12 / 4 9%); Medium 14%.
+Overnight run (Mac, 2026-12-09 01:10–01:39) and what shipped from it:
+- Black Maria Medium 60 / 30: 18% wins (30 / 10 13%, smart 17%). At 3
+  and 5 players the levels hold their order.
+- President Hard end2 off: +0.10 points, clear. keep2 6 beats 4 and 0. At
+  7 players the levels sit close; at 3 Medium nears Hard.
+- Last Orders Easy scale 300 noise 0.6: about 25% wins; Hard's noise 0.3
+  and 0.6 both lose to 0.15.
+- Shithead: the stall fix holds: 12,000 games at 4 players, no stall (14
+  in about 6,000 before it). Levels ordered at 2 (Hard wins 66% of
+  head-to-heads, Medium 40%, Easy 27%), 3, 4 and 5 players (close at 5).
+  press and seven 2 both worse.
+- Cribbage levels ordered at 3 players, in the game to 61 and at 4 with
+  house rules; look off at 4 flat.
+- Four report files were overwritten by same-second filenames (Shithead
+  2, 4 and 5 players, President 5; read from the terminal instead, President
+  5: Easy 12%, Medium 17%, Hard 26%); save now numbers a clash.
 - Shipping needs index.html on main and cwgames.mjs and cwbot.mjs re-run,
   with cw-games and cw-bot redeployed together, so Practice and online
   play the same bots.

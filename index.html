@@ -9899,6 +9899,31 @@ async function ddLoadDay(day){
   catch(e){ D.pat[day] = Date.now() - 50000; D.err = olMsg(e); }
   ddPaint();
 }
+// Bench (§24 Bench): Easy, Medium and Hard bots in seat 0 on the same deal, played by cw-bot a slice a call; the page drives it while a board shows.
+const DD_BENCH = ["hard", "medium", "easy"], DD_BENCH_NM = { hard:"Hard", medium:"Medium", easy:"Easy" };
+async function ddBench(day){
+  const D = ol.dd, bq = D.bq ??= {}, bn = (D.bn ??= {})[day] ??= {};
+  if(!netUp || !day || (bq[day] || 0) > Date.now()) return;
+  bq[day] = Infinity;
+  const url = CONFIG.supabase.url.replace(/\/$/,"") + "/functions/v1/cw-bot";
+  await Promise.allSettled(DD_BENCH.map(async l=>{
+    for(let i = 0; i < 40 && !(bn[l] && bn[l].done); i++){
+      const r = await fetchT(url, { method:"POST", headers:SupabaseAdapter._h(), body:JSON.stringify({ bench:day, level:l }) }, 15000);
+      const j = await r.json().catch(()=> null);
+      if(!r.ok || !j || j.error || j.idle) return;
+      bn[l] = { done:!!j.done, place:j.place, score:j.score, hand:Math.min((j.hand || 0) + 1, 10) };
+      ddPaint();
+    }
+  }));
+  bq[day] = Date.now() + 60000;
+}
+function ddBenchHTML(b, day){
+  const x = { ...Object.fromEntries(((b && b.bench) || []).map(e=> [e.level, e])), ...((ol.dd.bn || {})[day] || {}) };
+  const done = DD_BENCH.filter(l=> x[l] && x[l].done), left = DD_BENCH.filter(l=> !done.includes(l));
+  const got = done.map(l=> `${DD_BENCH_NM[l]} ${ddOrd(x[l].place)} &middot; ${x[l].score}`).join(", ");
+  const h = left.length ? Math.min(...left.map(l=> (x[l] && x[l].hand) || 1)) : 10;
+  return `<div class="picker-hint"${left.length ? ` data-ddbench="${esc(day)}"` : ""}>Bots in your seat on this deal: ${got}${left.length ? `${got ? "; " : ""}${netUp ? `the rest are playing (hand ${h} of 10)…` : "not played yet."}` : ""}</div>`;
+}
 function ddPaint(){
   const el = $("#ddPanel");
   if(!el || state.tab!=="online" || ol.code) return;
@@ -9922,6 +9947,7 @@ function ddWire(){
   $$("#ddPanel [data-ddagain]").forEach(b=> b.onclick = run(b.dataset.ddagain, true));
   $$("#ddPanel [data-hvg0]").forEach(b=> b.onclick = ()=> hvOpen(hvFind(b.dataset.hvg0), 0));
   $$("#ddPanel [data-ddday]").forEach(b=> b.onclick = ()=>{ if(!b.dataset.ddday) return; ol.dd.pday = b.dataset.ddday; ddPaint(); });
+  $$("#ddPanel [data-ddbench]").forEach(e=> ddBench(e.dataset.ddbench));
   ddLoad(ol.dd.tab);
   if(ol.dd.tab==="daily") ddLoadDay(ddPastDay(ol.dd.data.daily));
 }
@@ -9930,10 +9956,11 @@ function ddPanelHTML(){
   const rows = d && Array.isArray(d.rows) ? d.rows : null, mine = rows && me ? rows.find(r=> String(r.name).toLowerCase()===lo) : null;
   const tabs = `<div class="seg sp-mode g3" role="group" aria-label="Challenge" style="margin-top:12px">${DD_MODES.map(([k, l])=> `<button type="button" class="btn sm ghost segbtn" data-ddtab="${k}" aria-pressed="${t===k}">${l}</button>`).join("")}</div>`;
   const fig = r=> t==="impossible" ? `${r.score}` : r.place==null ? "playing…" : `${ddOrd(r.place)} &middot; ${r.score}`;
-  const meta = r=> t==="daily" ? [r.late ? "late, unranked" : "", r.place==null ? `${r.hands} of 10 hands` : r.status!=="done" ? "quit" : ""].filter(Boolean).join(" &middot; ") : `${r.games} game${r.games===1 ? "" : "s"}${t==="impossible" ? ` &middot; ${r.notLast} not last &middot; best ${ddOrd(r.place)}` : ""}`;
+  const meta = r=> t==="daily" ? [r.late ? "late, unranked" : "", r.place==null ? `${r.hands} of 10 hands` : r.status!=="done" ? `quit in hand ${Math.min(r.hands + 1, 10)}` : ""].filter(Boolean).join(" &middot; ") : `${r.games} game${r.games===1 ? "" : "s"}${t==="impossible" ? ` &middot; ${r.notLast} not last &middot; best ${ddOrd(r.place)}` : ""}`;
   const ul = rs=> `<ul class="hof">${rs.map((r, i)=> `<li class="hof-row${String(r.name).toLowerCase()===lo ? " me" : ""}${r.late ? " late" : ""}"><span class="rk">${r.late ? "&ndash;" : i + 1}</span><span><span class="nm">${esc(r.name)}</span>${meta(r) ? `<br><span class="meta">${meta(r)}</span>` : ""}</span><span class="w">${fig(r)}</span><span class="meta"></span></li>`).join("")}</ul>`;
   const wait = `<div class="picker-hint">${netUp ? "Loading…" : "Offline."}</div>`;
-  const list = !rows ? wait : rows.length ? ul(rows) : `<div class="picker-hint">${t==="daily" ? "Nobody has played today's deal yet. Be first." : "Nobody yet. Be first."}</div>`;
+  const shut = t==="daily" && rows && rows.length && !(mine && mine.place!=null);
+  const list = !rows ? wait : shut ? `<div class="picker-hint">${rows.length} ${rows.length===1 ? "player has" : "players have"} taken on today's deal. The board shows once you've finished yours.</div>` : rows.length ? ul(rows) + (t==="daily" ? ddBenchHTML(d, d.day) : "") : `<div class="picker-hint">${t==="daily" ? "Nobody has played today's deal yet. Be first." : "Nobody yet. Be first."}</div>`;
   const pd = t==="daily" ? ddPastDay(d) : null, pb = pd ? D.past[pd] : null, yd = pd ? ddShift(d.day, -1) : null;
   const nb = (day, l)=> `<button type="button" class="btn ghost sm" data-ddday="${day || ""}"${day ? "" : " disabled"}>${l}</button>`;
   const lbl = pd===yd ? "Yesterday" : pd ? new Date(pd + "T12:00:00Z").toLocaleDateString(undefined, { weekday:"short", day:"numeric", month:"short", timeZone:"UTC" }) : "";
@@ -9945,7 +9972,7 @@ function ddPanelHTML(){
   };
   const lateGo = !me || !netUp || !pr || !pr.length ? "" : pm ? (pm.place==null ? `<div class="picker-hint">Your go at this deal is still in play: Rejoin it above.</div>` : ag(pb, pd))
     : `<button type="button" class="btn ghost" id="ddLate" data-day="${pd}" style="margin-top:8px">Play this deal late</button><div class="picker-hint">Missed it? A late go shows greyed out and unranked, as anyone can replay this deal's hands by now.</div>`;
-  const past = !pd ? "" : `<h3 class="sec">Past deals</h3><div class="gnav" style="margin:0 0 8px">${nb(d.first && pd > d.first ? ddShift(pd, -1) : null, "&lsaquo; Older")}<span>${lbl}</span>${nb(pd < yd ? ddShift(pd, 1) : null, "Newer &rsaquo;")}</div>${!pr ? wait : pr.length ? ul(pr) : `<div class="picker-hint">Nobody played this deal.</div>`}${lateGo}`;
+  const past = !pd ? "" : `<h3 class="sec">Past deals</h3><div class="gnav" style="margin:0 0 8px">${nb(d.first && pd > d.first ? ddShift(pd, -1) : null, "&lsaquo; Older")}<span>${lbl}</span>${nb(pd < yd ? ddShift(pd, 1) : null, "Newer &rsaquo;")}</div>${!pr ? wait : pr.length ? ul(pr) + ddBenchHTML(pb, pd) : `<div class="picker-hint">Nobody played this deal.</div>`}${lateGo}`;
   const go = !me ? `<div class="picker-hint">Sign in first (Who am I?, top right): the boards need a player with a PIN.</div>`
     : t==="daily" && mine ? `<div class="picker-hint">${mine.place==null ? "Your go is still in play: Rejoin it above." : `You came ${ddOrd(mine.place)} with ${mine.score}. A new deal at 6am.`}</div>${mine.place!=null && netUp ? ag(d, d.day) : ""}`
     : !netUp ? `<div class="picker-hint">Offline: challenges are dealt and scored online, so they need a connection.</div>`
@@ -10395,6 +10422,17 @@ function olMenuHTML(v){
 }
 // A phone as a hand (§16 Table mode): a seat at a table-mode game whose table screen was seen in the last 20s; otherwise the normal online view.
 function olTM(v){ return v.me!=null && !!(v.settings || {}).table && !!v.screen; }
+// What quitting a challenge costs (§24 Fairness), added to the solo Leave and draw confirms. A second go is unranked, so nothing.
+function olDDQuit(v){
+  const s = v.settings || {};
+  if(s.again || !(s.daily || s.challenge)) return "";
+  return (s.daily ? "Quit this deal? You finish 4th on its board, and your one go at it is used up." : "Quit this challenge? It goes on the board as a last-place game.") + " To come back later instead, use Step away · keep my seat.";
+}
+// A ranked Daily deal asks a second time before a quit (§24 Quit confirms).
+function olDDSure(v){
+  const s = v.settings || {};
+  return !s.daily || !!s.again || confirm("Are you sure? You will come last on this deal's board, and there's no undo.");
+}
 // A contract as pips (§16): one per trick bid, five to a row, blue as won, red past the bid; a zero bid is a ring.
 function olPips(b, w, cls){
   if(b===0) return `<span class="ol-zero ${cls}">0</span>`;
@@ -10908,7 +10946,7 @@ function wireOnline(){
   if(dw) dw.onclick = ()=>{
     const v = ol.view, solo = !!v && !v.players.some(p=> !p.bot && p.name!==v.meName && p.live);
     ol.menu = false; render();
-    if(solo && !confirm("End the game here as a draw?")) return;
+    if(solo && !(confirm(olDDQuit(v) || "End the game here as a draw?") && olDDSure(v))) return;
     olAct(()=> olSend("cw_ol_vote", { p_kind:"draw", p_yes:true }));
   };
   const ud = $("#olUndo"); if(ud) ud.onclick = ()=>{ ol.menu = false; ol.sel = null; render(); olAct(()=> olSend("cw_ol_vote", { p_kind:"undo", p_yes:true })); };
@@ -10920,7 +10958,8 @@ function wireOnline(){
     if(ol.watch){ olForget(); render(); return; }
     if(ol.local){ if(v && v.status==="play" && !confirm("Leave this practice game?")) return; olForget(); render(); return; }
     const solo = !!v && olCanVote(v) && !v.players.some(p=> !p.bot && p.name!==v.meName), stale = !!v && !solo && olStale(v), refused = !!v && !solo && !stale && olStaleAge(v);
-    if(v && v.status==="play" && !confirm(solo ? "Leave the game? With nobody else at the table it ends here as a draw." : stale ? "Leave the game? It has been paused over 30 minutes, so it ends here as a draw and you lose no Elo." : refused ? "Leave the game? You said No to carrying on, so it still counts as a forfeit: rated last." : "Leave the game? Your hands will be played for you, and it counts as a forfeit: rated last.")) return;
+    if(v && v.status==="play" && !confirm(solo ? olDDQuit(v) || "Leave the game? With nobody else at the table it ends here as a draw." : stale ? "Leave the game? It has been paused over 30 minutes, so it ends here as a draw and you lose no Elo." : refused ? "Leave the game? You said No to carrying on, so it still counts as a forfeit: rated last." : "Leave the game? Your hands will be played for you, and it counts as a forfeit: rated last.")) return;
+    if(v && v.status==="play" && solo && !olDDSure(v)) return;
     if(v && v.status==="lobby" && v.isHost && !confirm("Close the table for everyone?")) return;
     olAct(async ()=>{ try{ await Online.rpc("cw_ol_leave", { p_code:ol.code, p_token:ol.token }); }catch(e){} olForget(); render(); });
   };
@@ -15320,7 +15359,7 @@ const BM_TR = "CDHSN", BM_K = 3, BM_CARDS = 10;
 const BM_PASS = n=> n===5 ? [1, -1, 2, -2, 1] : [1, -1, 1, -1, 1];
 // Levels (§23, tuned in §32's lab): play / pass samples; smart rollouts (dump the costliest losing card, take a forced trick with the costliest);
 // opass (the other seats' sampled passes are their costliest cards); ms (a time budget a move once 8 play or 2 pass samples are in; 0 none).
-const BM_LV = { easy:{ play:20, pass:6, smart:false, opass:false, ms:0 }, medium:{ play:30, pass:10, smart:false, opass:false, ms:0 }, hard:{ play:120, pass:120, smart:true, opass:false, ms:400 } };
+const BM_LV = { easy:{ play:20, pass:6, smart:false, opass:false, ms:0 }, medium:{ play:60, pass:30, smart:false, opass:false, ms:0 }, hard:{ play:120, pass:120, smart:true, opass:false, ms:400 } };
 const bmPts = c=> c[1]==="H" ? 1 : c==="QS" ? 13 : c==="KS" || c==="AS" ? 10 : 0;
 function bmCards(n){ const all = []; for(const r of OL_RANKS) for(const s of "CDHS") all.push(r + s); return all.slice(52 - BM_CARDS*n); }
 function bmDeck(n){
@@ -15810,7 +15849,7 @@ function pdView(M, me = 0){
 const PD_LV = {
   easy:{ single:false, exact:false, twos:false, hold:0, keep2:0, pass:.08, end2:false, give1:false, boss:false },
   medium:{ single:false, exact:true, twos:false, hold:0, keep2:0, pass:0, end2:false, give1:true, boss:false },
-  hard:{ single:false, exact:true, twos:true, hold:0, keep2:6, pass:0, end2:true, give1:true, boss:true }
+  hard:{ single:false, exact:true, twos:true, hold:0, keep2:6, pass:0, end2:false, give1:true, boss:true }
 };
 function pdBotGive(h, k, lv){
   const cnt = {}; for(const c of h) cnt[c[0]] = (cnt[c[0]] || 0) + 1;
@@ -16667,7 +16706,7 @@ function loWinsWith(M, s, c, m){
 // logistic's width in formation points), bonus (for a move that wins the round), nb (the weight each claimed neighbour adds to a marker),
 // reply (0 off: the best reply candidates each lose the opponent's best answer, averaged over rs sampled hands of unseen cards).
 const LO_LV = {
-  easy:{ noise:.15, rand:0, scale:90, bonus:50, nb:.5, reply:0, rs:6 },
+  easy:{ noise:.6, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6 },
   medium:{ noise:0, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6 },
   hard:{ noise:.15, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6 }
 };

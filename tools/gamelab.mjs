@@ -4,7 +4,7 @@
 // node tools/gamelab.mjs --game cribbage --only CBH,CBM --players 4 --o multi:1,goal:61
 // node tools/gamelab.mjs --merge shards                                      one report from a folder of --out files (botlab.yml, game=)
 // Every report is saved to lab/reports (--save 0 to skip).
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { cpus } from "node:os";
@@ -25,7 +25,7 @@ const VARIANTS = [
   { key:"BME", game:"blackmaria", level:"easy", cfg:{}, what:"Black Maria Easy as shipped: 20 play / 6 pass samples" },
   { key:"BMM60", game:"blackmaria", level:"medium", cfg:{ play:60, pass:30 }, what:"Black Maria Medium at 60 / 30" },
   { key:"BMMS", game:"blackmaria", level:"medium", cfg:{ smart:true }, what:"Black Maria Medium with smart rollouts" },
-  { key:"BMM", game:"blackmaria", level:"medium", cfg:{}, what:"Black Maria Medium as shipped: 30 / 10" },
+  { key:"BMM", game:"blackmaria", level:"medium", cfg:{}, what:"Black Maria Medium as shipped: 60 / 30" },
   { key:"BMH", game:"blackmaria", level:"hard", cfg:{}, what:"Black Maria Hard as shipped: 120 / 120, smart rollouts, 400ms budget" },
   { key:"BMHU", game:"blackmaria", level:"hard", cfg:{ ms:0 }, what:"Black Maria Hard with no time budget" },
   { key:"BMH60", game:"blackmaria", level:"hard", cfg:{ play:60, pass:15 }, what:"Black Maria Hard at half the samples" },
@@ -45,7 +45,7 @@ const VARIANTS = [
   { key:"PDHE0", game:"president", level:"hard", cfg:{ end2:false }, what:"President Hard without the 2s-to-keep-the-lead play" },
   { key:"PDE15", game:"president", level:"easy", cfg:{ pass:.15 }, what:"President Easy passing 15% of the time" },
   { key:"PDM", game:"president", level:"medium", cfg:{}, what:"President Medium as shipped" },
-  { key:"PDH", game:"president", level:"hard", cfg:{}, what:"President Hard as shipped: counts cards, keeps 2s while over 6 cards" },
+  { key:"PDH", game:"president", level:"hard", cfg:{}, what:"President Hard as shipped: counts cards, keeps 2s while over 6 cards, no 2s-lead play" },
   { key:"PDH0", game:"president", level:"hard", cfg:{ hold:0 }, what:"President Hard that never passes to keep a set" },
   { key:"PDH0K", game:"president", level:"hard", cfg:{ hold:0, keep2:6 }, what:"President Hard: never holds a set, keeps 2s while over 6 cards" },
   { key:"PDM2", game:"president", level:"medium", cfg:{ end2:true }, what:"President Medium leading 2s with two ranks left" },
@@ -86,7 +86,7 @@ const VARIANTS = [
   { key:"CBHL80", game:"cribbage", level:"hard", cfg:{ look:80 }, what:"Cribbage Hard pegging by search, 80 sampled hands" },
   { key:"CBE5", game:"cribbage", level:"easy", cfg:{ wild:.05 }, what:"Cribbage Easy 5% random" },
   { key:"CBE10C", game:"cribbage", level:"easy", cfg:{ crib:24 }, what:"Cribbage Easy weighing the cribs (24 samples)" },
-  { key:"LOE", game:"lastorders", level:"easy", cfg:{}, what:"Last Orders Easy as shipped: width 90, noise 0.15" },
+  { key:"LOE", game:"lastorders", level:"easy", cfg:{}, what:"Last Orders Easy as shipped: width 300, noise 0.6" },
   { key:"LOE6", game:"lastorders", level:"easy", cfg:{ noise:.6 }, what:"Last Orders Easy with 0.6 noise" },
   { key:"LOER0", game:"lastorders", level:"easy", cfg:{ rand:0 }, what:"Last Orders Easy with no random moves" },
   { key:"LOER30", game:"lastorders", level:"easy", cfg:{ rand:.3 }, what:"Last Orders Easy 30% random" },
@@ -246,7 +246,9 @@ function merge(o){
 
 function save(text, where){
   const d = new Date(), p = x=> String(x).padStart(2, "0"), dir = new URL("../lab/reports/", import.meta.url), e = process.env;
-  const file = new URL(`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${where}.txt`, dir);
+  const base = `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${where}`;
+  let file = new URL(base + ".txt", dir);
+  for(let k=2; existsSync(file); k++) file = new URL(`${base}-${k}.txt`, dir);
   const head = e.GITHUB_SHA ? `GitHub Actions run ${e.GITHUB_RUN_NUMBER} · branch ${e.GITHUB_REF_NAME} · commit ${e.GITHUB_SHA.slice(0, 7)}` : `node tools/gamelab.mjs ${process.argv.slice(2).join(" ")}`;
   mkdirSync(dir, { recursive:true });
   writeFileSync(file, `${head}\n\n${text}\n`);
