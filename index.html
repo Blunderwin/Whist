@@ -49,10 +49,11 @@ input,select{font-family:inherit}
 input[type=checkbox]{accent-color:var(--ink)}
 a{color:var(--blue)}
 
-.wrap{max-width:760px;margin:0 auto;padding:18px 16px 124px}
+.wrap{max-width:760px;margin:0 auto;padding:env(safe-area-inset-top,0px) 16px 124px}
 
 header.top{position:relative;text-align:center;padding:10px 0 12px}
-.me-chip{flex:0 1 auto;min-width:0;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 10px;border:none;border-radius:999px;background:var(--card);color:var(--ash);font:inherit;font-size:12px;box-shadow:0 0 0 1px var(--line-2);cursor:pointer}
+.me-chip{flex:none;display:grid;place-items:center;width:34px;height:34px;padding:0;border:none;border-radius:999px;background:var(--card);color:var(--ash);font-family:"Cinzel";font-weight:700;font-size:15px;line-height:1;box-shadow:0 0 0 1px var(--line-2);cursor:pointer}
+.me-chip svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
 .me-chip.in{color:var(--ink);box-shadow:0 0 0 1.5px var(--gold)}
 .hand{position:relative;width:170px;height:96px;margin:0 auto 10px}
 .pc{position:absolute;left:62px;top:8px;width:46px;height:66px;border-radius:5px;background:var(--card);
@@ -103,10 +104,11 @@ nav.crumb{position:sticky;top:env(safe-area-inset-top,0px);z-index:25;display:fl
 nav.crumb::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:env(safe-area-inset-top,0px);background:var(--paper)}
 .crumb-back{flex:none;display:grid;place-items:center;width:34px;height:34px;padding:0 0 3px;border:none;border-radius:999px;background:var(--card);color:var(--ink);font-size:24px;line-height:1;box-shadow:0 0 0 1px var(--line-2)}
 .crumb-back[hidden]{display:none}
-.crumb-path{flex:1;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden;white-space:nowrap;font-family:"Cinzel";font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ash)}
+.crumb-path{flex:1;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden;white-space:nowrap;font-family:"Cinzel";font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ash);cursor:pointer}
 .crumb-path .cr{min-width:1.5em;overflow:hidden;text-overflow:ellipsis}
 .crumb-path .cr:last-child{flex:none;max-width:70%;color:var(--ink);font-weight:700}
 .crumb-path .sep{flex:none;color:var(--line-2)}
+.crumb-path .cr-up{border:none;background:none;padding:0;font:inherit;letter-spacing:inherit;text-transform:inherit;color:var(--blue);cursor:pointer}
 
 .panel{background:var(--card);color:var(--ink);border-radius:var(--r);padding:18px;margin-bottom:16px;
   box-shadow:inset 0 0 0 6px var(--card),inset 0 0 0 7px rgba(29,70,160,.22),0 0 0 1px var(--line),var(--shadow)}
@@ -562,7 +564,8 @@ dialog.how::backdrop{background:rgba(11,11,13,.55)}
 /* Table view: one screen while a hand is on; body.ol-on hides the page chrome (§16) */
 body.ol-on header.top,body.ol-on .foot,body.ol-on #adminDevices,
 body.game-on header.top,body.game-on .foot,body.game-on #adminDevices{display:none}
-body.ol-on .wrap,body.game-on .wrap{padding-top:10px;padding-bottom:88px}
+body.ol-on .wrap,body.game-on .wrap{padding-bottom:88px}
+body.ol-on .wrap{padding-top:10px}
 body.ol-on nav.tabs,body.ol-on nav.crumb{display:none}
 .tbl{--t:1;display:flex;flex-direction:column;gap:10px;min-height:calc(100vh - 80px);min-height:calc(100svh - 80px)}
 body.ol-on .wrap{padding-bottom:10px}
@@ -2154,6 +2157,12 @@ body:has(.tbl.tm) .wrap{max-width:none}
     </symbol>
 </svg>
 <div class="wrap">
+  <nav class="crumb" id="crumb" aria-label="Where you are">
+      <button type="button" class="crumb-back" id="crumbBack" aria-label="Back" hidden>&lsaquo;</button>
+      <span class="crumb-path" id="crumbPath"></span>
+      <button type="button" class="me-chip" id="meChip"></button>
+  </nav>
+
   <header class="top">
       <div class="hand" id="hand" role="button" aria-label="Admin mode">
           <span class="pc"><span class="idx">10<svg class="pip"><use href="#pip"/></svg></span></span>
@@ -2168,12 +2177,6 @@ body:has(.tbl.tm) .wrap{max-width:none}
       <div class="suits" aria-hidden="true"><span>&spades;&#xFE0E;</span><span class="r">&hearts;&#xFE0E;</span><span>&clubs;&#xFE0E;</span><span class="r">&diams;&#xFE0E;</span></div>
       <div class="admin-tag" id="adminTag" hidden>Admin mode</div>
   </header>
-
-  <nav class="crumb" id="crumb" aria-label="Where you are">
-      <button type="button" class="crumb-back" id="crumbBack" aria-label="Back" hidden>&lsaquo;</button>
-      <span class="crumb-path" id="crumbPath"></span>
-      <button type="button" class="me-chip" id="meChip"></button>
-  </nav>
 
   <div id="adminDevices" hidden></div>
   <main id="app"></main>
@@ -2859,6 +2862,7 @@ function brSheet(deals, form){
   $("#hand").onclick = toggleAdmin;
   $("#meChip").onclick = ()=> LS.get(ME_KEY) ? openMe("stats") : signIn();
   $("#crumbBack").onclick = ()=>{ const b = $("#app").querySelector(CRUMB_BACK); if(b) b.click(); };
+  $("#crumb").onclick = e=>{ if(e.target.closest(".cr-up")) crumbUp(); else if(!e.target.closest("button")) window.scrollTo({ top:0, behavior:"smooth" }); };
   document.addEventListener("visibilitychange", syncWakeLock);
   document.addEventListener("visibilitychange", ()=>Devices.touch());
   document.addEventListener("visibilitychange", ()=>olPoll());
@@ -2885,9 +2889,11 @@ function setTab(){
 // The header's me chip (§1): the remembered player's name, one tap to their player page; with nobody remembered, Who am I? opens Sign in.
 function paintMe(){
   const b = $("#meChip"); if(!b) return;
-  const me = LS.get(ME_KEY) || "";
-  b.textContent = me || "Who am I?";
-  b.classList.toggle("in", !!me);
+  const me = LS.get(ME_KEY) || "", ch = [...me.trim()][0];
+  if(ch) b.textContent = ch.toUpperCase();
+  else b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5a7 7 0 0 1 14 0"/></svg>`;
+  b.title = me || "Who am I?";
+  b.classList.toggle("in", !!ch);
   b.setAttribute("aria-label", me ? `${me}: your player page` : "Who am I? Sign in");
 }
 // The page bar (§11 Page bar): where you are, tab first, and a back arrow that taps the page's own Back button.
@@ -2910,11 +2916,17 @@ function crumbs(){
   if(state.tab==="whist" && ott.on) return ["Real cards", "Bridge score card"];
   return ["Real cards", state.tab==="twist" ? "Twist" : "Whist", state.active[state.tab] ? "Game" : "New game"];
 }
+function crumbSettings(){ return state.tab==="stats" && !!state.playerDetail && state.pdTab==="settings" && !state.awardDetail && !state.gameDetail; }
 function paintCrumb(){
   const path = $("#crumbPath"), back = $("#crumbBack"); if(!path || !back) return;
-  const c = crumbs().filter(Boolean);
-  path.innerHTML = (c.length > 1 ? c.slice(1) : c).map(s=> `<span class="cr">${esc(s)}</span>`).join(`<span class="sep" aria-hidden="true">&rsaquo;</span>`);
+  const c = crumbs().filter(Boolean), s = (c.length > 1 ? c.slice(1) : c).slice(-3);
   back.hidden = !$("#app").querySelector(CRUMB_BACK);
+  const up = s.length > 1 && (!back.hidden || crumbSettings());
+  path.innerHTML = s.map((t, i)=> up && i===s.length - 2 ? `<button type="button" class="cr cr-up">${esc(t)}</button>` : `<span class="cr">${esc(t)}</span>`).join(`<span class="sep" aria-hidden="true">&rsaquo;</span>`);
+}
+function crumbUp(){
+  if(crumbSettings()){ state.pdTab = "stats"; render(); return; }
+  const b = $("#app").querySelector(CRUMB_BACK); if(b) b.click();
 }
 function openMe(tab){
   const me = LS.get(ME_KEY); if(!me) return;
@@ -3605,6 +3617,12 @@ async function askNew(names){
   const known = new Set(allKnownNames().map(k=> k.toLowerCase()));
   const fresh = [...new Set(names.map(n=> (n||"").trim()).filter(n=> n && !n.includes('+') && !known.has(n.toLowerCase()) && !nameOk.has(n.toLowerCase())))];
   if(!fresh.length) return true;
+  const short = fresh.filter(n=> !/\s/.test(n));
+  if(short.length){
+    await lockAsk({ title:"Full name needed", fields:[], ok:"OK", check: async ()=> "",
+      msg:`New players need a first and last name: <b>${short.map(esc).join(", ")}</b>. Try <b>${esc(short[0])} Smith</b>, say.` });
+    return false;
+  }
   return lockAsk({ title: fresh.length===1 ? "New player" : "New players", fields:[], ok:"Add", check: async ()=> "",
     msg: fresh.length===1 ? `Add <b>${esc(fresh[0])}</b> as a new player?` : `Add new players: <b>${fresh.map(esc).join(", ")}</b>?` });
 }

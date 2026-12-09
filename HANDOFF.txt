@@ -117,17 +117,20 @@ Twist was its own fourth tab, and Real cards was labelled Whist; then In
 person / On screen until Dec 2026.)
 Up to 13 players (maxPlayersFor); 7 online.
 Me chip (Dec 2026): #meChip, at the right end of the page bar (§11 Page
-bar), painted by paintMe on every render, at most 38% of the bar's width.
-With a remembered player (cw_me, §20 Player PINs) it shows their name, gold
-ringed, and one tap opens their player page on Stats (openMe, §10 Player
-page); with none it reads Who am I? and opens Sign in (signIn, §20). It
+bar), painted by paintMe on every render: a 34px round button, the size of
+the back arrow. With a remembered player (cw_me, §20 Player PINs) it shows
+their initial, gold ringed, with the full name as its title and label, and
+one tap opens their player page on Stats (openMe, §10 Player page); with
+none it shows a person outline titled Who am I? and opens Sign in (signIn,
+§20). It
 hides with the page bar at a table. Sign out (signOut:
 confirm, clear cw_me, and cw_ol_name if it is the same name) is On
 phones' Not you? (§16); Forget this device (§20) also clears cw_me. The
 tabs are the bottom tab bar (§11 Look & Feel, Tabs); wireTabs and setTab
 take button[data-view] only. (Dec 2026 history: first a chip that fell back
 to Your name, then briefly a ☰ menu at the end of the tab bar, then top
-right of the header until the page bar.)
+right of the header until the page bar, then a name pill in the page bar
+until it shrank to an initial to make room for a third level.)
 Live at https://blunderwin.github.io/Whist/ — GitHub Pages serving index.html
 from main. Deploy = push to main; Pages rebuilds in about a minute.
 Offline launch (Dec 2026): sw.js, registered after load at the end of the
@@ -699,14 +702,17 @@ name field's change or suggestion pick, and on Your name's (§16 Online
 Play): askNew asks "Add X as a new player?" in the lockAsk modal (§20
 Player PINs) for a name not in allKnownNames, case-insensitive, team
 "+" names excepted, then a locked name's PIN (§20). Cancel clears the
-field (setupNameCleared at Setup). A cleared name goes into nameOk until a
+field (setupNameCleared, full name, two-word name at Setup). A cleared name goes into nameOk until a
 game starts or a table is entered (olEnter), so the backstop
 confirmNewPlayers in startGame, Host, Join and With bots asks only about
 names that never passed a field (a saved Your name, say). A Start or Host
 tap that blurred a field mid-entry waits for that prompt (namePending) and
 is dropped; tap again. OTT adds no roster row, so no
-prompt. History: until Dec 2026 the prompt was a native confirm (some
-browsers answered it unseen) asked only at Start, Host or Join.
+prompt. A new name must be two words or more (first and last): askNew
+shows "Full name needed" for a one-word new name and answers as Cancel.
+Names already known pass as they are. History: until Dec 2026 the prompt
+was a native confirm (some browsers answered it unseen) asked only at
+Start, Host or Join, and a one-word new name was allowed.
 Drinks at Setup: once a row has a name, its glass (drinkFor) sits beside
 it, repainted in place as the name is typed (paintSetupGlass, no render, so
 focus stays). Tapping it opens setupPickHTML under the row (state.setupDrink,
@@ -2029,7 +2035,8 @@ corner index, idx, pip, ace of spades, aceSpade, fonts, icon, favicon,
 king of hearts, apple-touch-icon, home screen, theme-color, champCup, CHAMP_ICON,
 kCorner, aCorner, dark mode, prefers-color-scheme, color-scheme, --track,
 felt, card table, olc, th-dark, data-felt, --felt-a, --felt-b, bottom tab
-bar, page bar, nav.crumb, crumbs, paintCrumb, CRUMB_BACK, crumbBack
+bar, page bar, nav.crumb, crumbs, paintCrumb, CRUMB_BACK, crumbBack, crumbUp,
+cr-up, crumbSettings
 ════════════════════════════════════════════════════════════
 Theme "The Deck", taken from a royal flush in spades: white card faces on a
 pale paper table, ink and card red for the suits, and royal blue, gold and
@@ -2078,18 +2085,27 @@ Ornament, all CSS plus one SVG symbol:
   header, which scrolled away; until Nov 2026 each tab wore a suit glyph via
   ::before, which iOS drew as emoji.)
 - Page bar: nav.crumb, sticky at the top under the safe area on every page
-  but a table. crumbs() builds the path from state alone, tab first;
+  but a table. crumbs() builds the full path from state alone, tab first;
   paintCrumb drops the tab, which the bottom bar already shows, and draws
-  each level below it (Whist › New game; Other games › Cribbage; on Hall of
-  Fame its own scope first, On phones › Players › name › Game), the last in
-  ink. A page with nothing below its tab shows the tab. (First cut, Dec
-  2026, led with the tab and was too cramped.) The back arrow (#crumbBack) shows only when the
+  the last three levels below it (Whist › New game; Other games › Cribbage;
+  on Hall of Fame its own scope first, On phones › Players › name, then
+  Players › name › Game), the last in ink. A page with nothing below its tab
+  shows the tab. When the page has a Back (or is a player's Settings side,
+  crumbSettings), the level above the page is a blue button (.cr-up, crumbUp)
+  that goes up to it: it taps the page's Back, or on Settings turns to the
+  player's stats side. A level that is a switch on the same page, or a live
+  table, is plain text. Tapping the bar anywhere but its buttons scrolls to
+  the top. (First cut, Dec 2026, drew the tab and every level and was too
+  cramped on a phone; then the last two, until the me chip, §1, shrank to
+  an initial.) The back arrow (#crumbBack) shows only when the
   page has its own Back button (CRUMB_BACK) and taps it, so each page keeps
   one back rule. The me chip (§1) sits at its right end. render paints it
   before the view and again after, since the arrow reads the new page. The
-  header (hand, title, tagline, suits) sits above it, hidden in a game and
-  at a table; the page bar sticks once the header scrolls away. (Briefly in
-  Dec 2026 the header showed only on Real cards' New game page.)
+  bar comes first in .wrap, above the header (hand, title, tagline, suits),
+  so it is in the same place on every screen; .wrap's top padding is the
+  safe area, so the bar starts flush. The header is hidden in a game and at
+  a table. (Dec 2026, briefly: the header showed only on Real cards' New
+  game page, then sat above the bar, which jumped up on scroll.)
 - Championship cup: symbol #champCup in the sprite, used through CHAMP_ICON
   (svg.ci in currentColor: gold-dk, ink on the gold champ-tag, gold-lite on
   a selected filter). It replaced the 🏆 emoji everywhere, setup's rounds hint
