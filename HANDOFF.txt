@@ -116,17 +116,18 @@ switch (§16 Online Play, §31) picks which game its home page offers. (Until De
 Twist was its own fourth tab, and Real cards was labelled Whist; then In
 person / On screen until Dec 2026.)
 Up to 13 players (maxPlayersFor); 7 online.
-Me chip (Dec 2026): #meChip, top right of the header, painted by paintMe
-on every render, no wider than the space beside the card fan. With a
-remembered player (cw_me, §20 Player PINs) it shows their name, gold
+Me chip (Dec 2026): #meChip, at the right end of the page bar (§11 Page
+bar), painted by paintMe on every render, at most 38% of the bar's width.
+With a remembered player (cw_me, §20 Player PINs) it shows their name, gold
 ringed, and one tap opens their player page on Stats (openMe, §10 Player
 page); with none it reads Who am I? and opens Sign in (signIn, §20). It
-hides with the header at a table and in a game. Sign out (signOut:
+hides with the page bar at a table. Sign out (signOut:
 confirm, clear cw_me, and cw_ol_name if it is the same name) is On
-phones' Not you? (§16); Forget this device (§20) also clears cw_me. Tab
-styles are nav.tabs > button, and wireTabs and setTab take
-button[data-view] only. (Dec 2026 history: first a chip that fell back to
-Your name, then briefly a ☰ menu at the end of the tab bar.)
+phones' Not you? (§16); Forget this device (§20) also clears cw_me. The
+tabs are the bottom tab bar (§11 Look & Feel, Tabs); wireTabs and setTab
+take button[data-view] only. (Dec 2026 history: first a chip that fell back
+to Your name, then briefly a ☰ menu at the end of the tab bar, then top
+right of the header until the page bar.)
 Live at https://blunderwin.github.io/Whist/ — GitHub Pages serving index.html
 from main. Deploy = push to main; Pages rebuilds in about a minute.
 Offline launch (Dec 2026): sw.js, registered after load at the end of the
@@ -744,8 +745,9 @@ viewGame stacks the shelf (standings as glasses filling by score), then
 entryPanel while play continues or winnerPanel once done (unless editing),
 then the scorepad card. While a game is active (winner panel included),
 render sets body.game-on, which hides the page header, footer and admin
-devices the way body.ol-on does for the online table (§16): the tabs stay,
-and admin mode can't be toggled mid-game. It scrolls to the top on entry.
+devices the way body.ol-on does for the online table (§16): the tab bar and
+page bar stay (§11), and admin mode can't be toggled mid-game. It scrolls to
+the top on entry.
 Shelf: each player's glass is their drink of choice (drinkFor, default
 stout; shelf's optional dk gives per-slot keys instead, for the online
 table, §16), drawn by drinkSVG from DRINKS: stout (GRAVITY tulip pint, see Stout
@@ -1949,7 +1951,8 @@ card back, court frame, royal flush, hand, pc, court, suits ornament, tabs,
 corner index, idx, pip, ace of spades, aceSpade, fonts, icon, favicon,
 king of hearts, apple-touch-icon, home screen, theme-color, champCup, CHAMP_ICON,
 kCorner, aCorner, dark mode, prefers-color-scheme, color-scheme, --track,
-felt, card table, olc, th-dark, data-felt, --felt-a, --felt-b
+felt, card table, olc, th-dark, data-felt, --felt-a, --felt-b, bottom tab
+bar, page bar, nav.crumb, crumbs, paintCrumb, CRUMB_BACK, crumbBack, hero-on
 ════════════════════════════════════════════════════════════
 Theme "The Deck", taken from a royal flush in spades: white card faces on a
 pale paper table, ink and card red for the suits, and royal blue, gold and
@@ -1988,9 +1991,26 @@ Ornament, all CSS plus one SVG symbol:
   card's index sits in the same place whatever the font's letter widths.
 - Suits ornament: .suits, ♠ ♥ ♣ ♦ (hearts and diamonds red) between fading
   rules. Under the header tagline and the winner's name.
-- Tabs: one white pill of plain Cinzel labels; the selected tab is ink.
-  Under 420px the labels tighten. (Until Nov 2026 each tab wore a suit
-  glyph via ::before, which iOS drew as emoji.)
+- Tabs: a bottom tab bar, nav.tabs fixed to the foot of the screen over
+  the safe area, white with a hairline top. Each tab is a line icon (two
+  cards, a phone, a cup; inline SVG in currentColor) over its Cinzel label;
+  the selected tab's icon sits in an ink pill and its label goes ink. It
+  hides at a table (body.ol-on) and, on a touch screen, while a text field
+  has focus, so the keyboard doesn't lift it up the page. .wrap's bottom
+  padding clears it. (Until Dec 2026 one white pill of labels under the
+  header, which scrolled away; until Nov 2026 each tab wore a suit glyph via
+  ::before, which iOS drew as emoji.)
+- Page bar: nav.crumb, sticky at the top under the safe area on every page
+  but a table. paintCrumb fills it from crumbs(), from state alone: the tab,
+  then each level below it (Real cards › Whist › New game; On phones ›
+  Other games › Cribbage; Hall of Fame › On phones › Players › name ›
+  Game), the last in ink. The back arrow (#crumbBack) shows only when the
+  page has its own Back button (CRUMB_BACK) and taps it, so each page keeps
+  one back rule. The me chip (§1) sits at its right end. render paints it
+  before the view and again after, since the arrow reads the new page. The
+  hero header (hand, title, tagline, suits) shows only on Real cards' New
+  game page (body.hero-on), so the admin toggle (§14) and admin tag are
+  only there.
 - Championship cup: symbol #champCup in the sprite, used through CHAMP_ICON
   (svg.ci in currentColor: gold-dk, ink on the gold champ-tag, gold-lite on
   a selected filter). It replaced the 🏆 emoji everywhere, setup's rounds hint
@@ -2007,7 +2027,7 @@ Ornament, all CSS plus one SVG symbol:
   is an emoji on some devices whatever font-variant-emoji says. The court
   frame is ::before so it paints under the index; the header ace's centre
   spade is sized to clear both indices.
-- Suit glyphs everywhere else (suits ornament, tab ::before, trump buttons,
+- Suit glyphs everywhere else (suits ornament, trump buttons,
   game-detail trumps, Hall of Fame rows, suit specialist) are the character
   followed by U+FE0E, the text-presentation selector, so iOS and macOS don't
   swap in the emoji. Any new ♠ ♥ ♣ ♦ needs it too; ♛ has no emoji form.
@@ -2241,7 +2261,8 @@ linkGame, relinkGames, cw_links_cache, other device, linked identity, paceHTML,
 pace flag, adminCode, Admin reset, Devices.guesses, guess, Likely, data-guess,
 estimate
 ════════════════════════════════════════════════════════════
-Tapping the header hand (§11) runs toggleAdmin. Off: a prompt asks for the
+Tapping the header hand (§11; it shows only on Real cards' New game page)
+runs toggleAdmin. Off: a prompt asks for the
 code, and its SHA-256 (sha256Hex) must equal ADMIN_HASH. On: a confirm turns
 it off. adminBusy ignores a second tap while the first is still working.
 state.admin lives in memory only, so a reload or closed tab ends it. While
@@ -3041,7 +3062,7 @@ Page:
   ids (gc<slot>) must be unique on the page.
   (Until Dec 2026 the shelf and scorepad sat below the table; before that a
   This hand / Last / Total ledger and no shelf.) While
-  it shows, render sets body.ol-on, which hides the page header, tabs,
+  it shows, render sets body.ol-on, which hides the page header, page bar, tabs,
   footer and admin devices (the menu's Leave is the way out) and scrolls
   to the top. On a screen 520px or taller the page doesn't scroll: render
   also sets html.ol-lock, unless a lesson card (.br-lesson) sits above the
@@ -6400,7 +6421,8 @@ KEYWORDS: black maria, bm, pass, passing, BM_PASS, BM_TR, BM_K, BM_CARDS,
 BM_LV, bmPts, bmCards, bmDeck, bmTo, bmLegal, bmNew, bmDeal, bmPass,
 bmPlay, bmAct, bmView, bmSee, bmSample, bmRoll, bmBotPlay, bmBotPass,
 bmBotMove, bmKick, olKickLocal, bmBegin, bmStart, bmPanelHTML,
-bmTableHTML, bmDoneHTML, bmWire, ol.bmSel, ol.bmSeats, ol.bmLevel,
+bmTableHTML, bmDoneHTML, bmWire, ol.bmSel, ol.bmSeats, ol.bmLevel, bmMoon,
+shoot the moon, moon, Q♠ can't be passed,
 data-bmpass, bm_pass, bmswap, BM_SWAP_MS, pass reveal, Other games, flat Monte Carlo, random
 rollouts
 ════════════════════════════════════════════════════════════
@@ -6423,6 +6445,13 @@ Rules: 3–5 players, 10 cards each (BM_CARDS), five rounds.
 - bmPts: each ♥ 1, K♠ 10, A♠ 10, Q♠ 13, to the trick's winner (41 a round
   at 3 players, 43 at 4, 46 at 5). Lowest total after five rounds wins;
   ties share.
+- The Q♠ can't be passed (Dec 2026): bmPass refuses it, the hand dims it
+  while passing, and the bots' passes, the safe pass and cw-games' auto
+  (tools/cwgames.mjs) leave it out.
+- Shooting the moon (bmMoon, Dec 2026): one seat taking every point of a
+  round scores 0 and every other seat the round's total. bmRoll scores
+  rollouts the same way, so bots weigh it; the round card names the
+  shooter.
 Pass reveal (Dec 2026): when the passes land (pass to play, same round,
 got and passed in the view) olApply announces bmswap (BM_SWAP_MS, 9s) in
 place of the trumps overlay; a tap ends it and bots wait for it. It heads
@@ -6441,7 +6470,8 @@ sweeps, Last and the end hold work unchanged. It adds suit (the round's
 trumps), trumps (null until the passes land, so olApply's trumps overlay
 plays as play starts), dir, pts (this round), tricks, passed (yours),
 waiting (seats still to pass) and got (the 3 you received). A round
-record is {dealerIndex, trumps, dir, pts, tricks, passes, dealt}.
+record is {dealerIndex, trumps, dir, pts (after any moon), took (the raw
+points), moon (the shooter, or null), tricks, passes, dealt}.
 Table: Whist's classes. Bar: Round n/5, Pass (left or right, to whom),
 You (points this round, red once any), Trumps, Scores, the menu. Seats show
 this round's points and the total; the lowest total is marked as the
@@ -6654,7 +6684,7 @@ cw_cb__view, cw_cb__know, cw_cb__save, cw_cb__tick, cw_cb__close,
 cw_cb__auto, cw_cb__do, cw_cb__step, cw_cb__pending, cw_cb__botnext,
 cw_cb_games, cbcuts, cbcut, botNext, myDeadline, cb-clock, CRIB, ol.cbSel,
 ol.cbPad, ol.cbO, ol.cbSeats, ol.cbLevel, CB_FX_S, cb-fx, cb-cp, Big hand,
-ol.cbBig, cw_cb_big, ol.cbRev, ol.cbCall,
+Mega hand, claim pad pages, data-cbpg, ol.cbRev, ol.cbCall,
 tools/cribbagetest.mjs, tools/cwbot.mjs
 ════════════════════════════════════════════════════════════
 Status: phases 2–5 (§31), Dec 2026: Practice with
@@ -6735,8 +6765,7 @@ last count stays dimmed until the next card; the latest scoring call sits
 on the felt, each part a gold pill popping in turn (.cb-cp, timed from
 ol.cbCall so a redraw doesn't restart it); bots wait 1.8s after a scoring
 call (cbKick; olBotKick online). The hand sorts high on the left, ranks
-drawn large (.tbl.cb); Big hand in the tray (ol.cbBig, localStorage
-cw_cb_big) makes the cards bigger. Throwing: cards toggle into ol.cbSel and a box names the
+drawn large (.tbl.cb). Throwing: cards toggle into ol.cbSel and a box names the
 crib (two slots and Swap at 3-player multi-crib). Pegging: drag a card
 onto the felt or flick it up (olFling, §28), or tap a card, tap again to
 play (a mouse plays at once); cards past 31 are dimmed and won't drag. The show:
@@ -6748,7 +6777,12 @@ into rank order, a flush fans out glowing, nobs tips its hat; a gold label
 names it, its pill joins the list, then the copies settle back. Reduced
 motion shows the pills only. Then the total and, with Competitive
 crib, a line of claims; formations a counter-claim took carry the
-claimer's name. The claim pad (ol.cbPad) replaces the hand. Scores: deal
+claimer's name. The claim pad (ol.cbPad) replaces the hand: a
+4×3 grid of chips, 0–11; Big hand swaps it to 12–23 and Mega hand to
+24–29 (data-cbpg, ol.cbPad.pg; tap the lit one to go back), and it opens
+on the page holding a counter-claim's floor. History: until Dec 2026 the pad was
+all 30 in five rows, and Big hand was a tray toggle (ol.cbBig,
+localStorage cw_cb_big) that made the cards bigger. Scores: deal
 by deal, pegging · hand · crib (· claimed). Done: the ace panel, sides by
 score, skunks; Deal again in Practice; online it reads saved, and "A
 draw" after a draw vote.
@@ -6847,7 +6881,8 @@ loPeekText, loHTML, loWire, ol.loSel, ol.loPeek, ol.loShown, ol.loLevel,
 ol.loRounds, data-lom, data-locard, markers, early, theme,
 pub, beer mats, clock, last orders bell, ol.loBell, Time please,
 claim, Expert, match play, stall, Schotten Totten, sideways, landscape,
-drag, olFling, lo-col.drop, flip, column wash, --mk-open, --mk-bg
+drag, olFling, lo-col.drop, flip, column wash, --mk-open, --mk-bg,
+loOrderHTML, ol.loInfo, lo-ib, info, colour run
 ════════════════════════════════════════════════════════════
 Status: phases 2–5 (§31), Dec 2026, for the base game
 (Expert claims built too, offered until Dec 2026; below): Practice against one bot, online (§30), rated with a
@@ -6865,9 +6900,10 @@ Rules:
 - A turn: play one card on your side of any unclaimed marker, three a side
   at most (LO_NEED), then draw while the deck lasts (loPlay). The time a
   side is completed is kept (at) for ties.
-- Formations (loVal: kind × 100 + total; LO_KIND): straight flush, triple,
-  flush, straight, high total. Same kind: higher total; then whoever
-  completed their side first.
+- Formations (loVal: kind × 100 + total; LO_KIND): colour run (a run in
+  one drink; "Straight flush" until Dec 2026), triple, flush, straight,
+  high total. Same kind: higher total; then whoever completed their side
+  first.
 - Claims (loCanClaim): your side is complete and either beats a complete
   opposing side, or nothing the opposing side could still become from
   every card not on the table (loBest over loPool, hands included, so no
@@ -6942,7 +6978,10 @@ lit .lo-col.drop; no flick, as nine markers make one ambiguous; turned
 90° the drag offset is turned to match). Tap and drop share one play
 path; online it refuses a claimed or full marker before sending. Tap a marker with no
 card picked to see both sides and whether either can still be beaten
-(loPeekText). The tray notes the last play, claims and passes; at a
+(loPeekText). The i at the tray's corner (.lo-ib, ol.loInfo; hidden at
+a round's end) swaps the tray for the order of threes (loOrderHTML: each
+kind with example chips, best first), as the rules fold's Threes does;
+picking a card or a marker closes it. The tray notes the last play, claims and passes; at a
 round's end the result, the match score, then Next round or Deal again.
 Bot (loBotPick): every card on every open marker, valued as the sum over
 open markers of a weight (1, plus 0.5 for each claimed neighbour) times its
@@ -6973,7 +7012,8 @@ pdPlay, pdPass, pdNext, pdClear, pdEnd, pdAct, pdView, pdBotGive,
 pdBotPlay, pdDue, pdBotMove, pdKick, pdBegin, pdStart, pdPanelHTML,
 pdTableHTML, pdDoneHTML, pdWire, ol.pdSel, ol.pdSeats, ol.pdHands,
 ol.pdLevel, data-pdcard, pd_play, pd_pass, pd_give, pile,
-exchange, swap, Scum, match, skip, cur.skip, tools/pdtest.mjs, olFling,
+exchange, swap, Scum, match, skip, cur.skip, burn, Burnt, lastTrick.burn,
+tools/pdtest.mjs, olFling,
 pdGo, shGo, drag, flick, fling, pour, pdPourHTML, pdPourLeft, PD_POUR_MS
 ════════════════════════════════════════════════════════════
 Status: phases 1–5 (§31), Dec 2026: rules core with a
@@ -6986,9 +7026,14 @@ Rules (the brief's house default; its open points at the recommendations):
   more. Ranks 3 low to 2 high (PD_RANKS); suits only order a hand.
 - The leader plays a single, pair, three or four of a kind; each next seat
   plays as many of the same or a higher rank or passes (pdCheck). A match
-  (the same rank, as many cards, pairs on pairs included) skips the next
-  seat that would play (pdNext, cur.skip {s, who}, shown in the tray); if
-  that seat was the only one left, the pile clears and the matcher leads.
+  (the same rank, as many cards) skips the next seat that would play
+  (pdNext, cur.skip {s, who}, shown in the tray); if that seat was the
+  only one left in, the matcher plays again on the pile and the skipped
+  seat stays in (Dec 2026; until then the pile cleared and the matcher
+  led, which put the skipped seat out). Four of a rank in a row on the
+  pile, in one play or across matches, burns it (Dec 2026): pdClear(M,
+  true) marks lastTrick.burn, the call reads Burnt!, and whoever finished
+  the four leads. A matched pair always makes four, so it burns.
   A pass holds until the pile clears. Once every other seat still holding
   cards has passed, the pile clears (pdClear) and the last to play leads, or
   the next seat with cards if they went out. No revolution; 2s don't clear
@@ -7004,7 +7049,9 @@ Rules (the brief's house default; its open points at the recommendations):
   together and Scum leads. The first hand, left of the dealer leads. The
   first dealer is random; the deal moves one along each hand.
 - History: until Dec 2026, 4–7 players (at 3 the Vice-President would also
-  be Vice-Scum) and no matching. Bots treat a match as a play that goes.
+  be Vice-Scum) and no matching. Bots treat a match as a play that goes;
+  they don't aim for burns, and after their own match they follow on it
+  as on anyone's.
 Referee: ol.local holds M with pd true; olSend routes to pdAct (pd_play and
 pd_give with p_cards, pd_pass); viewOnline draws pdTableHTML, or pdDoneHTML
 once the end hold clears; olKickLocal kicks pdKick; olBanter stays out.
@@ -7068,7 +7115,8 @@ gives, after any hold or overlay. pdBotMove plays safe on any error (pass,
 else its lowest card; its first cards to give).
 Check: node tools/pdtest.mjs on the Mac. Plays (pdCheck), the deal, a
 scripted 4-player hand (passes, clears, leads after going out, finishing
-order, points, the swap), matches on singles and pairs, a 3-player hand and
+order, points, the swap), a matched single, a burn, a skip with two left,
+a 3-player hand and
 its one swap, then 400 bot-only games at 3–7 seats through the referee and
 pdView; it logs each level's share of the points.
 Online with server bots: §30. Elo and Hall of Fame: §31.

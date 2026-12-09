@@ -112,7 +112,7 @@ P.pdPlay(Q, 0, ["AC"]);
 P.pdPass(Q, 1); P.pdPass(Q, 2); P.pdPass(Q, 3);
 eq("lead after going out on the pile", [Q.cur.out, Q.turn], [[0], 1]);
 
-// A match skips the next seat, pairs included.
+// A match skips the next seat.
 const Mk = P.pdNew(bots(4, "medium"), 1);
 Mk.cur.hands = [["5C", "9C"], ["5D", "9D"], ["6C", "9H"], ["7C", "9S"]];
 Mk.turn = 0;
@@ -124,7 +124,17 @@ Md.cur.hands = [["4C", "4D", "9C"], ["4H", "4S", "9D"], ["6C", "6D", "9H"], ["7C
 Md.turn = 0;
 P.pdPlay(Md, 0, ["4C", "4D"]);
 P.pdPlay(Md, 1, ["4H", "4S"]);
-eq("a matched pair skips too", Md.turn, 3);
+eq("four of a rank burns the pile; the burner leads", [Md.cur.pile.length, Md.turn, Md.lastTrick.burn, Md.cur.skip], [0, 1, true, null]);
+// With two left in, a skip doesn't put the skipped seat out: the matcher goes again, and a pass hands it back.
+const M2 = P.pdNew(bots(3, "medium"), 1);
+M2.cur.hands = [["5C", "9C"], ["8D", "9D"], ["5D", "KC"]];
+M2.turn = 0;
+P.pdPlay(M2, 0, ["5C"]);
+P.pdPass(M2, 1);
+P.pdPlay(M2, 2, ["5D"]);
+eq("a skip with two left: the matcher goes again", [M2.turn, M2.cur.skip, M2.cur.pile.length], [2, { s:2, who:0 }, 2]);
+P.pdPass(M2, 2);
+eq("the matcher passes: the skipped seat is still in", [M2.turn, M2.cur.pile.length], [0, 2]);
 
 // At 3, only Scum and the President swap.
 const M3 = P.pdNew(bots(3, "medium"), 2);

@@ -21,7 +21,7 @@ const GAMES = {
     due:M=> M.status!=="play" ? [] : M.phase==="pass" ? M.cur.passes.map((p, s)=> p ? -1 : s).filter(s=> s >= 0) : [M.turn],
     bot:M=> M.status!=="play" ? -1 : M.phase==="pass" ? M.cur.passes.findIndex((p, s)=> !p && !!M.players[s].bot) : M.players[M.turn].bot ? M.turn : -1,
     botMove:M=> bmBotMove(M),
-    auto:(M, s)=>{ if(M.phase==="pass") bmPass(M, s, M.cur.hands[s].slice(0, BM_K)); else bmPlay(M, s, bmLegal(M.cur.hands[s], M.trick)[0]); },
+    auto:(M, s)=>{ if(M.phase==="pass") bmPass(M, s, M.cur.hands[s].filter(x=> x!=="QS").slice(0, BM_K)); else bmPlay(M, s, bmLegal(M.cur.hands[s], M.trick)[0]); },
     sim:M=> M.phase==="pass", ms:M=> M.phase==="pass" ? "swapMs" : "playMs",
     step:M=> [M.roundIdx, M.phase, M.trickNo, M.trick.length].join("."), round:M=> M.roundIdx,
     rec:M=> ({ startDealer:M.startDealer, ...gmRec(gmTot(M.rounds, M.n), true, M.rounds) }) },

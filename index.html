@@ -49,10 +49,10 @@ input,select{font-family:inherit}
 input[type=checkbox]{accent-color:var(--ink)}
 a{color:var(--blue)}
 
-.wrap{max-width:760px;margin:0 auto;padding:18px 16px 64px}
+.wrap{max-width:760px;margin:0 auto;padding:18px 16px 124px}
 
 header.top{position:relative;text-align:center;padding:10px 0 12px}
-.me-chip{position:absolute;top:6px;right:0;max-width:calc(50% - 92px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 10px;border:none;border-radius:999px;background:var(--card);color:var(--ash);font:inherit;font-size:12px;box-shadow:0 0 0 1px var(--line-2);cursor:pointer}
+.me-chip{flex:0 1 auto;min-width:0;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 10px;border:none;border-radius:999px;background:var(--card);color:var(--ash);font:inherit;font-size:12px;box-shadow:0 0 0 1px var(--line-2);cursor:pointer}
 .me-chip.in{color:var(--ink);box-shadow:0 0 0 1.5px var(--gold)}
 .hand{position:relative;width:170px;height:96px;margin:0 auto 10px}
 .pc{position:absolute;left:62px;top:8px;width:46px;height:66px;border-radius:5px;background:var(--card);
@@ -85,13 +85,28 @@ header.top h1{font-size:clamp(30px,8vw,44px);color:var(--ink);margin:4px 0}
 .suits::after{background:linear-gradient(270deg,transparent,var(--line-2))}
 .suits .r{color:var(--red)}
 
-nav.tabs{position:relative;display:flex;gap:2px;margin:8px auto 18px;padding:4px;width:max-content;max-width:100%;
-  background:var(--card);border-radius:999px;box-shadow:0 0 0 1px var(--line),var(--shadow)}
-nav.tabs > button{display:inline-flex;align-items:center;gap:6px;background:transparent;border:none;color:var(--ash);
-  padding:9px 12px;border-radius:999px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:center;gap:4px;
+  padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));
+  background:var(--card);box-shadow:0 -1px 0 var(--line),0 -10px 24px -18px rgba(21,22,27,.45)}
+nav.tabs > button{flex:1 1 0;max-width:180px;display:flex;flex-direction:column;align-items:center;gap:4px;background:transparent;border:none;color:var(--ash);
+  padding:2px 4px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;
   font-family:"Cinzel";font-weight:700;white-space:nowrap;transition:.18s}
-nav.tabs > button[aria-selected="true"]{background:var(--ink);color:var(--card)}
+nav.tabs > button svg{box-sizing:content-box;width:24px;height:24px;padding:3px 16px;border-radius:999px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:.18s}
+nav.tabs > button svg .f{fill:var(--card)}
+nav.tabs > button[aria-selected="true"]{color:var(--ink)}
+nav.tabs > button[aria-selected="true"] svg{background:var(--ink);color:var(--card)}
+nav.tabs > button[aria-selected="true"] svg .f{fill:var(--ink)}
 nav.tabs > button[hidden]{display:none}
+@media (pointer:coarse){ body:has(input:not([type=checkbox],[type=radio],[type=range]):focus,textarea:focus) nav.tabs{display:none} }
+nav.crumb{position:sticky;top:env(safe-area-inset-top,0px);z-index:25;display:flex;align-items:center;gap:8px;min-height:46px;margin:0 -16px 14px;padding:6px 16px;
+  background:color-mix(in srgb,var(--paper) 90%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 1px 0 var(--line)}
+nav.crumb::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:env(safe-area-inset-top,0px);background:var(--paper)}
+.crumb-back{flex:none;display:grid;place-items:center;width:34px;height:34px;padding:0 0 3px;border:none;border-radius:999px;background:var(--card);color:var(--ink);font-size:24px;line-height:1;box-shadow:0 0 0 1px var(--line-2)}
+.crumb-back[hidden]{display:none}
+.crumb-path{flex:1;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden;white-space:nowrap;font-family:"Cinzel";font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ash)}
+.crumb-path .cr{min-width:1.5em;overflow:hidden;text-overflow:ellipsis}
+.crumb-path .cr:last-child{flex:none;max-width:70%;color:var(--ink);font-weight:700}
+.crumb-path .sep{flex:none;color:var(--line-2)}
 
 .panel{background:var(--card);color:var(--ink);border-radius:var(--r);padding:18px;margin-bottom:16px;
   box-shadow:inset 0 0 0 6px var(--card),inset 0 0 0 7px rgba(29,70,160,.22),0 0 0 1px var(--line),var(--shadow)}
@@ -545,11 +560,10 @@ dialog.how::backdrop{background:rgba(11,11,13,.55)}
 .ol-list li > span{flex:1;min-width:0;overflow-wrap:break-word}
 .ol-list small{color:var(--ash);font-size:12.5px}
 /* Table view: one screen while a hand is on; body.ol-on hides the page chrome (§16) */
-body.ol-on header.top,body.ol-on .foot,body.ol-on #adminDevices,
-body.game-on header.top,body.game-on .foot,body.game-on #adminDevices{display:none}
-body.ol-on .wrap,body.game-on .wrap{padding-top:10px;padding-bottom:28px}
-body.ol-on nav.tabs{display:none}
-body.game-on nav.tabs{margin:0 auto 10px}
+body:not(.hero-on) header.top,body.ol-on .foot,body.ol-on #adminDevices,
+body.game-on .foot,body.game-on #adminDevices{display:none}
+body.ol-on .wrap,body.game-on .wrap{padding-top:10px;padding-bottom:88px}
+body.ol-on nav.tabs,body.ol-on nav.crumb{display:none}
 .tbl{--t:1;display:flex;flex-direction:column;gap:10px;min-height:calc(100vh - 80px);min-height:calc(100svh - 80px)}
 body.ol-on .wrap{padding-bottom:10px}
 @media (min-height:520px){
@@ -1123,17 +1137,14 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .cb-two{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}
 .cb-two > span{font-size:13.5px}
 .cb-padw{padding:8px 4px 6px}
-.cb-pad{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;max-width:420px;margin:0 auto}
-.cb-pad button{height:36px;border-radius:10px;border:1px solid var(--line-2);background:var(--card-2);color:var(--ink);font-family:"Space Mono";font-size:16px;font-weight:700}
+.cb-pad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;max-width:300px;margin:0 auto}
+.cb-pad button{height:40px;padding:0;border-radius:10px;border:1px solid var(--line-2);background:var(--card-2);color:var(--ink);font-family:"Space Mono";font-size:16px;font-weight:700}
 .cb-pad button[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#3d2a00}
 .cb-pad button[disabled]{opacity:.3}
 .cb-br{display:block;font-size:10px;font-weight:400;color:var(--ash)}
 .tbl.cb .ol-hand .olc .ix{font-size:30px;letter-spacing:-.08em}
 .tbl.cb .ol-hand .olc .ix i{font-size:.6em}
-.tbl.cb.big .ol-hand{--cw:96px;--ch:136px;padding-top:40px}
-.tbl.cb.big .ol-hand .olc .ix{font-size:44px}
-.tbl.cb.big .ol-hand .olc .pp{font-size:46px}
-.cb-bigb{flex:0 0 auto;align-self:center;margin-left:auto;padding:5px 10px;border-radius:999px;border:1px solid var(--line-2);background:var(--card-2);color:var(--ink);
+.cb-bigb{flex:0 0 auto;align-self:center;padding:5px 10px;border-radius:999px;border:1px solid var(--line-2);background:var(--card-2);color:var(--ink);
   font-family:"Cinzel";font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .cb-bigb[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#3d2a00}
 .cb-cp{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--gold);color:#3d2a00;font-weight:700}
@@ -1432,6 +1443,19 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .gm-rules h4:first-child{margin-top:4px}
 .gm-rules ul{margin:0;padding-left:18px}
 .gm-rules li{margin:3px 0}
+.lo-ord{margin:4px 0;padding:0;list-style:none;counter-reset:lo}
+.lo-ord li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:7px 0;counter-increment:lo}
+.lo-ord li::before{content:counter(lo);flex:0 0 12px;font-family:"Cinzel";font-weight:700;text-align:right;color:var(--ash)}
+.lo-ex{display:flex;gap:3px;flex:0 0 auto}
+.lo-ex .lo-c{width:34px;height:28px}
+.lo-ord li > span:last-child{display:flex;flex-direction:column;line-height:1.2}
+.lo-ord small{font-size:12.5px;color:var(--ash)}
+.lo-ordn{margin:6px 0 0;font-size:13px;color:var(--ash)}
+.lo-tbl .lo-ord li::before,.lo-tbl .lo-ord small,.lo-tbl .lo-ordn{color:rgba(239,234,219,.72)}
+.lo-tbl .ol-act .lo-ex b{color:inherit}
+.lo-tbl .ol-act .say{padding-right:22px}
+.lo-ib{position:absolute;top:6px;right:6px;width:24px;height:24px;padding:0;border-radius:50%;border:1px solid rgba(226,189,98,.6);background:rgba(0,0,0,.25);color:#f6d66b;font-family:"Cinzel",serif;font-size:13px;font-weight:700;font-style:italic;line-height:1;cursor:pointer}
+.lo-ib[aria-pressed="true"]{background:#f6d66b;color:#2e180a}
 @media (prefers-reduced-motion:no-preference){
   .lo-sd .lo-c.in{animation:loIn .35s cubic-bezier(.2,.7,.3,1)}
   .lo-mk.won{animation:loWon .7s cubic-bezier(.3,.7,.4,1)}
@@ -1481,7 +1505,7 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .row.ol-size{gap:6px}
 .panel > details.pr-fold:first-child{margin-top:0;border-top:0}
 
-@media (max-width:420px){ nav.tabs > button{padding:9px 7px;font-size:10.5px;letter-spacing:.03em;gap:5px} .entry{grid-template-columns:1fr 56px 56px} .pint{width:66px} .awards,.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:420px){ nav.tabs > button{letter-spacing:.02em} .entry{grid-template-columns:1fr 56px 56px} .pint{width:66px} .awards,.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
 @media (prefers-reduced-motion:reduce){ *{transition:none!important} }
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 :root.th-dark{color-scheme:dark;
@@ -2143,14 +2167,13 @@ body:has(.tbl.tm) .wrap{max-width:none}
       <div class="tagline">Bids in. Pints poured. Twist optional.</div>
       <div class="suits" aria-hidden="true"><span>&spades;&#xFE0E;</span><span class="r">&hearts;&#xFE0E;</span><span>&clubs;&#xFE0E;</span><span class="r">&diams;&#xFE0E;</span></div>
       <div class="admin-tag" id="adminTag" hidden>Admin mode</div>
-      <button type="button" class="me-chip" id="meChip"></button>
   </header>
 
-  <nav class="tabs" id="tabs">
-      <button data-view="whist" aria-selected="true">Real cards</button>
-      <button data-view="online">On phones</button>
-      <button data-view="stats">Hall of Fame</button>
-    </nav>
+  <nav class="crumb" id="crumb" aria-label="Where you are">
+      <button type="button" class="crumb-back" id="crumbBack" aria-label="Back" hidden>&lsaquo;</button>
+      <span class="crumb-path" id="crumbPath"></span>
+      <button type="button" class="me-chip" id="meChip"></button>
+  </nav>
 
   <div id="adminDevices" hidden></div>
   <main id="app"></main>
@@ -2160,6 +2183,12 @@ body:has(.tbl.tm) .wrap{max-width:none}
     &nbsp; Pour responsibly.
   </div>
 </div>
+
+<nav class="tabs" id="tabs" aria-label="Sections">
+    <button data-view="whist" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="10" height="14" rx="1.8" transform="rotate(-14 8.5 13)"/><rect class="f" x="10" y="4" width="10" height="14" rx="1.8"/></svg><span>Real cards</span></button>
+    <button data-view="online"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><span>On phones</span></button>
+    <button data-view="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4h9v5a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 6h-3v1a3 3 0 0 0 3 3M16.5 6h3v1a3 3 0 0 1-3 3M12 13.5V18M8.5 20.5h7"/></svg><span>Hall of Fame</span></button>
+</nav>
 
 <script>
 /* ================================================================
@@ -2829,6 +2858,7 @@ function brSheet(deals, form){
   wireTabs();
   $("#hand").onclick = toggleAdmin;
   $("#meChip").onclick = ()=> LS.get(ME_KEY) ? openMe("stats") : signIn();
+  $("#crumbBack").onclick = ()=>{ const b = $("#app").querySelector(CRUMB_BACK); if(b) b.click(); };
   document.addEventListener("visibilitychange", syncWakeLock);
   document.addEventListener("visibilitychange", ()=>Devices.touch());
   document.addEventListener("visibilitychange", ()=>olPoll());
@@ -2859,6 +2889,31 @@ function paintMe(){
   b.textContent = me || "Who am I?";
   b.classList.toggle("in", !!me);
   b.setAttribute("aria-label", me ? `${me}: your player page` : "Who am I? Sign in");
+}
+// The page bar (§11 Page bar): where you are, tab first, and a back arrow that taps the page's own Back button.
+const CRUMB_BACK = "#closeAward,#closeGameDetail,#closeDetail,#baBack,#olBack";
+function crumbs(){
+  if(state.tab==="stats"){
+    const on = state.hofScope==="online", m = state.statMode || "whist", sm = (m==="bridge" && !on) || (m==="twist" && on) ? "whist" : m;
+    const a = state.awardDetail, g = state.gameDetail, who = a ? a.from : g ? g.from : state.playerDetail;
+    return ["Hall of Fame", on ? "On phones" : "Real cards", { whist:"Whist", twist:"Twist", players:"Players", elo:"Ratings", bridge:OL_GAME_NAME[ol.other] || "Other games" }[sm], who, a ? "Award" : g ? "Game" : who && state.pdTab==="settings" ? "Settings" : ""];
+  }
+  if(state.tab==="online"){
+    const v = ol.view, gn = !v ? "" : v.bridge ? "Bridge" : OL_GAME_NAME[v.game] || (v.bm ? "Black Maria" : v.cb ? "Cribbage" : v.pd ? "President" : v.sh ? "Shithead" : v.lo ? "Last Orders" : "Whist");
+    if(CONFIG.backend!=="supabase") return ["On phones"];
+    if(ol.ba) return ["On phones", (ol.ba.then==="bridge" ? "Bridge" : "Whist") + " basics"];
+    if(ol.lo) return ["On phones", "Last Orders", "Practice"];
+    if(ol.local && v) return ["On phones", gn, v.status==="done" ? "Result" : "Practice"];
+    if(!ol.code) return ol.hostGame==="whist" ? ["On phones", "Whist"] : ["On phones", "Other games", OL_GAME_NAME[ol.other]];
+    return ["On phones", gn, !v || v.status==="lobby" || v.status==="play" ? `Table ${ol.code}` : v.status==="done" ? "Result" : "Closed"];
+  }
+  if(state.tab==="whist" && ott.on) return ["Real cards", "Bridge score card"];
+  return ["Real cards", state.tab==="twist" ? "Twist" : "Whist", state.active[state.tab] ? "Game" : "New game"];
+}
+function paintCrumb(){
+  const path = $("#crumbPath"), back = $("#crumbBack"); if(!path || !back) return;
+  path.innerHTML = crumbs().filter(Boolean).map(s=> `<span class="cr">${esc(s)}</span>`).join(`<span class="sep" aria-hidden="true">&rsaquo;</span>`);
+  back.hidden = !$("#app").querySelector(CRUMB_BACK);
 }
 function openMe(tab){
   const me = LS.get(ME_KEY); if(!me) return;
@@ -3327,26 +3382,28 @@ function render(){
   OL_SUIT = olSix ? OL_SUIT6 : OL_SUIT4;
   setTab();
   paintMe();
+  paintCrumb();
   syncWakeLock();
   olDocTitle();
   const app = $("#app"), wasTbl = document.body.classList.contains("ol-on"), wasGame = document.body.classList.contains("game-on");
-  document.body.classList.remove("ol-on","game-on");
+  document.body.classList.remove("ol-on","game-on","hero-on");
   document.documentElement.classList.remove("ol-lock");
-  if(state.tab==="stats"){ const go = ()=>{ app.innerHTML = viewStats(); wireStats(); }; if(state.hofScope==="online") withOnlineGames(go); else go(); return; }
+  if(state.tab==="stats"){ const go = ()=>{ app.innerHTML = viewStats(); wireStats(); paintCrumb(); }; if(state.hofScope==="online") withOnlineGames(go); else go(); return; }
   if(state.tab==="online"){
     app.innerHTML = viewOnline();
     const tbl = !!$(".tbl", app);
     document.body.classList.toggle("ol-on", tbl);
     document.documentElement.classList.toggle("ol-lock", tbl && !$(".br-lesson", app));
     if(tbl && !wasTbl) window.scrollTo(0,0);
-    wireOnline(); olFlyIn(); return;
+    wireOnline(); olFlyIn(); paintCrumb(); return;
   }
   const mode = state.tab; // "whist" | "twist"
-  if(mode==="whist" && ott.on){ app.innerHTML = ottViewHTML(); ottWire(); return; }
-  if(!state.active[mode]){ app.innerHTML = viewSetup(mode); wireSetup(mode); return; }
+  if(mode==="whist" && ott.on){ app.innerHTML = ottViewHTML(); ottWire(); paintCrumb(); return; }
+  if(!state.active[mode]){ document.body.classList.add("hero-on"); app.innerHTML = viewSetup(mode); wireSetup(mode); paintCrumb(); return; }
   document.body.classList.add("game-on");
   app.innerHTML = viewGame(mode);
   wireGame(mode);
+  paintCrumb();
   if(!wasGame) window.scrollTo(0,0);
 }
 
@@ -15428,6 +15485,8 @@ const BM_PASS = n=> n===5 ? [1, -1, 2, -2, 1] : [1, -1, 1, -1, 1];
 // opass (the other seats' sampled passes are their costliest cards); ms (a time budget a move once 8 play or 2 pass samples are in; 0 none).
 const BM_LV = { easy:{ play:20, pass:6, smart:false, opass:false, ms:0 }, medium:{ play:60, pass:30, smart:false, opass:false, ms:0 }, hard:{ play:120, pass:120, smart:true, opass:false, ms:400 } };
 const bmPts = c=> c[1]==="H" ? 1 : c==="QS" ? 13 : c==="KS" || c==="AS" ? 10 : 0;
+// Shooting the moon (§23): one seat took every point of the round, so it scores 0 and every other seat the round's total.
+const bmMoon = p=>{ const w = p.filter(x=> x > 0); return w.length===1 ? p.map(x=> x ? 0 : w[0]) : p; };
 function bmCards(n){ const all = []; for(const r of OL_RANKS) for(const s of "CDHS") all.push(r + s); return all.slice(52 - BM_CARDS*n); }
 function bmDeck(n){
   const d = bmCards(n), rnd = new Uint32Array(d.length); crypto.getRandomValues(rnd);
@@ -15454,6 +15513,7 @@ function bmPass(M, s, cards){
   const c = M.cur, h = c.hands[s];
   if(c.passes[s]) throw new Error("Already passed.");
   if(!Array.isArray(cards) || cards.length!==BM_K || new Set(cards).size!==BM_K || cards.some(x=> !h.includes(x))) throw new Error(`Pick ${BM_K} cards from your hand.`);
+  if(cards.includes("QS")) throw new Error("The Q♠ can't be passed.");
   c.passes[s] = cards.slice();
   if(c.passMs) c.passMs[s] = Date.now() - c.t0;
   if(c.passes.every(Boolean)){
@@ -15478,7 +15538,8 @@ function bmPlay(M, s, card){
     M.lastTrick = { r:M.roundIdx, no:M.trickNo, win:w, cards:M.trick };
     M.trick = []; M.trickNo++; M.turn = w;
     if(!c.hands[w].length){
-      M.rounds.push({ dealerIndex:c.dealerIndex, trumps:c.trumps, dir:c.dir, pts:c.pts.slice(), tricks:c.tricks.slice(), passes:c.passes.map(p=> p.slice()), dealt:c.dealt, passMs:c.passMs || null, plays:c.plays });
+      const pts = bmMoon(c.pts), moon = pts===c.pts ? null : c.pts.findIndex(x=> x > 0);
+      M.rounds.push({ dealerIndex:c.dealerIndex, trumps:c.trumps, dir:c.dir, pts:pts.slice(), took:c.pts.slice(), moon, tricks:c.tricks.slice(), passes:c.passes.map(p=> p.slice()), dealt:c.dealt, passMs:c.passMs || null, plays:c.plays });
       M.roundIdx++;
       if(M.roundIdx >= BM_TR.length){ M.status = "done"; M.phase = null; M.turn = null; }
       else bmDeal(M);
@@ -15538,7 +15599,7 @@ function bmRoll(H, trick, turn, tr, pts0, smart){
   let t = trick.slice();
   for(;;){
     if(t.length===n){ const w = olTop(t, tr).s; for(const e of t) pts[w] += bmPts(e.c); t = []; turn = w; }
-    if(!t.length && !H[turn].length) return pts;
+    if(!t.length && !H[turn].length) return bmMoon(pts);
     const L = bmLegal(H[turn], t);
     let x = L[Math.floor(Math.random()*L.length)];
     if(smart && t.length && L.length > 1){
@@ -15566,11 +15627,12 @@ function bmBotPlay(M, s, lv){
 function bmBotPass(M, s, lv){
   const c = M.cur, n = M.n, h = c.hands[s], mine = new Set(h), pool = bmCards(n).filter(x=> !mine.has(x)), combos = [], L = BM_LV[lv], t0 = Date.now();
   const worst = x=> x.slice().sort((a, b)=> bmPts(b) - bmPts(a) || olRank(b) - olRank(a)).slice(0, BM_K);
-  for(let i=0;i<h.length;i++) for(let j=i+1;j<h.length;j++) for(let k=j+1;k<h.length;k++) combos.push([h[i], h[j], h[k]]);
+  const can = x=> x.filter(y=> y!=="QS"), hp = can(h);
+  for(let i=0;i<hp.length;i++) for(let j=i+1;j<hp.length;j++) for(let k=j+1;k<hp.length;k++) combos.push([hp[i], hp[j], hp[k]]);
   const sum = combos.map(()=> 0);
   for(let k=0;k<L.pass;k++){
     if(L.ms && k >= 2 && Date.now() - t0 > L.ms) break;
-    const P = bShuffle(pool.slice()), D = c.hands.map((x, t)=> t===s ? null : P.splice(0, x.length)), out = D.map(x=> x ? (L.opass ? worst(x) : bShuffle(x.slice()).slice(0, BM_K)) : null);
+    const P = bShuffle(pool.slice()), D = c.hands.map((x, t)=> t===s ? null : P.splice(0, x.length)), out = D.map(x=> x ? (L.opass ? worst(can(x)) : bShuffle(can(x)).slice(0, BM_K)) : null);
     combos.forEach((cb, i)=>{
       const H = D.map((x, t)=> t===s ? h.filter(y=> !cb.includes(y)) : x.filter(y=> !out[t].includes(y)));
       for(let t=0;t<n;t++) H[(t + c.dir + n) % n].push(...(t===s ? cb : out[t]));
@@ -15587,7 +15649,7 @@ function bmBotMove(M){
     else bmPlay(M, s, bmBotPlay(M, s, lv));
   }catch(e){
     console.warn("Black Maria bot move failed, playing safe:", e);
-    if(M.phase==="pass"){ if(!c.passes[s]) bmPass(M, s, c.hands[s].slice(0, BM_K)); }
+    if(M.phase==="pass"){ if(!c.passes[s]) bmPass(M, s, c.hands[s].filter(x=> x!=="QS").slice(0, BM_K)); }
     else if(M.turn===s) bmPlay(M, s, bmLegal(c.hands[s], M.trick)[0]);
   }
 }
@@ -15625,7 +15687,7 @@ function bmStart(){
 function bmPanelHTML(){
   const n = ol.bmSeats || 4, S = OL_SUIT;
   const cut = { 3:`The top 30 cards: 2s to 6s out, and the 7${S.C} 7${S.D}.`, 4:"The top 40 cards: 2s, 3s and 4s out.", 5:`The top 50 cards: the 2${S.C} and 2${S.D} out.` };
-  return `<div class="sub">Five rounds of ten cards. Pass 3 before each round: ${n===5 ? "left, right, 2 left, 2 right, left" : "left then right"}. Trumps ${S.C} ${S.D} ${S.H} ${S.S}, then none. Each ${S.H} you take is 1 point, the K${S.S} and A${S.S} 10, the Q${S.S} 13. Lowest total wins.</div>
+  return `<div class="sub">Five rounds of ten cards. Pass 3 before each round: ${n===5 ? "left, right, 2 left, 2 right, left" : "left then right"}. Trumps ${S.C} ${S.D} ${S.H} ${S.S}, then none. Each ${S.H} you take is 1 point, the K${S.S} and A${S.S} 10, the Q${S.S} 13, and it can't be passed. Take every point in a round to shoot the moon: 0 for you, the round's total to everyone else. Lowest total wins.</div>
   ${gmRulesHTML("blackmaria")}
   ${segGrp("Players", "bmseats", [["3","3"],["4","4"],["5","5"]], String(n), cut[n])}
     ${segGrp("Bot level", "bmlevel", BOT_LEVELS, ol.bmLevel || "medium", "The bots know only the rules: every move is played out at random many times over, more at Hard.")}
@@ -15688,9 +15750,9 @@ function bmTableHTML(v, fb){
   const mid = (hand.length - 1) / 2, step = hand.length>1 ? Math.min(3.2, 26/(hand.length - 1)) : 0;
   let sg = 0;
   const handHTML = hand.map((c, i)=>{
-    const k = i - mid, sn = (SUITS.find(x=> x[0]===c[1]) || [])[2] || "", brk = i>0 && c[1]!==hand[i-1][1], on = pick ? sel.includes(c) : ol.sel===c;
+    const k = i - mid, sn = (SUITS.find(x=> x[0]===c[1]) || [])[2] || "", brk = i>0 && c[1]!==hand[i-1][1], on = pick ? sel.includes(c) : ol.sel===c, no = (myPlay && !legal.has(c)) || (pick && c==="QS");
     if(brk) sg++;
-    return `<button type="button" class="olc${olRed(c) ? " r" : ""}${c[1]===v.suit ? " tr" : ""}${brk ? " sg" : ""}${myPlay && !legal.has(c) ? " no" : ""}${on ? " sel" : ""}${ol.back===c ? " back" : ol.moved===c ? " ret" : ""}${deal ? " deal" : ""}" ${pick ? `data-bmpass="${c}"` : passing ? "" : `data-olcard="${c}"`} aria-label="${({ A:"Ace", K:"King", Q:"Queen", J:"Jack", T:"10" })[c[0]] || c[0]} of ${sn}"${myPlay && !legal.has(c) ? ' aria-disabled="true"' : ""} style="--r:${(k*step).toFixed(1)}deg;--y:${(k*k*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}">${olFace(c)}</button>`;
+    return `<button type="button" class="olc${olRed(c) ? " r" : ""}${c[1]===v.suit ? " tr" : ""}${brk ? " sg" : ""}${no ? " no" : ""}${on ? " sel" : ""}${ol.back===c ? " back" : ol.moved===c ? " ret" : ""}${deal ? " deal" : ""}" ${pick ? `data-bmpass="${c}"` : passing ? "" : `data-olcard="${c}"`} aria-label="${({ A:"Ace", K:"King", Q:"Queen", J:"Jack", T:"10" })[c[0]] || c[0]} of ${sn}"${no ? ' aria-disabled="true"' : ""} style="--r:${(k*step).toFixed(1)}deg;--y:${(k*k*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}">${olFace(c)}</button>`;
   }).join("");
   ol.back = ol.moved = null;
   const tk = [v.roundIdx, v.phase, v.trickNo, (v.trick || []).length].join("."), pulse = mine && ol.turnKey!==tk;
@@ -15698,7 +15760,7 @@ function bmTableHTML(v, fb){
   const ann = !between && ol.ann ? ol.ann : null, annR = ann && ann.kind==="hand" ? R[ann.r] : null;
   let annHTML = "";
   if(ann && ann.kind==="trumps" && ann.r===v.roundIdx && v.trumps!=null) annHTML = `<button type="button" class="ol-ann${ann.fresh ? " in" : ""}" id="olAnn"><span class="ol-ann-in">${tc(v.trumps)}<span class="h">${trW(v.trumps)}</span><span class="by">Round ${v.roundIdx + 1} of ${BM_TR.length} · <b>${nameOf(v.lead)}</b> ${v.lead===me ? "lead" : "leads"}</span></span></button>`;
-    else if(annR) annHTML = `<button type="button" class="ol-ann${ann.fresh ? " in" : ""}" id="olAnn"><span class="ol-ann-in wide"><span class="h">Round ${ann.r + 1} done</span><span class="by">${annR.trumps==="N" ? "no trumps" : `${trTag(annR.trumps)} trumps`}</span>${gameShelf(v)}<span class="ol-ann-res"><span class="hd"><i></i><em>Tricks</em><b>Pts</b><small>Total</small></span>${seq.map(s=> `<span class="${annR.pts[s] ? "miss" : "made"}${s===me ? " me" : ""}"><i>${nameOf(s)}</i><em>${annR.tricks[s]}</em><b>${annR.pts[s]}</b><small>${tot[s]}</small></span>`).join("")}</span></span></button>`;
+    else if(annR) annHTML = `<button type="button" class="ol-ann${ann.fresh ? " in" : ""}" id="olAnn"><span class="ol-ann-in wide"><span class="h">Round ${ann.r + 1} done</span><span class="by">${annR.moon!=null ? `<b>${nameOf(annR.moon)}</b> shot the moon · ` : ""}${annR.trumps==="N" ? "no trumps" : `${trTag(annR.trumps)} trumps`}</span>${gameShelf(v)}<span class="ol-ann-res"><span class="hd"><i></i><em>Tricks</em><b>Pts</b><small>Total</small></span>${seq.map(s=> `<span class="${annR.pts[s] ? "miss" : "made"}${s===me ? " me" : ""}"><i>${nameOf(s)}</i><em>${annR.tricks[s]}</em><b>${annR.pts[s]}</b><small>${tot[s]}</small></span>`).join("")}</span></span></button>`;
   if(annHTML) ann.fresh = false;
   const sa = !between && ol.ann && ol.ann.kind==="bmswap" && ol.ann.r===v.roundIdx && v.got && v.trumps!=null ? ol.ann : null;
   if(sa){
@@ -15766,6 +15828,7 @@ function bmWire(){
     if(!ol.bmSel || ol.bmSel.r!==v.roundIdx) ol.bmSel = { r:v.roundIdx, cs:[] };
     const cs = ol.bmSel.cs, i = cs.indexOf(c);
     if(i >= 0) cs.splice(i, 1);
+    else if(c==="QS") return olRefuse(b, "The Q♠ can't be passed.");
     else if(cs.length < BM_K) cs.push(c);
     else return olRefuse(b, `Pass ${BM_K}: tap a picked card to swap it.`);
     olBuzz(8); render();
@@ -15852,7 +15915,11 @@ function pdPlay(M, s, cards){
   c.lastBy = s; c.plays++;
   (c.log ||= []).push({ s, cs:cards.slice(), t:gmT(M) });
   if(!c.hands[s].length) c.out.push(s);
-  if(c.hands.filter(x=> x.length).length < 2) pdEnd(M); else pdNext(M, s, !!top && pdRank(cards[0])===pdRank(top.cs[0]));
+  let run = 0;
+  for(let k=c.pile.length - 1;k >= 0 && c.pile[k].cs[0][0]===cards[0][0];k--) run += c.pile[k].cs.length;
+  if(c.hands.filter(x=> x.length).length < 2) pdEnd(M);
+  else if(run >= 4) pdClear(M, true);
+  else pdNext(M, s, !!top && pdRank(cards[0])===pdRank(top.cs[0]));
   M.version++;
 }
 function pdPass(M, s){
@@ -15864,19 +15931,21 @@ function pdPass(M, s){
   pdNext(M, s);
   M.version++;
 }
-// The next seat still holding cards that hasn't passed, past one seat after a match; none left but the last to play, and the pile clears.
+// The next seat still holding cards that hasn't passed, past one seat after a match; a skip of the only seat left in gives the matcher another go;
+// none left but the last to play, and the pile clears. burn: four of a rank in a row cleared it.
 function pdNext(M, s, skip){
   const c = M.cur, n = M.n;
   c.skip = null;
   for(let k=1;k<n;k++){ const t = (s + k) % n; if(t!==c.lastBy && c.hands[t].length && !c.passed[t]){ if(skip){ skip = false; c.skip = { s, who:t }; continue; } M.turn = t; return; } }
+  if(c.skip && c.hands[s].length){ M.turn = s; return; }
   pdClear(M);
 }
-function pdClear(M){
+function pdClear(M, burn){
   const c = M.cur, n = M.n, w = c.lastBy;
-  M.lastTrick = { r:M.roundIdx, no:M.trickNo, win:w, cards:M.trick };
+  M.lastTrick = { r:M.roundIdx, no:M.trickNo, win:w, cards:M.trick, burn:!!burn };
   let lead = w;
   for(let k=0;k<n && !c.hands[lead].length;k++) lead = (w + k + 1) % n;
-  Object.assign(c, { pile:[], passed:Array(n).fill(false) });
+  Object.assign(c, { pile:[], passed:Array(n).fill(false), skip:null });
   Object.assign(M, { trick:[], trickNo:M.trickNo + 1, turn:lead });
 }
 function pdEnd(M){
@@ -15992,7 +16061,7 @@ function pdStart(){
 }
 function pdPanelHTML(){
   const n = ol.pdSeats || 4, h = ol.pdHands || 5;
-  return `<div class="sub">All 52 cards dealt, 3 low to 2 high; suits don't matter. Lead a single, pair, three or four of a kind; beat it with as many of a higher rank, or pass until the pile clears. Match it with as many of the same rank and the next player is skipped. First out is President, last is Scum. From the second hand Scum gives their 2 best cards to the President for any 2 back, and with 4 or more players the Vice-Scum swaps 1 with the Vice-President.</div>
+  return `<div class="sub">All 52 cards dealt, 3 low to 2 high; suits don't matter. Lead a single, pair, three or four of a kind; beat it with as many of a higher rank, or pass until the pile clears. Match a single with the same rank and the next player is skipped. Four of a rank in a row burns the pile, and whoever finished it leads again. First out is President, last is Scum. From the second hand Scum gives their 2 best cards to the President for any 2 back, and with 4 or more players the Vice-Scum swaps 1 with the Vice-President.</div>
   ${gmRulesHTML("president")}
   ${segGrp("Players", "pdseats", [["3","3"],["4","4"],["5","5"],["6","6"],["7","7"]], String(n), n===3 ? "One of you holds 18, the others 17. President, Citizen and Scum; only Scum and the President swap." : n===4 ? "13 cards each." : `${52 % n} of you hold one card more. Between Vice-President and Vice-Scum, everyone is a Citizen.`)}
     ${segGrp("Hands", "pdhands", [["3","3"],["5","5"],["10","10"]], String(h), `First out scores ${n - 1}, last 0. Most points after ${h} hands wins.`)}
@@ -16104,7 +16173,7 @@ function pdTableHTML(v, fb){
   else if(swap) say = `Cards changing hands · waiting for ${(v.owing || []).map(s=> esc(names[s])).join(", ")}`;
   else if(mine){
     const no = sel.length ? pdCheck(v.top, sel) : "";
-    say = v.top ? `Beat or match ${esc(names[v.top.s])}'s ${pdName(v.top.cs)}, or pass` : "Your lead";
+    say = v.top ? `Beat or match ${v.top.s===me ? "your" : esc(names[v.top.s]) + "'s"} ${pdName(v.top.cs)}, or pass` : "Your lead";
     ctl = `<h3>${v.top ? `Beat or match the ${pdName(v.top.cs)}` : "Your lead"}</h3><p>${sel.length ? no || `Flick the ${pdName(sel)} up to play` : `${v.top ? `${v.top.cs.length===1 ? "One card" : v.top.cs.length + " cards"} of a higher rank, or the same rank to skip the next player` : "A single, pair, three or four of a kind"} · flick a card up to play`}</p>${v.top ? `<div style="display:flex;gap:8px;justify-content:center;margin-top:8px"><button type="button" class="btn sm" id="pdPass">Pass</button></div>` : ""}`;
   }
   else if(out.includes(me)) say = `You're out ${olOrd(out.indexOf(me) + 1)}${play ? " · watching the rest…" : ""}`;
@@ -16113,7 +16182,7 @@ function pdTableHTML(v, fb){
   if(!fin && v.status==="play" && !v.plays && moves.length) say += moves.map(w=> `<br><span class="q">${w.from===me ? `To ${esc(names[w.to])}` : `From ${esc(names[w.from])}`}: ${pdSort(w.cs).map(olCardName).join(" ")}</span>`).join("");
   if(play && v.skip) say += `<br><span class="q">${nameOf(v.skip.s)} matched · ${v.skip.who===me ? "you're" : nameOf(v.skip.who) + " is"} skipped</span>`;
   let call = "";
-  if(hold && !between && !hold.end && v.turn!=null) call = `All passed · <b>${nameOf(v.turn)}</b> ${v.turn===me ? "lead" : "leads"}`;
+  if(hold && !between && !hold.end && v.turn!=null) call = `${hold.burn ? "Burnt!" : "All passed"} · <b>${nameOf(v.turn)}</b> ${v.turn===me ? "lead" : "leads"}`;
     else if(v.status==="play" && ol.paused) call = "Paused · the bots wait for you";
   const box = ctl ? `<div class="ol-box">${ctl}</div>` : "";
   const pour = !annHTML && (swap || (play && !v.plays)) ? pdPourHTML(v, swap) : "";
@@ -16581,7 +16650,7 @@ const LO_DRINK = { R:"H", O:"L", Y:"D", G:"C", B:"G", V:"S" };
 const LO_HUE = { R:"#c8102e", O:"#b36b00", Y:"#b81f80", G:"#127a3a", B:"#1d46a0", V:"#15161b" };
 const LO_PIP = Object.fromEntries(Object.entries(LO_DRINK).map(([k, d])=> [k, OL_SUIT6[d]]));
 const LO_CNAME = Object.fromEntries(Object.entries(LO_DRINK).map(([k, d])=> [k, OL_DRINK_SUITS[d][0]]));
-const LO_KIND = ["High total", "Straight", "Flush", "Triple", "Straight flush"];
+const LO_KIND = ["High total", "Straight", "Flush", "Triple", "Colour run"];
 const loNum = c=> +c[0];
 const loTop = (cs, k)=> cs.map(loNum).sort((a, b)=> b - a).slice(0, k).reduce((a, b)=> a + b, 0);
 const loName = c=> `${c[0]} ${LO_CNAME[c[1]]}`;
@@ -16843,11 +16912,16 @@ function loStart(){
 }
 function loPanelHTML(){
   const r = ol.loRounds || 1;
-  return `<div class="sub">Two players, nine markers in a row. Each turn, play a card on your side of any open marker, three cards a side. The stronger three takes the marker: straight flush, triple, flush, straight, then the higher total. Three markers in a row, or any five, wins.</div>
+  return `<div class="sub">Two players, nine markers in a row. Each turn, play a card on your side of any open marker, three cards a side. The stronger three takes the marker: colour run, triple, flush, straight, then the higher total. Three markers in a row, or any five, wins.</div>
   ${gmRulesHTML("lastorders")}
   ${segGrp("Bot level", "lolevel", BOT_LEVELS, ol.loLevel || "medium")}
     ${segGrp("Match", "lornd", [["1","One round"],["3","3 rounds"],["5","5 rounds"]], String(r), r > 1 ? "A round's winner scores 5, the loser 1 for each marker held. Highest total wins." : "")}
     ${gmActsHTML("lastorders", 2)}`;
+}
+// The order of threes (§27), best first, each with example chips: the rules fold and the table's i.
+function loOrderHTML(){
+  const ex = [["3V", "4V", "5V"], ["7R", "7G", "7B"], ["2O", "5O", "9O"], ["4Y", "5R", "6G"], ["9B", "8R", "6Y"]], note = ["a run in one drink", "three of a number", "one drink", "a run", "the highest total"];
+  return `<ol class="lo-ord">${ex.map((cs, i)=> `<li><span class="lo-ex">${cs.map(c=> `<span class="lo-c" style="--lc:${LO_HUE[c[1]]}"><b>${c[0]}</b><i>${LO_PIP[c[1]]}</i></span>`).join("")}</span><span><b>${LO_KIND[4 - i]}</b><small>${note[i]}</small></span></li>`).join("")}</ol><p class="lo-ordn">Same kind: the higher total wins; still level, whoever finished their three first.</p>`;
 }
 function loSideText(cs){ return cs.length===LO_NEED ? `${LO_KIND[Math.floor(loVal(cs)/100)].toLowerCase()}, ${cs.reduce((a, c)=> a + loNum(c), 0)}` : `${cs.length} of ${LO_NEED}`; }
 function loPeekText(M, m){
@@ -16892,6 +16966,7 @@ function loHTML(M, fb){
     if(end && M.gm) say += `<br><span class="q">${gmSaved(M)}</span>`;
     ctl = end ? (M.gm ? `<button type="button" class="btn sm ghost" id="olBack">Back</button>` : `<button type="button" class="btn sm" id="loAgain">Deal again</button><button type="button" class="btn sm ghost" id="loQuitB">Back</button>`) : `<button type="button" class="btn sm" id="loNext">Next round</button>`;
   }
+  else if(ol.loInfo) say = `<b>Best to worst</b>${loOrderHTML()}`;
   else if(ol.loPeek!=null) say = loPeekText(M, ol.loPeek);
   else if(mine) say = sel ? `Play the ${loName(sel)}: tap a marker` : "Your turn · pick a card, then a marker";
   else say = `${op} is thinking…`;
@@ -16900,7 +16975,7 @@ function loHTML(M, fb){
   const bar = `<div class="ol-bar wh">${bc("You", held(0), "markers")}${bc(op, held(1), "markers")}${clk}${M.rounds > 1 ? bc("Round", `${Math.min(M.round + 1, M.rounds)}<span class="of">/${M.rounds}</span>`, `${M.scores[0]}–${M.scores[1]}`) : ""}<button type="button" class="ol-x ol-quit" id="${M.gm ? "olLeave" : "loQuit"}" aria-label="Leave">&times;</button></div>`;
   const hand = M.hands[0].slice().sort((a, b)=> LO_COL.indexOf(a[1]) - LO_COL.indexOf(b[1]) || loNum(a) - loNum(b));
   const handHTML = hand.map(c=> `<button type="button" class="lo-c${c===sel ? " sel" : ""}" data-locard="${c}" style="--lc:${LO_HUE[c[1]]}" aria-label="${loName(c)}" aria-pressed="${c===sel}"${over ? " disabled" : ""}><b>${c[0]}</b><i>${LO_PIP[c[1]]}</i></button>`).join("");
-  return `<div class="tbl lo-tbl">${bar}<div class="ol-felt lo-felt">${cols}</div><div class="ol-act${mine ? " mine" : ""}"><div class="say">${say}${ctl ? `<div class="row" style="margin-top:8px">${ctl}</div>` : ""}${fb}</div></div><div class="lo-hand">${handHTML}</div></div>`;
+  return `<div class="tbl lo-tbl">${bar}<div class="ol-felt lo-felt">${cols}</div><div class="ol-act${mine ? " mine" : ""}">${over ? "" : `<button type="button" class="lo-ib" id="loInfo" aria-pressed="${!!ol.loInfo}" aria-label="How threes rank">i</button>`}<div class="say">${say}${ctl ? `<div class="row" style="margin-top:8px">${ctl}</div>` : ""}${fb}</div></div><div class="lo-hand">${handHTML}</div></div>`;
 }
 function loWire(){
   $$("#app [data-lolevel]").forEach(b=> b.onclick = ()=>{ ol.loLevel = b.dataset.lolevel; render(); });
@@ -16909,6 +16984,7 @@ function loWire(){
   const on = !ol.lo && !ol.local && !!ol.view && !!ol.view.lo, M = on ? ol.view : ol.lo;
   if(!M) return;
   const a = $("#loAgain"); if(a) a.onclick = loStart;
+  const ib = $("#loInfo"); if(ib) ib.onclick = ()=>{ ol.loInfo = !ol.loInfo; ol.loPeek = null; olBuzz(8); render(); };
   const nx = $("#loNext"); if(nx) nx.onclick = ()=>{ ol.loSel = ol.loPeek = null; if(on) return olAct(()=> olSend("lo_next", {})); loNextRound(M); render(); loKick(); };
   const quit = ()=>{ if(M.status==="play" && M.winner==null && !confirm("Leave this game?")) return; clearTimeout(M.timer); ol.lo = null; render(); };
   ["#loQuit", "#loQuitB"].forEach(id=>{ const q = $(id); if(q) q.onclick = quit; });
@@ -16924,7 +17000,7 @@ function loWire(){
   };
   const hit = ev=> document.elementsFromPoint(ev.clientX, ev.clientY).map(el=> el.closest("[data-lom]")).find(Boolean) || null;
   $$("#app [data-locard]").forEach(b=>{
-    b.onclick = ()=>{ if(Date.now() - (ol.dragAt || 0) < 400) return; const c = b.dataset.locard; ol.loSel = ol.loSel===c ? null : c; ol.loPeek = null; olBuzz(8); render(); };
+    b.onclick = ()=>{ if(Date.now() - (ol.dragAt || 0) < 400) return; const c = b.dataset.locard; ol.loSel = ol.loSel===c ? null : c; ol.loPeek = null; ol.loInfo = false; olBuzz(8); render(); };
     b.onpointerdown = e=>{
       if(!live() || !M.hands[0].includes(b.dataset.locard)) return;
       olFling(e, b, t=> put(b.dataset.locard, +t.dataset.lom, t), hit);
@@ -16937,6 +17013,7 @@ function loWire(){
   });
   $$("#app [data-lom]").forEach(b=> b.onclick = ()=>{
     const m = +b.dataset.lom, c = M.hands[0].includes(ol.loSel) ? ol.loSel : null;
+    ol.loInfo = false;
     if(!c || !live()){ ol.loPeek = ol.loPeek===m ? null : m; render(); return; }
     put(c, m, b);
   });
@@ -16946,13 +17023,13 @@ function gmRulesHTML(game){
   const S = OL_SUIT4, R = {
     blackmaria:[
       ["The deal", ["3–5 players, 10 cards each, five rounds. Low cards come out so it deals evenly: at 4 players the 2s, 3s and 4s; at 5 the 2" + S.C + " and 2" + S.D + "; at 3 the 2s to 6s and the 7" + S.C + " 7" + S.D + ".", "The first dealer is random; the deal moves one along each round."]],
-      ["Passing", ["Before each round everyone passes 3 cards at once: left, right, left, right, left (at 5 players: left, right, 2 left, 2 right, left).", "The cards land together once everyone has passed."]],
+      ["Passing", ["Before each round everyone passes 3 cards at once: left, right, left, right, left (at 5 players: left, right, 2 left, 2 right, left).", "The cards land together once everyone has passed.", "The Q" + S.S + ", Black Maria herself, can't be passed."]],
       ["Tricks", ["Trumps by round: " + S.C + ", " + S.D + ", " + S.H + ", " + S.S + ", then none.", "Left of the dealer leads anything. Follow suit if you can; if not, play anything.", "The highest trump wins, else the highest card of the suit led. The winner leads next."]],
-      ["Scoring", ["Each " + S.H + " you take is 1 point; the K" + S.S + " and A" + S.S + " 10 each; the Q" + S.S + ", Black Maria, 13.", "Lowest total after five rounds wins; ties share."]]
+      ["Scoring", ["Each " + S.H + " you take is 1 point; the K" + S.S + " and A" + S.S + " 10 each; the Q" + S.S + ", Black Maria, 13.", "Shoot the moon: take every point in a round and you score 0, everyone else the round's total.", "Lowest total after five rounds wins; ties share."]]
     ],
     president:[
       ["The deal", ["3–7 players, all 52 cards dealt, so some may hold one more.", "Ranks run 3 low up to A, then 2 highest. Suits don't matter."]],
-      ["Play", ["The leader plays a single, a pair, three or four of a kind.", "Each next player plays as many cards of the same or a higher rank, or passes. A pass holds until the pile clears.", "Match the rank exactly (the same rank, as many cards) and the next player is skipped.", "Once everyone else still holding cards has passed, the pile clears and the last to play leads. 2s don't clear the pile.", "Drag or flick a card onto the table to play it; tap first to choose how many."]],
+      ["Play", ["The leader plays a single, a pair, three or four of a kind.", "Each next player plays as many cards of the same or a higher rank, or passes. A pass holds until the pile clears.", "Match the rank exactly (the same rank, as many cards) and the next player is skipped. If they were the only one left in, you go again instead.", "Four of a rank in a row on the pile, in one play or several, burns it: the pile clears and whoever finished the four leads.", "Once everyone else still holding cards has passed, the pile clears and the last to play leads. 2s don't clear the pile.", "Drag or flick a card onto the table to play it; tap first to choose how many."]],
       ["Titles and points", ["First out is President, then Vice-President, Citizens, Vice-Scum, and the last left is Scum (at 3 players: President, Citizen, Scum).", "First out scores one less than the number of players, down to 0 for last. Most points after 3, 5 or 10 hands wins; ties share."]],
       ["The swap", ["From the second hand, Scum's 2 best cards go to the President, who gives any 2 back.", "With 4 or more players, Vice-Scum's best card goes to the Vice-President, who gives any 1 back.", "Scum leads."]]
     ],
@@ -16972,12 +17049,12 @@ function gmRulesHTML(game){
     lastorders:[
       ["The deal", ["2 players, 54 cards: six drinks numbered 1 to 9. Six cards each, nine markers in a row between you."]],
       ["A turn", ["Play one card on your side of any unclaimed marker, three cards a side at most, then draw while the deck lasts."]],
-      ["Threes", ["Best to worst: straight flush (a run in one drink), triple (three of a number), flush (one drink), straight (a run), then the highest total.", "Same kind: the higher total wins; still level, whoever finished their three first."]],
+      ["Threes, best to worst", loOrderHTML()],
       ["Claims", ["A marker is yours when your three beats theirs, or nothing they could still make from cards not on the table can beat it.", "Claims are made for you right after your card."]],
       ["Winning", ["Three markers side by side, or any five, wins the round. If neither of you can play, more markers wins.", "A match: the round's winner scores 5, the loser 1 for each marker held. Highest total wins."]]
     ]
   }[game];
-  return R ? `<details class="fold"><summary><span>Full rules</span></summary><div class="fold-body gm-rules">${R.map(([h, xs])=> `<h4>${h}</h4><ul>${xs.map(x=> `<li>${x}</li>`).join("")}</ul>`).join("")}</div></details>` : "";
+  return R ? `<details class="fold"><summary><span>Full rules</span></summary><div class="fold-body gm-rules">${R.map(([h, xs])=> `<h4>${h}</h4>${Array.isArray(xs) ? `<ul>${xs.map(x=> `<li>${x}</li>`).join("")}</ul>` : xs}`).join("")}</div></details>` : "";
 }
 // A new game's online actions on Other games (§31): online with bots and Host a table (a cw-games table, §30; Cribbage's own server, §26). Practice is its own fold, in viewOnline.
 function gmActsHTML(game, n){
@@ -17473,8 +17550,9 @@ function cbTableHTML(v, fb){
   else if(x && v.stage==="claim") say = x.s===me ? `Count ${x.kind==="crib" ? "your crib" : "your hand"} with the starter, then claim` : `${esc(names[x.s])} is counting…`;
   else if(x && v.stage==="counter") say = padFor ? "Missed any? Claim the full count, or No claim" : "Waiting for claims…";
   else if(x) say = `${x.s===me ? `Your ${x.kind}` : `${esc(names[x.s])}'s ${x.kind}`}: ${x.total}${next}`;
-  const pk = `${v.dealNo}.${v.showAt}.${v.stage}`, pn = padFor && ol.cbPad && ol.cbPad.k===pk ? ol.cbPad.n : null, lo = v.stage==="counter" && x ? x.floor + 1 : 0;
-  const pad = `<div class="cb-padw"><div class="cb-pad">${Array.from({length:30}, (_, k)=> `<button type="button" data-cbn="${k}" aria-pressed="${pn===k}"${k < lo ? " disabled" : ""}>${k}</button>`).join("")}</div><div class="cb-two"><button type="button" class="btn sm" id="cbClaim"${pn==null ? " disabled" : ""}>${pn==null ? "Claim" : `Claim ${pn}`}</button>${v.stage==="counter" ? '<button type="button" class="btn sm ghost" id="cbPass">No claim</button>' : ""}</div></div>`;
+  const pk = `${v.dealNo}.${v.showAt}.${v.stage}`, pp = padFor && ol.cbPad && ol.cbPad.k===pk ? ol.cbPad : null, pn = pp ? pp.n : null, lo = v.stage==="counter" && x ? x.floor + 1 : 0;
+  const pg = pp && pp.pg!=null ? pp.pg : lo > 23 ? 2 : lo > 11 ? 1 : 0, [a0, a1] = [[0, 11], [12, 23], [24, 29]][pg];
+  const pad = `<div class="cb-padw"><div class="cb-pad">${Array.from({length:a1 - a0 + 1}, (_, i)=> a0 + i).map(k=> `<button type="button" data-cbn="${k}" aria-pressed="${pn===k}"${k < lo ? " disabled" : ""}>${k}</button>`).join("")}</div><div class="cb-two"><button type="button" class="cb-bigb" data-cbpg="1" aria-pressed="${pg===1}">Big hand</button><button type="button" class="cb-bigb" data-cbpg="2" aria-pressed="${pg===2}">Mega hand</button></div><div class="cb-two"><button type="button" class="btn sm" id="cbClaim"${pn==null ? " disabled" : ""}>${pn==null ? "Claim" : `Claim ${pn}`}</button>${v.stage==="counter" ? '<button type="button" class="btn sm ghost" id="cbPass">No claim</button>' : ""}</div></div>`;
   const hand = v.hand.slice().sort((a, b)=> cbRk(b) - cbRk(a) || "CDHS".indexOf(a[1]) - "CDHS".indexOf(b[1])), deal = ph==="discard" && ol.dealt!==v.dealNo;
   if(ph==="discard") ol.dealt = v.dealNo;
   const mid = (hand.length - 1) / 2, step = hand.length > 1 ? Math.min(3.2, 26/(hand.length - 1)) : 0;
@@ -17500,9 +17578,8 @@ function cbTableHTML(v, fb){
   const felt = `<div class="ol-felt">${ph==="discard" ? `<div class="ol-empty" aria-hidden="true">${["S","H","C","D"].map(k=> `<span${k==="H" || k==="D" ? ' class="r"' : ""}>${OL_SUIT[k]}</span>`).join("")}</div>` : ""}${seats}<div class="ol-trick">${centre}</div>${panel}${call ? `<div class="ol-call">${call}</div>` : ""}${box ? `<div class="ol-box">${box}</div>` : ""}${annHTML}</div>`;
   const lim = ({ discard:v.settings.throwMs, peg:v.settings.playMs, show:v.settings.claimMs })[ph], due = play && !ol.local && v.myDeadline && lim && v.stage!=="counter" ? Math.max(0, v.myDeadline - Date.now() - (ol.skew || 0)) : null;
   const clock = due==null ? "" : `<div class="cb-win cb-clock"><i style="--d:${lim}ms;--dl:-${Math.max(0, lim - due)}ms"></i></div>`;
-  const big = ol.cbBig ?? (ol.cbBig = localStorage.getItem("cw_cb_big")==="1");
-  const tray = `<div class="ol-act${pick || myPeg || padFor ? " mine" : ""}">${meCol}<div class="say">${say}${clock}${fb}</div>${padFor ? "" : `<button type="button" class="cb-bigb" id="cbBig" aria-pressed="${big}">Big hand</button>`}</div>`;
-  return `<div class="tbl cb${big ? " big" : ""}" style="--t:1">${bar}${board}${felt}${tray}${padFor ? pad : `<div class="ol-hand${pick || myPeg ? " mine" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:0">${handHTML}</div>`}</div>${sheet}`;
+  const tray = `<div class="ol-act${pick || myPeg || padFor ? " mine" : ""}">${meCol}<div class="say">${say}${clock}${fb}</div></div>`;
+  return `<div class="tbl cb" style="--t:1">${bar}${board}${felt}${tray}${padFor ? pad : `<div class="ol-hand${pick || myPeg ? " mine" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:0">${handHTML}</div>`}</div>${sheet}`;
 }
 function cbDoneHTML(v){
   const n = v.players.length, me = v.me, names = v.players.map(p=> p.name), o = v.o, sides = v.score.length, w = v.winner, mine = me==null ? null : n===4 ? me % 2 : me;
@@ -17580,10 +17657,10 @@ function cbWire(){
   });
   const th = $("#cbThrow"); if(th) th.onclick = ()=>{ const v = ol.view, s = ol.cbSel; if(!v || !s || s.r!==v.dealNo || s.cs.length!==v.need) return; const cs = s.cs.slice(); ol.cbSel = null; olAct(()=> olSend("cw_cb_move", { p_kind:"discard", p_arg:cs })); };
   const sw = $("#cbSwap"); if(sw) sw.onclick = ()=>{ const s = ol.cbSel; if(s && s.cs){ s.cs.reverse(); olBuzz(8); render(); } };
-  const bg = $("#cbBig"); if(bg) bg.onclick = ()=>{ ol.cbBig = !ol.cbBig; try{ localStorage.setItem("cw_cb_big", ol.cbBig ? "1" : "0"); }catch{} render(); };
-  const pk = v=> `${v.dealNo}.${v.showAt}.${v.stage}`;
-  $$("#app [data-cbn]").forEach(b=> b.onclick = ()=>{ const v = ol.view; if(!v || !v.show) return; ol.cbPad = { k:pk(v), n:+b.dataset.cbn }; olBuzz(8); render(); });
-  const cl = $("#cbClaim"); if(cl) cl.onclick = ()=>{ const v = ol.view, p = ol.cbPad; if(!v || !v.show || !p || p.k!==pk(v)) return; ol.cbPad = null; olAct(()=> olSend("cw_cb_move", { p_kind:v.stage==="claim" ? "claim" : "counter", p_arg:p.n })); };
+  const pk = v=> `${v.dealNo}.${v.showAt}.${v.stage}`, pad = v=> ol.cbPad && ol.cbPad.k===pk(v) ? ol.cbPad : null;
+  $$("#app [data-cbn]").forEach(b=> b.onclick = ()=>{ const v = ol.view; if(!v || !v.show) return; const p = pad(v); ol.cbPad = { k:pk(v), n:+b.dataset.cbn, pg:p ? p.pg : null }; olBuzz(8); render(); });
+  $$("#app [data-cbpg]").forEach(b=> b.onclick = ()=>{ const v = ol.view; if(!v || !v.show) return; const p = pad(v); ol.cbPad = { k:pk(v), n:p ? p.n : null, pg:b.getAttribute("aria-pressed")==="true" ? 0 : +b.dataset.cbpg }; olBuzz(8); render(); });
+  const cl = $("#cbClaim"); if(cl) cl.onclick = ()=>{ const v = ol.view, p = ol.cbPad; if(!v || !v.show || !p || p.k!==pk(v) || p.n==null) return; ol.cbPad = null; olAct(()=> olSend("cw_cb_move", { p_kind:v.stage==="claim" ? "claim" : "counter", p_arg:p.n })); };
     const ps = $("#cbPass"); if(ps) ps.onclick = ()=>{ ol.cbPad = null; olAct(()=> olSend("cw_cb_move", { p_kind:"counter", p_arg:null })); };
     const nx = $("#cbNext"); if(nx) nx.onclick = ()=> olAct(()=> olSend("cw_cb_move", { p_kind:"next", p_arg:null }));
 }
