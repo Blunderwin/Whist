@@ -6381,9 +6381,9 @@ tries). bmBotPlay plays out every legal card over the same sampled deals;
 bmBotPass every 3-card pass (120 from ten), with the other seats' passes
 drawn at random. bmRoll plays every seat's cards at random to the round's
 end. The option with the fewest points to the bot wins. Levels
-(BOT_LEVELS keys, BM_LV; tuned in §32): Easy 12 / 4 samples (play / pass),
+(BOT_LEVELS keys, BM_LV; tuned in §32): Easy 20 / 6 samples (play / pass),
 Medium 30 / 10, Hard 120 / 120 with smart rollouts and a 400ms budget
-(Easy 6 / 2 and Hard 120 / 30 with random rollouts until Dec 2026). smart:
+(Easy 6 / 2, then 12 / 4, and Hard 120 / 30 with random rollouts until Dec 2026). smart:
 rollouts dump the costliest losing card and take a forced trick with their
 costliest. ms: a time budget a move, checked after 8 play or 2 pass
 samples. opass (off; §32 found it worse): the other seats' sampled passes
@@ -6873,9 +6873,11 @@ logistic of the expected formation gap from loEst, which weighs the bot's
 hand as sure and unseen cards by their chance of arriving), plus 50 for a
 move that wins the round (loWinsWith). LO_LV holds the levels (noise, rand,
 scale the logistic's width, bonus 50, nb 0.5, reply, rs; tuned in §32):
-Easy 0.6 noise and 15% random moves, Medium 0.15 noise, both scale 90;
-Hard no noise, scale 300 (until Dec 2026 all three at scale 30, so Easy
-and Medium won 2–3% against a wider Hard; Hard then 45, then 90). reply
+Hard scale 300 with 0.15 noise, Medium scale 300 with none, Easy scale 90
+with 0.15 noise (until Dec 2026 all three at scale 30, so Easy and Medium
+won 2–3% against a wider Hard; Hard then 45, 90, 300 without noise). A
+little noise makes Hard stronger, likely by breaking ties between equal
+moves; random moves only weaken (§32). reply
 (off; §32 found it flat and up to 10x slower): the
 top reply moves
 each lose the opponent's best answer on any marker, averaged over rs
@@ -7087,7 +7089,10 @@ face up; Easy doesn't swap. Easy plays any group that goes half the time
 become the same bot as Hard); otherwise Easy, Medium and Hard play the lowest
 ordinary rank whole, else one 2, else one 10. Until Dec 2026 Hard also
 played a 10 on a pile of 5 or more when its lowest ordinary option was a
-queen or higher; §32 found no gain. Nothing goes: pick up. Blind: a random
+queen or higher; §32 found no gain. Past 300 plays (M.plays) every level
+plays any group that goes 1 time in 4: hand cards only cycle through plays
+and pick-ups, so deterministic bots left alone could repeat one cycle for
+ever (the lab's stalls from the 7-or-lower rule, §32). Nothing goes: pick up. Blind: a random
 face-down card. shKick
 paces as pdKick (§28). shBotMove plays safe on any error.
 Check: node tools/shtest.mjs on the Mac. What goes on what, the deal, the
@@ -7364,6 +7369,15 @@ Fourth run (Mac, 2026-12-08 22:30–22:48) and what shipped from it:
   guess.
 - Black Maria: ms 400 costs nothing (no budget flat). Easy 7% wins
   against the stronger Hard.
+Fifth run (Mac, 2026-12-09 00:51–) and what shipped from it:
+- Last Orders Hard noise 0.15: +17.3 points of win share, clear (0.05
+  flat); Medium at scale 300 with the same noise +15.7, the same bot.
+  Re-spaced on measured bots: Hard scale 300 noise 0.15, Medium the old
+  Hard, Easy the old Medium (24% wins against the old Hard). Easy with
+  no random moves 18%, with 30% none.
+- Cribbage Easy under 0.1: about 27% wins at 2 players. President Easy
+  11%. Shithead levels ordered; the stall check stopped early.
+- Black Maria Easy 20 / 6: 11% wins (12 / 4 9%); Medium 14%.
 - Shipping needs index.html on main and cwgames.mjs and cwbot.mjs re-run,
   with cw-games and cw-bot redeployed together, so Practice and online
   play the same bots.

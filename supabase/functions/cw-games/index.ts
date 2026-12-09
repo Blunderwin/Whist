@@ -18,7 +18,7 @@ function olTop(trick, tr){
 function bShuffle(a){ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
 const BM_TR = "CDHSN", BM_K = 3, BM_CARDS = 10;
 const BM_PASS = n=> n===5 ? [1, -1, 2, -2, 1] : [1, -1, 1, -1, 1];
-const BM_LV = { easy:{ play:12, pass:4, smart:false, opass:false, ms:0 }, medium:{ play:30, pass:10, smart:false, opass:false, ms:0 }, hard:{ play:120, pass:120, smart:true, opass:false, ms:400 } };
+const BM_LV = { easy:{ play:20, pass:6, smart:false, opass:false, ms:0 }, medium:{ play:30, pass:10, smart:false, opass:false, ms:0 }, hard:{ play:120, pass:120, smart:true, opass:false, ms:400 } };
 const bmPts = c=> c[1]==="H" ? 1 : c==="QS" ? 13 : c==="KS" || c==="AS" ? 10 : 0;
 function bmCards(n){ const all = []; for(const r of OL_RANKS) for(const s of "CDHS") all.push(r + s); return all.slice(52 - BM_CARDS*n); }
 function bmDeck(n){
@@ -706,9 +706,9 @@ function loWinsWith(M, s, c, m){
   return own.filter(Boolean).length >= 5 || own.some((x, j)=> x && own[j + 1] && own[j + 2]);
 }
 const LO_LV = {
-  easy:{ noise:.6, rand:.15, scale:90, bonus:50, nb:.5, reply:0, rs:6 },
-  medium:{ noise:.15, rand:0, scale:90, bonus:50, nb:.5, reply:0, rs:6 },
-  hard:{ noise:0, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6 }
+  easy:{ noise:.15, rand:0, scale:90, bonus:50, nb:.5, reply:0, rs:6 },
+  medium:{ noise:0, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6 },
+  hard:{ noise:.15, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6 }
 };
 function loBotPick(M, s, L = LO_LV.hard){
   const hand = M.hands[s], seen = loOnTable(M);
@@ -823,7 +823,7 @@ const GAMES = {
     step:M=> [M.round, M.moveNo, M.winner].join("."), round:M=> M.round,
     rec:M=> ({ startDealer:M.first, ...gmRec(M.scores.slice(), false, { expert:M.expert, rounds:M.rounds, results:M.results, hist:M.hist || [] }) }) },
 };
-return { GAMES, BV:"c73586d3" };
+return { GAMES, BV:"09bd544a" };
 })();
 // <<< games engine
 

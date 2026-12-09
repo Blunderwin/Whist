@@ -15320,7 +15320,7 @@ const BM_TR = "CDHSN", BM_K = 3, BM_CARDS = 10;
 const BM_PASS = n=> n===5 ? [1, -1, 2, -2, 1] : [1, -1, 1, -1, 1];
 // Levels (§23, tuned in §32's lab): play / pass samples; smart rollouts (dump the costliest losing card, take a forced trick with the costliest);
 // opass (the other seats' sampled passes are their costliest cards); ms (a time budget a move once 8 play or 2 pass samples are in; 0 none).
-const BM_LV = { easy:{ play:12, pass:4, smart:false, opass:false, ms:0 }, medium:{ play:30, pass:10, smart:false, opass:false, ms:0 }, hard:{ play:120, pass:120, smart:true, opass:false, ms:400 } };
+const BM_LV = { easy:{ play:20, pass:6, smart:false, opass:false, ms:0 }, medium:{ play:30, pass:10, smart:false, opass:false, ms:0 }, hard:{ play:120, pass:120, smart:true, opass:false, ms:400 } };
 const bmPts = c=> c[1]==="H" ? 1 : c==="QS" ? 13 : c==="KS" || c==="AS" ? 10 : 0;
 function bmCards(n){ const all = []; for(const r of OL_RANKS) for(const s of "CDHS") all.push(r + s); return all.slice(52 - BM_CARDS*n); }
 function bmDeck(n){
@@ -16248,7 +16248,8 @@ function shBotPlay(M, s, lv){
   if(src==="down") return { flip:Math.floor(Math.random()*M.down[s].length) };
   const G = shGroups(shFrom(M, s)).filter(g=> shGoes(top, g[0]));
   if(!G.length) return null;
-  if(L.rand && Math.random() < L.rand) return G[Math.floor(Math.random()*G.length)];
+  // Past 300 plays any level sometimes plays at random, so bots left alone can't repeat one cycle of plays and pick-ups for ever (§29).
+  if((L.rand && Math.random() < L.rand) || (M.plays > 300 && Math.random() < .25)) return G[Math.floor(Math.random()*G.length)];
   let plain = G.filter(g=> g[0][0]!=="2" && g[0][0]!=="T");
   const ten = G.find(g=> g[0][0]==="T");
   if(L.burn && ten && M.trick.length >= L.burn && (!plain.length || shRank(plain[0][0]) >= shRank(L.at))) return [ten[0]];
@@ -16666,9 +16667,9 @@ function loWinsWith(M, s, c, m){
 // logistic's width in formation points), bonus (for a move that wins the round), nb (the weight each claimed neighbour adds to a marker),
 // reply (0 off: the best reply candidates each lose the opponent's best answer, averaged over rs sampled hands of unseen cards).
 const LO_LV = {
-  easy:{ noise:.6, rand:.15, scale:90, bonus:50, nb:.5, reply:0, rs:6 },
-  medium:{ noise:.15, rand:0, scale:90, bonus:50, nb:.5, reply:0, rs:6 },
-  hard:{ noise:0, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6 }
+  easy:{ noise:.15, rand:0, scale:90, bonus:50, nb:.5, reply:0, rs:6 },
+  medium:{ noise:0, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6 },
+  hard:{ noise:.15, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6 }
 };
 function loBotPick(M, s, L = LO_LV.hard){
   const hand = M.hands[s], seen = loOnTable(M);
