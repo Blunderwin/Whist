@@ -102,11 +102,11 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
 ════════════════════════════════════════════════════════════
 §1  PRODUCT & DEPLOY
 KEYWORDS: what it is, pub scorekeeper, tabs, GitHub Pages, live URL, deploy,
-service worker, sw.js, offline launch, me chip, meChip, paintMe, openMe,
+service worker, sw.js, offline launch, me chip, meChip, paintMe, fitMe, openMe,
 signIn, signOut, Who am I
 ════════════════════════════════════════════════════════════
 A phone-first pub scorekeeper for Contract Whist. Three tabs: Real cards
-(data-view and state.tab "whist"), Online (labelled On phones; it holds
+(data-view and state.tab "whist"), Online (it holds
 Practice with bots and table mode too; Whist, Bridge and five more games
 server-dealt, §16, §31; all but Bridge and Last Orders admin only while tested) and Stats (the Hall of
 Fame, §10). The Real cards tab's Whist / Bridge / Twist switch
@@ -114,23 +114,26 @@ picks the straight game, a Bridge score card for real cards (§19 OTT) or
 Twist (the same game plus drinks, §6); the Online tab's Whist / Other games
 switch (§16 Online Play, §31) picks which game its home page offers. (Until Dec 2026
 Twist was its own fourth tab, and Real cards was labelled Whist; then In
-person / On screen until Dec 2026.)
+person / On screen until Dec 2026; Online was labelled On phones until
+Dec 2026 too.)
 Up to 13 players (maxPlayersFor); 7 online.
 Me chip (Dec 2026): #meChip, at the right end of the page bar (§11 Page
-bar), painted by paintMe on every render: a 34px round button, the size of
-the back arrow. With a remembered player (cw_me, §20 Player PINs) it shows
-their initial, gold ringed, with the full name as its title and label, and
-one tap opens their player page on Stats (openMe, §10 Player page); with
-none it shows a person outline titled Who am I? and opens Sign in (signIn,
-§20). It
+bar), painted by paintMe on every render. With a remembered player (cw_me,
+§20 Player PINs) it shows their name, gold ringed, and one tap opens their
+player page on Stats (openMe, §10 Player page); with none it reads Who am
+I? and opens Sign in (signIn, §20). fitMe shrinks it to a 34px circle (.mini:
+the initial, or a person outline), keeping the name as its title and label,
+only when the path beside it would otherwise be cut short; it reruns on
+every page-bar paint, on resize and once the fonts load. The circle is as
+small as it gets: it never hides on its own. It
 hides with the page bar at a table. Sign out (signOut:
-confirm, clear cw_me, and cw_ol_name if it is the same name) is On
-phones' Not you? (§16); Forget this device (§20) also clears cw_me. The
+confirm, clear cw_me, and cw_ol_name if it is the same name) is
+Online's Not you? (§16); Forget this device (§20) also clears cw_me. The
 tabs are the bottom tab bar (§11 Look & Feel, Tabs); wireTabs and setTab
 take button[data-view] only. (Dec 2026 history: first a chip that fell back
 to Your name, then briefly a ☰ menu at the end of the tab bar, then top
 right of the header until the page bar, then a name pill in the page bar
-until it shrank to an initial to make room for a third level.)
+and briefly always an initial.)
 Live at https://blunderwin.github.io/Whist/ — GitHub Pages serving index.html
 from main. Deploy = push to main; Pages rebuilds in about a minute.
 Offline launch (Dec 2026): sw.js, registered after load at the end of the
@@ -1208,7 +1211,7 @@ every section was open.)
 Players page (playersPageHTML): its own page, not a fold. It reads one
 dataset, picked by a Stats from Whist games | Twist games dropdown
 (pmSegHTML, state.playerMode: a .pl-tools select like Sort, left out on
-the On phones scope, which has no Twist. Until Dec 2026 it was a third row
+the Online scope, which has no Twist. Until Dec 2026 it was a third row
 of segmented buttons); statDataset() names the dataset behind
 whatever is showing, so viewStats routes the Players page through
 viewStatsWhist or viewStatsTwist and every drill-down keeps working.
@@ -1919,7 +1922,7 @@ else, from st.recent, so the table-size filter applies; bot seats
   order (p.trail), drawn inside the ±2σ band (19 in 20 players). Line
   outside the band: real luck.
 - Where: Breakdowns gains a Luck fold (both scopes; Real cards shows
-  Hooked only and says why) and, On phones, a Thinking time fold, quickest
+  Hooked only and says why) and, Online, a Thinking time fold, quickest
   bidder first; rows open the player page (data-player). The player page
   gains a Luck fold (pluck) after By hand size, with Thinking time online.
   Whist only, not duels (Breakdowns hides in the duel view).
@@ -1944,7 +1947,7 @@ have bid there.
   a hash of BOT_CFG.hard and .impossible (bbVer), so any change to either
   bot discards it and the bids are worked out again. Derived, never sent:
   invariant 5 holds.
-- Running: wireStats calls bbRun on every On phones Stats render; it
+- Running: wireStats calls bbRun on every Online Stats render; it
   queues whatever is missing and returns at once when nothing is. #bbProg
   counts down in place ("The bots are still looking at N bids…"); the page
   re-renders once when the queue empties. No Worker, or a worker error,
@@ -1956,7 +1959,7 @@ have bid there.
   (made rate when the bid wasn't Hard's, beside the rate when it was; from 8
   such bids), Misleading hands (Hard's mean miss against Impossible on the
   player's cards, beside the table's).
-- Where: On phones Breakdowns, a Bids v the bots fold (vbots) after Luck
+- Where: Online Breakdowns, a Bids v the bots fold (vbots) after Luck
   and Thinking time, most bot-like first, rows open the player page; the
   player page's own fold (pbots) after Luck.
 - Titles in the vbots list, from 2 listed players: Most and Least bot-like
@@ -1992,12 +1995,12 @@ records; the 100 Club, awards, records and Elo don't read it.
   table-size filter and none under Player-only or Championship. Solo
   games feed nothing else. (Until Dec 2026 replays needed 2+ people,
   which left 36 of 42 finished games out.)
-- Running: wireStats calls sbRun on every On phones render. sbLoad reads
+- Running: wireStats calls sbRun on every Online render. sbLoad reads
   cw_game_bench_list into sb.d at most every 5 minutes (cached in
   localStorage cw_seatbench for offline); then, if any loaded game lacks
   a replay (sbPending), sbDrive posts {gbench: token} to cw-bot one call
   after another (a 400ms slice each, 400 calls at most) while Hall of
-  Fame › On phones stays open, the page is visible and no table is seated.
+  Fame › Online stays open, the page is visible and no table is seated.
   Idle waits 5 minutes, busy 30s, an error or an answer with no game 60s.
   #sbProg shows the hand being replayed; the page re-renders once when a
   run ends with anything new.
@@ -2011,7 +2014,7 @@ records; the 100 Club, awards, records and Elo don't read it.
   Fame game. Longest run over /
   under: a level game ends a run, from 2. Biggest win over / loss to the
   bot: one game, top RECORD_ROWS, rows open the game.
-- Where: On phones only. A Bot in their seat fold (seatbot) after
+- Where: Online only. A Bot in their seat fold (seatbot) after
   Rivalries: the explainer, #sbProg, cards under SB_GROUPS (Against the
   bot, Records) opening their boards (the defs join viewStatsWhist's
   awardDetail lookup; awardHowHTML has each), then everyone with SB_MIN
@@ -2021,7 +2024,7 @@ records; the 100 Club, awards, records and Elo don't read it.
   button (data-sbview, sb.view = that game's id) that swaps Hand by hand
   to the bots' bids, tricks and trumps with their totals and the real ones
   underneath; no hand replay in that view.
-- Bot-adjusted rating (admin only, §14; sbEloHTML on the On phones
+- Bot-adjusted rating (admin only, §14; sbEloHTML on the Online
   Ratings page): eloRatings(games, luck) with luck = sbTotals. Each people
   pair's actual (1, ½ or 0) has the bots' result in their seats, minus ½,
   taken off: your bot beat theirs, a win counts ½ and a loss −½; your bot
@@ -2036,7 +2039,7 @@ king of hearts, apple-touch-icon, home screen, theme-color, champCup, CHAMP_ICON
 kCorner, aCorner, dark mode, prefers-color-scheme, color-scheme, --track,
 felt, card table, olc, th-dark, data-felt, --felt-a, --felt-b, bottom tab
 bar, page bar, nav.crumb, crumbs, paintCrumb, CRUMB_BACK, crumbBack, crumbUp,
-cr-up, crumbSettings
+cr-up, crumbSettings, crumbNow
 ════════════════════════════════════════════════════════════
 Theme "The Deck", taken from a royal flush in spades: white card faces on a
 pale paper table, ink and card red for the suits, and royal blue, gold and
@@ -2085,19 +2088,28 @@ Ornament, all CSS plus one SVG symbol:
   header, which scrolled away; until Nov 2026 each tab wore a suit glyph via
   ::before, which iOS drew as emoji.)
 - Page bar: nav.crumb, sticky at the top under the safe area on every page
-  but a table. crumbs() builds the full path from state alone, tab first;
-  paintCrumb drops the tab, which the bottom bar already shows, and draws
-  the last three levels below it (Whist › New game; Other games › Cribbage;
-  on Hall of Fame its own scope first, On phones › Players › name, then
-  Players › name › Game), the last in ink. A page with nothing below its tab
-  shows the tab. When the page has a Back (or is a player's Settings side,
-  crumbSettings), the level above the page is a blue button (.cr-up, crumbUp)
-  that goes up to it: it taps the page's Back, or on Settings turns to the
-  player's stats side. A level that is a switch on the same page, or a live
-  table, is plain text. Tapping the bar anywhere but its buttons scrolls to
-  the top. (First cut, Dec 2026, drew the tab and every level and was too
-  cramped on a phone; then the last two, until the me chip, §1, shrank to
-  an initial.) The back arrow (#crumbBack) shows only when the
+  but a table. crumbs() builds the path from state alone, tab first, and
+  paintCrumb draws its last three levels (Real cards › Whist › New game;
+  Online › Other games › Cribbage; Hall of Fame › Real cards › Players,
+  then Real cards › Players › name, then Players › name › Game), the last
+  in ink. Every level above the page that is a page of its own is a blue
+  button (.cr-up, crumbUp, data-cr into crumbNow). crumbs() gives such a
+  level as [label, go], a bare string otherwise: Hall of Fame and its scope
+  (to its Whist board), board, award and player, each go clearing the
+  drill-downs above it; Online only when the page has a Back to the home
+  (#olBack, #baBack), which its go taps. Hall of Fame's drill-downs stack in
+  the order the views pick them, a game over a player over an award, each
+  with the player it came from (Toby › Award › Sam › Game), so the level
+  above is always where Back goes. The level just above the page taps the
+  page's own Back instead, so the scroll it remembers comes back, except on
+  a player's Settings side (crumbSettings), where Back leaves the player but
+  the level above is the player. Other jumps land at the top. Real cards, a
+  level that is a switch on the same page (Real cards' Whist, Online's Whist
+  and Other games), and the game above a lobby are plain text. Tapping the
+  bar anywhere but its buttons scrolls to the top. (First cut, Dec 2026,
+  drew every level and was too cramped on a phone; then two levels below
+  the tab, then three, until the me chip, §1, learned to shrink and the tab
+  came back.) The back arrow (#crumbBack) shows only when the
   page has its own Back button (CRUMB_BACK) and taps it, so each page keeps
   one back rule. The me chip (§1) sits at its right end. render paints it
   before the view and again after, since the arrow reads the new page. The
@@ -2195,7 +2207,8 @@ surfaces
 
 ════════════════════════════════════════════════════════════
 §13  OPEN ITEMS
-KEYWORDS: open, todo, RLS, schema comment, windows bolitho, six suits, onlineSix
+KEYWORDS: open, todo, RLS, schema comment, windows bolitho, six suits, onlineSix,
+scale, duplicate names, friends, Steve Smith 2, mandatory PIN
 ════════════════════════════════════════════════════════════
 - RLS lets anyone with the page overwrite any finished game (anon update on
   all rows). Re-editing a finished game relies on that upsert, so tightening
@@ -2345,6 +2358,18 @@ KEYWORDS: open, todo, RLS, schema comment, windows bolitho, six suits, onlineSix
   are Hard and Medium; ask real players whether Expert now feels fair.
   Unbuilt if crashing still grates: spite that grows only late in a game,
   or a cap on a bid above the bot's own estimate.
+- Scale (parked, Dec 2026; for a roster in the hundreds, not 35): identity
+  is the name string (§0), so a second real "Steve Smith" who types the name
+  merges into the first silently (the new player prompt, §8, only fires for
+  unknown names). Plan, keeping names as identity rather than adding
+  usernames or ids: a PIN (§20) becomes required for every new player, so a
+  taken name stops at the PIN; a failed PIN offers the next free name
+  ("Steve Smith 2"), which shortNames (§9) still shows as "Steve" at the
+  table. Friends: everyone you have shared a private table (§16), a game
+  scored on the phone or an OTT card (§19) with becomes a friend
+  automatically; public tables add no one. Autocomplete (§8) and the Hall
+  of Fame would then default to friends instead of the whole roster, which
+  leaks every full name and gives one global ladder of strangers.
 
 ════════════════════════════════════════════════════════════
 §14  ADMIN MODE
@@ -2411,7 +2436,7 @@ Gated features:
 - Pace flag (§9 Pace). Hall of Fame Recent games rows of a flagged game get a
   red "⚑ fast", and the game page shows paceHTML: total, per hand and the
   quickest run, in red when flagged.
-- Bot-adjusted ratings (§10 Bot in their seat). The On phones Ratings page
+- Bot-adjusted ratings (§10 Bot in their seat). The Online Ratings page
   adds a red-headed board of ratings with each game's bot result taken
   out, beside the real rating. Not live.
 Tracking runs for everyone, not just admins. deviceId keeps a random id in
@@ -2881,7 +2906,7 @@ cw_ol_tables, cw_ol_seats, cw_ol_events, cw_online_games, cw_ol_state,
 cw_ol_create, cw_ol_join, cw_ol_start, cw_ol_bid, cw_ol_trumps, cw_ol_play,
 cw_ol_leave, cw_ol_lobbies, cw_ol__tick, turn timer, away, auto-play,
 cw_ol__solo, no clock alone, cw_ol__watched, bot clock freeze,
-hofScope, withOnlineGames, Real cards, On phones, card record, forfeit, forfeits,
+hofScope, withOnlineGames, Real cards, Online, card record, forfeit, forfeits,
 left_at, cw_ol__close, cw_ol__sweep, device, devices, turnMs, awayMs,
 table mode, At the table, board, Be the table, ol.watch, olWatch, OL_BOARD,
 olBoardHTML, olTM, plate, trick pile, ol-flash, olGrow, flick, fling, olSweep, olFree, olLinger, ol.linger, linger, OL_BOX_WAIT, ol.boxAt, ol-bsf, bids so far, ol-quit, no scroll, ol-lock, game menu, olMenuHTML, ol.menu, ol-menu, pause, ol.paused, olPause, votes, vote, cw_ol_vote, pauseReq, pause_req, paused_at, vote_block, voteBlock, olVoteHTML, olCanVote, olVoteOpen, olOut, OL_VOTE, ol-pz, ask to pause, carry on, draw, drawn, offer a draw, olDraw, cw_ol__draw, timed out, out, someone else next, idle, idleMs, wasTable, olOff, cqw, cw_ol_set_table, cw_ol_order, ord, watch,
@@ -2938,26 +2963,30 @@ only at 6 or 7 seats and sends p_suits 6 to cw_ol_create; under 6 the
 choice is kept but not sent. The server stamps six only at 6–7 seats,
 refuses to deal it under 6 seated, and deals S H D C G L (§3); the lobby
 greys Deal and says why. Every suit is a
-drink: S Stout, H Red Wine, C Mojito, D Rosé, G G&T, L Lager
+drink: S Stout, H Aperol, C Mojito, D Cosmo, G G&T, L Lager
 (OL_DRINK_SUITS). render() sets olSix from the view's settings.suits
 (online tab, the Practice table included, never Bridge) and points OL_SUIT at
 OL_SUIT6 or OL_SUIT4, so every OL_SUIT lookup draws the table's deck.
 OL_SUIT6 pips are solid one-colour SVGs (class sx) coloured by sk-S … sk-L,
 with a faint white edge so the dark ones read on the felt; each has its
-own outline (tulip pint, stemmed wine glass, highball with straw,
-bottle, tumbler with lime wheel, handled mug), and the closest colour
-pairs get the most different ones (wine glass v bottle, highball v
-tumbler, pint v mug), so the suits still tell apart without colour.
-(Until Dec 2026 Red Wine was a bottle, Rosé a tumbler, G&T a highball
-and Lager a straight pint.) Colours are card inks: Stout the theme ink
-and Red Wine the card red (so they match spades and hearts), Mojito
-green and G&T the theme blue as in a four-colour deck, Rosé magenta and
-Lager amber; all at least 4:1 on the white card. §27's LO_HUE repeats
-them and must stay in step. (Until Dec 2026: brown, burgundy, mint,
-pink, sky blue and mustard, with translucent heads.) olRed is false at six suits and olIx colours
+own outline at full pip height (tulip pint, stemmed balloon with an
+orange wheel on the rim, slim highball with straw, martini V, wide
+tumbler with a lime wheel on the rim, handled mug), and the closest
+colour pairs get the most different ones (balloon v mug, slim highball v
+wide tumbler), so the suits still tell apart without colour. Aperol and
+Lager share a lightness, so for colour-blind players shape alone splits
+them. (Until Dec 2026 H was Red Wine, a bottle then a wine glass in the
+card red then shiraz; D was Rosé, a tumbler then a bottle; G&T a highball
+then a short tumbler under its lime wheel; Lager a straight pint.)
+Colours are card inks: Stout the theme ink, Aperol a bright orange (as
+bright as 4:1 allows), Mojito green and G&T the theme blue as in a
+four-colour deck, Cosmo magenta and Lager amber; all at least 4:1 on the
+white card. No suit matches the four-suit hearts red. §27's LO_HUE
+repeats them and must stay in step. (Until Dec 2026: brown, burgundy,
+mint, pink, sky blue and mustard, with translucent heads.) olRed is false at six suits and olIx colours
 the rank by its sk- class. Names come from olSuitName ("Stout is
 trumps"), plain-text messages from olSuitTxt. The hand sorts in OL_SIX
-order (Stout, Red Wine, Mojito, Rosé, G&T, Lager), trumps first with
+order (Stout, Aperol, Mojito, Cosmo, G&T, Lager), trumps first with
 Trumps on the left; §21's four-suit orders don't apply. The trumps
 picker shows six suits and NT four to a row (ol-suits six). The lobby
 and the done screen say "drinks deck"; Open tables says it too
@@ -3034,7 +3063,7 @@ bidMs, bidAuto, trumps, trumpsBy, trumpsMs, trumpsAuto, lead, plays
 endedAt, plus bidsLocked and recorded so every existing stat reads it.
 Cards are rank + suit, 23456789TJQKA × SHDC ("TS" is the ten of spades).
 Page:
-- Online tab (On phones), between Real cards and Hall of Fame. viewOnline picks home,
+- Online tab, between Real cards and Hall of Fame. viewOnline picks home,
   connecting, lobby (code, share link, seats, host deals), table, done or
   closed. Home (olHomeHTML), top to bottom: Rejoin strips for your own
   games in play (#olMine, see Games in progress), the Whist / Other games
@@ -3579,9 +3608,9 @@ Page:
   cut (Dec 2026) drew the board inside olTableHTML with a side ledger and a
   Flat toggle, and kept the felt and scorepad on the phones; the second had
   larger plates, smaller played cards and a trumps card in the middle.
-Hall of Fame: a Real cards / On phones switch (state.hofScope, "table" /
+Hall of Fame: a Real cards / Online switch (state.hofScope, "table" /
 "online"), named to match the tabs; "At the table" means only table mode,
-which counts under On phones. (Until Dec 2026 it read Over the table /
+which counts under Online. (Until Dec 2026 it read Over the table /
 Online, then In person / On screen.) Online
 runs the same viewStats / wireStats inside withOnlineGames, which swaps
 state.games to {whist: the online games, twist: [], table: the real games}
@@ -5318,7 +5347,7 @@ Online page (phase 3, Dec 2026):
   deal (brHandsHTML). Done (brDoneHTML) is Whist's ace panel (§16): the
   winning pair by name, your result, form, deals and "Table CODE · saved"
   online, both pairs as standings (total, contracts made of declared),
-  the sheet, Back to On phones (Back to the lobby until Dec 2026, also on
+  the sheet, Back to Online (Back to the lobby until Dec 2026, also on
   the Whist done and closed-table screens); Deal again in Practice only. (Until Dec
   2026 a plain panel with both totals in one line.)
 Bidding (phase 4, Dec 2026): the family system (briefs/bridge.md, its
@@ -5688,13 +5717,13 @@ an admin reset.
   Forget this device, by unticking it on Change, and by Remove or Admin
   reset on that device. It is not checked against the server, so a PIN
   changed elsewhere leaves it open, like the rest of this UI lock.
-  On phones shows the remembered player as Playing as (§16 Online Play),
+  Online shows the remembered player as Playing as (§16 Online Play),
   and the me chip (§1 Product & Deploy) opens their page.
 - PIN offer (offerPin, Dec 2026): Set PIN (lockAction "set" with its own
-  message) for this device's Your name (§16 Online Play), so On phones
+  message) for this device's Your name (§16 Online Play), so Online
   players end up with a PIN and a remembered device. It runs once a name
   is put in Your name and accepted (after the new-player Add), and, for a
-  name already kept, on the first On phones home this session
+  name already kept, on the first Online home this session
   (pinOfferChecked). Once per name per device (localStorage
   cw_pin_offered, the last 20 names); Cancel skips it, and Set PIN on the
   player page stays. Never when the device remembers a player, the name
@@ -5715,7 +5744,7 @@ an admin reset.
   Then as a backstop for names not cleared there: startGame (Real cards,
   Whist and Twist) for each name before the game is made, startBusy
   dropping a second tap; olHost, olJoin, prOnline
-  and brOnline (On phones tables, Whist and Bridge) for Your name; the
+  and brOnline (Online tables, Whist and Bridge) for Your name; the
   player page's drink picker, which a locked page swaps for an Unlock to
   change drink button (data-lockedit) until lockOpen; the Players page
   glass's drink picker. Change and Remove in the Password fold take the
@@ -5726,7 +5755,7 @@ an admin reset.
   start if the check fails offline, so a pub with no signal still plays.
   The entry check skips offline too (so Practice still starts), but a
   locked name skipped that way stays out of nameOk, so Host and Join
-  still ask; On phones tables need the server anyway.
+  still ask; Online tables need the server anyway.
 - Lock list: PlayerDirectory.locks reads cw_lock_names at boot (cached in
   cw_locks_cache) into state.locks, lower-cased like
   cw_players.normalized_name. If the read fails with no cache, nothing is
@@ -6472,7 +6501,7 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   move times; --games does the same for the game bench (§10 Bot in their
   seat) at tables of 3 to 7. Run both after any change to the bench, the
   table rules or a cwbot.mjs regen, before redeploying.
-- Page: ddPanelHTML on the On phones home, Whist, online only, under Play
+- Page: ddPanelHTML on the Online home, Whist, online only, under Play
   online: Challenges with a tab per board (ol.dd.tab), the hint, Play
   (full width; a remembered player only, through unlockPlayer; Daily deal
   shows your result instead once you've played) and the board. The Daily
@@ -6989,7 +7018,7 @@ Rules:
 - 54 cards: six colours numbered 1–9, shown as the six drinks of the
   Whist six-suit deck (§16 Six-suit tables). Cards keep their colour
   letters (LO_COL "ROYGBV") as dealt and saved; LO_DRINK maps them to
-  drinks (R Red Wine, O Lager, Y Rosé, G Mojito, B G&T, V Stout), and
+  drinks (R Aperol, O Lager, Y Cosmo, G Mojito, B G&T, V Stout), and
   LO_PIP, LO_CNAME and LO_HUE take the drink's pip, name and colour.
   History: until Dec 2026 they showed as red, orange, yellow, green, blue
   and purple with shape pips. Two players, 6 cards
@@ -7432,14 +7461,14 @@ Hall of Fame. Last Orders is open to everyone; the other four are admin
 only while they are tested (see Admin gate below). History: all five
 opened to everyone in Dec 2026, then went back behind admin mode (no
 online game of them had been saved); Last Orders reopened alone, Dec 2026.
-Switch (brief shared decisions 4 and 6): the On phones home reads Whist |
+Switch (brief shared decisions 4 and 6): the Online home reads Whist |
 Other games, for everyone. The keys stay ol.hostGame "bridge" and
 cw_ol_game, so old saved picks still work. Other games adds a grid of
 otherGames() (otherPickHTML; .seg.sp-mode.g3 when more than two): in
 admin mode all of OTHER_GAMES, Bridge, Black Maria, President, Shithead,
 Cribbage, Last Orders; out of it Bridge and Last Orders. The pick is held
 in ol.other (localStorage cw_ol_other, Bridge by default). The Hall of
-Fame's On phones › Other games (state.statMode "bridge", kept for the same
+Fame's Online › Other games (state.statMode "bridge", kept for the same
 reason) shows the same grid on the same ol.other, so a pick in one shows
 in the other.
 Admin gate: OTHER_OPEN lists the games open to everyone (bridge,

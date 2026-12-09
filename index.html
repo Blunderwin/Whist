@@ -52,7 +52,8 @@ a{color:var(--blue)}
 .wrap{max-width:760px;margin:0 auto;padding:env(safe-area-inset-top,0px) 16px 124px}
 
 header.top{position:relative;text-align:center;padding:10px 0 12px}
-.me-chip{flex:none;display:grid;place-items:center;width:34px;height:34px;padding:0;border:none;border-radius:999px;background:var(--card);color:var(--ash);font-family:"Cinzel";font-weight:700;font-size:15px;line-height:1;box-shadow:0 0 0 1px var(--line-2);cursor:pointer}
+.me-chip{flex:none;min-height:34px;padding:6px 12px;border:none;border-radius:999px;background:var(--card);color:var(--ash);font:inherit;font-size:12px;line-height:1.2;white-space:nowrap;box-shadow:0 0 0 1px var(--line-2);cursor:pointer}
+.me-chip.mini{display:grid;place-items:center;width:34px;height:34px;padding:0;font-family:"Cinzel";font-weight:700;font-size:15px;line-height:1}
 .me-chip svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
 .me-chip.in{color:var(--ink);box-shadow:0 0 0 1.5px var(--gold)}
 .hand{position:relative;width:170px;height:96px;margin:0 auto 10px}
@@ -704,7 +705,7 @@ html[data-frank] .ol-empty{display:none}
 .olc .pp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-style:normal;font-size:27px}
 .olc.r{color:#c8102e}
 .sx{display:inline-block;width:.8em;height:1em;vertical-align:-.1em;fill:currentColor;stroke:rgba(255,255,255,.6);stroke-width:.9;paint-order:stroke;overflow:visible}
-.sk-S{color:#15161b}.sk-H{color:#c8102e}.sk-C{color:#127a3a}.sk-D{color:#b81f80}.sk-G{color:#1d46a0}.sk-L{color:#b36b00}
+.sk-S{color:#15161b}.sk-H{color:#dd4a00}.sk-C{color:#127a3a}.sk-D{color:#b81f80}.sk-G{color:#1d46a0}.sk-L{color:#b36b00}
 .ol-empty .sx{opacity:.3}
 .ol-suits.six{grid-template-columns:repeat(4,minmax(0,1fr))}
 .olc.tr::after{content:"";position:absolute;left:5px;width:40%;bottom:4px;height:3px;border-radius:1.5px;background:var(--gold)}
@@ -2189,7 +2190,7 @@ body:has(.tbl.tm) .wrap{max-width:none}
 
 <nav class="tabs" id="tabs" aria-label="Sections">
     <button data-view="whist" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="10" height="14" rx="1.8" transform="rotate(-14 8.5 13)"/><rect class="f" x="10" y="4" width="10" height="14" rx="1.8"/></svg><span>Real cards</span></button>
-    <button data-view="online"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><span>On phones</span></button>
+    <button data-view="online"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><span>Online</span></button>
     <button data-view="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4h9v5a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 6h-3v1a3 3 0 0 0 3 3M16.5 6h3v1a3 3 0 0 1-3 3M12 13.5V18M8.5 20.5h7"/></svg><span>Hall of Fame</span></button>
 </nav>
 
@@ -2862,7 +2863,9 @@ function brSheet(deals, form){
   $("#hand").onclick = toggleAdmin;
   $("#meChip").onclick = ()=> LS.get(ME_KEY) ? openMe("stats") : signIn();
   $("#crumbBack").onclick = ()=>{ const b = $("#app").querySelector(CRUMB_BACK); if(b) b.click(); };
-  $("#crumb").onclick = e=>{ if(e.target.closest(".cr-up")) crumbUp(); else if(!e.target.closest("button")) window.scrollTo({ top:0, behavior:"smooth" }); };
+  $("#crumb").onclick = e=>{ const u = e.target.closest(".cr-up"); if(u) crumbUp(+u.dataset.cr); else if(!e.target.closest("button")) window.scrollTo({ top:0, behavior:"smooth" }); };
+  addEventListener("resize", fitMe);
+  if(document.fonts) document.fonts.ready.then(fitMe);
   document.addEventListener("visibilitychange", syncWakeLock);
   document.addEventListener("visibilitychange", ()=>Devices.touch());
   document.addEventListener("visibilitychange", ()=>olPoll());
@@ -2886,47 +2889,68 @@ function setTab(){
   const t = state.tab==="twist" ? "whist" : state.tab;
   $$("#tabs button[data-view]").forEach(b=> b.setAttribute("aria-selected", b.dataset.view===t));
 }
-// The header's me chip (§1): the remembered player's name, one tap to their player page; with nobody remembered, Who am I? opens Sign in.
+// The page bar's me chip (§1): the remembered player's name, one tap to their player page; with nobody remembered, Who am I? opens Sign in.
 function paintMe(){
   const b = $("#meChip"); if(!b) return;
-  const me = LS.get(ME_KEY) || "", ch = [...me.trim()][0];
+  const me = LS.get(ME_KEY) || "";
+  b.title = me || "Who am I?";
+  b.classList.toggle("in", !!me.trim());
+  b.setAttribute("aria-label", me ? `${me}: your player page` : "Who am I? Sign in");
+  fitMe();
+}
+// The me chip shows the whole name until the page bar's path would be cut short, then shrinks to an initial (§1 Me chip).
+function fitMe(){
+  const b = $("#meChip"), path = $("#crumbPath"); if(!b || !path) return;
+  const me = LS.get(ME_KEY) || "", ch = [...me.trim()][0], cut = el=> el.scrollWidth > el.clientWidth + 1;
+  b.classList.remove("mini"); b.textContent = me || "Who am I?";
+  if(!cut(path) && ![...path.querySelectorAll(".cr")].some(cut)) return;
+  b.classList.add("mini");
   if(ch) b.textContent = ch.toUpperCase();
   else b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5a7 7 0 0 1 14 0"/></svg>`;
-  b.title = me || "Who am I?";
-  b.classList.toggle("in", !!ch);
-  b.setAttribute("aria-label", me ? `${me}: your player page` : "Who am I? Sign in");
 }
 // The page bar (§11 Page bar): where you are, tab first, and a back arrow that taps the page's own Back button.
 const CRUMB_BACK = "#closeAward,#closeGameDetail,#closeDetail,#baBack,#olBack";
 function crumbs(){
   if(state.tab==="stats"){
     const on = state.hofScope==="online", m = state.statMode || "whist", sm = (m==="bridge" && !on) || (m==="twist" && on) ? "whist" : m;
-    const a = state.awardDetail, g = state.gameDetail, who = a ? a.from : g ? g.from : state.playerDetail;
-    return ["Hall of Fame", on ? "On phones" : "Real cards", { whist:"Whist", twist:"Twist", players:"Players", elo:"Ratings", bridge:OL_GAME_NAME[ol.other] || "Other games" }[sm], who, a ? "Award" : g ? "Game" : who && state.pdTab==="settings" ? "Settings" : ""];
+    const a = state.awardDetail, g = state.gameDetail, p = state.playerDetail;
+    const to = (mode, nm)=> ()=>{ if(mode) state.statMode = mode; state.compareOn = false; state.gameDetail = null; state.awardDetail = null; state.drinkEdit = null; state.playerDetail = nm || null; state.pdTab = "stats"; };
+    const aw = ()=>{ state.compareOn = false; state.gameDetail = null; state.drinkEdit = null; state.playerDetail = null; };
+    const L = [["Hall of Fame", to("whist")], [on ? "Online" : "Real cards", to("whist")], [{ whist:"Whist", twist:"Twist", players:"Players", elo:"Ratings", bridge:OL_GAME_NAME[ol.other] || "Other games" }[sm], to()]];
+    if(a){ if(a.from) L.push([a.from, to(null, a.from)]); L.push(["Award", aw]); }
+    if(g){ if(g.from) L.push([g.from, to(null, g.from)]); L.push("Game"); }
+    else if(p) L.push([p, to(null, p)], state.pdTab==="settings" ? "Settings" : "");
+    return L;
   }
   if(state.tab==="online"){
     const v = ol.view, gn = !v ? "" : v.bridge ? "Bridge" : OL_GAME_NAME[v.game] || (v.bm ? "Black Maria" : v.cb ? "Cribbage" : v.pd ? "President" : v.sh ? "Shithead" : v.lo ? "Last Orders" : "Whist");
-    if(CONFIG.backend!=="supabase") return ["On phones"];
-    if(ol.ba) return ["On phones", (ol.ba.then==="bridge" ? "Bridge" : "Whist") + " basics"];
-    if(ol.lo) return ["On phones", "Last Orders", "Practice"];
-    if(ol.local && v) return ["On phones", gn, v.status==="done" ? "Result" : "Practice"];
-    if(!ol.code) return ol.hostGame==="whist" ? ["On phones", "Whist"] : ["On phones", "Other games", OL_GAME_NAME[ol.other]];
-    return ["On phones", gn, !v || v.status==="lobby" || v.status==="play" ? `Table ${ol.code}` : v.status==="done" ? "Result" : "Closed"];
+    const home = "#olBack,#baBack", T = $("#app").querySelector(home) ? ["Online", ()=>{ const b = $("#app").querySelector(home); if(b) b.click(); }] : "Online";
+    if(CONFIG.backend!=="supabase") return [T];
+    if(ol.ba) return [T, (ol.ba.then==="bridge" ? "Bridge" : "Whist") + " basics"];
+    if(ol.lo) return [T, "Last Orders", "Practice"];
+    if(ol.local && v) return [T, gn, v.status==="done" ? "Result" : "Practice"];
+    if(!ol.code) return ol.hostGame==="whist" ? [T, "Whist"] : [T, "Other games", OL_GAME_NAME[ol.other]];
+    return [T, gn, !v || v.status==="lobby" || v.status==="play" ? `Table ${ol.code}` : v.status==="done" ? "Result" : "Closed"];
   }
   if(state.tab==="whist" && ott.on) return ["Real cards", "Bridge score card"];
   return ["Real cards", state.tab==="twist" ? "Twist" : "Whist", state.active[state.tab] ? "Game" : "New game"];
 }
-function crumbSettings(){ return state.tab==="stats" && !!state.playerDetail && state.pdTab==="settings" && !state.awardDetail && !state.gameDetail; }
+function crumbSettings(){ return state.tab==="stats" && !!state.playerDetail && state.pdTab==="settings" && !state.gameDetail; }
+let crumbNow = [];
 function paintCrumb(){
   const path = $("#crumbPath"), back = $("#crumbBack"); if(!path || !back) return;
-  const c = crumbs().filter(Boolean), s = (c.length > 1 ? c.slice(1) : c).slice(-3);
+  const c = crumbs().filter(x=> Array.isArray(x) ? x[0] : x).map(x=> Array.isArray(x) ? x : [x, null]), s = c.slice(-3);
   back.hidden = !$("#app").querySelector(CRUMB_BACK);
-  const up = s.length > 1 && (!back.hidden || crumbSettings());
-  path.innerHTML = s.map((t, i)=> up && i===s.length - 2 ? `<button type="button" class="cr cr-up">${esc(t)}</button>` : `<span class="cr">${esc(t)}</span>`).join(`<span class="sep" aria-hidden="true">&rsaquo;</span>`);
+  crumbNow = s;
+  path.innerHTML = s.map(([t, go], i)=> i < s.length - 1 && (go || (i===s.length - 2 && !back.hidden)) ? `<button type="button" class="cr cr-up" data-cr="${i}">${esc(t)}</button>` : `<span class="cr">${esc(t)}</span>`).join(`<span class="sep" aria-hidden="true">&rsaquo;</span>`);
+  fitMe();
 }
-function crumbUp(){
-  if(crumbSettings()){ state.pdTab = "stats"; render(); return; }
-  const b = $("#app").querySelector(CRUMB_BACK); if(b) b.click();
+// A page-bar level: the one just above taps the page's own Back (its scroll comes back), any other runs its go and lands at the top.
+function crumbUp(i){
+  const it = crumbNow[i], b = $("#app").querySelector(CRUMB_BACK); if(!it) return;
+  if(i===crumbNow.length - 2 && b && !crumbSettings()){ b.click(); return; }
+  if(!it[1]) return;
+  endEdit(); it[1](); render(); window.scrollTo(0, 0);
 }
 function openMe(tab){
   const me = LS.get(ME_KEY); if(!me) return;
@@ -3130,7 +3154,7 @@ async function lockAction(kind, nm, msg){
   render();
 }
 
-// The PIN offer (§20): Set PIN for this device's Your name, once per name per device, when it is put in or, for one already kept, on the first On phones visit.
+// The PIN offer (§20): Set PIN for this device's Your name, once per name per device, when it is put in or, for one already kept, on the first Online visit.
 const PIN_OFFER_KEY = "cw_pin_offered";
 let pinOfferChecked = false;
 async function offerPin(nm){
@@ -3176,7 +3200,7 @@ function prefsFoldHTML(nm){
   if(!isLocked(nm)) return foldHTML("pprefs", "Settings", `<div class="picker-hint">Theme, bot level, hand order and play aids are kept for players with a PIN. Set one under PIN to choose ${esc(nm)}'s.</div>`, "needs a PIN");
   const p = state.prefs[String(nm).trim().toLowerCase()] || {}, n = Object.keys(p).length;
   const body = lockOpen(nm, true)
-    ? `<div class="picker-hint">These follow ${esc(nm)} to any device that remembers them, or where they are Your name on On phones.</div>`
+    ? `<div class="picker-hint">These follow ${esc(nm)} to any device that remembers them, or where they are Your name on the Online tab.</div>`
       + segGrp("Theme", "pftheme", [["system","Device"],["light","Light"],["dark","Dark"]], p.theme || "system")
       + segGrp("Default bot level", "pfbot", BOT_LEVELS, p.bot || "hard", "Where every game's bots start, online and in Practice. A pick at a table lasts until you reload.")
       + segGrp("Suit order", "pfsuits", SUIT_ORDERS.map(o=> [o, [...o].map(s=> OL_SUIT[s]).join("")]), SUIT_ORDERS.includes(p.suits) ? p.suits : "DCHS")
@@ -6809,7 +6833,7 @@ function findGameById(mode, id){
        eloGain:   E(`One game's change is k &times; (actual &minus; expected): actual counts 1 for each player finished above and &frac12; for a tie; ${vsExp.replace(', averaged over the table', ', summed over the table')} k = ${ELO_K} &divide; &radic;(players &minus; 1) &times; &radic;(rounds &divide; ${NORM_STANDARD_CARDS}) &times; the share of the table that deals (rounds &divide; players, at most 1). Biggest rise first; only games the player was ranked going into.`),
        eloDrop:   E(`One game's change is k &times; (actual &minus; expected): actual counts 1 for each player finished above and &frac12; for a tie; ${vsExp.replace(', averaged over the table', ', summed over the table')} k = ${ELO_K} &divide; &radic;(players &minus; 1) &times; &radic;(rounds &divide; ${NORM_STANDARD_CARDS}) &times; the share of the table that deals (rounds &divide; players, at most 1). Biggest fall first; only games the player was ranked going into.`)
      };
-     const sbHow = `Every finished game on phones is replayed by Hard bots in every seat, holding the same cards with the same dealer, rules and number of hands. The bots bid, call trumps and play for themselves, seeded by the game, so a replay always comes out the same. Bot seats at the real table, team games, six-suit games and forfeited seats are left out.`;
+     const sbHow = `Every finished online game is replayed by Hard bots in every seat, holding the same cards with the same dealer, rules and number of hands. The bots bid, call trumps and play for themselves, seeded by the game, so a replay always comes out the same. Bot seats at the real table, team games, six-suit games and forfeited seats are left out.`;
      Object.assign(H, {
        sbOver:   [sbHow, `The figure is their real score minus the bot's in their seat, averaged over their replayed games. Highest first; the card shows only above 0. Needs ${SB_MIN}+ replayed games, solo games included; no other games minimum.`],
        sbUnder:  [sbHow, `The figure is their real score minus the bot's in their seat, averaged over their replayed games. Lowest first; the card shows only below 0. Needs ${SB_MIN}+ replayed games, solo games included; no other games minimum.`],
@@ -7675,7 +7699,7 @@ function luckFoldsHTML(st){
   const row = (p, line)=> `<li class="hof-row" data-player="${esc(p.name)}" style="cursor:pointer"><span class="nv"><span class="nm">${esc(p.name)}</span><span class="aw-v">${line}</span></span><span class="chev">&rsaquo;</span></li>`;
   const lucky = L.players.filter(p=> p.luckZ!=null).sort((a, b)=> b.luckZ - a.luckZ || a.name.localeCompare(b.name));
   const bits = p=> [p.cardsOK && `cards ${lPct(p.cardsPct)}`, p.trOK && `trumps ${lPct(p.trPct)}`, p.hookOK && `hooked ${p.hooked} of ${p.hookN}`].filter(Boolean).join(" &middot; ");
-  const luck = (on ? LUCK_EXPLAIN : `<div class="picker-hint">Only the hook here: games with real cards don't record the deal. On phones adds cards and trumps.</div>`) + (lucky.length ? `<ul class="hof pairs">${lucky.map(p=> row(p, `${luckVerdict(p.luckZ)} &middot; ${bits(p)}`)).join("")}</ul>` : `<div class="picker-hint">Not enough hands yet.</div>`);
+  const luck = (on ? LUCK_EXPLAIN : `<div class="picker-hint">Only the hook here: games with real cards don't record the deal. Online games add cards and trumps.</div>`) + (lucky.length ? `<ul class="hof pairs">${lucky.map(p=> row(p, `${luckVerdict(p.luckZ)} &middot; ${bits(p)}`)).join("")}</ul>` : `<div class="picker-hint">Not enough hands yet.</div>`);
   const think = L.players.filter(p=> p.bidMs.length >= LUCK_MIN_HANDS).sort((a, b)=> a.bidMed - b.bidMed);
   const tell = p=> p.tell==null || Math.abs(p.tell) < .2 ? "" : ` &middot; ${Math.round(Math.abs(p.tell) * 100)}% ${p.tell > 0 ? "longer" : "quicker"} over bids they miss`;
   const lbl = i=> think.length < 2 ? "" : !i ? "<b>Speed demon</b> &middot; " : i===think.length-1 ? "<b>Agoniser</b> &middot; " : "";
@@ -7703,7 +7727,7 @@ function luckPlayerHTML(st, nm){
     on && p.strong && t(`${p.strongMiss}/${p.strong}`, "Bad beats", `strong hands missed v ${Math.round(L.strongRate * 100)}% table`)
   ].filter(Boolean).join("");
   const think = on && p.bidMs.length ? `<h3 class="sec">Thinking time</h3><div class="stat-grid">${t(lSec(p.bidMed), "To bid", `${p.bidMs.length} bids`)}${t(lSec(p.cardMed), "To play a card", `${p.cardMs.length} cards`)}${p.tell!=null ? t(lPct(p.tell), "Before a miss", "bid time v bids made") : ""}</div>` : "";
-  return foldHTML("pluck", "Luck", `<div class="picker-hint">${luckVerdict(p.luckZ)}${on ? "" : ". Cards and trumps need games on phones."}</div><div class="stat-grid">${tiles}</div>${on && p.cardsOK ? luckTrailHTML(p) : ""}${think}`, luckShort(p.luckZ));
+  return foldHTML("pluck", "Luck", `<div class="picker-hint">${luckVerdict(p.luckZ)}${on ? "" : ". Cards and trumps need online games."}</div><div class="stat-grid">${tiles}</div>${on && p.cardsOK ? luckTrailHTML(p) : ""}${think}`, luckShort(p.luckZ));
 }
 /* ---- Bids v the bots (§10 Bids v the bots): each person's online bid beside Hard's (same knowledge) and Impossible's (every hand seen). Worked out in workers, seeded per bid, kept on this phone until the bots change. ---- */
 const BB_KEY = "cw_botbids", BB_MIN = 20;
@@ -7834,7 +7858,7 @@ function bbPlayerHTML(st, nm){
 /* ---- Bot in their seat (§10 Bot in their seat): Hard bots in every seat replay each finished online game on the same cards (cw-bot, cw_game_bench); each person's score is set against the bot's in their seat. ---- */
 const SB_KEY = "cw_seatbench", SB_MIN = 5;
 const SB_GROUPS = [['Against the bot', ['sbOver','sbUnder','sbBeat','sbBeaten']], ['Records', ['sbRunUp','sbRunDn','sbBig','sbBad']]];
-const SB_EXPLAIN = `<div class="picker-hint">Every finished game on phones is replayed by Hard bots in every seat, holding the same cards with the same dealer and rules. Each person's score is set against the bot's in their seat: over the bot means they did more with those cards than a Hard bot would. The bots bid and call trumps for themselves, so a hand can play out differently. Games alone against Hard bots count here too, and nowhere else in the Hall of Fame. Boards need ${SB_MIN} replayed games.</div>`;
+const SB_EXPLAIN = `<div class="picker-hint">Every finished online game is replayed by Hard bots in every seat, holding the same cards with the same dealer and rules. Each person's score is set against the bot's in their seat: over the bot means they did more with those cards than a Hard bot would. The bots bid and call trumps for themselves, so a hand can play out differently. Games alone against Hard bots count here too, and nowhere else in the Hall of Fame. Boards need ${SB_MIN} replayed games.</div>`;
 const sb = { d:null, at:0, loading:false, run:false, wait:0, prog:"", view:null, token:Math.random().toString(36).slice(2) + Date.now().toString(36) };
 function sbData(){
   if(sb.d) return sb.d;
@@ -8006,7 +8030,7 @@ function viewStats(){
   const online = state.hofScope==="online", br = online, sm = state.statMode==="bridge" && !br ? "whist" : state.statMode || "whist";
   const scopeSeg = `<div class="seg sp-mode">
     <button class="btn sm ghost segbtn" data-hof="table" aria-pressed="${!online}">Real cards</button>
-    <button class="btn sm ghost segbtn" data-hof="online" aria-pressed="${online}">On phones</button>
+    <button class="btn sm ghost segbtn" data-hof="online" aria-pressed="${online}">Online</button>
   </div>`;
   const modeSeg = `${scopeSeg}<div class="seg modes">
     <button class="btn sm ghost segbtn" data-sm="whist" aria-pressed="${sm==='whist'}">Whist</button>
@@ -9613,10 +9637,10 @@ function wireStats(){
    const OL_GLASS = `<path d="M4 5h8l-.7 14H4.7z"/>`, OL_HEAD = `<path d="M3 1h10l-.2 2.6H3.2z"/>`;
    const OL_DRINK_SUITS = {
      S:["Stout", OL_HEAD + `<path d="M3.2 4h9.6c-.3 1.7-.5 3.3-.2 5 .4 3 .2 6-.6 10H4.2c-.8-4-1-7-.6-10 .3-1.7.1-3.3-.4-5z"/>`],
-     H:["Red Wine", `<path d="M3 1h10c.3 4.6-1.4 8.2-4.2 8.9v6.6l3.4 1.6V19H3.8v-.9l3.4-1.6V9.9C4.4 9.2 2.7 5.6 3 1z"/>`],
+     H:["Aperol", `<path d="M2 3h6.65A3.7 3.7 0 0 0 13.9 6.9C13.6 9.6 11.6 11.6 8.9 12v4.4l3.3 1.5V19H3.8v-1.1l3.3-1.5V12C3.8 11.4 1.5 7.6 2 3z"/><path fill-rule="evenodd" d="M12.3.6a3 3 0 1 0 0 6a3 3 0 1 0 0-6zm0 1.4a1.6 1.6 0 1 1 0 3.2a1.6 1.6 0 1 1 0-3.2z"/>`],
      C:["Mojito", OL_GLASS + `<path d="M8.6 6.5 12.6.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M5.5 5c-.5-2 .8-3.6 2.6-3.6-.2 2-1 3.2-2.6 3.6z"/>`],
-     D:["Rosé", `<path d="M6.6 1h2.8v4.2c0 1.3 3.1 2 3.1 4.6V19h-9V9.8c0-2.6 3.1-3.3 3.1-4.6z"/>`],
-     G:["G&T", `<path d="M3 10h10l-.6 9H3.6z"/><path fill-rule="evenodd" d="M11.5 4a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4zm0 1.5a1.7 1.7 0 1 1 0 3.4a1.7 1.7 0 1 1 0-3.4z"/>`],
+     D:["Cosmo", `<path d="M1.5 2h13L8.8 9.6V17l3.4 1.3V19H3.8v-.7L7.2 17V9.6z"/>`],
+     G:["G&T", `<path d="M1.8 8h6.57A4.3 4.3 0 0 0 13.63 8H14.2l-.6 11H2.4z"/><path fill-rule="evenodd" d="M11 1a3.6 3.6 0 1 0 0 7.2a3.6 3.6 0 1 0 0-7.2zm0 1.6a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"/>`],
      L:["Lager", `<path d="M1.8 1h9.4l-.2 2.6H2z"/><path d="M2.2 4h8.6v14.2c0 .5-.3.8-.8.8H3c-.5 0-.8-.3-.8-.8z"/><path d="M11 7.5h2.2c.8 0 1.3.5 1.3 1.3v4.4c0 .8-.5 1.3-1.3 1.3H11" fill="none" stroke="currentColor" stroke-width="1.6"/>`]
    };
    const OL_SIX = "SHCDGL";
@@ -10515,14 +10539,14 @@ function viewOnline(){
   if(!v) return `<section class="panel"><h2>Table ${esc(ol.code)}</h2><div class="sub">Connecting…</div>${fb}<button type="button" class="btn ghost" id="olLeave">Forget this table</button></section>`;
   if(v.status==="lobby") return olLobbyHTML(v, fb);
   if(v.status==="done") return gameShelf(v) + olDoneHTML(v);
-  if(v.status==="abandoned") return `<section class="panel"><h2>Table ${esc(v.code)}</h2><div class="sub">This table was closed.</div><button type="button" class="btn" id="olBack" style="margin-top:14px">Back to On phones</button></section>`;
+  if(v.status==="abandoned") return `<section class="panel"><h2>Table ${esc(v.code)}</h2><div class="sub">This table was closed.</div><button type="button" class="btn" id="olBack" style="margin-top:14px">Back to Online</button></section>`;
   return v.me==null ? olBoardHTML(v, fb) : olTableHTML(v, fb) + olVoteHTML(v);
 }
 // A labelled row of segmented buttons with an optional one-line hint: Play online's forms and the Bridge panel.
 function segGrp(lab, attr, opts, cur, hint){
   return `<label class="fld">${lab}</label><div class="seg sp-mode${opts.length===3 ? " g3" : opts.length===4 ? " g4" : opts.length===5 ? " g5" : ""}" role="group" aria-label="${lab}">${opts.map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-${attr}="${k}" aria-pressed="${cur===k}">${l}</button>`).join("")}</div>${hint ? `<div class="picker-hint">${hint}</div>` : ""}`;
 }
-// The Other games picker (§31): otherGames(), on the On phones home and in the Hall of Fame alike. Out of admin mode only OTHER_OPEN.
+// The Other games picker (§31): otherGames(), on the Online home and in the Hall of Fame alike. Out of admin mode only OTHER_OPEN.
 function otherPickHTML(){
   const gs = otherGames();
   return `<div class="seg sp-mode${gs.length > 2 ? " g3" : ""}" role="group" aria-label="Game">${gs.map(([k, l])=> `<button type="button" class="btn sm ghost segbtn" data-olother="${k}" aria-pressed="${ol.other===k}">${l}</button>`).join("")}</div>`;
@@ -10535,7 +10559,7 @@ function olHomeHTML(fb){
       <div><label class="fld" for="olCards">First hand</label><select id="olCards">${Array.from({length:13}, (_,i)=> 13-i).map(k=>`<option value="${k}"${k===ol.cards ? " selected" : ""}>${k} card${k===1 ? "" : "s"}</option>`).join("")}</select></div>
       </div>`;
     const d6 = ol.suits===6 && ol.seats>=6;
-    const deck = ol.seats>=6 ? segGrp("Deck", "oldeck", [["4","Standard"],["6","Drinks"]], d6 ? "6" : "4", d6 ? "Six drink suits, 78 cards: Stout, Red Wine, Mojito, Rosé, G&T and Lager. Six or seven players only." : "") : "";
+    const deck = ol.seats>=6 ? segGrp("Deck", "oldeck", [["4","Standard"],["6","Drinks"]], d6 ? "6" : "4", d6 ? "Six drink suits, 78 cards: Stout, Aperol, Mojito, Cosmo, G&T and Lager. Six or seven players only." : "") : "";
     const host = `
       ${br ? scoring : size}
       ${!br ? deck : ""}
@@ -10950,7 +10974,7 @@ function olDoneHTML(v){
     ${ol.local && !v.pz ? `<button type="button" class="btn${v.tut && ol.tuBridge ? " ghost" : ""}" id="${v.tut ? "tuStart" : "prAgain"}" style="margin-top:${v.tut && ol.tuBridge ? 10 : 14}px">${v.tut ? "Play it again" : "Deal again"}</button>` : ""}
     ${v.pz ? pzAgainHTML(v.pz) : ""}
     ${!ol.local && v.me!=null ? `<button type="button" class="btn" id="olRematch" style="margin-top:14px">${v.rematch ? "Join the rematch" : "Rematch"}</button><div class="picker-hint" style="text-align:center;margin-top:6px">${v.rematch ? "A rematch is open: same seats, the deal moves one along." : "Same players and seats, the deal moves one along. Everyone else gets a Join button."}</div>` : ""}
-    <button type="button" class="btn${ol.local || v.me!=null ? " ghost" : ""}" id="olBack" style="margin-top:10px">Back to On phones</button>
+    <button type="button" class="btn${ol.local || v.me!=null ? " ghost" : ""}" id="olBack" style="margin-top:10px">Back to Online</button>
   </section>`;
 }
 function olWireJoins(root){
@@ -14878,7 +14902,7 @@ function prPanelHTML(){
       <div><label class="fld" for="prCards">First hand</label><select id="prCards">${Array.from({length:13}, (_,i)=> 13-i).map(k=>`<option value="${k}"${k===ol.prCards ? " selected" : ""}>${k} card${k===1 ? "" : "s"}</option>`).join("")}</select></div>
     </div>
     ${segGrp("Bot level", "prlevel", ol.prMore || PR_HINT[ol.prLevel] ? PR_LEVELS : [...BOT_LEVELS, ["more","More&hellip;"]], ol.prLevel, PR_HINT[ol.prLevel])}
-    ${ol.prSeats>=6 ? segGrp("Deck", "prdeck", [["4","Standard"],["6","Drinks"]], ol.prSuits===6 ? "6" : "4", ol.prSuits===6 ? "Six drink suits, 78 cards: Stout, Red Wine, Mojito, Rosé, G&amp;T and Lager. Six or seven players only; the first hand is cut to 10 cards at most." : "") : ""}
+    ${ol.prSeats>=6 ? segGrp("Deck", "prdeck", [["4","Standard"],["6","Drinks"]], ol.prSuits===6 ? "6" : "4", ol.prSuits===6 ? "Six drink suits, 78 cards: Stout, Aperol, Mojito, Cosmo, G&amp;T and Lager. Six or seven players only; the first hand is cut to 10 cards at most." : "") : ""}
     <button type="button" class="btn" id="prDeal" style="margin-top:12px">Deal</button>`)}
     <button type="button" class="btn ghost" data-ba="whist" style="margin-top:10px">${LS.get(WH_TUT_KEY) ? "&#10003; The basics and tutorial again" : "New to Whist? Learn the basics, then three practice hands"}</button>
     ${state.admin ? `<details class="fold" id="labBox"${lab.open ? " open" : ""}><summary><span>Bot lab</span></summary><div class="fold-body">
@@ -15984,7 +16008,7 @@ function bmDoneHTML(v){
     <ul class="standings">${order.map(s=> `<li class="${wins.includes(s) ? "win" : ""}${me===s ? " is-live" : ""}"><span><span class="pos">${pos(s)}</span>${esc(names[s])}</span><span class="pts">${tot[s]}</span></li>`).join("")}</ul>
     ${rbr}
     ${ol.local ? `<button type="button" class="btn" id="bmAgain" style="margin-top:14px">Deal again</button>` : ""}
-    <button type="button" class="btn ghost" id="olBack" style="margin-top:10px">Back to On phones</button>
+    <button type="button" class="btn ghost" id="olBack" style="margin-top:10px">Back to Online</button>
   </section>`;
 }
 function bmWire(){
@@ -16393,7 +16417,7 @@ function pdDoneHTML(v){
     <ul class="standings">${order.map(s=> `<li class="${wins.includes(s) ? "win" : ""}${me===s ? " is-live" : ""}"><span><span class="pos">${pos(s)}</span>${esc(names[s])}</span><span class="pts">${tot[s]}</span></li>`).join("")}</ul>
     ${hbh}
     ${ol.local ? `<button type="button" class="btn" id="pdAgain" style="margin-top:14px">Deal again</button>` : ""}
-    <button type="button" class="btn ghost" id="olBack" style="margin-top:10px">Back to On phones</button>
+    <button type="button" class="btn ghost" id="olBack" style="margin-top:10px">Back to Online</button>
   </section>`;
 }
 // A dragged or flicked card plays the picked cards if it is one of them, else its rank as a tap would pick it.
@@ -16765,7 +16789,7 @@ function shDoneHTML(v){
     </div>
     <ul class="standings">${o.map((s, k)=> `<li class="${!k && !v.drawn ? "win" : ""}${me===s ? " is-live" : ""}"><span><span class="pos">${k + 1}</span>${esc(names[s])}</span><span class="pts">${s===sh ? "Shithead" : k ? olOrd(k + 1) + " out" : "first out"}</span></li>`).join("")}</ul>
     ${ol.local ? `<button type="button" class="btn" id="shAgain" style="margin-top:14px">Deal again</button>` : ""}
-    <button type="button" class="btn ghost" id="olBack" style="margin-top:10px">Back to On phones</button>
+    <button type="button" class="btn ghost" id="olBack" style="margin-top:10px">Back to Online</button>
   </section>`;
 }
 // A dragged or flicked card plays the picked cards if it is one of them, else all of its rank, as a tap picks.
@@ -16824,7 +16848,7 @@ const LO_COL = "ROYGBV", LO_NEED = 3, LO_HAND = 6, LO_MK = 9;
 const LO_ALL = [...LO_COL].flatMap(k=> [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n=> n + k));
 // The colours are drinks (§27), drawn with the six-suit pips (§16); the letters stay as the server deals them.
 const LO_DRINK = { R:"H", O:"L", Y:"D", G:"C", B:"G", V:"S" };
-const LO_HUE = { R:"#c8102e", O:"#b36b00", Y:"#b81f80", G:"#127a3a", B:"#1d46a0", V:"#15161b" };
+const LO_HUE = { R:"#dd4a00", O:"#b36b00", Y:"#b81f80", G:"#127a3a", B:"#1d46a0", V:"#15161b" };
 const LO_PIP = Object.fromEntries(Object.entries(LO_DRINK).map(([k, d])=> [k, OL_SUIT6[d]]));
 const LO_CNAME = Object.fromEntries(Object.entries(LO_DRINK).map(([k, d])=> [k, OL_DRINK_SUITS[d][0]]));
 const LO_KIND = ["High total", "Straight", "Flush", "Triple", "Colour run"];
@@ -17254,7 +17278,7 @@ function gmLobbySub(v){
   return [OL_GAME_NAME[v.game], o.hands ? `${o.hands} hands` : "", o.rounds > 1 ? `${o.rounds} rounds` : "", o.expert ? "Expert claims" : "", min===v.maxSeats ? "" : `${min} to ${v.maxSeats} players`].filter(Boolean).join(" · ");
 }
 function gmEndHTML(v){
-  return `<section class="panel"><h2>${esc(OL_GAME_NAME[v.game] || "Game")} · <span class="mono">${esc(v.code)}</span></h2><div class="sub">${v.drawn ? "Ended in a draw by vote. Saved, not rated." : "This game has ended."}</div><button type="button" class="btn" id="olBack" style="margin-top:14px">Back to On phones</button></section>`;
+  return `<section class="panel"><h2>${esc(OL_GAME_NAME[v.game] || "Game")} · <span class="mono">${esc(v.code)}</span></h2><div class="sub">${v.drawn ? "Ended in a draw by vote. Saved, not rated." : "This game has ended."}</div><button type="button" class="btn" id="olBack" style="margin-top:14px">Back to Online</button></section>`;
 }
 function gmForm(game){
   if(game==="blackmaria") return { n:ol.bmSeats || 4, lv:ol.bmLevel || "medium", o:{} };
@@ -17779,7 +17803,7 @@ function cbDoneHTML(v){
     <ul class="standings">${order.map(t=> `<li class="${t===w ? "win" : ""}${t===mine ? " is-live" : ""}"><span><span class="pos">${pos(t)}</span>${sideName(t)}</span><span class="pts">${cap(v.score[t])}${sk(t) ? ` · ${sk(t)}` : ""}</span></li>`).join("")}</ul>
     ${dbd}
     ${ol.local ? '<button type="button" class="btn" id="cbAgain" style="margin-top:14px">Deal again</button>' : ""}
-    <button type="button" class="btn ghost" id="olBack" style="margin-top:10px">Back to On phones</button>
+    <button type="button" class="btn ghost" id="olBack" style="margin-top:10px">Back to Online</button>
   </section>`;
 }
 function cbPanelHTML(){
@@ -18044,7 +18068,7 @@ function brDoneHTML(v){
     <ul class="standings">${order.map(i=> `<li class="${w===i ? "win" : ""}${mine(i) ? " is-live" : ""}"><span><span class="pos">${s.total[i] < s.total[1 - i] ? 2 : 1}</span>${pair(i)}</span><span class="pts">${s.total[i]}</span><span class="ol-made">${["N–S", "E–W"][i]} · made ${made(i)} of ${decl(i).length} declared</span></li>`).join("")}</ul>
     ${brSheetHTML(v)}
     ${ol.local ? `<button type="button" class="btn" id="brAgain" style="margin-top:14px">Deal again</button>` : ""}
-    <button type="button" class="btn${ol.local ? " ghost" : ""}" id="olBack" style="margin-top:10px">Back to On phones</button>
+    <button type="button" class="btn${ol.local ? " ghost" : ""}" id="olBack" style="margin-top:10px">Back to Online</button>
   </section>`;
 }
 // Bridge Hall of Fame (§18 Hall of Fame): finished online Bridge games with no bot, oldest first; the local copy when offline.
