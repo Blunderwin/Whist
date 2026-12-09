@@ -58,9 +58,10 @@ for(const k of [3, 4, 5, 6, 7]){
   eq(`${k} players: all 52 dealt, one more at most`, [L.reduce((a, b)=> a + b, 0), Math.max(...L) - Math.min(...L) <= 1, new Set(T.cur.hands.flat()).size], [52, true, 52]);
   eq(`${k} players: left of the dealer leads the first hand`, T.turn, (T.cur.dealerIndex + 1) % k);
 }
-eq("titles at 3", [0, 1, 2].map(k=> P.pdTitle(k, 3)), ["President", "Citizen", "Scum"]);
-eq("titles at 4", [0, 1, 2, 3].map(k=> P.pdTitle(k, 4)), ["President", "Vice-President", "Vice-Scum", "Scum"]);
-eq("titles at 6", [0, 1, 2, 3, 4, 5].map(k=> P.pdTitle(k, 6)), ["President", "Vice-President", "Citizen", "Citizen", "Vice-Scum", "Scum"]);
+eq("titles at 3", [0, 1, 2].map(k=> P.pdTitle(k, 3)), ["Landlord", "Punter", "Designated Driver"]);
+eq("titles at 4", [0, 1, 2, 3].map(k=> P.pdTitle(k, 4)), ["Landlord", "Regular", "Lightweight", "Designated Driver"]);
+eq("titles at 6", [0, 1, 2, 3, 4, 5].map(k=> P.pdTitle(k, 6)), ["Landlord", "Regular", "Local", "Punter", "Lightweight", "Designated Driver"]);
+eq("titles at 7", [0, 1, 2, 3, 4, 5, 6].map(k=> P.pdTitle(k, 7)), ["Landlord", "Regular", "Local", "Punter", "Half Pint", "Lightweight", "Designated Driver"]);
 
 // A scripted 4-player hand: passes hold, the pile clears to the last to play, out seats are skipped, then the swap.
 const M = P.pdNew(bots(4, "medium"), 2);
@@ -94,7 +95,7 @@ eq("the second hand opens on the swap", [M.roundIdx, M.phase, M.turn], [1, "swap
 eq("Scum's 2 went to the President, Vice-Scum's 1 to the Vice-President", M.cur.hands.map(h=> h.length), [12, 11, 15, 14]);
 const sent = M.cur.swaps[0].cs;
 eq("Scum gave their highest", sent.every(c=> M.cur.hands[1].every(x=> P.pdRank(x) <= P.pdRank(c))), true);
-eq("the view: titles by seat", P.pdView(M).titles, ["Vice-Scum", "Scum", "President", "Vice-President"]);
+eq("the view: titles by seat", P.pdView(M).titles, ["Lightweight", "Designated Driver", "Landlord", "Regular"]);
 refused("Scum has nothing to give back", ()=> P.pdGive(M, 1, M.cur.hands[1].slice(0, 2)));
 refused("the President gives exactly 2", ()=> P.pdGive(M, 2, M.cur.hands[2].slice(0, 1)));
 refused("no playing during the swap", ()=> P.pdPlay(M, 1, M.cur.hands[1].slice(0, 1)));
@@ -147,7 +148,7 @@ P.pdPass(M3, 1);
 P.pdPlay(M3, 2, ["7C"]);
 eq("3 players: finishing order", M3.rounds[0].order, [0, 2, 1]);
 eq("3 players: one swap, Scum to the President", [M3.phase, M3.cur.swaps.map(w=> [w.from, w.to, w.k])], ["swap", [[1, 0, 2], [0, 1, 2]]]);
-eq("3 players: titles", P.pdView(M3).titles, ["President", "Scum", "Citizen"]);
+eq("3 players: titles", P.pdView(M3).titles, ["Landlord", "Designated Driver", "Punter"]);
 
 // Bot-only games through the referee, which throws on any illegal move; a bot that falls back to a safe move warns.
 const warn = console.warn;

@@ -67,7 +67,7 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
    scoring check, §26), tools/cwbot.mjs (§18 Online bots), tools/cwgames.mjs
    (§30),
    tools/puzzlegen.mjs (§25 Daily Puzzles), tools/benchtest.mjs (the
-   Daily deal bench check, §24 Bench), tools/pdtest.mjs (the
+   Daily deal and game bench check, §24 Bench, §10 Bot in their seat), tools/pdtest.mjs (the
    President check, §28) and tools/shtest.mjs (the Shithead check, §29).
    .github/workflows/botlab.yml runs both labs on GitHub's runners;
    lab/run.txt is its request and lab/reports holds every lab report.
@@ -265,6 +265,23 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   granted to service_role only (cw-bot); save writes only on a matching
   version and never over a done row. cw_dd_board's daily result gains
   bench (that day's rows: level, place, score, done, hand).
+  cw_game_bench (Dec 2026, §10 Bot in their seat) — game_id uuid pk
+  references cw_online_games on delete cascade, version int (0 until the
+  first save), state jsonb (the replay so far, kept when done), done,
+  scores int[] (each seat's total), hands jsonb (per hand [bids, tricks,
+  trumps, trumpsBy]), bv (BOT_VERSION), holder text and held_until (the
+  lease), created_at, updated_at; RLS on, no policies, grants revoked
+  from anon and authenticated. cw_game_bench_next(token) and
+  cw_game_bench_save(game, token, version, state, scores, hands, bv) are
+  SECURITY DEFINER, execute granted to service_role only (cw-bot). next
+  answers busy while another token holds an unfinished row's lease, else
+  gives that token's own held game, else the newest eligible game without
+  a finished replay (done, not six-suit, daily or challenge, no "+" name,
+  1+ people, every hand dealt on record; 2+ people until Dec 2026), and
+  takes or renews a 20s lease.
+  save writes only on a matching version and holder and never over a done
+  row. cw_game_bench_list() (STABLE, SECURITY DEFINER, granted to anon
+  and authenticated) gives every finished replay as {g, s, h}.
 - cw_ol_tables, cw_ol_seats, cw_ol_events — live online tables, seats
   (hands, seat-token hashes) and the action log. RLS on, no anon policies,
   table and sequence grants revoked from anon: reached only through the
@@ -1148,7 +1165,11 @@ pluck, Bids v the
 bots, bb, bbRun, bbSend, bbDone, bbStop, bbStats, bbBids, bbP, bbData,
 bbSave, bbVer, bbFoldHTML, bbPlayerHTML, bbNanHTML, BB_NAN, BB_KEY,
 cw_botbids, BB_MIN, BB_WORKER, bbSeed, bbProg, lab.src, vbots, pbots,
-bot-like, lean, hindsight, overruled, misleading hands, Nan's verdict
+bot-like, lean, hindsight, overruled, misleading hands, Nan's verdict,
+Bot in their seat, game bench, sb, sbRun, sbLoad, sbDrive, sbPending,
+sbStats, sbDefs, sbFoldHTML, sbPlayerHTML, sbEloHTML, sbFor, sbTotals,
+SB_MIN, SB_GROUPS, SB_KEY, cw_seatbench, cw_game_bench, gbench, seatbot,
+pseatbot, sbProg, data-sbview, bot-adjusted rating, over the bot
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
 (statFilter / statFilterTwist → countFilter). "All tables (3+)" leaves duels
@@ -1943,6 +1964,62 @@ have bid there.
   hands (0.2 over the table), else plain. The Nan's name and the line come
   from olHash of the player's name, so they stay put. Lines speak to the
   player directly ({me}, first name), never about them.
+Bot in their seat (Dec 2026; sbRun, sbLoad, sbDrive, sbStats, sbDefs,
+sbFoldHTML, sbPlayerHTML, sbEloHTML): Hard bots in every seat replay each
+finished online game on the same cards, and each person's real score is
+set against the bot's in their seat. It has its own fold, boards and
+records; the 100 Club, awards, records and Elo don't read it.
+- Replay: cw-bot's gbench on §24 Bench's referee, at any table size, from
+  each stored round's hands, dealer and cards and the game's settings.
+  The bots are seeded on "g:" + the game id (think's f.seed, §24 Seeded
+  bots), so a replay always comes out the same. Stored once and shared
+  (cw_game_bench, §3). One replay runs at a time across every phone:
+  cw_game_bench_next lends the newest eligible game to one page token
+  (sb.token, random per page load) on a 20s lease and answers busy to the
+  rest. A finished replay is never redone, so a later bot change leaves
+  old games as they were (bv records the version).
+- Which games: done, not six-suit, daily or challenge, no team name, 1+
+  people, so solo bot tables and Easy and Medium bot tables are replayed
+  too; drawn and abandoned games are not. The stats read the Hall of Fame
+  games showing plus solo games against Hard bots only (sbGames; the
+  replay bots are Hard, so other levels wouldn't compare), under the same
+  table-size filter and none under Player-only or Championship. Solo
+  games feed nothing else. (Until Dec 2026 replays needed 2+ people,
+  which left 36 of 42 finished games out.)
+- Running: wireStats calls sbRun on every On phones render. sbLoad reads
+  cw_game_bench_list into sb.d at most every 5 minutes (cached in
+  localStorage cw_seatbench for offline); then, if any loaded game lacks
+  a replay (sbPending), sbDrive posts {gbench: token} to cw-bot one call
+  after another (a 400ms slice each, 400 calls at most) while Hall of
+  Fame › On phones stays open, the page is visible and no table is seated.
+  Idle waits 5 minutes, busy 30s, an error or an answer with no game 60s.
+  #sbProg shows the hand being replayed; the page re-renders once when a
+  run ends with anything new.
+- Figures (sbStats over st.recent, so the filter applies): per person
+  seat (bot seats, bot names, "+" names and forfeited seats left out),
+  real total minus the bot's. Over / Under the bot (average margin) and
+  Beats the bot / Bot does better (share of games over it) need SB_MIN = 5
+  replayed games only (awardRows with no HOF_MIN_GAMES gate, as solo games
+  aren't Hall of Fame games). A row opens the player page only for someone
+  in the Hall of Fame, and a record opens game detail only for a Hall of
+  Fame game. Longest run over /
+  under: a level game ends a run, from 2. Biggest win over / loss to the
+  bot: one game, top RECORD_ROWS, rows open the game.
+- Where: On phones only. A Bot in their seat fold (seatbot) after
+  Rivalries: the explainer, #sbProg, cards under SB_GROUPS (Against the
+  bot, Records) opening their boards (the defs join viewStatsWhist's
+  awardDetail lookup; awardHowHTML has each), then everyone with SB_MIN
+  replays, best margin first. The player page's own fold (pseatbot) after
+  Bids v the bots. Match history rows add "Bot in their seat N (±d)".
+  Game detail adds a Bots row under Total and a Show the bots' game
+  button (data-sbview, sb.view = that game's id) that swaps Hand by hand
+  to the bots' bids, tricks and trumps with their totals and the real ones
+  underneath; no hand replay in that view.
+- Bot-adjusted rating (admin only, §14; sbEloHTML on the On phones
+  Ratings page): eloRatings(games, luck) with luck = sbTotals. Each people
+  pair's actual (1, ½ or 0) has the bots' result in their seats, minus ½,
+  taken off: your bot beat theirs, a win counts ½ and a loss −½; your bot
+  lost, 1½ and ½. Still zero-sum. Games without a replay count as normal.
 
 ════════════════════════════════════════════════════════════
 §11  LOOK & FEEL
@@ -2001,10 +2078,12 @@ Ornament, all CSS plus one SVG symbol:
   header, which scrolled away; until Nov 2026 each tab wore a suit glyph via
   ::before, which iOS drew as emoji.)
 - Page bar: nav.crumb, sticky at the top under the safe area on every page
-  but a table. paintCrumb fills it from crumbs(), from state alone: the tab,
-  then each level below it (Real cards › Whist › New game; On phones ›
-  Other games › Cribbage; Hall of Fame › On phones › Players › name ›
-  Game), the last in ink. The back arrow (#crumbBack) shows only when the
+  but a table. crumbs() builds the path from state alone, tab first;
+  paintCrumb drops the tab, which the bottom bar already shows, and draws
+  each level below it (Whist › New game; Other games › Cribbage; on Hall of
+  Fame its own scope first, On phones › Players › name › Game), the last in
+  ink. A page with nothing below its tab shows the tab. (First cut, Dec
+  2026, led with the tab and was too cramped.) The back arrow (#crumbBack) shows only when the
   page has its own Back button (CRUMB_BACK) and taps it, so each page keeps
   one back rule. The me chip (§1) sits at its right end. render paints it
   before the view and again after, since the arrow reads the new page. The
@@ -2317,6 +2396,9 @@ Gated features:
 - Pace flag (§9 Pace). Hall of Fame Recent games rows of a flagged game get a
   red "⚑ fast", and the game page shows paceHTML: total, per hand and the
   quickest run, in red when flagged.
+- Bot-adjusted ratings (§10 Bot in their seat). The On phones Ratings page
+  adds a red-headed board of ratings with each game's bot result taken
+  out, beside the real rating. Not live.
 Tracking runs for everyone, not just admins. deviceId keeps a random id in
 localStorage (cw_device). Devices.touch calls cw_touch_device at boot and on
 visibilitychange, only while visible and at most once per DEVICE_GAP (30
@@ -6372,8 +6454,9 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   bench is never replayed, so a later bot change leaves past days as they
   were. tools/benchtest.mjs plays the local cw-bot's bench at each level
   and checks it against the Practice referee, a rerun and the slice and
-  move times; run it after any change to the bench, the table rules or a
-  cwbot.mjs regen, before redeploying.
+  move times; --games does the same for the game bench (§10 Bot in their
+  seat) at tables of 3 to 7. Run both after any change to the bench, the
+  table rules or a cwbot.mjs regen, before redeploying.
 - Page: ddPanelHTML on the On phones home, Whist, online only, under Play
   online: Challenges with a tab per board (ol.dd.tab), the hint, Play
   (full width; a remembered player only, through unlockPlayer; Daily deal
@@ -7012,7 +7095,7 @@ pdPlay, pdPass, pdNext, pdClear, pdEnd, pdAct, pdView, pdBotGive,
 pdBotPlay, pdDue, pdBotMove, pdKick, pdBegin, pdStart, pdPanelHTML,
 pdTableHTML, pdDoneHTML, pdWire, ol.pdSel, ol.pdSeats, ol.pdHands,
 ol.pdLevel, data-pdcard, pd_play, pd_pass, pd_give, pile,
-exchange, swap, Scum, match, skip, cur.skip, burn, Burnt, lastTrick.burn,
+exchange, swap, Scum, titles, pub ladder, Landlord, Designated Driver, match, skip, cur.skip, burn, Burnt, lastTrick.burn,
 tools/pdtest.mjs, olFling,
 pdGo, shGo, drag, flick, fling, pour, pdPourHTML, pdPourLeft, PD_POUR_MS
 ════════════════════════════════════════════════════════════
@@ -7039,9 +7122,16 @@ Rules (the brief's house default; its open points at the recommendations):
   the next seat with cards if they went out. No revolution; 2s don't clear
   the pile.
 - The finishing order (pdEnd; the last seat holding cards finishes last)
-  gives titles (pdTitle): President, Vice-President, Citizens, Vice-Scum,
-  Scum; at 3, President, Citizen, Scum. Points n−1 down to 0. Most points
-  after 3, 5 or 10 hands wins; ties share.
+  gives titles (pdTitle), a pub ladder since Dec 2026: Landlord, Regular,
+  Local, Punter, Half Pint, Lightweight, Designated Driver at 7; fewer
+  players drop titles from the middle (3: Landlord, Punter, Designated
+  Driver; 4: Landlord, Regular, Lightweight, Designated Driver; 5 drops
+  Local too, 6 Half Pint). The game keeps its name. Elsewhere in this doc
+  and in code names (x.scum, the pour), President means first out,
+  Vice-President second, Vice-Scum second-last and Scum last. History:
+  until Dec 2026 President, Vice-President, Citizens, Vice-Scum, Scum.
+  Points n−1 down to 0. Most points after 3, 5 or 10 hands wins; ties
+  share.
 - From the second hand, at the deal, Scum's 2 highest cards go to the
   President and, at 4 or more, the Vice-Scum's highest to the
   Vice-President (pdBest: by rank, then ♠ ♥ ♦ ♣). Then the President gives
@@ -7049,9 +7139,9 @@ Rules (the brief's house default; its open points at the recommendations):
   together and Scum leads. The first hand, left of the dealer leads. The
   first dealer is random; the deal moves one along each hand.
 - History: until Dec 2026, 4–7 players (at 3 the Vice-President would also
-  be Vice-Scum) and no matching. Bots treat a match as a play that goes;
-  they don't aim for burns, and after their own match they follow on it
-  as on anyone's.
+  be Vice-Scum) and no matching. Bots treat a match as a play that goes,
+  and after their own match they follow on it as on anyone's; burns are
+  PD_LV burn (below).
 Referee: ol.local holds M with pd true; olSend routes to pdAct (pd_play and
 pd_give with p_cards, pd_pass); viewOnline draws pdTableHTML, or pdDoneHTML
 once the end hold clears; olKickLocal kicks pdKick; olBanter stays out.
@@ -7096,7 +7186,9 @@ pile's last three plays, the top one ringed. Scores: hand by hand, the
 highest total led. Done: the ace panel, highest first, Deal again.
 Bots (pdBotPlay, pdBotGive; rule-based, as the brief recommends; PD_LV holds
 each level as switches: single, exact, twos, hold, keep2, pass, end2, give1,
-boss; tuned in §32). boss (Hard since Dec 2026) counts this hand's
+boss, burn; tuned in §32). burn (Medium and Hard, Dec 2026, not yet
+labbed): when following, play the rank that completes four on the pile
+and burns it, ahead of every rule but going out. boss (Hard since Dec 2026) counts this hand's
 plays: a boss is a play no unseen cards can match or beat, led or followed
 with when after it at most one group in hand could be beaten. Any
 level goes out when one play empties its hand. Lead: every level its

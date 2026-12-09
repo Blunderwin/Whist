@@ -592,7 +592,7 @@ function seeded(s){
   return ()=>{ a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 function think(f){
-  const day = f.settings && f.settings.daily, R = Math.random;
+  const day = f.seed || (f.settings && f.settings.daily), R = Math.random;
   if(day) Math.random = seeded(["dd", day, f.roundIdx, f.me, f.bids.join(","), f.trumps, f.plays.flatMap(x=> x.cards.map(e=> e.c)).join(""), f.trick.map(e=> e.c).join("")].join("|"));
   try{
     const k = know(f);
@@ -612,17 +612,17 @@ function safe(f){
 // call, through a referee mirroring cw_ol__deal, cw_ol__bid, cw_ol__trumps and cw_ol__play. Seeded as live, so each level's result is fixed per day.
 const BENCH_LV = ["easy", "medium", "hard"];
 function benchDeal(S, B){
-  const n = 4, c = +B.settings.startCards - S.r, dl = (B.dealer + S.r) % n, deck = B.decks[S.r];
-  S.hands = Array.from({ length:n }, (_, i)=>{ const o = ((i - dl - 1) % n + n) % n; return Array.from({ length:c }, (_, j)=> deck[o + j*n]); });
+  const n = B.n || 4, R = B.rounds ? B.rounds[S.r] : null, c = R ? +R.cards : +B.settings.startCards - S.r, dl = R ? +R.dealerIndex : (B.dealer + S.r) % n, deck = R ? null : B.decks[S.r];
+  S.hands = R ? R.hands.map(h=> h.slice()) : Array.from({ length:n }, (_, i)=>{ const o = ((i - dl - 1) % n + n) % n; return Array.from({ length:c }, (_, j)=> deck[o + j*n]); });
   Object.assign(S, { cards:c, dealer:dl, dealt:S.hands.map(h=> h.slice()), phase:"bid", bids:Array(n).fill(null), tricks:Array(n).fill(0),
     trumps:null, trumpsBy:null, plays:[], trick:[], turn:(dl + 1) % n });
   return S;
 }
 function benchF(S, B, level){
-  const lv = [level, "hard", "hard", "hard"];
-  return { n:4, me:S.turn, turn:S.turn, phase:S.phase, settings:B.settings, roundIdx:S.r, bot:{ level:lv[S.turn], persona:"professor" },
+  const lv = B.lv || [level, "hard", "hard", "hard"];
+  return { n:B.n || 4, me:S.turn, turn:S.turn, phase:S.phase, settings:B.settings, roundIdx:S.r, bot:{ level:lv[S.turn], persona:"professor" },
     hand:S.hands[S.turn].slice(), cards:S.cards, dealer:S.dealer, bids:S.bids.slice(), tricks:S.tricks.slice(), trumps:S.trumps, trumpsBy:S.trumpsBy,
-    plays:S.plays, trick:S.trick, counts:S.hands.map(h=> h.length), rounds:S.rounds.map(x=> ({ bids:x.bids, tricks:x.tricks })), bots:lv, all:null, ms:300 };
+    plays:S.plays, trick:S.trick, counts:S.hands.map(h=> h.length), rounds:S.rounds.map(x=> ({ bids:x.bids, tricks:x.tricks })), bots:lv, all:null, ms:300, seed:B.seed };
 }
 function benchOk(S, f, m){
   if(S.phase==="bid"){ const b = Number(m); return Number.isInteger(b) && b >= 0 && b <= S.cards && b!==ban(f); }
@@ -631,7 +631,7 @@ function benchOk(S, f, m){
   return h.includes(m) && (!led || m[1]===led || !h.some(x=> x[1]===led));
 }
 function benchStep(S, B, level){
-  const n = 4, s = S.turn, f = benchF(S, B, level);
+  const n = B.n || 4, s = S.turn, f = benchF(S, B, level);
   let m = null;
   try{ m = String(think(f)); }catch(e){ console.warn("Bench engine failed, playing safe:", e); }
   if(m==null || !benchOk(S, f, m)) m = String(safe(f));
@@ -655,12 +655,17 @@ function benchStep(S, B, level){
   if(S.plays.length < S.cards){ S.turn = win; return; }
   S.rounds.push({ cards:S.cards, dealerIndex:S.dealer, hands:S.dealt, bids:S.bids, tricks:S.tricks, trumps:S.trumps, trumpsBy:S.trumpsBy, plays:S.plays });
   S.r++;
-  if(S.r >= +B.settings.startCards) S.over = true; else benchDeal(S, B);
+  if(S.r >= (B.rounds ? B.rounds.length : +B.settings.startCards)) S.over = true; else benchDeal(S, B);
 }
 function benchResult(S, B){
   const t = [0, 0, 0, 0];
   for(const r of S.rounds) for(let i = 0; i < 4; i++) t[i] += roundScore(r.bids[i], r.tricks[i], B.settings);
   return { score:t[0], place:1 + t.slice(1).filter(x=> x > t[0]).length };
+}
+function gbenchResult(S, B){
+  const t = Array(B.n).fill(0);
+  for(const r of S.rounds) for(let i = 0; i < B.n; i++) t[i] += roundScore(r.bids[i], r.tricks[i], B.settings);
+  return { scores:t, hands:S.rounds.map(r=> [r.bids, r.tricks, r.trumps, r.trumpsBy]) };
 }
 async function bench(day, level){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day) || !BENCH_LV.includes(level)) return reply({ error:"Pick a day and a level" }, 400);
@@ -673,6 +678,23 @@ async function bench(day, level){
     const res = S.over ? benchResult(S, B) : null;
     const saved = await rpc("cw_dd_bench_save", { p_day:day, p_level:level, p_version:B.version, p_state:S, p_place:res ? res.place : null, p_score:res ? res.score : null });
     return reply({ done:!!(res && saved), saved, hand:S.r, ...(res && saved ? res : {}) });
+  }catch(e){
+    return reply({ error:String(e && e.message || e) }, 500);
+  }
+}
+// Game bench (HANDOFF §10 Bot in their seat): Hard bots in every seat replay a finished online game's hands, a slice a call. The server picks the game and lends it to one page token at a time.
+async function gbench(token){
+  if(!/^[\w-]{8,64}$/.test(token)) return reply({ error:"Bad token" }, 400);
+  try{
+    const B = await rpc("cw_game_bench_next", { p_token:token });
+    if(!B) return reply({ idle:true });
+    if(B.busy) return reply({ busy:true });
+    const n = +B.players, G = { n, lv:Array(n).fill("hard"), seed:"g:" + B.game, settings:B.settings, rounds:B.rounds };
+    const S = B.state || benchDeal({ r:0, rounds:[] }, G), t0 = performance.now();
+    while(!S.over && performance.now() - t0 < 400) benchStep(S, G, "hard");
+    const res = S.over ? gbenchResult(S, G) : null;
+    const saved = await rpc("cw_game_bench_save", { p_game:B.game, p_token:token, p_version:B.version, p_state:S, p_scores:res ? res.scores : null, p_hands:res ? res.hands : null, p_bv:BOT_VERSION });
+    return reply({ game:B.game, done:!!(res && saved), saved, hand:S.r, of:B.rounds.length, ...(res && saved ? res : {}) });
   }catch(e){
     return reply({ error:String(e && e.message || e) }, 500);
   }
@@ -1387,6 +1409,7 @@ Deno.serve(async req=>{
   let code = "", body = {};
   try{ body = (await req.json()) || {}; code = String(body.code || "").trim().slice(0, 8); }catch(_){}
   if(!code && body.bench) return bench(String(body.bench), String(body.level || ""));
+  if(!code && body.gbench) return gbench(String(body.gbench));
   if(!code) return reply({ v:BOT_VERSION });
   try{
     const f = await rpc("cw_ol_bot_know", { p_code:code });

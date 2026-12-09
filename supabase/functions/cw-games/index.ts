@@ -20,6 +20,7 @@ const BM_TR = "CDHSN", BM_K = 3, BM_CARDS = 10;
 const BM_PASS = n=> n===5 ? [1, -1, 2, -2, 1] : [1, -1, 1, -1, 1];
 const BM_LV = { easy:{ play:20, pass:6, smart:false, opass:false, ms:0 }, medium:{ play:60, pass:30, smart:false, opass:false, ms:0 }, hard:{ play:120, pass:120, smart:true, opass:false, ms:400 } };
 const bmPts = c=> c[1]==="H" ? 1 : c==="QS" ? 13 : c==="KS" || c==="AS" ? 10 : 0;
+const bmMoon = p=>{ const w = p.filter(x=> x > 0); return w.length===1 ? p.map(x=> x ? 0 : w[0]) : p; };
 function bmCards(n){ const all = []; for(const r of OL_RANKS) for(const s of "CDHS") all.push(r + s); return all.slice(52 - BM_CARDS*n); }
 function bmDeck(n){
   const d = bmCards(n), rnd = new Uint32Array(d.length); crypto.getRandomValues(rnd);
@@ -46,6 +47,7 @@ function bmPass(M, s, cards){
   const c = M.cur, h = c.hands[s];
   if(c.passes[s]) throw new Error("Already passed.");
   if(!Array.isArray(cards) || cards.length!==BM_K || new Set(cards).size!==BM_K || cards.some(x=> !h.includes(x))) throw new Error(`Pick ${BM_K} cards from your hand.`);
+  if(cards.includes("QS")) throw new Error("The Q♠ can't be passed.");
   c.passes[s] = cards.slice();
   if(c.passMs) c.passMs[s] = Date.now() - c.t0;
   if(c.passes.every(Boolean)){
@@ -70,7 +72,8 @@ function bmPlay(M, s, card){
     M.lastTrick = { r:M.roundIdx, no:M.trickNo, win:w, cards:M.trick };
     M.trick = []; M.trickNo++; M.turn = w;
     if(!c.hands[w].length){
-      M.rounds.push({ dealerIndex:c.dealerIndex, trumps:c.trumps, dir:c.dir, pts:c.pts.slice(), tricks:c.tricks.slice(), passes:c.passes.map(p=> p.slice()), dealt:c.dealt, passMs:c.passMs || null, plays:c.plays });
+      const pts = bmMoon(c.pts), moon = pts===c.pts ? null : c.pts.findIndex(x=> x > 0);
+      M.rounds.push({ dealerIndex:c.dealerIndex, trumps:c.trumps, dir:c.dir, pts:pts.slice(), took:c.pts.slice(), moon, tricks:c.tricks.slice(), passes:c.passes.map(p=> p.slice()), dealt:c.dealt, passMs:c.passMs || null, plays:c.plays });
       M.roundIdx++;
       if(M.roundIdx >= BM_TR.length){ M.status = "done"; M.phase = null; M.turn = null; }
       else bmDeal(M);
@@ -129,7 +132,7 @@ function bmRoll(H, trick, turn, tr, pts0, smart){
   let t = trick.slice();
   for(;;){
     if(t.length===n){ const w = olTop(t, tr).s; for(const e of t) pts[w] += bmPts(e.c); t = []; turn = w; }
-    if(!t.length && !H[turn].length) return pts;
+    if(!t.length && !H[turn].length) return bmMoon(pts);
     const L = bmLegal(H[turn], t);
     let x = L[Math.floor(Math.random()*L.length)];
     if(smart && t.length && L.length > 1){
@@ -157,11 +160,12 @@ function bmBotPlay(M, s, lv){
 function bmBotPass(M, s, lv){
   const c = M.cur, n = M.n, h = c.hands[s], mine = new Set(h), pool = bmCards(n).filter(x=> !mine.has(x)), combos = [], L = BM_LV[lv], t0 = Date.now();
   const worst = x=> x.slice().sort((a, b)=> bmPts(b) - bmPts(a) || olRank(b) - olRank(a)).slice(0, BM_K);
-  for(let i=0;i<h.length;i++) for(let j=i+1;j<h.length;j++) for(let k=j+1;k<h.length;k++) combos.push([h[i], h[j], h[k]]);
+  const can = x=> x.filter(y=> y!=="QS"), hp = can(h);
+  for(let i=0;i<hp.length;i++) for(let j=i+1;j<hp.length;j++) for(let k=j+1;k<hp.length;k++) combos.push([hp[i], hp[j], hp[k]]);
   const sum = combos.map(()=> 0);
   for(let k=0;k<L.pass;k++){
     if(L.ms && k >= 2 && Date.now() - t0 > L.ms) break;
-    const P = bShuffle(pool.slice()), D = c.hands.map((x, t)=> t===s ? null : P.splice(0, x.length)), out = D.map(x=> x ? (L.opass ? worst(x) : bShuffle(x.slice()).slice(0, BM_K)) : null);
+    const P = bShuffle(pool.slice()), D = c.hands.map((x, t)=> t===s ? null : P.splice(0, x.length)), out = D.map(x=> x ? (L.opass ? worst(can(x)) : bShuffle(can(x)).slice(0, BM_K)) : null);
     combos.forEach((cb, i)=>{
       const H = D.map((x, t)=> t===s ? h.filter(y=> !cb.includes(y)) : x.filter(y=> !out[t].includes(y)));
       for(let t=0;t<n;t++) H[(t + c.dir + n) % n].push(...(t===s ? cb : out[t]));
@@ -178,7 +182,7 @@ function bmBotMove(M){
     else bmPlay(M, s, bmBotPlay(M, s, lv));
   }catch(e){
     console.warn("Black Maria bot move failed, playing safe:", e);
-    if(M.phase==="pass"){ if(!c.passes[s]) bmPass(M, s, c.hands[s].slice(0, BM_K)); }
+    if(M.phase==="pass"){ if(!c.passes[s]) bmPass(M, s, c.hands[s].filter(x=> x!=="QS").slice(0, BM_K)); }
     else if(M.turn===s) bmPlay(M, s, bmLegal(c.hands[s], M.trick)[0]);
   }
 }
@@ -189,7 +193,7 @@ const pdRw = c=> c[0]==="T" ? "10" : c[0];
 const pdCards = ()=> [...PD_RANKS].flatMap(r=> [...PD_SUITS].map(s=> r + s));
 const pdSort = h=> h.slice().sort((a, b)=> pdRank(a) - pdRank(b) || PD_SUITS.indexOf(a[1]) - PD_SUITS.indexOf(b[1]));
 const pdBest = (h, k)=> pdSort(h).reverse().slice(0, k);
-const pdTitle = (k, n)=> k < 0 ? "" : !k ? "President" : k===n - 1 ? "Scum" : n < 4 ? "Citizen" : k===1 ? "Vice-President" : k===n - 2 ? "Vice-Scum" : "Citizen";
+const pdTitle = (k, n)=> k < 0 ? "" : ["Landlord", "Regular", "Local", "Punter", "Half Pint", "Lightweight", "Designated Driver"][({ 3:[0, 3, 6], 4:[0, 1, 5, 6], 5:[0, 1, 3, 5, 6], 6:[0, 1, 2, 3, 5, 6], 7:[0, 1, 2, 3, 4, 5, 6] })[n]?.[k]] || "";
 function pdDeck(){
   const d = pdCards(), rnd = new Uint32Array(d.length); crypto.getRandomValues(rnd);
   for(let i=d.length-1;i>0;i--){ const j = rnd[i] % (i+1); [d[i],d[j]] = [d[j],d[i]]; }
@@ -252,7 +256,11 @@ function pdPlay(M, s, cards){
   c.lastBy = s; c.plays++;
   (c.log ||= []).push({ s, cs:cards.slice(), t:gmT(M) });
   if(!c.hands[s].length) c.out.push(s);
-  if(c.hands.filter(x=> x.length).length < 2) pdEnd(M); else pdNext(M, s, !!top && pdRank(cards[0])===pdRank(top.cs[0]));
+  let run = 0;
+  for(let k=c.pile.length - 1;k >= 0 && c.pile[k].cs[0][0]===cards[0][0];k--) run += c.pile[k].cs.length;
+  if(c.hands.filter(x=> x.length).length < 2) pdEnd(M);
+  else if(run >= 4) pdClear(M, true);
+  else pdNext(M, s, !!top && pdRank(cards[0])===pdRank(top.cs[0]));
   M.version++;
 }
 function pdPass(M, s){
@@ -268,14 +276,15 @@ function pdNext(M, s, skip){
   const c = M.cur, n = M.n;
   c.skip = null;
   for(let k=1;k<n;k++){ const t = (s + k) % n; if(t!==c.lastBy && c.hands[t].length && !c.passed[t]){ if(skip){ skip = false; c.skip = { s, who:t }; continue; } M.turn = t; return; } }
+  if(c.skip && c.hands[s].length){ M.turn = s; return; }
   pdClear(M);
 }
-function pdClear(M){
+function pdClear(M, burn){
   const c = M.cur, n = M.n, w = c.lastBy;
-  M.lastTrick = { r:M.roundIdx, no:M.trickNo, win:w, cards:M.trick };
+  M.lastTrick = { r:M.roundIdx, no:M.trickNo, win:w, cards:M.trick, burn:!!burn };
   let lead = w;
   for(let k=0;k<n && !c.hands[lead].length;k++) lead = (w + k + 1) % n;
-  Object.assign(c, { pile:[], passed:Array(n).fill(false) });
+  Object.assign(c, { pile:[], passed:Array(n).fill(false), skip:null });
   Object.assign(M, { trick:[], trickNo:M.trickNo + 1, turn:lead });
 }
 function pdEnd(M){
@@ -308,9 +317,9 @@ function pdView(M, me = 0){
     moves:c.swaps.filter(w=> w.cs && (w.from===me || (w.to===me && (w.auto || !sw)))).map(w=> ({ ...w, cs:w.cs.slice() })), gameId:null };
 }
 const PD_LV = {
-  easy:{ single:false, exact:false, twos:false, hold:0, keep2:0, pass:.08, end2:false, give1:false, boss:false },
-  medium:{ single:false, exact:true, twos:false, hold:0, keep2:0, pass:0, end2:false, give1:true, boss:false },
-  hard:{ single:false, exact:true, twos:true, hold:0, keep2:6, pass:0, end2:false, give1:true, boss:true }
+  easy:{ single:false, exact:false, twos:false, hold:0, keep2:0, pass:.08, end2:false, give1:false, boss:false, burn:false },
+  medium:{ single:false, exact:true, twos:false, hold:0, keep2:0, pass:0, end2:false, give1:true, boss:false, burn:true },
+  hard:{ single:false, exact:true, twos:true, hold:0, keep2:6, pass:0, end2:false, give1:true, boss:true, burn:true }
 };
 function pdBotGive(h, k, lv){
   const cnt = {}; for(const c of h) cnt[c[0]] = (cnt[c[0]] || 0) + 1;
@@ -332,6 +341,12 @@ function pdBotPlay(M, s, lv){
   if(!ok.length) return null;
   const fin = ok.find(g=> g.length===k && k===h.length);
   if(fin) return fin;
+  if(L.burn){
+    let run = 0;
+    for(let j=c.pile.length - 1;j >= 0 && c.pile[j].cs[0][0]===top.cs[0][0];j--) run += c.pile[j].cs.length;
+    const b = ok.find(g=> g[0][0]===top.cs[0][0]);
+    if(b && run + k >= 4) return b.slice(0, k);
+  }
   if(L.boss){ const b = ok.find(g=> boss(g[0][0], k) && plan(g, k)); if(b) return b.slice(0, k); }
   if(L.pass && Math.random() < L.pass) return null;
   let g = L.exact ? ok.find(x=> x.length===k && !(L.twos && two(x))) : null;
@@ -782,7 +797,7 @@ const GAMES = {
     due:M=> M.status!=="play" ? [] : M.phase==="pass" ? M.cur.passes.map((p, s)=> p ? -1 : s).filter(s=> s >= 0) : [M.turn],
     bot:M=> M.status!=="play" ? -1 : M.phase==="pass" ? M.cur.passes.findIndex((p, s)=> !p && !!M.players[s].bot) : M.players[M.turn].bot ? M.turn : -1,
     botMove:M=> bmBotMove(M),
-    auto:(M, s)=>{ if(M.phase==="pass") bmPass(M, s, M.cur.hands[s].slice(0, BM_K)); else bmPlay(M, s, bmLegal(M.cur.hands[s], M.trick)[0]); },
+    auto:(M, s)=>{ if(M.phase==="pass") bmPass(M, s, M.cur.hands[s].filter(x=> x!=="QS").slice(0, BM_K)); else bmPlay(M, s, bmLegal(M.cur.hands[s], M.trick)[0]); },
     sim:M=> M.phase==="pass", ms:M=> M.phase==="pass" ? "swapMs" : "playMs",
     step:M=> [M.roundIdx, M.phase, M.trickNo, M.trick.length].join("."), round:M=> M.roundIdx,
     rec:M=> ({ startDealer:M.startDealer, ...gmRec(gmTot(M.rounds, M.n), true, M.rounds) }) },
@@ -824,7 +839,7 @@ const GAMES = {
     step:M=> [M.round, M.moveNo, M.winner].join("."), round:M=> M.round,
     rec:M=> ({ startDealer:M.first, ...gmRec(M.scores.slice(), false, { expert:M.expert, rounds:M.rounds, results:M.results, hist:M.hist || [] }) }) },
 };
-return { GAMES, BV:"e20c1670" };
+return { GAMES, BV:"e46d48d1" };
 })();
 // <<< games engine
 
