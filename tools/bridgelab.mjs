@@ -24,7 +24,8 @@ const NAMES = ["OL_SUIT", "BR_NAMES", "brIsBid", "brRankOf", "brStrainHTML", "br
   "BR_BOT", "brKnow", "brPolicy", "brBotCall", "brBotCard", "BR_DBL", "brSample", "brWeight", "brRoll", "brDD", "brDDAfter", "brSearchGen", "brSearch",
   "bShuffle", "bDeal", "bcStr", "bSuit", "bChoose", "BR_COURSE"];
 
-// A variant is a level's row of BR_BOT with cfg over it, and a persona (doubling appetite, BR_DBL). KEY.old plays the --old engine.
+// A variant is a level's row of BR_BOT with cfg over it, a persona (doubling appetite, BR_DBL), and bid over the engine's bidding thresholds
+// (BR_BID). KEY.old plays the --old engine.
 const VARIANTS = [
   { key:"BRE", level:"easy", cfg:{}, what:"Easy as shipped" },
   { key:"BRM", level:"medium", cfg:{}, what:"Medium as shipped" },
@@ -33,7 +34,12 @@ const VARIANTS = [
   { key:"BRH20", level:"hard", cfg:{ samples:20 }, what:"Hard at 20 samples" },
   { key:"BRH80", level:"hard", cfg:{ samples:80 }, what:"Hard at 80 samples" },
   { key:"BRHX32", level:"hard", cfg:{ exact:32, nodes:40000 }, what:"Hard exact from 32 cards, 40,000 nodes a sample" },
-  { key:"BRHG", level:"hard", persona:"gambler", cfg:{}, what:"Hard with the Gambler's doubling appetite" }
+  { key:"BRHG", level:"hard", persona:"gambler", cfg:{}, what:"Hard with the Gambler's doubling appetite" },
+  { key:"BRH26", level:"hard", cfg:{}, bid:{ game:26 }, what:"Hard bidding game on 26 points together" },
+  { key:"BRHE1", level:"hard", cfg:{}, bid:{ est:1 }, what:"Hard reading partner as the floor of their range plus 1" },
+  { key:"BRHE0", level:"hard", cfg:{}, bid:{ est:0 }, what:"Hard reading partner as the floor of their range" },
+  { key:"BRHS", level:"hard", cfg:{}, bid:{ sest:true, nt6:true }, what:"Hard asking for slam on partner's likely points, and bidding 6NT with no fit" },
+  { key:"BRHO10", level:"hard", cfg:{}, bid:{ over:10 }, what:"Hard overcalling on 10+ (13+ at the three level)" }
 ];
 
 const RANKS = "23456789TJQKA", SUITS = "SHDC", STRAINS = "CDHSN", SEATS = ["North", "East", "South", "West"];
@@ -75,7 +81,7 @@ const engineSrc = html=> NAMES.map(x=> grab(html, x)).filter(Boolean).join("\n")
 function load(src, con, rand){
   const M = Object.create(Math);
   M.random = ()=> rand.fn();
-  return new Function("crypto", "console", "Math", `${src}\nreturn { brNew, brDeal, brCall, brPlay, brBotCall, brBotCard, brDealScore, brExplain, BR_BOT, brDD:typeof brDD==="function" ? brDD : null };`)(webcrypto, con, M);
+  return new Function("crypto", "console", "Math", `${src}\nreturn { brNew, brDeal, brCall, brPlay, brBotCall, brBotCard, brDealScore, brExplain, brMemo, BR_BOT, BR_BID:typeof BR_BID!=="undefined" ? BR_BID : null, brDD:typeof brDD==="function" ? brDD : null };`)(webcrypto, con, M);
 }
 function dealOf(seed, i){
   const f = seeded(seed, i, 0x5bd1e995, 0x2545f491), d = DECK.slice();
@@ -280,7 +286,7 @@ function variants(only, old){
     const [base, tag] = k.split("."), v = VARIANTS.find(x=> x.key===base);
     if(!v || (tag && tag!=="old")) throw new Error(`--only takes keys from ${VARIANTS.map(x=> x.key).join(", ")}, each optionally as KEY.old`);
     if(tag && !old) throw new Error(`${k} plays the old engine: give --old FILE`);
-    return { key:k, level:v.level, persona:v.persona || null, over:v.cfg, eng:tag ? "old" : "new", what:(tag ? "old engine: " : "") + v.what };
+    return { key:k, level:v.level, persona:v.persona || null, over:v.cfg, bid:v.bid || null, eng:tag ? "old" : "new", what:(tag ? "old engine: " : "") + v.what };
   });
   if(!vs.length || new Set(vs.map(v=> v.key)).size!==vs.length) throw new Error("--only takes one or more different variant keys, the reference first");
   return vs;
@@ -295,7 +301,10 @@ function main(){
   // Each variant's settings as its engine ships them, for the report; this also fails fast on an engine that won't load.
   const E = { new:load(src.new, console, { fn:Math.random }) };
   if(src.old) E.old = load(src.old, console, { fn:Math.random });
-  vs.forEach(v=>{ v.cfg = { ...E[v.eng].BR_BOT[v.level], ...v.over }; });
+  vs.forEach(v=>{
+    if(v.bid && !E[v.eng].BR_BID) throw new Error(`${v.key} changes the bidding, but that index.html has no BR_BID`);
+    v.cfg = { ...E[v.eng].BR_BOT[v.level], ...v.over, ...(v.bid ? { bid:v.bid } : {}) };
+  });
   const ups = vs.length===1 ? [[0, 0]] : vs.slice(1).map((_, j)=> [j + 1, 0]), jobs = [];
   for(let k=0;k<o.deals;k++) for(const [a, b] of ups) jobs.push({ i:o.part * 1000000 + k, a, b });
   const res = [], cost = vs.map(blank), t0 = Date.now();
@@ -316,7 +325,7 @@ function main(){
     if(next < jobs.length && !(o.minutes && Date.now() - t0 > o.minutes * 60000)){ busy++; w.postMessage(jobs[next++]); }
     else if(!busy) finish();
   };
-  const wd = { src, vs:vs.map(({ key, level, persona, over, eng })=> ({ key, level, persona, over, eng })), o:{ seed:o.seed, vul:o.vul, par:o.par, budget:o.budget } };
+  const wd = { src, vs:vs.map(({ key, level, persona, over, bid, eng })=> ({ key, level, persona, over, bid, eng })), o:{ seed:o.seed, vul:o.vul, par:o.par, budget:o.budget } };
   pool = Array.from({ length:Math.min(o.threads, jobs.length) }, ()=>{
     const w = new Worker(fileURLToPath(import.meta.url), { workerData:wd });
     w.on("message", ({ rec, st })=>{
@@ -340,7 +349,14 @@ function worker(){
   const con = { warn:()=>{ if(st) st[cur.v].errs++; }, error:()=>{ if(st) st[cur.v].errs++; }, log:()=>{} };
   const E = { new:load(src.new, con, rand) };
   if(src.old) E.old = load(src.old, con, rand);
-  const R = E.new, V = vs.map((v, i)=> ({ ...v, i, E:E[v.eng], cfg:{ ...E[v.eng].BR_BOT[v.level], ...v.over } }));
+  const R = E.new, V = vs.map((v, i)=> ({ ...v, i, E:E[v.eng], cfg:{ ...E[v.eng].BR_BOT[v.level], ...v.over }, base:E[v.eng].BR_BID ? { ...E[v.eng].BR_BID } : null }));
+  // Each move sets its pair's bidding thresholds; explanations are cached by auction, so the cache goes whenever they change.
+  const setBid = x=>{
+    if(!x.base) return;
+    const want = { ...x.base, ...(x.bid || {}) }, sig = JSON.stringify(want);
+    if(x.E.sig===sig) return;
+    Object.assign(x.E.BR_BID, want); x.E.brMemo.clear(); x.E.sig = sig;
+  };
   const table = (deck, dealer, vul, who, i)=>{
     const T = R.brNew("chicago", [0, 1, 2, 3].map(s=> ({ name:"Bot " + s, bot:{ level:who[s & 1].level, persona:who[s & 1].persona } })));
     T.dealer = dealer;
@@ -351,7 +367,7 @@ function worker(){
     for(let m = 0; T.status==="play" && !T.deals.length; m++){
       if(m > 400) throw new Error("A table went past 400 moves");
       const s = T.turn, auc = T.phase==="auction", act = !auc && s===T.cur.dummy ? T.cur.declarer : s, x = who[act & 1], S = st[x.i];
-      cur.v = x.i; rand.fn = gens[act]; x.E.BR_BOT[x.level] = x.cfg;
+      cur.v = x.i; rand.fn = gens[act]; x.E.BR_BOT[x.level] = x.cfg; setBid(x);
       const t0 = performance.now();
       let mv = null;
       try{ mv = auc ? x.E.brBotCall(T, s) : x.E.brBotCard(T, s); }catch(e){ S.errs++; }
@@ -388,7 +404,7 @@ function worker(){
       if(par){
         const g = grade(dd, par, c, vul, score), a = t.d.auction, bid = !UNDER.includes(g.k);
         const li = g.who===null ? -1 : a.findLastIndex(e=> (e.s & 1)===g.who && (!bid || /^[1-7]/.test(e.call)));
-        const ex = li < 0 ? null : t.who[g.who].E.brExplain(a, li), r = g.who===null ? null : !ex ? "none" : ex.rule ? ex.rule.id : "natural " + a[li].call;
+        const ex = li < 0 ? null : (setBid(t.who[g.who]), t.who[g.who].E.brExplain(a, li)), r = g.who===null ? null : !ex ? "none" : ex.rule ? ex.rule.id : "natural " + a[li].call;
         cats.push({ v:g.who===null ? -1 : t.who[g.who].i, k:g.k, imp:g.imp, r });
         off.push(Math.abs(imp(par.score - nsDD(t.d))));
       }

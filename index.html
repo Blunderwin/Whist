@@ -15143,7 +15143,9 @@ function brCalls(a, s){
 /* House bidding (§18 Bidding): the family system as one ordered rule table. brExplain gives a call
    the first rule whose calls include it; brBook picks the first legal call a rule owns that the hand
    fits. One table and one owner per call, so the hint, the explainer and the bots agree. */
-const BR_HCP = { A:4, K:3, Q:2, J:1 }, BR_SUITS = "SHDC", BR_GAME = { C:5, D:5, H:4, S:4, N:3 }, BR_KC = { "5C":[1, 4, 5], "5D":[0, 3], "5H":[2], "5S":[2] };
+   // BR_BID: the bidding thresholds as shipped; the Bridge lab varies them (§18 Bidding). nt6 stays off until the lab backs it.
+   const BR_HCP = { A:4, K:3, Q:2, J:1 }, BR_SUITS = "SHDC", BR_GAME = { C:5, D:5, H:4, S:4, N:3 }, BR_KC = { "5C":[1, 4, 5], "5D":[0, 3], "5H":[2], "5S":[2] },
+     BR_BID = { game:25, est:2, slam:33, sest:false, nt6:false, over:12 };
 function brEval(hand){
   const len = { S:0, H:0, D:0, C:0 };
   let hcp = 0;
@@ -15178,7 +15180,7 @@ function brShown(a, s){
     o.hi = Math.min(o.hi, r[1]);
     for(const st in sh.len || {}) o.len[st] = Math.max(o.len[st], sh.len[st][0]);
   });
-  o.est = Math.max(o.lo, Math.min(o.lo + 2, Math.floor((o.lo + o.hi) / 2)));
+  o.est = Math.max(o.lo, Math.min(o.lo + BR_BID.est, Math.floor((o.lo + o.hi) / 2)));
   return o;
 }
 function brCtx(a, s){
@@ -15287,10 +15289,11 @@ const BR_RULES = [
   { id:"b-raise", role:"rebid", when:brBGen, calls:x=>{ const st = x.pard[0].call[1]; return st!=="N" && st!==x.open.call[1] && x.ps.len[st] >= 4 ? [brCheap(x, st)] : []; }, shows:c=> ({ len:brLen(c[1], 4) }), say:"Raise" },
   { id:"b-six", role:"rebid", when:brBGen, calls:x=> [brCheap(x, x.open.call[1])], shows:(c, x)=> ({ len:brLen(c[1], x.open.call==="1C" ? 5 : 6) }), say:"Rebid the suit" },
   { id:"b-nt", role:"rebid", when:x=> brBGen(x) && x.pard[0].call[1]!=="N", calls:x=> [brCheap(x, "N")].filter(c=> c && c[0] <= "2"), shows:()=> ({}), say:"No trumps", note:"No fit and no long suit to rebid" },
-  { id:"ov-suit", role:"over", calls:x=> [...BR_SUITS].filter(st=> !x.theirs.includes(st)).map(st=> brCheap(x, st)), shows:c=> ({ tp:[c[0] >= "3" ? 15 : 12, 99], len:brLen(c[1], c[0]==="1" ? 4 : c[0]==="2" ? 5 : 6), best:c[1] }), say:"Overcall", note:"Natural: the strongest suit" },
+  { id:"ov-suit", role:"over", calls:x=> [...BR_SUITS].filter(st=> !x.theirs.includes(st)).map(st=> brCheap(x, st)), shows:c=> ({ tp:[c[0] >= "3" ? BR_BID.over + 3 : BR_BID.over, 99], len:brLen(c[1], c[0]==="1" ? 4 : c[0]==="2" ? 5 : 6), best:c[1] }), say:"Overcall", note:"Natural: the strongest suit" },
   { id:"ov-p", role:"over", calls:["P"], shows:()=> ({}), say:"No bid" },
-  { id:"rk-ask", when:x=> x.trump && !x.rk, calls:["4N"], shows:(c, x)=> ({ sp:[Math.max(0, 33 - x.ps.lo), 99], t:x.trump }), say:"Roman Key Card Blackwood", note:"Key cards are the four aces and the trump king", alert:"Asks for key cards" },
-  { id:"g-game", when:x=> !x.game, calls:["4S", "4H", "3N", "5D", "5C"], shows:(c, x)=>{ const lo = x.gf ? 0 : Math.max(0, 25 - x.ps.est); return c[1]==="N" ? { tp:[lo, 99] } : { sp:[lo, 99], t:c[1], len:brLen(c[1], Math.max(0, 8 - x.ps.len[c[1]])) }; }, test:(e, c, x)=> !x.gf || !brSuitToShow(e, x), say:"Game", note:"25+ points together, or forced to game" },
+  { id:"rk-ask", when:x=> x.trump && !x.rk, calls:["4N"], shows:(c, x)=> ({ sp:[Math.max(0, BR_BID.slam - (BR_BID.sest ? x.ps.est : x.ps.lo)), 99], t:x.trump }), say:"Roman Key Card Blackwood", note:"Key cards are the four aces and the trump king", alert:"Asks for key cards" },
+  { id:"g-6n", when:x=> BR_BID.nt6 && !x.trump && !x.rk && x.ps.lo > 0, calls:["6N"], shows:(c, x)=> ({ hcp:[Math.max(0, BR_BID.slam - (BR_BID.sest ? x.ps.est : x.ps.lo)), 99] }), say:"Small slam", note:"33+ points together and no trump fit" },
+  { id:"g-game", when:x=> !x.game, calls:["4S", "4H", "3N", "5D", "5C"], shows:(c, x)=>{ const lo = x.gf ? 0 : Math.max(0, BR_BID.game - x.ps.est); return c[1]==="N" ? { tp:[lo, 99] } : { sp:[lo, 99], t:c[1], len:brLen(c[1], Math.max(0, 8 - x.ps.len[c[1]])) }; }, test:(e, c, x)=> !x.gf || !brSuitToShow(e, x), say:"Game", note:"25+ points together, or forced to game" },
   { id:"g-raise", calls:x=> [...BR_SUITS].filter(st=> x.ps.len[st] >= 4 && x.me.len[st] + x.ps.len[st] < 8).map(st=> brCheap(x, st)).filter(c=> c && c[0] <= "3"), shows:(c, x)=> ({ sp:[Math.max(0, [0, 14, 17, 21][c[0]] - x.ps.lo), 99], t:c[1], len:brLen(c[1], Math.max(3, 8 - x.ps.len[c[1]])) }), say:"Raise" },
   { id:"g-six", calls:x=> [...BR_SUITS].filter(st=> x.me.len[st] >= 4 && x.ps.len[st] < 3).map(st=> brCheap(x, st)).filter(c=> c && c[0] <= "3"), shows:(c, x)=> ({ tp:[x.gf ? 0 : Math.max(0, [0, 0, 0, 21][c[0]] - x.ps.lo), 99], len:brLen(c[1], 6) }), say:"Rebid the suit" },
   { id:"g-new", calls:brNewG, shows:(c, x)=> ({ tp:[x.gf ? 0 : Math.max(0, [0, 18, 22, 25][c[0]] - x.ps.lo), 99], len:brLen(c[1], 5) }), test:(e, c, x)=> brNewG(x).every(d=> e.len[d[1]] <= e.len[c[1]]), say:"New suit" },
