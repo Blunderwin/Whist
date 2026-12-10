@@ -1018,6 +1018,13 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-sheet .shelf{margin:12px 0 14px}
 .ol-sheet .mx-hd{position:sticky;top:-10px;z-index:2;margin:-10px -16px 0;padding:10px 16px 6px;background:var(--card);border-bottom:1px solid var(--line-2)}
 #ddMix{max-height:calc(100svh - 20px - env(safe-area-inset-top,0px))}
+.ol-sheet .mx-hd .sh-hd > div{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;min-width:0}
+.ol-sheet .mx-hd .sh-hd h3{font-size:17px}
+.ol-sheet .mx-hd .sh-hd small{display:inline;font-size:12.5px}
+.ol-sheet .mx-hd .ol-x{flex:0 0 36px;height:36px;font-size:21px}
+.ol-sheet .mx-hd .chip-row{flex-wrap:nowrap;overflow-x:auto;margin:8px -16px 0;padding:0 16px 2px;scrollbar-width:none;overscroll-behavior-x:contain}
+.ol-sheet .mx-hd .chip-row::-webkit-scrollbar{display:none}
+.ol-sheet .mx-hd .chip{flex:none}
 .mx-go{padding:0;border:none;background:none;color:inherit;font:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 .ol-pz{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));z-index:46;width:min(340px,calc(100% - 20px));transform:translateX(-50%)}
 .ol-pz-in{padding:14px 16px 12px;border-radius:18px;background:var(--card);color:var(--ink);text-align:center;box-shadow:0 0 0 1px var(--line-2),0 18px 36px -12px rgba(0,0,0,.7);animation:olMenuIn .2s cubic-bezier(.2,.7,.3,1.25)}
@@ -10239,11 +10246,13 @@ function ddMixHTML(day, rows, lbl){
   const by = new Map((Array.isArray(list) ? list : []).map(p=> [key(p.name), p]));
   const names = rows.map(r=> r.name).filter(n=> by.has(key(n)));
   const sel = M.sel = (M.touched ? M.sel : [...names.filter(n=> key(n)===lo), ...names]).filter((n, i, a)=> names.includes(n) && a.indexOf(n)===i).slice(0, M.touched ? DD_MIX : 2);
-  const chip = n=>{ const on = sel.includes(n); return `<button type="button" class="chip" data-ddmix="${esc(n)}" aria-pressed="${on}"${!on && sel.length >= DD_MIX ? " disabled" : ""}>${esc(n)}</button>`; };
+  const ab = n=>{ const w = String(n).trim().split(/\s+/); return w.length < 2 ? w[0] : `${w[0]} ${w.at(-1)[0].toUpperCase()}`; };
+  const short = n=> names.filter(m=> key(ab(m))===key(ab(n))).length > 1 ? n : ab(n);
+  const chip = n=>{ const on = sel.includes(n); return `<button type="button" class="chip" data-ddmix="${esc(n)}" aria-pressed="${on}" aria-label="${esc(n)}"${!on && sel.length >= DD_MIX ? " disabled" : ""}>${esc(short(n))}</button>`; };
   const hint = s=> `<div class="picker-hint">${s}</div>`;
-  const hd = `<div class="mx-hd"><div class="sh-hd"><div><h3>Compare with other players</h3><small>${esc(lbl)}${names.length >= 2 ? ` &middot; pick up to ${DD_MIX}` : ""}</small></div><button type="button" class="ol-x" data-ddmixx aria-label="Close compare">&times;</button></div>${names.length >= 2 ? `<div class="chip-row">${names.map(chip).join("")}</div>` : ""}</div>`;
-  let body = list===undefined ? hint(netUp ? "Loading…" : "Offline.") : list===null ? hint("Today's games open on the phone you played today's deal on, once your go has finished.") : names.length < 2 ? hint("Nobody else has finished this deal yet.") : sel.length < 2 ? hint("Pick two or more names above to compare.") : "";
-  if(Array.isArray(list) && sel.length >= 2){
+  const hd = `<div class="mx-hd"><div class="sh-hd"><div><h3>Compare</h3><small>${esc(lbl)}${names.length >= 2 ? ` &middot; pick up to ${DD_MIX}` : ""}</small></div><button type="button" class="ol-x" data-ddmixx aria-label="Close compare">&times;</button></div>${names.length >= 2 ? `<div class="chip-row">${names.map(chip).join("")}</div>` : ""}</div>`;
+  let body = list===undefined ? hint(netUp ? "Loading…" : "Offline.") : list===null ? hint("Today's games open on the phone you played today's deal on, once your go has finished.") : names.length < 2 ? hint("Nobody else has finished this deal yet.") : !sel.length ? hint("Pick a name above to see their game.") : "";
+  if(Array.isArray(list) && sel.length){
     const ps = sel.map(n=> by.get(key(n))), gs = ps.map(p=> p.id ? hvFind(p.id) : null);
     const pts = ps.map(p=> p.rounds.map(r=> roundScore(r[1], r[2], p.settings)));
     const t = pts.map(a=> a.reduce((s, v)=> s + v, 0)), hi = Math.max(...t), lead = t.map((v, k)=> v===hi ? k : -1).filter(k=> k >= 0);
@@ -10261,9 +10270,9 @@ function ddMixHTML(day, rows, lbl){
         return `<td class="sc"><button type="button" class="mx-go" data-ddmixh="${esc(g.id)}|${i}" aria-label="Replay ${esc(sel[k])}'s hand ${i + 1}">${s}</button></td>`;
       }).join("")}</tr>`;
     }).join("");
-    body += hint(`Each keeps their own bids, so they won't add up to the hand, and the hook doesn't apply. Under each glass: where they finished on the day.${go ? " Tap an underlined score to replay that hand." : ""}`)
+    body += hint(`${sel.length > 1 ? "Each keeps their own bids, so they won't add up to the hand, and the hook doesn't apply. " : ""}Under each glass: where they finished on the day.${go ? " Tap an underlined score to replay that hand." : ""}`)
       + gmShelf(`ddmix|${day}`, sel, drinks, t, lead, "ddmix", null, place)
-      + `<div class="pad"><table><thead><tr><th>Rnd</th>${sel.map(n=> `<th>${esc(n)}</th>`).join("")}</tr></thead><tbody>${tb}</tbody><tfoot><tr><td>Total</td>${t.map(v=> `<td>${v}</td>`).join("")}</tr></tfoot></table></div>`;
+      + `<div class="pad"><table><thead><tr><th>Rnd</th>${sel.map(n=> `<th>${esc(short(n))}</th>`).join("")}</tr></thead><tbody>${tb}</tbody><tfoot><tr><td>Total</td>${t.map(v=> `<td>${v}</td>`).join("")}</tr></tfoot></table></div>`;
   }
   return `<button type="button" class="ol-shade" data-ddmixx aria-label="Close compare"></button><div class="ol-sheet" id="ddMix" role="dialog" aria-modal="true" aria-label="Compare with other players" tabindex="-1" style="outline:none">${hd}${body}</div>`;
 }
@@ -10277,11 +10286,12 @@ function ddMixClose(){
 function ddPaint(){
   const el = $("#ddPanel"), was = $("#ddAll") || $("#ddMix");
   if(!el || state.tab!=="online" || ol.code) return;
-  const y = was ? was.scrollTop : 0;
+  const y = was ? was.scrollTop : 0, cr = $("#ddMix .chip-row"), x = cr ? cr.scrollLeft : 0;
   el.outerHTML = ddPanelHTML();
   ddWire();
-  const s = $("#ddAll") || $("#ddMix");
+  const s = $("#ddAll") || $("#ddMix"), cr2 = $("#ddMix .chip-row");
   if(s) s.scrollTop = y;
+  if(cr2) cr2.scrollLeft = x;
 }
 function ddAllClose(){
   const k = ol.dd.all;
