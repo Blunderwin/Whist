@@ -9875,6 +9875,7 @@ async function olHost(){
   if(!name) throw new Error("Enter your name first.");
   if(!await confirmNewPlayers([name])) return;
   if(!await unlockPlayer(name, `${name} has a PIN. Enter it to play as them.`)) return;
+  rollShuffles([name]);
   const r = ol.hostGame==="bridge"
     ? await Online.rpc("cw_br_create", { p_name:name, p_drink:drinkFor(name), p_public:ol.pub, p_form:ol.brForm, p_device:deviceId() })
     : await Online.rpc("cw_ol_create", { p_name:name, p_drink:drinkFor(name), p_public:ol.pub, p_seats:ol.seats, p_cards:ol.cards, p_device:deviceId(), ...(ol.suits===6 && ol.seats>=6 ? { p_suits:6 } : {}) });
@@ -9888,6 +9889,8 @@ async function olJoin(code){
   if(!await confirmNewPlayers([name])) return;
   if(!await unlockPlayer(name, `${name} has a PIN. Enter it to play as them.`)) return;
   let r;
+  rollShuffles([name]);
+  rollShuffles([name]);
   try{ r = await Online.rpc("cw_ol_join", { p_code:c, p_name:name, p_drink:drinkFor(name), p_device:deviceId() }); }
   catch(e){
     const m = (e && e.message) || "";
@@ -10155,6 +10158,8 @@ async function prOnline(){
   if(!name) throw new Error("Enter your name first.");
   if(!await confirmNewPlayers([name])) return;
   if(!await unlockPlayer(name, `${name} has a PIN. Enter it to play as them.`)) return;
+  rollShuffles([name]);
+  rollShuffles([name]);
   const r = await Online.rpc("cw_ol_create", { p_name:name, p_drink:drinkFor(name), p_public:false, p_seats:ol.seats, p_cards:ol.cards, p_device:deviceId(), ...(ol.suits===6 && ol.seats>=6 ? { p_suits:6 } : {}) });
   PlayerDirectory.upsert([name]);
   try{
@@ -10169,6 +10174,8 @@ async function brOnline(){
   if(!name) throw new Error("Enter your name first.");
   if(!await confirmNewPlayers([name])) return;
   if(!await unlockPlayer(name, `${name} has a PIN. Enter it to play as them.`)) return;
+  rollShuffles([name]);
+  rollShuffles([name]);
   const r = await Online.rpc("cw_br_create", { p_name:name, p_drink:drinkFor(name), p_public:false, p_form:ol.brForm, p_device:deviceId() });
   PlayerDirectory.upsert([name]);
   try{
@@ -10189,6 +10196,7 @@ async function ddStart(mode, day, again){
   const name = LS.get(ME_KEY);
   if(!name) throw new Error("Sign in first: tap Who am I? at the top.");
   if(!await unlockPlayer(name, `${name} has a PIN. Enter it to play as them.`)) return;
+  rollShuffles([name]);
   const pl = [{ name, drink:drinkFor(name) }], bots = [];
   for(let i=0;i<3;i++){ const b = olBotPick({ players:pl }, DD_LEVEL[mode]); pl.push({ name:b.name, drink:b.drink }); bots.push({ name:b.name, drink:b.drink }); }
   const r = await Online.rpc("cw_dd_start", { p_mode:mode, p_name:name, p_drink:drinkFor(name), p_device:deviceId(), p_bots:bots, p_day:day || null, p_again:!!again });
@@ -14559,6 +14567,7 @@ function prBegin(P){
 }
 function prStart(){
   const name = olName() || "You";
+  rollShuffles([name]);
   prBegin(prNew(prSeat(name), ol.prCards, null, ol.prSuits===6 && ol.prSeats>=6 ? 6 : 4));
 }
 
@@ -15723,7 +15732,7 @@ function brView(B){
     trick:B.trick.slice(), trickNo:B.trickNo, lastTrick:B.lastTrick, deals:B.deals.slice(), note:B.note,
     course:B.course==null ? null : { i:B.course, coach:B.coach || null, intro:!B.seen, up:BR_COURSE[B.course].k ? [1, 3].map(s=> [`${B.players[s].name} · ${BR_NAMES[s]}`, c.hands[s].slice()]) : null } };
 }
-function brStart(){ const bots = ol.brMode==="bots"; brGo(brNew(ol.brForm, bots ? brSeats() : null, bots && ol.brBest, bots && ol.brAlways)); }
+function brStart(){ const bots = ol.brMode==="bots"; if(bots) rollShuffles([olName()]); brGo(brNew(ol.brForm, bots ? brSeats() : null, bots && ol.brBest, bots && ol.brAlways)); }
 // Beginners' course (§18 Course): ten parts, one scripted deal each on the practice table. Suits in the text are {S} {H} {D} {C}.
 const BR_COURSE = [
   { t:"Partners and dummy", dealer:2, k:"3N", by:2, stop:4,
@@ -16060,6 +16069,7 @@ function bmBegin(M){
 function bmStart(){
   const n = ol.bmSeats || 4, lv = ol.bmLevel || "medium", me = olName() || "You", names = botNames(n - 1, [me], lv), per = bShuffle(BOT_PERSONAS.slice());
   const drinks = bShuffle(UNLOCKS.filter(u=> u.lock==='S' && DRINKS.some(d=> d.key===u.key)).map(u=> u.key));
+  rollShuffles([me]);
   bmBegin(bmNew([{ name:me, bot:null }, ...names.map((name, i)=> ({ name, bot:{ level:lv, persona:per[i % per.length].key }, drink:drinks[i % drinks.length] || null }))]));
 }
 function bmPanelHTML(){
@@ -16501,6 +16511,7 @@ function pdBegin(M){
 function pdStart(){
   const n = ol.pdSeats || 4, lv = ol.pdLevel || "medium", me = olName() || "You", names = botNames(n - 1, [me], lv), per = bShuffle(BOT_PERSONAS.slice());
   const drinks = bShuffle(UNLOCKS.filter(u=> u.lock==='S' && DRINKS.some(d=> d.key===u.key)).map(u=> u.key));
+  rollShuffles([me]);
   pdBegin(pdNew([{ name:me, bot:null }, ...names.map((name, i)=> ({ name, bot:{ level:lv, persona:per[i % per.length].key }, drink:drinks[i % drinks.length] || null }))], ol.pdHands || 5));
 }
 function pdPanelHTML(){
@@ -16948,6 +16959,7 @@ function shBegin(M){
 function shStart(){
   const n = ol.shSeats || 4, lv = ol.shLevel || "medium", me = olName() || "You", names = botNames(n - 1, [me], lv), per = bShuffle(BOT_PERSONAS.slice());
   const drinks = bShuffle(UNLOCKS.filter(u=> u.lock==='S' && DRINKS.some(d=> d.key===u.key)).map(u=> u.key));
+  rollShuffles([me]);
   shBegin(shNew([{ name:me, bot:null }, ...names.map((name, i)=> ({ name, bot:{ level:lv, persona:per[i % per.length].key }, drink:drinks[i % drinks.length] || null }))]));
 }
 function shPanelHTML(){
@@ -17371,6 +17383,7 @@ function loKick(){
 function loStart(){
   if(ol.lo) clearTimeout(ol.lo.timer);
   const lv = ol.loLevel || "medium", me = olName() || "You", [bot] = botNames(1, [me], lv);
+  rollShuffles([me]);
   ol.lo = loNew([{ name:me, bot:null }, { name:bot || "Bot", bot:{ level:lv } }], { rounds:ol.loRounds || 1 });
   Object.assign(ol, { loSel:null, loPeek:null, loShown:null, loBell:null });
   render(); loKick();
@@ -17560,6 +17573,7 @@ async function gmOnline(game, bots){
   if(!await confirmNewPlayers([name])) return;
   if(!await unlockPlayer(name, `${name} has a PIN. Enter it to play as them.`)) return;
   const { n, lv, o } = gmForm(game);
+  rollShuffles([name]);
   const r = await Online.rpc("cw_gm_create", { p_game:game, p_name:name, p_drink:drinkFor(name), p_public:!bots && ol.pub, p_seats:n, p_opts:o, p_device:deviceId() });
   PlayerDirectory.upsert([name]);
   if(!bots) return olEnter(r);
@@ -17912,6 +17926,7 @@ function cbBegin(M){
 function cbStart(){
   const n = ol.cbSeats || 2, lv = ol.cbLevel || "medium", me = olName() || "You", names = botNames(n - 1, [me], lv), per = bShuffle(BOT_PERSONAS.slice());
   const drinks = bShuffle(UNLOCKS.filter(u=> u.lock==='S' && DRINKS.some(d=> d.key===u.key)).map(u=> u.key));
+  rollShuffles([me]);
   cbBegin(cbNew([{ name:me, bot:null }, ...names.map((name, i)=> ({ name, bot:{ level:lv, persona:per[i % per.length].key }, drink:drinks[i % drinks.length] || null }))], cbOpts()));
 }
 // Online (§26 Online page): a private table on the fold's seats and options. With bots, you and n−1 server bots at ol.cbLevel, dealt at once; without, the lobby.
@@ -17921,6 +17936,7 @@ async function cbOnline(bots){
   if(!await confirmNewPlayers([name])) return;
   if(!await unlockPlayer(name, `${name} has a PIN. Enter it to play as them.`)) return;
   const n = ol.cbSeats || 2, lv = ol.cbLevel || "medium";
+  rollShuffles([name]);
   const r = await Online.rpc("cw_cb_create", { p_name:name, p_drink:drinkFor(name), p_public:!bots && ol.pub, p_seats:n, p_opts:cbOpts(), p_device:deviceId() });
   PlayerDirectory.upsert([name]);
   if(!bots) return olEnter(r);
