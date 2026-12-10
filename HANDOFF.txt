@@ -6946,8 +6946,9 @@ KEYWORDS: black maria, bm, pass, passing, BM_PASS, BM_TR, BM_K, BM_CARDS,
 BM_LV, bmPts, bmCards, bmDeck, bmTo, bmLegal, bmNew, bmDeal, bmPass,
 bmPlay, bmAct, bmView, bmSee, bmSample, bmRoll, bmBotPlay, bmBotPass,
 bmBotMove, bmKick, olKickLocal, bmBegin, bmStart, bmPanelHTML,
-bmTableHTML, bmDoneHTML, bmWire, ol.bmSel, ol.bmSeats, ol.bmLevel, bmMoon,
-shoot the moon, moon, Q♠ can't be passed,
+bmTableHTML, bmDoneHTML, bmWire, ol.bmSel, ol.bmSeats, ol.bmLevel, bmShooter,
+bmTot, bmMoonOpts, bmMoonPts, bmBest, bmPick, bmMoonVal, bmEnd, bmChoose,
+bm_moon, data-bmmoon, shoot the moon, moon, reset, double, Q♠ can't be passed,
 data-bmpass, bm_pass, bmswap, BM_SWAP_MS, pass reveal, Other games, flat Monte Carlo, random
 rollouts
 ════════════════════════════════════════════════════════════
@@ -6973,17 +6974,31 @@ Rules: 3–5 players, 10 cards each (BM_CARDS), five rounds.
 - The Q♠ can't be passed (Dec 2026): bmPass refuses it, the hand dims it
   while passing, and the bots' passes, the safe pass and cw-games' auto
   (tools/cwgames.mjs) leave it out.
-- Shooting the moon (bmMoon, Dec 2026): one seat taking every point of a
-  round scores 0 and every other seat the round's total. bmRoll scores
-  rollouts the same way, so bots weigh it; the round card names the
-  shooter.
+- Shooting the moon (Dec 2026): one seat taking every point of a round
+  (bmShooter) makes the round score 0 for all; the shooter then resets
+  their own total to 0 or doubles everyone else's. bmEnd keeps the choice
+  as that round's pts (reset: minus the shooter's total; double: each
+  other seat's own total), so every total is still a sum of round pts
+  (Elo, Hall of Fame, the lab, gameShelf). bmMoonOpts drops an option
+  that changes nothing; with under two left the round ends at once on the
+  one left (round 1: neither). With two, phase "moon" waits on the
+  shooter (M.turn; view shoot): the box offers Reset me to 0 and Double
+  the rest (data-bmmoon, bm_moon with p_choice, bmChoose), the seats show
+  0 this round, and olApply plays the round card once the choice lands.
+  Bots, the safe move and a cw-games timeout (auto) take bmPick: reset if
+  your total is above the best other total (bmBest), else double. bmRoll
+  scores a rollout's moon by bmMoonVal: the shooter -max(own total, best
+  other), the gap its pick closes; the others what that pick costs them
+  (double: their own total; reset: the shooter's). Not yet tested in the
+  lab (§32). The round card names the shooter and the choice. History:
+  until Dec 2026 the shooter scored 0 and everyone else the round's total.
 Pass reveal (Dec 2026): when the passes land (pass to play, same round,
 got and passed in the view) olApply announces bmswap (BM_SWAP_MS, 9s) in
 place of the trumps overlay; a tap ends it and bots wait for it. It heads
-with the trumps, round and leader, then plays §28's .pdsw overlay: your
-hand as dealt with the three passed lifting off in red, Passed (way, to)
-and From rows, then your hand now with the three received popping gold,
-timed from --pa; the hands are fixed on ann.sw at first draw.
+with the trumps, round and leader, then shows the cards only, as §28
+(President) does (.pdsw lite): Sent (way, to) and Received from, the three
+received popping gold, timed from --pa; fixed on ann.sw at first draw.
+History: until Dec 2026 it also showed your hand as dealt and your hand now.
 Referee: ol.local holds M with bm true, and the §16 table plumbing
 carries it as it does Practice and Bridge. olSend routes to bmAct (a pass
 as bm_pass with p_cards, a card as cw_ol_play); viewOnline draws
@@ -6994,14 +7009,21 @@ turn, null while passing), so olLegal, tap and drag, pre-move, holds,
 sweeps, Last and the end hold work unchanged. It adds suit (the round's
 trumps), trumps (null until the passes land, so olApply's trumps overlay
 plays as play starts), dir, pts (this round), tricks, passed (yours),
-waiting (seats still to pass) and got (the 3 you received). A round
-record is {dealerIndex, trumps, dir, pts (after any moon), took (the raw
-points), moon (the shooter, or null), tricks, passes, dealt}.
+waiting (seats still to pass), got (the 3 you received) and shoot (the
+shooter while they choose, else null). A round record is {dealerIndex,
+trumps, dir, pts (after any moon choice), took (the raw points), moon (the
+shooter, or null), mc (reset, double, or null), tricks, passes, dealt}.
 Table: Whist's classes. Bar: Round n/5, Pass (left or right, to whom),
 You (points this round, red once any), Trumps, Scores, the menu. Seats show
 this round's points and the total; the lowest total is marked as the
 leader. While passing, your cards toggle (data-bmpass into ol.bmSel, 3 at
-most) and a box on the felt names who you pass to, with Pass; seats read
+most): a picked card leaves the fan for one of three slots in the middle
+of the felt (.bmpk; empty slots dashed), and a tap there takes it back
+(until Dec 2026 a pick was only raised). Once passed, the three stay in
+the middle, untappable, until the passes land (bmPass keeps them in your
+hand till every seat has passed); ol.bmSel is kept and marked sent, so
+they never flick back to the fan and a second Pass is ignored. A box on the felt names who you
+pass to, with Pass; seats read
 passing… or passed. Until the first trick the tray says what you got and
 from whom. Overlays: the trumps card as play starts (suit, round, who
 leads) and a round card (tricks, points, totals). Scores: round by round,
@@ -7417,7 +7439,7 @@ ol.loRounds, data-lom, data-locard, markers, early, theme, tools/lotest.mjs,
 pub, beer mats, clock, last orders bell, ol.loBell, Time please,
 claim, Expert, match play, stall, Schotten Totten, sideways, landscape,
 drag, olFling, lo-col.drop, flip, column wash, --mk-open, --mk-bg,
-loOrderHTML, ol.loInfo, lo-ib, info, colour run, loPop, ol.loIn, ol.loHand,
+loOrderHTML, guide, colour run, loPop, ol.loIn, ol.loHand,
 ol.loNewC, .nw, just drawn, move clock, olClock, olSecs
 ════════════════════════════════════════════════════════════
 Status: phases 2–5 (§31), Dec 2026, for the base game
@@ -7495,7 +7517,8 @@ up to 500px tall, or portrait up to 500px wide, turned 90° in CSS as table
 mode's board is, §16) the table fills the screen: the hand in one column
 down the left with the rail beside it, the board in the middle,
 the bar (You and the bot side by side, then the clock and Round) and the
-tray stacked down a 150px column on the right; the tray's buttons stick to
+tray stacked down a 164px column on the right (150px until Dec 2026,
+widened for the guide); the tray's buttons stick to
 its foot and a round end's shelf shrinks, so they never scroll away.
 History: until Dec 2026 a won mat moved by grid order and pushed its
 column's cards with it, the clock's hands took --ink (invisible in dark),
@@ -7514,11 +7537,14 @@ lit .lo-col.drop; no flick, as nine markers make one ambiguous; turned
 90° the drag offset is turned to match). Tap and drop share one play
 path; online it refuses a claimed or full marker before sending. Tap a marker with no
 card picked to see both sides and whether either can still be beaten
-(loPeekText). The i at the tray's corner (.lo-ib, ol.loInfo; hidden at
-a round's end) swaps the tray for the order of threes (loOrderHTML: each
-kind with example chips, best first), as the rules fold's Threes does;
-picking a card or a marker closes it. The tray notes the last play, claims and passes; at a
-round's end the result, the match score, then Next round or Deal again.
+(loPeekText). Guide (Dec 2026): under the tray's status, while a round is
+on and no marker is peeked, the order of threes (loOrderHTML: each kind
+with example chips, best first, as the rules fold's Threes; compact, one
+row a kind when sideways, notes hidden). The tray notes claims and
+passes; at a round's end the result, the match score, then Next round or
+Deal again. History: until Dec 2026 the guide sat behind an i at the
+tray's corner (.lo-ib, ol.loInfo) and the tray also named each card
+played, which the opponent's pop (below) made redundant.
 Hand order (Dec 2026): sorted by drink then number at the deal; after
 that a drawn card takes the played card's slot (ol.loHand, keyed by
 code, round and first player; more than one new card re-sorts), pops
@@ -7651,7 +7677,7 @@ a Sent to row, then a Received from row with the new cards popping gold
 (.pdsw.lite, timed from --pa so a redraw doesn't restart it; the moves
 are fixed on ann.sw at first draw; until Dec 2026 it also showed your
 hand as dealt and your hand now, which overflowed the page at 3 or 4
-players; Black Maria's pass reveal, §23, keeps both). Before that, the exchange pour (§9
+players; Black Maria's pass reveal, §23, has matched this since Dec 2026). Before that, the exchange pour (§9
 Glasses) starts at the swap phase's first draw. In Practice the bots hold
 their give-backs and Scum's lead until it ends (pdPourLeft in pdKick), so
 the pour, the gives and pdswap follow one another. It carries into the
