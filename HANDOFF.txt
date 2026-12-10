@@ -261,7 +261,8 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   picks the Daily deal's day; was cw_dd_board(mode) until Dec 2026.
   Every row carries game (the table's game_id); Experts and Impossible
   give a row per finished go with attempt, quits left off (Dec 2026,
-  §24 Board).
+  §24 Board), and hard: {place, score} of that game's done
+  cw_game_bench replay (seat 0's scores against the rest), else null.
   cw_dd_mix(day, seats) (Dec 2026, §24 Compare bids) is SECURITY
   DEFINER, granted to anon and authenticated, revoked from public: a
   day's finished first goes (name, game id, late, settings, seat 0's
@@ -6770,7 +6771,10 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   cards each time, as many goes as you like. Every finished go is on the
   board, ordered Experts: place, then score; Impossible: score, then
   place. Quits are left off (Dec 2026; before, a quit showed as last at
-  the score reached). Each row has its attempt, the name's nth go
+  the score reached). An Experts row also reads "Hard: 4th, 62 pts"
+  once Bot in their seat (§10) has replayed that game with a Hard bot
+  in your seat (row.hard from cw_dd_board); Impossible goes are never
+  replayed, so never show it. Each row has its attempt, the name's nth go
   counting quits, so a gap in the numbering is a quit or a game in play.
   Until Dec 2026 the board kept each name's best go with games played
   and, for Impossible, games not finished last. Finished Experts goes
@@ -6900,12 +6904,13 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   first go today; the sheet then says to open it on the phone
   you played on. A sticky header (.mx-hd) holds a one-line title
   ("Compare", then the day and "pick up to 5"), a small × and every
-  finished player as a chip in board order, first name and last initial
-  (full name if two would match; the table heads match), in one row that
-  scrolls sideways and keeps its place through ddPaint (pressed when
-  picked; tap to add or drop, up to DD_MIX, 5). One pick shows that
-  player alone. It opens as a game between you and the
-  board's leader, or the second if you lead (else the top two);
+  finished player as a chip, yours first, then board order, first name
+  and last initial (full name if two would match; the table heads match),
+  in one row that scrolls sideways and keeps its place through ddPaint
+  (pressed when picked; tap to add or drop, up to DD_MIX, 5). One pick
+  shows that player alone. The button always opens it fresh on you and
+  the board's top person, never the Hard bot (else the top two people),
+  dropping earlier picks;
   ol.dd.mix holds {day, sel, touched, open} and resets on a new day.
   Until Dec 2026 the header held only the picked names, with everyone
   else in an Add someone list below; then the chips wrapped under a
@@ -6928,8 +6933,8 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   ol.dd.gm {id, lbl}) on that one game: no chips, all four seats from
   cw_dd_game (ddGameLoad, once per game into ol.dd.gx), each seat's
   place at that table under its glass. mxGrid draws the shelf and table
-  for both; mxShort gives first name and last initial ("… bot" names as
-  they are).
+  for both; mxShort gives first name and last initial ("Hard bot" as
+  "Hard").
   History: was Mix a table until Dec 2026: inline chips under Past deals
   only, built from games this phone had loaded; the Daily tab's Hand by
   hand buttons went at the same time.

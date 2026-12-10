@@ -10252,7 +10252,7 @@ function ddMixBtn(day, rows){
   return rows.filter(r=> r.place!=null).length < 2 ? "" : `<button type="button" class="btn ghost sm" data-ddmixo="${esc(day)}" style="margin-top:8px">Compare with other players</button>`;
 }
 function mxShort(n, all){
-  if(/ bot$/.test(n)) return n;
+  if(/ bot$/.test(n)) return n.slice(0, -4);
   const ab = s=>{ const w = String(s).trim().split(/\s+/); return w.length < 2 ? w[0] : `${w[0]} ${w.at(-1)[0].toUpperCase()}`; }, k = s=> ab(s).toLowerCase();
   return all.filter(m=> k(m)===k(n)).length > 1 ? n : ab(n);
 }
@@ -10280,8 +10280,8 @@ function mxGrid(id, ps, nm, tag){
 function ddMixHTML(day, rows, lbl){
   const M = ol.dd.mix, x = (ol.dd.mx || {})[day], list = x ? x.data : undefined, key = n=> String(n).toLowerCase(), lo = key(LS.get(ME_KEY) || "");
   const by = new Map((Array.isArray(list) ? list : []).map(p=> [key(p.name), p]));
-  const names = rows.map(r=> r.name).filter(n=> by.has(key(n)));
-  const sel = M.sel = (M.touched ? M.sel : [...names.filter(n=> key(n)===lo), ...names]).map(n=> names.find(m=> key(m)===key(n)) ?? n).filter((n, i, a)=> names.includes(n) && a.indexOf(n)===i).slice(0, M.touched ? DD_MIX : 2);
+  const names = rows.map(r=> r.name).filter(n=> by.has(key(n))).sort((a, b)=> (key(b)===lo) - (key(a)===lo));
+  const sel = M.sel = (M.touched ? M.sel : [...names.filter(n=> key(n)===lo), ...names.filter(n=> !by.get(key(n)).bot)]).map(n=> names.find(m=> key(m)===key(n)) ?? n).filter((n, i, a)=> names.includes(n) && a.indexOf(n)===i).slice(0, M.touched ? DD_MIX : 2);
   const chip = n=>{ const on = sel.includes(n); return `<button type="button" class="chip" data-ddmix="${esc(n)}" aria-pressed="${on}" aria-label="${esc(n)}"${!on && sel.length >= DD_MIX ? " disabled" : ""}>${esc(mxShort(n, names))}</button>`; };
   const hint = s=> `<div class="picker-hint">${s}</div>`;
   const hd = `<div class="mx-hd"><div class="sh-hd"><div><h3>Compare</h3><small>${esc(lbl)}${names.length >= 2 ? ` &middot; pick up to ${DD_MIX}` : ""}</small></div><button type="button" class="ol-x" data-ddmixx aria-label="Close compare">&times;</button></div>${names.length >= 2 ? `<div class="chip-row">${names.map(chip).join("")}</div>` : ""}</div>`;
@@ -10357,7 +10357,7 @@ function ddWire(){
   $$("#ddPanel [data-ddagain]").forEach(b=> b.onclick = run(b.dataset.ddagain, true));
   $$("#ddPanel [data-ddday]").forEach(b=> b.onclick = ()=>{ if(!b.dataset.ddday) return; ol.dd.pday = b.dataset.ddday; ddPaint(); });
   $$("#ddPanel [data-ddbench]").forEach(e=> ddBench(e.dataset.ddbench));
-  $$("#ddPanel [data-ddmixo]").forEach(b=> b.onclick = ()=>{ const M = ol.dd.mix ??= { day:null, sel:[], touched:false, open:null }, d = b.dataset.ddmixo; if(M.day!==d) Object.assign(M, { day:d, sel:[], touched:false }); M.open = d; ddPaint(); });
+  $$("#ddPanel [data-ddmixo]").forEach(b=> b.onclick = ()=>{ const M = ol.dd.mix ??= { day:null, sel:[], touched:false, open:null }, d = b.dataset.ddmixo; Object.assign(M, { day:d, sel:[], touched:false, open:d }); ddPaint(); });
   $$("#ddPanel [data-ddmix]").forEach(b=> b.onclick = ()=>{ const M = ol.dd.mix, n = b.dataset.ddmix; M.touched = true; M.sel = M.sel.includes(n) ? M.sel.filter(x=> x!==n) : [...M.sel, n].slice(0, DD_MIX); ddPaint(); });
   $$("#ddPanel [data-ddmixx]").forEach(b=> b.onclick = ddMixClose);
   $$("#ddPanel [data-ddmixh]").forEach(b=> b.onclick = ()=>{ const [id, i] = b.dataset.ddmixh.split("|"), g = hvFind(id); if(g) hvOpen(g, +i); });
@@ -10385,7 +10385,7 @@ function ddPanelHTML(){
   const rows = d && Array.isArray(d.rows) ? d.rows : null, mine = rows && me ? rows.find(r=> String(r.name).toLowerCase()===lo) : null, rowsB = t==="daily" && rows ? ddHard(rows, d, d.day) : rows;
   const tabs = `<div class="seg sp-mode g3" role="group" aria-label="Challenge" style="margin-top:12px">${DD_MODES.map(([k, l])=> `<button type="button" class="btn sm ghost segbtn" data-ddtab="${k}" aria-pressed="${t===k}">${l}</button>`).join("")}</div>`;
   const fig = r=> t==="impossible" ? `${r.score}` : r.place==null ? "playing…" : `${ddOrd(r.place)} &middot; ${r.score}`;
-  const meta = r=> t==="daily" ? [r.bot ? "in your seat, unranked" : "", r.late ? "late, unranked" : "", r.place==null ? `${r.hands} of 10 hands` : r.status!=="done" ? `quit in hand ${Math.min(r.hands + 1, 10)}` : ""].filter(Boolean).join(" &middot; ") : [r.attempt ? `${ddOrd(r.attempt)} attempt` : "", t==="impossible" && r.place!=null ? ddOrd(r.place) : "", r.status && r.status!=="done" ? `quit in hand ${Math.min(r.hands + 1, 10)}` : ""].filter(Boolean).join(" &middot; ");
+  const meta = r=> t==="daily" ? [r.bot ? "in your seat, unranked" : "", r.late ? "late, unranked" : "", r.place==null ? `${r.hands} of 10 hands` : r.status!=="done" ? `quit in hand ${Math.min(r.hands + 1, 10)}` : ""].filter(Boolean).join(" &middot; ") : [r.attempt ? `${ddOrd(r.attempt)} attempt` : "", t==="impossible" && r.place!=null ? ddOrd(r.place) : "", r.status && r.status!=="done" ? `quit in hand ${Math.min(r.hands + 1, 10)}` : "", r.hard ? `Hard: ${ddOrd(r.hard.place)}, ${r.hard.score} pts` : ""].filter(Boolean).join(" &middot; ");
   const li = (r, i, day)=>{
     const go = r.place==null ? "" : t==="daily" ? ` data-ddpick="${esc(day)}|${esc(r.name)}"` : r.game ? ` data-ddgame="${esc(r.game)}" data-ddlbl="${esc(`${r.name}${r.attempt ? ` · ${ddOrd(r.attempt)} attempt` : ""}`)}"` : "";
     return `<li class="hof-row${String(r.name).toLowerCase()===lo ? " me" : ""}${r.late ? " late" : ""}"${go ? `${go} role="button" tabindex="0" style="cursor:pointer"` : ""}><span class="rk">${r.late || r.bot ? "&ndash;" : r.rk ?? i + 1}</span><span><span class="nm">${esc(r.name)}</span>${meta(r) ? `<br><span class="meta">${meta(r)}</span>` : ""}</span><span class="w">${fig(r)}</span><span class="meta">${go ? '<span class="chev">&rsaquo;</span>' : ""}</span></li>`;
