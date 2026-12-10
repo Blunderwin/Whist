@@ -26,7 +26,7 @@ const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,   bidSamples:0,   voids:false, weigh:false, temp:0 },
   medium: { eps:0,   bidNoise:0, samples:12,  bidSamples:12,  voids:true,  weigh:false, temp:1, v3:{ samples:30, bidSamples:30, weigh:true, temp:0.5 } },
   hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true, v4:{ plain:true, samples:1920, bidSamples:864, est2:1, eslot:"r", fsd:2, ftw:0.5, hjit:0.15 } },
-  expert:     { eps:0, bidNoise:0, samples:240, bidSamples:216, voids:true, weigh:true,  temp:0, own:true, team:true, exact:{ cards:16, samples:40 }, v4:{ sumt:1, last:2, made:20, wild:2, exact:null, samples:960, bidSamples:864 } },
+  expert:     { eps:0, bidNoise:0, samples:240, bidSamples:216, voids:true, weigh:true,  temp:0, own:true, team:true, exact:{ cards:16, samples:40 }, v4:{ sumt:1, last:2, made:20, wild:2, exact:null, samples:960, bidSamples:864, est2:1, eslot:"r", fsd:1, ftw:0.5 } },
   impossible: { eps:0, bidNoise:0, samples:1,   bidSamples:1,   voids:true, weigh:false, temp:0, own:true, team:true, peek:true, exact:{ cards:28, samples:1 }, v4:{ sumt:1, exact:{ cards:28, samples:1, nodes:2000000 } } }
 };
 const BOT_PERSONAS = [
@@ -1287,17 +1287,16 @@ function cbShow(hand, st, crib, o){
   return { total:parts.reduce((a, x)=> a + x.p, 0), parts };
 }
 function cbPegPts(seq, o){
-  const n = seq.length, c = seq[n - 1], r = cbRk(c), count = seq.reduce((a, x)=> a + cbVal(x), 0), parts = [];
+  const n = seq.length, c = seq[n - 1], count = seq.reduce((a, x)=> a + cbVal(x), 0), parts = [];
   if(count===15) parts.push({ k:"fifteen", p:2 });
   if(count===31) parts.push({ k:"thirty-one", p:2 });
   let k = 1;
   while(k < n && seq[n - 1 - k][0]===c[0]) k++;
   if(k > 1) parts.push({ k:CB_SET[k], p:k*(k - 1) });
   for(let w=n;w>=3;w--){
-    const rs = seq.slice(n - w).map(cbRk), set = [...new Set(rs)];
-    if(set.length < 3 || Math.max(...set) - Math.min(...set) + 1!==set.length) continue;
-    const m = set.reduce((a, x)=> x===r ? a : a*rs.filter(y=> y===x).length, 1);
-    parts.push({ k:m > 1 ? `${m} runs of ${set.length}` : `run of ${set.length}`, p:m*set.length });
+    const rs = seq.slice(n - w).map(cbRk);
+    if(new Set(rs).size!==w || Math.max(...rs) - Math.min(...rs) + 1!==w) continue;
+    parts.push({ k:`run of ${w}`, p:w });
     break;
   }
   if(o && o.pegFlush){
@@ -1307,7 +1306,7 @@ function cbPegPts(seq, o){
   }
   return { count, parts, total:parts.reduce((a, x)=> a + x.p, 0) };
 }
-const CB_LV = { easy:{ crib:0, wild:.1, smart:false, under:.1, counter:0, flush:0, look:0 }, medium:{ crib:24, wild:0, smart:false, under:0, counter:.5, flush:0, look:0 }, hard:{ crib:120, wild:0, smart:true, under:0, counter:1, flush:5, look:80 } };
+const CB_LV = { easy:{ crib:0, wild:.1, smart:false, under:.1, counter:0, flush:0, look:0, pv:0, end:0 }, medium:{ crib:24, wild:0, smart:false, under:0, counter:.5, flush:0, look:0, pv:0, end:0 }, hard:{ crib:120, wild:0, smart:true, under:0, counter:1, flush:5, look:80, pv:0, end:0 } };
 const CB_ALL = [...OL_RANKS].flatMap(r=> [..."CDHS"].map(s=> r + s));
 const cbSide = (M, s)=> M.n===4 ? s % 2 : s;
 function bShuffle(a){ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
@@ -1323,6 +1322,7 @@ function cbBotThrow(M, s, lv){
     const keep = h.filter(x=> !d.includes(x));
     let v = pool.reduce((a, st)=> a + cbShow(keep, st, false, M.o).total, 0) / pool.length;
     for(const sm of S) sm.add.forEach((add, i)=>{ if(add) v += sign[i]*cbShow([...d.filter((_, j)=> to[j]===i), ...add], sm.st, true, M.o).total / S.length; });
+    if(L.pv){ let p = keep.filter(x=> cbVal(x) <= 4).length*.5; for(let i=0;i<keep.length;i++) for(let j=i+1;j<keep.length;j++) if(keep[i][0]===keep[j][0]) p++; v += L.pv*p; }
     if(v > bv){ bv = v; best = d; }
   }
   return best;
@@ -1333,6 +1333,7 @@ function cbBotPeg(M, s, lv){
   const seq = P.seq.map(e=> e.c), seen = [...h, ...P.played.map(e=> e.c), c.starter], hard = L.smart, fl = M.o.pegFlush ? L.flush : 0;
   let nx = -1, nl = 0;
   for(let k=1;k<M.n && nx < 0;k++){ const t = (s + k) % M.n, left = 4 - P.played.filter(e=> e.s===t).length; if(left > 0){ nx = t; nl = left; } }
+  const sc = L.end && M.score ? M.score : null, mine = sc ? M.o.goal - sc[cbSide(M, s)] : Infinity, theirs = sc && nx >= 0 && cbSide(M, nx)!==cbSide(M, s) ? M.o.goal - sc[cbSide(M, nx)] : Infinity;
   const S = [];
   if(L.look && nx >= 0){
     const gone = new Set([...seen, ...((c.discards && c.discards[s]) || [])]), pool = CB_ALL.filter(y=> !gone.has(y));
@@ -1341,14 +1342,14 @@ function cbBotPeg(M, s, lv){
   let best = ok[0], bv = -Infinity;
   for(const x of ok){
     const t = P.count + cbVal(x), r = cbPegPts([...seq, x], M.o), un = 4 - seen.filter(y=> y[0]===x[0]).length, last = seq.length ? cbRk(seq[seq.length - 1]) : 0;
-    let v = 10*r.total + .1*cbVal(x);
+    let v = 10*r.total + .1*cbVal(x) + (r.total >= mine ? 1000 : 0);
     if(S.length){
       const q = [...seq, x], rest = h.filter(y=> y!==x), ans = (u, q2)=> rest.reduce((a, z)=> u + cbVal(z) <= 31 ? Math.max(a, cbPegPts([...q2, z], M.o).total) : a, 0);
       let opp = 0, back = 0;
       if(t < 31) for(const H of S){
         let bo = -1, by = null;
         for(const y of H) if(t + cbVal(y) <= 31){ const p = cbPegPts([...q, y], M.o).total; if(p > bo){ bo = p; by = y; } }
-        if(by){ opp += bo; if(M.n===2) back += ans(t + cbVal(by), [...q, by]); }
+        if(by){ opp += bo >= theirs ? 100 : bo; if(M.n===2) back += ans(t + cbVal(by), [...q, by]); }
         else if(M.n===2) back += ans(t, q) || (rest.every(z=> t + cbVal(z) > 31) ? 1 : 0);
       }
       v += 10*(back - opp)/S.length;

@@ -51,9 +51,11 @@ eq("starter flush in crib", show("2H 4H 6H 8C", "KH", true, { starterFlush:true 
 eq("nobs", show("JH 2C 4S 6D", "8H"), 1);
 eq("no nobs", show("JH 2C 4S 6D", "8C"), 0);
 
-eq("pegging 3,4,4,5", peg("3H 4C 4S 5D"), [0, 0, 2, 6]);
-eq("pegging 3,4,5,4", peg("3H 4C 5S 4D"), [0, 0, 3, 3]);
-eq("pegging 4,4,5,6", peg("4H 4C 5S 6D"), [0, 2, 0, 6]);
+eq("pegging 3,4,4,5 no double run", peg("3H 4C 4S 5D"), [0, 0, 2, 0]);
+eq("pegging 3,4,5,4 repeat breaks the run", peg("3H 4C 5S 4D"), [0, 0, 3, 0]);
+eq("pegging 4,4,5,6", peg("4H 4C 5S 6D"), [0, 2, 0, 3]);
+eq("pegging 3,4,5,4,3 run after a repeat", peg("3H 4C 5S 4D 3C"), [0, 0, 3, 0, 3]);
+eq("pegging 3,5,4,3,5 runs keep rolling", peg("3H 5C 4S 3D 5D"), [0, 0, 3, 5, 3]);
 eq("pegging fifteen", peg("7H 8C"), [0, 2]);
 eq("pegging thirty-one", peg("TH KC AS TD"), [0, 0, 0, 2]);
 eq("pegging pair royal", peg("6H 6C 6S"), [0, 2, 6]);

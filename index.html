@@ -1168,12 +1168,13 @@ body:has(.tbl.tm) .wrap{max-width:none}
   font-family:"Cinzel";font-size:13.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .cb-bigb[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#3d2a00}
 .cb-cp{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--gold);color:#3d2a00;font-weight:700}
+.cb-rh{display:block;margin-bottom:3px;font-family:"Cinzel";font-size:18px;font-weight:700;letter-spacing:.03em;color:var(--gold-lite)}
 .cb-cards{position:relative}
 .cb-fx{--fl:1.5s;position:absolute;left:50%;top:-6px;width:246px;height:75px;margin-left:-123px;border-radius:8px;background:rgba(8,30,18,.9);pointer-events:none;opacity:0}
 .cb-fx .cb-g{position:absolute;top:6px;box-shadow:0 0 0 2px var(--gold),0 8px 14px -6px rgba(0,0,0,.7)}
 .cb-fxp{position:absolute;left:50%;bottom:calc(100% + 2px);translate:-50% 0;padding:2px 10px;border-radius:999px;background:var(--gold);color:#3d2a00;font:700 12px/1.3 "Space Mono",monospace;white-space:nowrap;opacity:0}
 @media (prefers-reduced-motion:no-preference){
-  .cb-cp{animation:cbCp .8s cubic-bezier(.2,.7,.3,1.4) calc(var(--ci)*.45s + var(--ca,0ms)) both}
+  .cb-cp,.cb-rh{animation:cbCp .8s cubic-bezier(.2,.7,.3,1.4) calc(var(--ci)*.45s + var(--ca,0ms)) both}
   .cb-fx{animation:cbFxL var(--fl) linear var(--fd) both}
   .cb-fx .cb-fxp{animation:cbFxP var(--fl) ease-out var(--fd) both}
   .cb-fx.k-fifteen .cb-g{animation:cbGTap var(--fl) ease-in-out var(--fd) both}
@@ -9938,7 +9939,8 @@ function olApply(v){
     const fin = v.rounds.at(-1) || {};
     ol.endHold = { ...prev, status:"done", end:true, hand:[], trick:[], lastTrick:v.lastTrick, rounds:v.rounds || prev.rounds, tricks:fin.tricks || prev.tricks, turn:null, deadline:null, paused:false, pauseReq:null };
     clearTimeout(ol.endT);
-    ol.endT = setTimeout(()=>{ ol.endHold = null; if(state.tab==="online") render(); }, Math.max(ol.watch ? 2800 : 2400, olTalkWait(v)) + 450 + OL_END_MS);
+    const hold = Math.max(ol.watch ? 2800 : 2400, olTalkWait(v)) + 450 + OL_END_MS, sx = v.cb && v.show && v.show.parts;
+    ol.endT = setTimeout(()=>{ ol.endHold = null; if(state.tab==="online") render(); }, sx ? Math.max(hold, Math.min(14000, 3400 + CB_FX_S*1000*sx.length) + OL_END_MS) : hold);
   }
   if(v.bridge && !v.course && !v.drawn && v.status==="done" && prev && prev.code===v.code && prev.status==="play" && (v.deals.at(-1) || {}).c){
     const fd = v.deals.at(-1), ft = [0, 0]; ft[fd.c.by & 1] = fd.tricks; ft[1 - (fd.c.by & 1)] = 13 - fd.tricks;
@@ -17432,7 +17434,7 @@ function gmRulesHTML(game){
     ],
     cribbage:[
       ["The deal", ["2 players: six each, throw two to the dealer's crib. 3: five each, throw one, and one from the deck. 4: partners sit opposite, five each, throw one.", "The lowest cut deals first, ace low; the deal moves left. Then a starter is cut: a jack is his heels, 2 to the dealer."]],
-      ["Pegging", ["In turn, play a card, adding to a count that can't pass 31.", "Fifteen 2, thirty-one 2, pair 2, pair royal 6, double pair royal 12, and runs of three or more in any order, 1 a card; repeated ranks make double runs.", "Can't stay at 31? You're skipped. When nobody can play, the last to play pegs 1 for last card and the count starts again."]],
+      ["Pegging", ["In turn, play a card, adding to a count that can't pass 31.", "Fifteen 2, thirty-one 2, pair 2, pair royal 6, double pair royal 12, and runs of three or more in any order, 1 a card; a repeated rank breaks a run.", "Can't stay at 31? You're skipped. When nobody can play, the last to play pegs 1 for last card and the count starts again."]],
       ["The show", ["Left of the dealer counts first, the dealer last, then the crib, each with the starter.", "Each fifteen 2, each pair 2, runs 1 a card, a flush of 4 in hand (5 with the starter; a crib only with all 5), and 1 for nobs, the jack of the starter's suit."]],
       ["Competitive crib", ["You claim your own count. The others then get a few seconds to claim the full count if you missed some.", "Claim too many and you lose the excess."]],
       ["Winning", ["First to 121 (or 61 in the short game) wins at once, even mid-hand. Finishing under 91 is a skunk, under 61 a double skunk."]]
@@ -17528,19 +17530,18 @@ function cbShow(hand, st, crib, o){
   if(nob) parts.push({ k:"nobs", cards:[nob], p:1 });
   return { total:parts.reduce((a, x)=> a + x.p, 0), parts };
 }
-// Pegging: the count's cards, newest last. A run is any trailing stretch of consecutive ranks that uses the newest card; repeated ranks in it make double runs (the house rule).
+// Pegging: the count's cards, newest last. A run is the longest trailing stretch of distinct consecutive ranks, in any order; a repeated rank breaks it, so pegging has no double runs.
 function cbPegPts(seq, o){
-  const n = seq.length, c = seq[n - 1], r = cbRk(c), count = seq.reduce((a, x)=> a + cbVal(x), 0), parts = [];
+  const n = seq.length, c = seq[n - 1], count = seq.reduce((a, x)=> a + cbVal(x), 0), parts = [];
   if(count===15) parts.push({ k:"fifteen", p:2 });
   if(count===31) parts.push({ k:"thirty-one", p:2 });
   let k = 1;
   while(k < n && seq[n - 1 - k][0]===c[0]) k++;
   if(k > 1) parts.push({ k:CB_SET[k], p:k*(k - 1) });
   for(let w=n;w>=3;w--){
-    const rs = seq.slice(n - w).map(cbRk), set = [...new Set(rs)];
-    if(set.length < 3 || Math.max(...set) - Math.min(...set) + 1!==set.length) continue;
-    const m = set.reduce((a, x)=> x===r ? a : a*rs.filter(y=> y===x).length, 1);
-    parts.push({ k:m > 1 ? `${m} runs of ${set.length}` : `run of ${set.length}`, p:m*set.length });
+    const rs = seq.slice(n - w).map(cbRk);
+    if(new Set(rs).size!==w || Math.max(...rs) - Math.min(...rs) + 1!==w) continue;
+    parts.push({ k:`run of ${w}`, p:w });
     break;
   }
   if(o && o.pegFlush){
@@ -17560,6 +17561,7 @@ const CB_HOUSE = ["comp", "longFlush", "starterFlush", "pegFlush"];
 const CB_LV = { easy:{ crib:0, wild:.1, smart:false, under:.1, counter:0, flush:0, look:0, pv:0, end:0 }, medium:{ crib:24, wild:0, smart:false, under:0, counter:.5, flush:0, look:0, pv:0, end:0 }, hard:{ crib:120, wild:0, smart:true, under:0, counter:1, flush:5, look:80, pv:0, end:0 } };
 const CB_ALL = [...OL_RANKS].flatMap(r=> [..."CDHS"].map(s=> r + s));
 const cbSay = x=> `${x.k==="go" ? "last card" : x.k}${/run|flush/.test(x.k) ? " for" : ""} ${x.p}`;
+const CB_31 = [null, "1 and done", "2's sublime", "3's your mate", "4's heaven", "5's a fix", "6 alive", "7's the score", "8's a spree", "9 for you", "10 and done"];
 const cbSide = (M, s)=> M.n===4 ? s % 2 : s;
 const cbOpts = ()=> ({ goal:121, multi:false, longFlush:false, starterFlush:false, pegFlush:false, comp:true, ...ol.cbO });
 const cbElig = (M, x)=> M.players.map((_, s)=> s).filter(s=> cbSide(M, s)!==cbSide(M, x.s));
@@ -17926,9 +17928,11 @@ function cbTableHTML(v, fb){
     else if(ph==="peg" && v.call && v.call.parts.length){
       const ck = `${v.dealNo}.${P.played}.${v.call.s}`;
       if(!ol.cbCall || ol.cbCall.k!==ck) ol.cbCall = { k:ck, at:Date.now() };
-      call = `<b>${nameOf(v.call.s)}</b>${v.call.parts.map((p, i)=> `<span class="cb-cp" style="--ci:${i};--ca:-${Date.now() - ol.cbCall.at}ms">${cbSay(p)}</span>`).join("")}`;
+      const ca = `--ca:-${Date.now() - ol.cbCall.at}ms`, lr = P.seq.length ? P.seq : P.prev, v31 = lr.length && v.call.parts.some(p=> p.k==="thirty-one") ? cbVal(lr[lr.length - 1].c) : 0;
+      call = `${v31 ? `<span class="cb-rh" style="--ci:0;${ca}">${31 - v31}, ${CB_31[v31]}</span>` : ""}<b>${nameOf(v.call.s)}</b>${v.call.parts.map((p, i)=> `<span class="cb-cp" style="--ci:${i + (v31 ? 1 : 0)};${ca}">${cbSay(p)}</span>`).join("")}`;
     }
-  const pick = play && ph==="discard" && !v.discarded, sel = pick && ol.cbSel && ol.cbSel.r===v.dealNo ? ol.cbSel.cs : [], two = v.to.length===2 && v.to[0]!==v.to[1];
+  const gone = ol.cbGone && ol.cbGone.r===v.dealNo && ph==="discard" && !v.discarded ? ol.cbGone.cs : null;
+  const pick = play && ph==="discard" && !v.discarded && !gone, sel = pick && ol.cbSel && ol.cbSel.r===v.dealNo ? ol.cbSel.cs : [], two = v.to.length===2 && v.to[0]!==v.to[1];
   const cribName = i=>{ const w = v.cribs[i].owner; return w===me ? "your crib" : n===4 && side(w)===side(me) ? "your side's crib" : `${esc(names[w])}'s crib`; };
   if(pick) box = two ? `<h3>One card to each crib</h3><div class="cb-two">${[0, 1].map(i=> `<span>To ${cribName(i)}: ${sel[i] ? olCardName(sel[i]) : "–"}</span>`).join("")}</div><div class="cb-two"><button type="button" class="btn sm ghost" id="cbSwap"${sel.length ? "" : " disabled"}>Swap</button><button type="button" class="btn sm" id="cbThrow"${sel.length===2 ? "" : " disabled"}>Throw</button></div>`
     : `<h3>Throw ${v.need} to ${cribName(v.to[0])}</h3><p>${sel.length} of ${v.need} picked</p><button type="button" class="btn sm" id="cbThrow"${sel.length===v.need ? "" : " disabled"}>Throw</button>`;
@@ -17938,7 +17942,7 @@ function cbTableHTML(v, fb){
   let say = "";
   if(!play) say = "That's the game. Final scores next…";
   else if(pick) say = two ? "Pick one card for each crib" : `Pick ${v.need} for ${cribName(v.to[0])}`;
-  else if(ph==="discard") say = `Waiting for ${v.waiting.map(s=> esc(names[s])).join(", ")}`;
+  else if(ph==="discard") say = gone && v.waiting.every(s=> s===me) ? "Thrown" : `Waiting for ${v.waiting.filter(s=> !gone || s!==me).map(s=> esc(names[s])).join(", ")}`;
   else if(ph==="peg") say = P.done ? `All played. The show next…${next}` : myPeg ? `Your play · count ${P.count}<br><span class="q">${psel ? `Tap ${olCardName(psel)} again, or flick it up` : "Flick a card up, or tap it twice"}</span>` : `${esc(names[v.turn] || "")} to play · count ${P.count}`;
   else if(x && v.stage==="claim") say = x.s===me ? `Count ${x.kind==="crib" ? "your crib" : "your hand"} with the starter, then claim` : `${esc(names[x.s])} is counting…`;
   else if(x && v.stage==="counter") say = padFor ? "Missed any? Claim the full count, or No claim" : "Waiting for claims…";
@@ -17946,7 +17950,7 @@ function cbTableHTML(v, fb){
   const pk = `${v.dealNo}.${v.showAt}.${v.stage}`, pp = padFor && ol.cbPad && ol.cbPad.k===pk ? ol.cbPad : null, pn = pp ? pp.n : null, lo = v.stage==="counter" && x ? x.floor + 1 : 0;
   const pg = pp && pp.pg!=null ? pp.pg : lo > 23 ? 2 : lo > 11 ? 1 : 0, [a0, a1] = [[0, 11], [12, 23], [24, 29]][pg];
   const pad = `<div class="cb-padw"><div class="cb-act"><button type="button" class="btn" id="cbClaim"${pn==null ? " disabled" : ""}>${pn==null ? "Claim" : `Claim ${pn}`}</button>${v.stage==="counter" ? '<button type="button" class="btn ghost" id="cbPass">No claim</button>' : ""}</div><div class="cb-pad">${Array.from({length:a1 - a0 + 1}, (_, i)=> a0 + i).map(k=> `<button type="button" data-cbn="${k}" aria-pressed="${pn===k}"${k < lo ? " disabled" : ""}>${k}</button>`).join("")}</div><div class="cb-two"><button type="button" class="cb-bigb" data-cbpg="1" aria-pressed="${pg===1}">Big hand</button><button type="button" class="cb-bigb" data-cbpg="2" aria-pressed="${pg===2}">Mega hand</button></div></div>`;
-  const hand = v.hand.slice().sort((a, b)=> cbRk(b) - cbRk(a) || "CDHS".indexOf(a[1]) - "CDHS".indexOf(b[1])), deal = ph==="discard" && ol.dealt!==v.dealNo;
+  const hand = v.hand.filter(c=> !gone || !gone.includes(c)).sort((a, b)=> cbRk(b) - cbRk(a) || "CDHS".indexOf(a[1]) - "CDHS".indexOf(b[1])), deal = ph==="discard" && ol.dealt!==v.dealNo;
   if(ph==="discard") ol.dealt = v.dealNo;
   const mid = (hand.length - 1) / 2, step = hand.length > 1 ? Math.min(3.2, 26/(hand.length - 1)) : 0;
   const handHTML = hand.map((c, i)=>{
@@ -18001,7 +18005,7 @@ function cbDoneHTML(v){
 function cbPanelHTML(){
   const n = ol.cbSeats || 2, o = cbOpts(), yn = k=> [[k + ":0","Off"],[k + ":1","On"]], on = k=> k + ":" + (o[k] ? 1 : 0), h = CB_HOUSE.map(k=> !!o[k]);
   const deal = { 2:"Six cards each; throw two to the dealer's crib.", 3:"Five each; throw one, and one from the deck makes the crib up to four.", 4:"Partners sit opposite. Five each; throw one to the dealer's crib." };
-  return `<div class="sub">Throw to the crib, cut the starter, peg to 31, then count every hand and the crib. Pegging runs count in any order, and repeated ranks make double runs as in the show (the house rule).</div>
+  return `<div class="sub">Throw to the crib, cut the starter, peg to 31, then count every hand and the crib. Pegging runs count in any order, but a repeated rank breaks them: no double runs in pegging.</div>
   ${gmRulesHTML("cribbage")}
   ${segGrp("Players", "cbseats", [["2","2"],["3","3"],["4","4"]], String(n), deal[n])}
     ${segGrp("Bot level", "cblevel", BOT_LEVELS, ol.cbLevel || "medium", "The bots throw by working out every choice against every starter, and peg by rules of thumb.")}
@@ -18025,6 +18029,7 @@ function cbWire(){
   const ob = $("#cbOnBots"); if(ob) ob.onclick = ()=> olAct(()=> cbOnline(true));
   const oh = $("#cbOnHost"); if(oh) oh.onclick = ()=> olAct(()=> cbOnline(false));
   $$("#app [data-cbcard]").forEach(b=> b.onpointerdown = e=>{
+    ol.ptr = e.pointerType;
     const v = ol.view, c = b.dataset.cbcard;
     if(!v || !v.cb || v.status!=="play" || v.phase!=="peg" || v.turn!==v.me || v.peg.count + cbVal(c) > 31) return;
     olFling(e, b, ()=>{ ol.cbSel = null; olAct(()=> olSend("cw_cb_move", { p_kind:"play", p_arg:c })); return true; });
@@ -18044,11 +18049,11 @@ function cbWire(){
     if(v.phase!=="peg" || v.turn!==v.me) return;
     if(v.peg.count + cbVal(c) > 31) return olRefuse(b, `That takes the count past 31: it's at ${v.peg.count}.`);
     const k = `${v.dealNo}.${v.peg.played}`;
-    if(e.pointerType!=="mouse" && !(ol.cbSel && ol.cbSel.k===k && ol.cbSel.c===c)){ ol.cbSel = { k, c }; olBuzz(8); render(); return; }
+    if((ol.ptr || e.pointerType)!=="mouse" && !(ol.cbSel && ol.cbSel.k===k && ol.cbSel.c===c)){ ol.cbSel = { k, c }; olBuzz(8); render(); return; }
     ol.cbSel = null;
     olAct(()=> olSend("cw_cb_move", { p_kind:"play", p_arg:c }));
   });
-  const th = $("#cbThrow"); if(th) th.onclick = ()=>{ const v = ol.view, s = ol.cbSel; if(!v || !s || s.r!==v.dealNo || s.cs.length!==v.need) return; const cs = s.cs.slice(); ol.cbSel = null; olAct(()=> olSend("cw_cb_move", { p_kind:"discard", p_arg:cs })); };
+  const th = $("#cbThrow"); if(th) th.onclick = ()=>{ const v = ol.view, s = ol.cbSel; if(!v || !s || ol.busy || s.r!==v.dealNo || s.cs.length!==v.need) return; const cs = s.cs.slice(); ol.cbSel = null; ol.cbGone = { r:v.dealNo, cs }; render(); olAct(async ()=>{ try{ await olSend("cw_cb_move", { p_kind:"discard", p_arg:cs }); }catch(e){ ol.cbGone = null; render(); throw e; } ol.cbGone = null; }); };
   const sw = $("#cbSwap"); if(sw) sw.onclick = ()=>{ const s = ol.cbSel; if(s && s.cs){ s.cs.reverse(); olBuzz(8); render(); } };
   const pk = v=> `${v.dealNo}.${v.showAt}.${v.stage}`, pad = v=> ol.cbPad && ol.cbPad.k===pk(v) ? ol.cbPad : null;
   $$("#app [data-cbn]").forEach(b=> b.onclick = ()=>{ const v = ol.view; if(!v || !v.show) return; const p = pad(v); ol.cbPad = { k:pk(v), n:+b.dataset.cbn, pg:p ? p.pg : null }; olBuzz(8); render(); });

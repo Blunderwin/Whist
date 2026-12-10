@@ -7199,7 +7199,7 @@ KEYWORDS: cribbage, cb, crib, starter, his heels, nobs, pegging, go, last
 card, the show, muggins, competitive crib, claim pad, multi-crib, long
 flush, starter flush, pegging flushes, peg board, skunk, CB_RK, CB_SET,
 CB_HOUSE, CB_LV, CB_ALL, CB_CLAIM_MS, CB_PEG_END_MS, cbRk, cbVal, cbShow,
-cbPegPts, cbSay, cbSide, cbOpts, cbElig, cbFloor, cbDeck, cbNew, cbDeal,
+cbPegPts, cbSay, CB_31, cribbage rhymes, 8's a spree, cb-rh, cbSide, cbOpts, cbElig, cbFloor, cbDeck, cbNew, cbDeal,
 cbScore, cbRecord, cbDiscard, cbPlay, cbNext, cbShowStart, cbShowStep,
 cbClaim, cbCounter, cbReveal, cbShowNext, cbAdvance, cbAct, cbBotThrow,
 cbBotPeg, cbBotClaim, cbBotCounter, cbBotNext, cbBotMove, cbTick, cbKick,
@@ -7227,13 +7227,18 @@ Rules (house default):
   thrown; a jack is his heels, 2 to the dealer.
 - Pegging (cbPegPts, cbNext): fifteen 2, thirty-one 2, pair 2, pair royal
   6, double pair royal 12, go 1, last card 1 (none on 31). Runs count in
-  any order among the trailing cards, and repeated ranks make double runs
-  as in the show, the one house change: 3,4,4,5 pegs 2 then 6; 3,4,5,4
-  pegs 3 then 3. Go is automatic: a seat that can't stay at 31 or under is
+  any order among the trailing cards, but only with no rank repeated, so
+  pegging has no double runs: 3,4,4,5 pegs 2 then 0; 3,4,5,4 pegs 3 then
+  0. (Double runs pegged as a house change until Dec 2026; cw_cb__peg
+  matches.) Go is automatic: a seat that can't stay at 31 or under is
   skipped; when nobody can play, the last to play pegs the go and the
   count starts again left of them. The call reads "last card" for both
   (cbSay), Practice and online; records keep k "go". The seat tag for a
-  seat that can't play still reads Go.
+  seat that can't play still reads Go. Rhymes (CB_31, Dec 2026): a card
+  that makes 31 heads its call with the old count-and-card rhyme, keyed
+  by the card's value ("23, 8's a spree", "25, 6 alive", "27, 4's
+  heaven"; a picture card on 21 is "10 and done"), then the pills. The
+  owner picked the wording; display only, never recorded.
 - The show (cbShow): left of the dealer first, the dealer's hand last,
   then the crib(s) in seat order from the dealer's left. Fifteens, pairs,
   runs, flush (4 in hand, 5 with the starter; a crib only on 5), nobs 1.
@@ -7268,7 +7273,9 @@ step). In Practice ol.local holds M with cb true and olSend routes to
 cbAct; online it goes to the server (Server below). viewOnline draws
 cbTableHTML, or cbDoneHTML once
 ol.endHold clears (while it holds, the done view itself is drawn as the
-table); olKickLocal kicks cbKick; olBanter stays out. Phases are discard,
+table; a game won at a show reveal holds as long as that reveal would in
+play, cbReveal's time, plus OL_END_MS, so the formations finish first);
+olKickLocal kicks cbKick; olBanter stays out. Phases are discard,
 peg and show, never "play", so olLegal, pre-move and auto-play stay out;
 show stages are claim, counter and reveal. Timed steps run on cur.until:
 the end of pegging (1.6s), the claim window, and each reveal (3.4s plus
@@ -7291,7 +7298,9 @@ on the felt, each part a gold pill popping in turn (.cb-cp, timed from
 ol.cbCall so a redraw doesn't restart it); bots wait 1.8s after a scoring
 call (cbKick; olBotKick online). The hand sorts high on the left, ranks
 drawn large (.tbl.cb). Throwing: cards toggle into ol.cbSel and a box names the
-crib (two slots and Swap at 3-player multi-crib). Pegging: drag a card
+crib (two slots and Swap at 3-player multi-crib); Throw hides the thrown cards
+at once (ol.cbGone, keyed by deal, cleared when the send ends; back on error).
+Pegging: drag a card
 onto the felt or flick it up (olFling, §28), or tap a card, tap again to
 play (a mouse plays at once); cards past 31 are dimmed and won't drag. The show:
 a panel with the four and the starter; at the reveal each formation plays
@@ -7339,8 +7348,8 @@ Checked Dec 2026: Hard beats Easy about 7 in 8 at 2 players; a move takes
 under 10ms.
 Check: node tools/cribbagetest.mjs runs cbShow and cbPegPts against
 hand-checked hands (29, 28, both 24s, nineteen, a double run, flushes with
-and without the options, nobs) and pegging (double runs, pairs, 15, 31,
-runs in any order, pegging flushes).
+and without the options, nobs) and pegging (pairs, 15, 31, runs in any
+order, a repeated rank breaking a run, pegging flushes).
 Server (phase 3, Dec 2026): a Cribbage table is a cw_ol_tables row with
 game 'cribbage', max_seats 2–4 and settings {o (the fold's options,
 checked), throwMs 60000, playMs 30000, claimMs 60000, awayMs 8000, botMs
