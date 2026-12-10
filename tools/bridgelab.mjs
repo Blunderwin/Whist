@@ -43,6 +43,7 @@ const IMP = [20, 50, 90, 130, 170, 220, 270, 320, 370, 430, 500, 600, 750, 900, 
 const BOARD_VUL = [0, 1, 2, 3, 1, 2, 3, 0, 2, 3, 0, 1, 3, 0, 1, 2], VUL = [[false, false], [true, false], [false, true], [true, true]];
 const GAME = { C:5, D:5, H:4, S:4, N:3 };
 const CATS = ["par", "missed game", "missed slam", "wrong contract", "partscore down", "game down", "slam down", "outbid", "over-competed", "passed out"];
+const UNDER = ["missed game", "missed slam", "outbid", "passed out"];
 const STATS = ["ms", "moves", "slow", "errs", "decl", "made", "dt", "dn", "ft", "fn"];
 
 const imp = d=>{ const m = Math.abs(d); return Math.sign(d) * IMP.filter(x=> m >= x).length; };
@@ -74,7 +75,7 @@ const engineSrc = html=> NAMES.map(x=> grab(html, x)).filter(Boolean).join("\n")
 function load(src, con, rand){
   const M = Object.create(Math);
   M.random = ()=> rand.fn();
-  return new Function("crypto", "console", "Math", `${src}\nreturn { brNew, brDeal, brCall, brPlay, brBotCall, brBotCard, brDealScore, BR_BOT, brDD:typeof brDD==="function" ? brDD : null };`)(webcrypto, con, M);
+  return new Function("crypto", "console", "Math", `${src}\nreturn { brNew, brDeal, brCall, brPlay, brBotCall, brBotCard, brDealScore, brExplain, BR_BOT, brDD:typeof brDD==="function" ? brDD : null };`)(webcrypto, con, M);
 }
 function dealOf(seed, i){
   const f = seeded(seed, i, 0x5bd1e995, 0x2545f491), d = DECK.slice();
@@ -384,7 +385,13 @@ function worker(){
         if(t.d.tricks >= c.level + 6) D.made++;
         if(dd){ const x = t.d.tricks - dd[c.strain][c.by]; D.dt += x; D.dn++; F.ft -= x; F.fn++; }
       }
-      if(par){ const g = grade(dd, par, c, vul, score); cats.push({ v:g.who===null ? -1 : t.who[g.who].i, k:g.k, imp:g.imp }); off.push(Math.abs(imp(par.score - nsDD(t.d)))); }
+      if(par){
+        const g = grade(dd, par, c, vul, score), a = t.d.auction, bid = !UNDER.includes(g.k);
+        const li = g.who===null ? -1 : a.findLastIndex(e=> (e.s & 1)===g.who && (!bid || /^[1-7]/.test(e.call)));
+        const ex = li < 0 ? null : t.who[g.who].E.brExplain(a, li), r = g.who===null ? null : !ex ? "none" : ex.rule ? ex.rule.id : "natural " + a[li].call;
+        cats.push({ v:g.who===null ? -1 : t.who[g.who].i, k:g.k, imp:g.imp, r });
+        off.push(Math.abs(imp(par.score - nsDD(t.d))));
+      }
     }
     const rec = { i, a, b, dd:!!dd, par:!!par, ms, nodes, cats, off };
     if(tabs.length===2){
@@ -448,8 +455,8 @@ function save(text, where){
   let file = new URL(base + ".txt", dir);
   for(let k=2; existsSync(file); k++) file = new URL(`${base}-${k}.txt`, dir);
   const head = e.GITHUB_SHA ? `GitHub Actions run ${e.GITHUB_RUN_NUMBER} · branch ${e.GITHUB_REF_NAME} · commit ${e.GITHUB_SHA.slice(0, 7)}` : `node tools/bridgelab.mjs ${process.argv.slice(2).join(" ")}`;
-  mkdirSync(dir, { recursive:true });
-  writeFileSync(file, `${head}\n\n${text}\n`);
+  try{ mkdirSync(dir, { recursive:true }); writeFileSync(file, `${head}\n\n${text}\n`); }
+  catch(e){ return `nowhere (${e.code || e.message} writing ${fileURLToPath(dir)}): copy the report above`; }
   return fileURLToPath(file);
 }
 
@@ -457,7 +464,7 @@ function report({ o, vs, res, cost, ms, planned, shards }){
   if(!res.length) return "No deals finished.";
   const pad = (s, w)=> String(s).padEnd(w), sg = x=> (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(2), pc = (x, y)=> Math.round(100 * x / Math.max(1, y)) + "%";
   const ci = a=> 1.96 * sdev(a) / Math.sqrt(Math.max(1, a.length)), solved = res.filter(r=> r.dd), lines = [];
-  lines.push(`Bridge lab · ${vs.map(v=> v.key).join(", ")} · ${res.length}${res.length < planned ? ` of ${planned}` : ""} ${vs.length > 1 ? "deals, each played twice with the pairs swapped" : "deals, one table, the variant at every seat"} · ${o.vul ? "vulnerability by board" : "nobody vulnerable"}${shards ? ` · ${shards} shards` : ""} · ${Math.round(ms / 60000)} min`);
+  lines.push(`Bridge lab · ${vs.map(v=> v.key).join(", ")} · ${res.length}${res.length < planned ? ` of ${planned}` : ""} ${vs.length > 1 ? "deals, each played twice with the pairs swapped" : "deals, one table, the variant at every seat"} · ${o.vul ? "vulnerability by board" : "nobody vulnerable"}${shards ? ` · ${shards} shards` : ` · seed ${o.seed}`} · ${Math.round(ms / 60000)} min`);
   const pars = solved.filter(r=> r.par);
   lines.push(`Double dummy: ${o.par ? `${pars.length} of ${res.length} deals solved in all 20 contracts (par)` : "par off"}, ${solved.length - pars.length} in only the contracts bid, ${(mean(solved.map(r=> r.ms)) / 1000).toFixed(2)}s a deal${solved.length < res.length ? `; ${res.length - solved.length} went past ${o.budget} nodes and count in total only` : ""}.`);
   if(o.budget && (o.par ? pars.length : solved.length) < res.length) lines.push("Deals past the budget are the hard ones, so the figures that leave them out lean towards easy deals: run with --o budget:0.");
@@ -487,6 +494,13 @@ function report({ o, vs, res, cost, ms, planned, shards }){
       lines.push(`  ${pad(k, 16)}${pad(`${all.length} (${pc(all.length, tabs.length)})`, w)}${vs.map((_, j)=> pad(cell(j), w)).join("")}`);
     }
     lines.push(`  IMPs from par a table, both pairs' auctions together: ${mean(off).toFixed(2)}`);
+    lines.push("", "The rule that owned the pair's last bid (too high) or last call (too low), most often first:");
+    for(const k of CATS.slice(1)){
+      const c = tabs.filter(x=> x.k===k && x.r), n = {};
+      if(!c.length) continue;
+      c.forEach(x=>{ n[x.r] = (n[x.r] || 0) + 1; });
+      lines.push(`  ${pad(k, 16)}${Object.entries(n).sort((p, q)=> q[1] - p[1]).slice(0, 5).map(([r, m])=> `${r} ${m}`).join(" · ")}`);
+    }
     lines.push("Par is approximate: the stronger pair's best contract after one round of the other pair bidding on, or sacrificing doubled.");
   }
   lines.push("", "Engine errors are moves where a bot threw and the lab played safe: any is a bug. Slowest is the worst single move on this machine; cw-bot has about 2s of CPU a move.");
