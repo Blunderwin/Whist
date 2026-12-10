@@ -16077,6 +16077,7 @@ function bmTableHTML(v, fb){
   if(hold) call = `<b>${nameOf(hold.win)}</b> ${hold.win===me ? "take" : "takes"} the trick${tp ? ` · ${tp} pt${tp===1 ? "" : "s"}` : ""}`;
     else if(peek) call = `Last trick · <b>${nameOf(peek.win)}</b> took it`;
     else if(v.status==="play" && ol.paused) call = "Paused · the bots wait for you";
+  if(!pick) ol.bmSel = null;
   const sel = pick && ol.bmSel && ol.bmSel.r===v.roundIdx ? ol.bmSel.cs : [];
   const legal = olLegal(v), myPlay = legal.size>0, canPre = !mine && !between && v.status==="play" && v.phase==="play";
   const away = pick ? sel : passing && v.passed ? v.passed : [];
@@ -16161,7 +16162,7 @@ function bmWire(){
   const a = $("#bmAgain"); if(a) a.onclick = ()=> olAct(async ()=> bmStart());
   $$("#app [data-bmpass]").forEach(b=> b.onclick = ()=>{
     const v = ol.view, c = b.dataset.bmpass;
-    if(!v || !v.bm || v.phase!=="pass" || v.passed || ol.busy) return;
+    if(!v || !v.bm || v.phase!=="pass" || v.passed || ol.busy || (ol.bmSel && ol.bmSel.sent)) return;
     if(!ol.bmSel || ol.bmSel.r!==v.roundIdx) ol.bmSel = { r:v.roundIdx, cs:[] };
     const cs = ol.bmSel.cs, i = cs.indexOf(c);
     if(i >= 0) cs.splice(i, 1);
