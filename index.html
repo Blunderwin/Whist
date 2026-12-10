@@ -9988,7 +9988,7 @@ function olApply(v){
   if(v.cb && v.status==="play" && v.starter && !(prev && prev.code===v.code && prev.cb && prev.dealNo===v.dealNo && prev.starter)) olAnnounce("cbcut", v.dealNo, OL_ANN_MS);
   if(v.pd && prev && prev.code===v.code && prev.pd && v.status==="play" && v.phase==="pd" && !v.plays && (v.moves || []).length && !(prev.roundIdx===v.roundIdx && prev.phase==="pd")) olAnnounce("pdswap", v.roundIdx, PD_SWAP_MS);
   if(v.bm && prev && prev.code===v.code && prev.bm && v.status==="play" && v.phase==="play" && (v.got || []).length && (v.passed || []).length && prev.roundIdx===v.roundIdx && prev.phase==="pass") olAnnounce("bmswap", v.roundIdx, BM_SWAP_MS);
-  if(v.bm && prev && prev.code===v.code && prev.bm && prev.phase==="moon" && v.status==="play" && v.roundIdx > prev.roundIdx && !ol.hold) olAnnounce("hand", prev.roundIdx, v.me==null ? 10000 : OL_HAND_MS);
+  if(v.bm && prev && prev.code===v.code && prev.bm && prev.phase==="moon" && v.status==="play" && v.roundIdx > prev.roundIdx && !ol.hold) olAnnounce("hand", prev.roundIdx, v.me==null ? 10000 : OL_PAD_MS);
   olPreCheck(v);
   const pq = v.pauseReq;
   if(pq && v.meName && !(pq.yes || []).includes(v.meName) && !(prev && prev.pauseReq && prev.pauseReq.at===pq.at)) olBuzz([30,40,30]);
@@ -10059,14 +10059,14 @@ function olFree(lt){
   const v = ol.view, gap = v && olTM(v) ? OL_PRE_GAP : 0;
   ol.hold = null;
   const tv = v && v.bridge && ol.endHold ? ol.endHold : v;
-  if(tv && tv.status==="play" && lt.r!==(tv.bridge ? tv.dealNo : tv.roundIdx)) olAnnounce(tv.bridge ? "deal" : "hand", lt.r, tv.me==null && !tv.bridge ? 10000 : OL_HAND_MS);
+  if(tv && tv.status==="play" && lt.r!==(tv.bridge ? tv.dealNo : tv.roundIdx)) olAnnounce(tv.bridge ? "deal" : "hand", lt.r, tv.me==null && !tv.bridge ? 10000 : tv.bridge ? OL_HAND_MS : OL_PAD_MS);
   ol.preWait = Date.now() + gap;
   setTimeout(()=>{ if(ol.view && !ol.hold) olPreCheck(ol.view); }, gap);
   if(state.tab==="online") render();
   olBotKick();
 }
 // Overlays on the felt (§16): trumps called (suit, caller, every bid) and a hand done (every seat's result). Each clears itself, a tap sooner; bots wait for it.
-const OL_ANN_MS = 2600, OL_HAND_MS = 3400;
+const OL_ANN_MS = 2600, OL_HAND_MS = 3400, OL_PAD_MS = 5000;
 function olAnnounce(kind, r, ms){
   clearTimeout(ol.annT);
   ol.ann = { kind, r, fresh:true, until:Date.now() + ms };
