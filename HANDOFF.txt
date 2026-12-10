@@ -1202,9 +1202,8 @@ big-hand master, awardHowHTML, info
 button, awardInfo, awardHow, dialog.how, how it's worked out,
 Player-only games, people filter, hasBots, luck, Luck fold, luckStats,
 luckFoldsHTML, luckPlayerHTML, luckVerdict, luckShort, LUCK_MIN_HANDS,
-LUCK_MIN_HOOK, LUCK_MIN_SEAT, LUCK_HCP, LUCK_EXPLAIN, luckSeatTxt, seat
-luck, lPct, lSec, grievance, cards dealt,
-trumps held, bad beats, luck trail, luckTrailHTML, Speed demon, Agoniser,
+LUCK_MIN_HOOK, LUCK_MIN_SEAT, LUCK_EXPLAIN, lSeat, seat
+luck, share of the table, lPct, lSec, grievance, Speed demon, Agoniser,
 Optimist, Pessimist, Clairvoyant, Maverick, Thinking time, think, tell,
 pluck, Bids v the
 bots, bb, bbRun, bbSend, bbDone, bbStop, bbStats, bbBids, bbP, bbData,
@@ -1926,47 +1925,34 @@ eloRatings log entries the player is in, one per hist entry.
 Neither graph is capped: the most games for one player was 46 in Dec 2026.
 Revisit around 150, when dots get too close to pick; a "last 50" toggle,
 not a hard cap, is the idea then.
-Luck (Dec 2026; luckStats, luckFoldsHTML, luckPlayerHTML): figures set
-against chance so a grievance can be tested. Derived like everything
-else, from st.recent, so the table-size filter applies; bot seats
-(g.bots, isBotName) and team names never count.
-- Cards dealt: high-card points (LUCK_HCP, A 4 K 3 Q 2 J 1) against
-  c × 10/13 for a c-card hand, variance c × σ² × (52 − c)/51 with σ² =
-  30/13 − (10/13)² (dealt without replacement). Online games only: their
-  rounds carry hands; real-card games don't.
-- Trumps held: hands someone else called (trumpsBy) with a suit, not no
-  trumps. Expected is a fair share of the trumps the caller didn't hold,
-  c × (13 − caller's trumps)/(52 − c), hypergeometric variance; a plain
-  c/4 would read everyone short, since callers pick their long suit.
+Luck (Dec 2026; luckStats, luckFoldsHTML, luckPlayerHTML): one figure per
+scope, set against chance so a grievance can be tested. Derived like
+everything else, from st.recent, so the table-size filter applies; bot
+seats (g.bots, isBotName) and team names never count.
 - Seat (online): where the Hard bot put in your seat finished in Bot in
-  their seat's replay (below), its place at the table with ties shared,
-  over sbGames (Hall of Fame games plus done solo games; only players
-  already in the table). Each game scores (seats below + ties/2)/(n − 1)
-  against ½, variance (n + 1)/(12(n − 1)), a uniform finish; luckSeatTxt
-  lists the places (1st 3, 2nd 2…). It says whether you're dealt winning
-  or losing seats, whatever you then do with them. Player page tile:
-  Seat's bot came 1st. Replaced Hooked online in Dec 2026.
-- Hooked: §10's Hooked (the dealer, hook in force and not relaxed, took
-  exactly the banned number) against the whole table's rate, binomial.
-  Real cards only, the one figure real-card games have.
-- Bad beats: hands of 3+ cards at least one standard deviation above
-  average points, missed, against the table's rate. Shown, but not luck:
-  missing is partly skill, so it stays out of the verdict.
+  their seat's replay (below), over sbGames (Hall of Fame games plus done
+  solo games; only players already in the table). Each game scores the
+  share of the table it beat, (seats below + ties/2)/(n − 1), against ½,
+  variance (n + 1)/(12(n − 1)), a uniform finish. Shown as a % (lSeat,
+  the mean share: 100% always 1st, 50% par), not as places, so 3- and
+  6-player games can mix: 2nd of 3 and 2nd of 6 aren't the same result,
+  and a win rate's fair share moves with n. It says whether you're dealt
+  winning or losing seats, whatever you then do with them.
+- Hooked (real cards): §10's Hooked (the dealer, hook in force and not
+  relaxed, took exactly the banned number) against the whole table's
+  rate, binomial. The one figure real-card games have.
 - Verdicts (luckVerdict): z ≤ −2 Grievance upheld, ≤ −1 Hard done by but
   could be chance, < 1 Grievance dismissed, < 2 Doing nicely, else Blessed;
-  positive is lucky (Hooked's sign is flipped). The headline combines the
-  figures shown as Σz/√k. A figure needs LUCK_MIN_HANDS (20) hands,
-  LUCK_MIN_HOOK (10) deals under the hook, or LUCK_MIN_SEAT (5) replayed
-  games.
+  positive is lucky (Hooked's sign is flipped). Seat needs LUCK_MIN_SEAT
+  (5) replayed games, Hooked LUCK_MIN_HOOK (10) deals under the hook.
+- History: cards dealt (high-card points), trumps held, bad beats and the
+  card luck trail were dropped in Dec 2026 to keep Luck to the seat;
+  Seat had replaced Hooked online earlier that month.
 - Thinking time: the median bidMs and card ms from the card record, auto
   moves left out; online only. The tell is the median bid time over
   missed contracts against made ones, from 8 of each; the list mentions it
   at 20% or more either way. With 2+ players listed, the quickest is
   labelled Speed demon and the slowest Agoniser.
-- Luck trail (luckTrailHTML, player page, online, from LUCK_MIN_HANDS):
-  card points minus chance as a running total, hand by hand in finish
-  order (p.trail), drawn inside the ±2σ band (19 in 20 players). Line
-  outside the band: real luck.
 - Where: Breakdowns gains a Luck fold (both scopes; Real cards shows
   Hooked only and says why) and, Online, a Thinking time fold, quickest
   bidder first; rows open the player page (data-player). The player page

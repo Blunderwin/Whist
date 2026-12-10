@@ -7671,17 +7671,17 @@ function playerAwardsHTML(defs, name){
   </section>`;
 }
 
-/* ---- Luck (§10 Luck): what the cards did to each player, set against chance. Online games carry the deal; games with real cards only the hook. ---- */
-const LUCK_MIN_HANDS = 20, LUCK_MIN_HOOK = 10, LUCK_MIN_SEAT = 5, LUCK_HCP = { A:4, K:3, Q:2, J:1 };
-const LUCK_EXPLAIN = `<div class="picker-hint">Each figure is set against pure chance, so a grievance can be tested. Cards: high-card points (A 4, K 3, Q 2, J 1) against an average hand that size. Trumps: trumps held against a fair share of what the caller left, on hands someone else called. Seat: where the Hard bot put in your seat finished on the same cards (Bot in their seat), 1st, 2nd and so on, against an even spread. It says whether you're dealt winning or losing seats, not how often you win. Upheld or Blessed needs a result chance gives about 1 time in 40; most grumbles are noise. From ${LUCK_MIN_HANDS} hands, or ${LUCK_MIN_SEAT} replayed games.</div>`;
-const luckSeatTxt = p=> p.sPl.map((c, k)=> c ? `${ddOrd(k + 1)} ${c}` : "").filter(Boolean).join(", ");
+/* ---- Luck (§10 Luck): where the bot in each person's seat finished, set against chance. Games with real cards only the hook. ---- */
+const LUCK_MIN_HANDS = 20, LUCK_MIN_HOOK = 10, LUCK_MIN_SEAT = 5;
+const LUCK_EXPLAIN = `<div class="picker-hint">Where the Hard bot put in your seat finished on the same cards (Bot in their seat), as the share of the table it beat, ties counting half: 100% is always 1st, 0% always last, 50% par at any table size. It says whether you're dealt winning or losing seats, not how often you win. Upheld or Blessed needs a result chance gives about 1 time in 40; most grumbles are noise. From ${LUCK_MIN_SEAT} replayed games.</div>`;
+const lSeat = p=> Math.round((.5 + p.sU / p.sN) * 100) + "%";
 const lPct = x=>{ const r = Math.round(x * 100); return (r > 0 ? "+" : r < 0 ? "&minus;" : "&plusmn;") + Math.abs(r) + "%"; };
 const lSec = ms=> ms==null ? "&ndash;" : (ms / 1000).toFixed(1) + "s";
-function luckVerdict(z){ return z==null ? "Not enough hands yet" : z <= -2 ? "Grievance upheld" : z <= -1 ? "Hard done by, but could be chance" : z < 1 ? "Grievance dismissed: normal luck" : z < 2 ? "Doing nicely, could be chance" : "Blessed. No complaints allowed"; }
+function luckVerdict(z){ return z==null ? "Not enough games yet" : z <= -2 ? "Grievance upheld" : z <= -1 ? "Hard done by, but could be chance" : z < 1 ? "Grievance dismissed: normal luck" : z < 2 ? "Doing nicely, could be chance" : "Blessed. No complaints allowed"; }
 function luckShort(z){ return z==null ? "" : z <= -2 ? "hard done by" : z <= -1 ? "unlucky?" : z < 1 ? "normal luck" : z < 2 ? "lucky?" : "blessed"; }
 function luckStats(games, seats){
-  const P = {}, at = nm=> P[nm] ??= { name:nm, hands:0, hcp:0, hcpE:0, hcpV:0, tHands:0, tr:0, trE:0, trV:0, strong:0, strongMiss:0, hookN:0, hooked:0, bidMs:[], bidMade:[], bidMiss:[], cardMs:[], trail:[], sN:0, sU:0, sV:0, sPl:[] };
-  let hookN = 0, hooked = 0, strong = 0, strongMiss = 0;
+  const P = {}, at = nm=> P[nm] ??= { name:nm, hookN:0, hooked:0, bidMs:[], bidMade:[], bidMiss:[], cardMs:[], sN:0, sU:0, sV:0 };
+  let hookN = 0, hooked = 0;
   for(const g of [...(games || [])].sort((a, b)=> Date.parse(a.finishedAt) - Date.parse(b.finishedAt))){
     if(!g.finishedAt) continue;
     const n = g.players.length, st = g.settings || {}, bots = Array.isArray(g.bots) ? g.bots : [];
@@ -7694,19 +7694,10 @@ function luckStats(games, seats){
         if(ban >= 0 && ban <= c){ const h = r.tricks[d]===ban ? 1 : 0, p = at(g.players[d]); p.hookN++; p.hooked += h; hookN++; hooked += h; }
       }
       if(!Array.isArray(r.hands)) continue;
-      const tc = r.trumps && r.trumps!=="N" ? r.trumps : null;
-      const callerT = tc && r.trumpsBy!=null && Array.isArray(r.hands[r.trumpsBy]) ? r.hands[r.trumpsBy].filter(x=> x[1]===tc).length : null;
       for(let i=0;i<n;i++){
         const h = r.hands[i];
         if(!person(i) || !Array.isArray(h) || h.length!==c) continue;
         const p = at(g.players[i]);
-        const hcp = h.reduce((a, x)=> a + (LUCK_HCP[x[0]] || 0), 0), e = c * 10 / 13, vv = c * (30 / 13 - 100 / 169) * (52 - c) / 51;
-        p.hands++; p.hcp += hcp; p.hcpE += e; p.hcpV += vv; p.trail.push([p.hcp - p.hcpE, p.hcpV]);
-        if(c >= 3 && hcp - e >= Math.sqrt(vv)){ p.strong++; strong++; if(r.bids[i]!==r.tricks[i]){ p.strongMiss++; strongMiss++; } }
-        if(callerT!=null && r.trumpsBy!==i){
-          const N = 52 - c, q = (13 - callerT) / N, t = h.filter(x=> x[1]===tc).length;
-          p.tHands++; p.tr += t; p.trE += c * q; p.trV += c * q * (1 - q) * (N - c) / (N - 1);
-        }
         if(Number.isFinite(r.bidMs?.[i]) && !r.bidAuto?.[i]){ p.bidMs.push(r.bidMs[i]); (r.bids[i]===r.tricks[i] ? p.bidMade : p.bidMiss).push(r.bidMs[i]); }
       }
       (r.plays || []).forEach(t=> (t.cards || []).forEach(e=>{ if(person(e.s) && !e.auto && Number.isFinite(e.ms)) at(g.players[e.s]).cardMs.push(e.ms); }));
@@ -7721,59 +7712,44 @@ function luckStats(games, seats){
       const p = P[nm];
       if(!p || bots[i] || isBotName(nm) || String(nm || "").includes("+") || (g.forfeits && g.forfeits[i])) return;
       const up = b.s.filter(v=> v > b.s[i]).length, lo = b.s.filter(v=> v < b.s[i]).length;
-      p.sN++; p.sU += (lo + (n - 1 - up - lo) / 2) / (n - 1) - 0.5; p.sV += (n + 1) / (12 * (n - 1)); p.sPl[up] = (p.sPl[up] || 0) + 1;
+      p.sN++; p.sU += (lo + (n - 1 - up - lo) / 2) / (n - 1) - 0.5; p.sV += (n + 1) / (12 * (n - 1));
     });
   }
   const rate = hookN ? hooked / hookN : 0, z = (x, v)=> v > 0 ? x / Math.sqrt(v) : 0;
   const med = a=>{ if(!a.length) return null; const s = [...a].sort((x, y)=> x - y), m = s.length >> 1; return s.length & 1 ? s[m] : (s[m - 1] + s[m]) / 2; };
   for(const p of Object.values(P)){
-    p.cardsOK = p.hands >= LUCK_MIN_HANDS; p.cardsPct = p.hcpE ? p.hcp / p.hcpE - 1 : 0; p.cardsZ = z(p.hcp - p.hcpE, p.hcpV);
-    p.trOK = p.tHands >= LUCK_MIN_HANDS; p.trPct = p.trE ? p.tr / p.trE - 1 : 0; p.trZ = z(p.tr - p.trE, p.trV);
     p.hookOK = p.hookN >= LUCK_MIN_HOOK; p.hookRate = p.hookN ? p.hooked / p.hookN : 0; p.hookZ = -z(p.hooked - p.hookN * rate, p.hookN * rate * (1 - rate));
     p.seatOK = p.sN >= LUCK_MIN_SEAT; p.seatZ = z(p.sU, p.sV);
-    const zs = [p.cardsOK && p.cardsZ, p.trOK && p.trZ, seats ? p.seatOK && p.seatZ : p.hookOK && p.hookZ].filter(x=> x!==false);
+    const zs = [seats ? p.seatOK && p.seatZ : p.hookOK && p.hookZ].filter(x=> x!==false);
     p.luckZ = zs.length ? zs.reduce((a, b)=> a + b, 0) / Math.sqrt(zs.length) : null;
     p.bidMed = med(p.bidMs); p.cardMed = med(p.cardMs);
     const a = med(p.bidMiss), b = med(p.bidMade);
     p.tell = p.bidMiss.length >= 8 && p.bidMade.length >= 8 && b ? a / b - 1 : null;
   }
-  return { players:Object.values(P), hookRate:rate, strongRate:strong ? strongMiss / strong : 0 };
+  return { players:Object.values(P), hookRate:rate };
 }
 function luckFoldsHTML(st){
   const on = state.hofScope==="online", L = luckStats(st.recent, on ? sbGames(st.recent) : null), s = n=> n===1 ? "" : "s";
   const row = (p, line)=> `<li class="hof-row" data-player="${esc(p.name)}" style="cursor:pointer"><span class="nv"><span class="nm">${esc(p.name)}</span><span class="aw-v">${line}</span></span><span class="chev">&rsaquo;</span></li>`;
   const lucky = L.players.filter(p=> p.luckZ!=null).sort((a, b)=> b.luckZ - a.luckZ || a.name.localeCompare(b.name));
-  const bits = p=> [p.cardsOK && `cards ${lPct(p.cardsPct)}`, p.trOK && `trumps ${lPct(p.trPct)}`, on ? p.seatOK && `seat's bot ${luckSeatTxt(p)}` : p.hookOK && `hooked ${p.hooked} of ${p.hookN}`].filter(Boolean).join(" &middot; ");
-  const luck = (on ? LUCK_EXPLAIN : `<div class="picker-hint">Only the hook here: games with real cards don't record the deal. Online games add cards and trumps.</div>`) + (lucky.length ? `<ul class="hof pairs">${lucky.map(p=> row(p, `${luckVerdict(p.luckZ)} &middot; ${bits(p)}`)).join("")}</ul>` : `<div class="picker-hint">Not enough hands yet.</div>`);
+  const bits = p=> on ? `seat's bot beat ${lSeat(p)} of the table over ${p.sN} games` : `hooked ${p.hooked} of ${p.hookN}`;
+  const luck = (on ? LUCK_EXPLAIN : `<div class="picker-hint">Only the hook here: games with real cards don't record the deal. Online games show where the bot in your seat finished.</div>`) + (lucky.length ? `<ul class="hof pairs">${lucky.map(p=> row(p, `${luckVerdict(p.luckZ)} &middot; ${bits(p)}`)).join("")}</ul>` : `<div class="picker-hint">Not enough games yet.</div>`);
   const think = L.players.filter(p=> p.bidMs.length >= LUCK_MIN_HANDS).sort((a, b)=> a.bidMed - b.bidMed);
   const tell = p=> p.tell==null || Math.abs(p.tell) < .2 ? "" : ` &middot; ${Math.round(Math.abs(p.tell) * 100)}% ${p.tell > 0 ? "longer" : "quicker"} over bids they miss`;
   const lbl = i=> think.length < 2 ? "" : !i ? "<b>Speed demon</b> &middot; " : i===think.length-1 ? "<b>Agoniser</b> &middot; " : "";
   return foldHTML("luck", "Luck", luck, lucky.length ? `${lucky.length} player${s(lucky.length)}` : "")
     + (on ? foldHTML("think", "Thinking time", `<div class="picker-hint">Typical time to bid and to play a card, auto moves left out, quickest bidder first. The tell sets bids they missed against bids they made, from 8 of each.</div>` + (think.length ? `<ul class="hof pairs">${think.map((p, i)=> row(p, `${lbl(i)}bids in ${lSec(p.bidMed)} &middot; plays in ${lSec(p.cardMed)}${tell(p)}`)).join("")}</ul>` : `<div class="picker-hint">Not enough bids yet.</div>`), think.length ? `${think.length} player${s(think.length)}` : "") : "");
 }
-// Card luck as a running total of points over chance, hand by hand, inside the ±2σ band (§10 Luck).
-function luckTrailHTML(p){
-  const tr = p.trail, N = tr.length;
-  if(N < 2) return "";
-  const W = 300, H = 90, sd = v=> 2*Math.sqrt(v), m = Math.max(1, ...tr.map(([d, v])=> Math.max(Math.abs(d), sd(v))));
-  const X = i=> (i/(N-1)*W).toFixed(1), Y = y=> (H/2 - y/m*(H/2 - 4)).toFixed(1);
-  const band = [...tr.map(([, v], i)=> `${X(i)},${Y(sd(v))}`), ...tr.map(([, v], i)=> `${X(i)},${Y(-sd(v))}`).reverse()].join(" ");
-  const d = tr[N-1][0];
-  return `<h3 class="sec">Card luck, hand by hand</h3><svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" role="img" aria-label="Card points ${d >= 0 ? "above" : "below"} chance over ${N} hands"><polygon points="${band}" fill="var(--line-2)" opacity=".6"/><line x1="0" x2="${W}" y1="${H/2}" y2="${H/2}" stroke="var(--ash)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><polyline points="${tr.map(([y], i)=> `${X(i)},${Y(y)}`).join(" ")}" fill="none" stroke="var(--gold)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="picker-hint">Card points over ${N} hands, as a running total above or below chance (now ${d >= 0 ? "+" : "&minus;"}${Math.abs(Math.round(d))}). The shaded band is where 19 in 20 players would sit; outside it is real luck.</div>`;
-}
 function luckPlayerHTML(st, nm){
   const on = state.hofScope==="online", L = luckStats(st.recent, on ? sbGames(st.recent) : null), p = L.players.find(x=> x.name===nm);
   if(!p) return "";
   const t = (big, lbl, who)=> `<div class="stat"><div class="big">${big}</div><div class="lbl">${lbl}</div>${who ? `<div class="who">${who}</div>` : ""}</div>`;
   const tiles = [
-    on && t(p.cardsOK ? lPct(p.cardsPct) : "&ndash;", "Cards dealt", p.cardsOK ? luckVerdict(p.cardsZ) : `${p.hands} of ${LUCK_MIN_HANDS} hands`),
-    on && t(p.trOK ? lPct(p.trPct) : "&ndash;", "Trumps held", p.trOK ? luckVerdict(p.trZ) : `${p.tHands} of ${LUCK_MIN_HANDS} hands`),
-    on && t(p.sN ? `${p.sPl[0] || 0}/${p.sN}` : "&ndash;", "Seat's bot came 1st", p.seatOK ? `${luckSeatTxt(p)} &middot; ${luckVerdict(p.seatZ)}` : `${p.sN} of ${LUCK_MIN_SEAT} replayed games`),
-    !on && t(p.hookN ? `${p.hooked}/${p.hookN}` : "&ndash;", "Hooked", p.hookOK ? `${Math.round(p.hookRate * 100)}% v ${Math.round(L.hookRate * 100)}% table &middot; ${luckVerdict(p.hookZ)}` : `${p.hookN} of ${LUCK_MIN_HOOK} deals`),
-    on && p.strong && t(`${p.strongMiss}/${p.strong}`, "Bad beats", `strong hands missed v ${Math.round(L.strongRate * 100)}% table`)
+    on && t(p.sN ? lSeat(p) : "&ndash;", "Seat's bot beat", p.seatOK ? `of the table, ${p.sN} games &middot; ${luckVerdict(p.seatZ)}` : `${p.sN} of ${LUCK_MIN_SEAT} replayed games`),
+    !on && t(p.hookN ? `${p.hooked}/${p.hookN}` : "&ndash;", "Hooked", p.hookOK ? `${Math.round(p.hookRate * 100)}% v ${Math.round(L.hookRate * 100)}% table &middot; ${luckVerdict(p.hookZ)}` : `${p.hookN} of ${LUCK_MIN_HOOK} deals`)
   ].filter(Boolean).join("");
   const think = on && p.bidMs.length ? `<h3 class="sec">Thinking time</h3><div class="stat-grid">${t(lSec(p.bidMed), "To bid", `${p.bidMs.length} bids`)}${t(lSec(p.cardMed), "To play a card", `${p.cardMs.length} cards`)}${p.tell!=null ? t(lPct(p.tell), "Before a miss", "bid time v bids made") : ""}</div>` : "";
-  return foldHTML("pluck", "Luck", `<div class="picker-hint">${luckVerdict(p.luckZ)}${on ? "" : ". Cards and trumps need online games."}</div><div class="stat-grid">${tiles}</div>${on && p.cardsOK ? luckTrailHTML(p) : ""}${think}`, luckShort(p.luckZ));
+  return foldHTML("pluck", "Luck", `<div class="picker-hint">${luckVerdict(p.luckZ)}${on ? "" : ". Seat needs online games."}</div><div class="stat-grid">${tiles}</div>${think}`, luckShort(p.luckZ));
 }
 /* ---- Bids v the bots (§10 Bids v the bots): each person's online bid beside Hard's (same knowledge) and Impossible's (every hand seen). Worked out in workers, seeded per bid, kept on this phone until the bots change. ---- */
 const BB_KEY = "cw_botbids", BB_MIN = 20;
