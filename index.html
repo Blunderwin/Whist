@@ -1155,6 +1155,8 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .cb-two{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}
 .cb-two > span{font-size:13.5px}
 .cb-padw{padding:8px 4px 6px}
+.cb-act{display:flex;gap:8px;max-width:300px;margin:0 auto 10px}
+.cb-act .btn{flex:1 1 0;min-height:58px;padding:12px 10px;font-size:19px}
 .cb-pad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;max-width:300px;margin:0 auto}
 .cb-pad button{height:40px;padding:0;border-radius:10px;border:1px solid var(--line-2);background:var(--card-2);color:var(--ink);font-family:"Space Mono";font-size:16px;font-weight:700}
 .cb-pad button[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#3d2a00}
@@ -1162,8 +1164,8 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .cb-br{display:block;font-size:10px;font-weight:400;color:var(--ash)}
 .tbl.cb .ol-hand .olc .ix{font-size:30px;letter-spacing:-.08em}
 .tbl.cb .ol-hand .olc .ix i{font-size:.6em}
-.cb-bigb{flex:0 0 auto;align-self:center;padding:5px 10px;border-radius:999px;border:1px solid var(--line-2);background:var(--card-2);color:var(--ink);
-  font-family:"Cinzel";font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.cb-bigb{flex:1 1 0;max-width:146px;align-self:center;padding:12px 10px;border-radius:999px;border:1px solid var(--line-2);background:var(--card-2);color:var(--ink);
+  font-family:"Cinzel";font-size:13.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .cb-bigb[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#3d2a00}
 .cb-cp{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--gold);color:#3d2a00;font-weight:700}
 .cb-cards{position:relative}
@@ -1490,7 +1492,7 @@ body:has(.tbl.tm) .wrap{max-width:none}
 }
 @media (prefers-reduced-motion:reduce){ .ema{animation:none} }
 @media (prefers-reduced-motion:no-preference){
-    .ol-trick .olc.in{animation:olIn .34s cubic-bezier(.2,.7,.3,1) var(--id,0s)}
+    .ol-trick .olc.in{animation:olIn .34s cubic-bezier(.2,.7,.3,1) var(--id,0s) backwards}
     .ol-hand .olc.deal{animation:olDeal .42s cubic-bezier(.2,.7,.3,1) backwards}
     .ol-hand .olc.nope{animation:olNope .32s ease-in-out}
     .ol-trick .olc.land{animation:olLand .3s cubic-bezier(.2,.7,.3,1) var(--id,0s)}
@@ -10257,7 +10259,8 @@ function ddMixHTML(day, rows, lbl){
   const M = ol.dd.mix, x = (ol.dd.mx || {})[day], list = x ? x.data : undefined, key = n=> String(n).toLowerCase(), lo = key(LS.get(ME_KEY) || "");
   const by = new Map((Array.isArray(list) ? list : []).map(p=> [key(p.name), p]));
   const names = rows.map(r=> r.name).filter(n=> by.has(key(n))).sort((a, b)=> (key(b)===lo) - (key(a)===lo));
-  const sel = M.sel = (M.touched ? M.sel : [...names.filter(n=> key(n)===lo), ...names.filter(n=> !by.get(key(n)).bot)]).map(n=> names.find(m=> key(m)===key(n)) ?? n).filter((n, i, a)=> names.includes(n) && a.indexOf(n)===i).slice(0, M.touched ? DD_MIX : 2);
+  const sel = (M.touched ? M.sel : [...names.filter(n=> key(n)===lo), ...names.filter(n=> !by.get(key(n)).bot)]).map(n=> names.find(m=> key(m)===key(n)) ?? n).filter((n, i, a)=> names.includes(n) && a.indexOf(n)===i).slice(0, M.touched ? DD_MIX : 2);
+  if(Array.isArray(list)) M.sel = sel;
   const chip = n=>{ const on = sel.includes(n); return `<button type="button" class="chip" data-ddmix="${esc(n)}" aria-pressed="${on}" aria-label="${esc(n)}"${!on && sel.length >= DD_MIX ? " disabled" : ""}>${esc(mxShort(n, names))}</button>`; };
   const hint = s=> `<div class="picker-hint">${s}</div>`;
   const hd = `<div class="mx-hd"><div class="sh-hd"><div><h3>Compare</h3><small>${esc(lbl)}${names.length >= 2 ? ` &middot; pick up to ${DD_MIX}` : ""}</small></div><button type="button" class="ol-x" data-ddmixx aria-label="Close compare">&times;</button></div>${names.length >= 2 ? `<div class="chip-row">${names.map(chip).join("")}</div>` : ""}</div>`;
@@ -10340,6 +10343,8 @@ function ddWire(){
   const tap = (b, f)=>{ b.onclick = f; b.onkeydown = e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); f(); } }; };
   $$("#ddPanel [data-ddpick]").forEach(b=> tap(b, ()=>{
     const v = b.dataset.ddpick, i = v.indexOf("|"), d = v.slice(0, i), M = ol.dd.mix ??= { day:null, sel:[], touched:false, open:null };
+    const pn = v.slice(i + 1).toLowerCase(), cx = (ol.dd.mx || {})[d];
+    if(cx && Array.isArray(cx.data) && !cx.data.some(p=> String(p.name).toLowerCase()===pn)) delete ol.dd.mx[d];
     Object.assign(M, { day:d, sel:[LS.get(ME_KEY) || "", v.slice(i + 1)], touched:true, open:d });
     ol.dd.all = null; ddPaint();
   }));
@@ -16485,9 +16490,9 @@ function pdTableHTML(v, fb){
   const topJ = centre.length ? centre[centre.length - 1].j : -1, sw = hold || lg, [wx, wy] = sw ? seatAt(sw.win) : ["50%","50%"], shown = new Map();
   const pile = centre.filter(e=> e.j > topJ - 3).map(e=>{
     const x = (50 + (e.i - (e.k - 1)/2)*9 + (e.j % 2 ? 1.5 : -1.5)).toFixed(1) + "%", y = (44 + (e.j - topJ)*3.5).toFixed(1) + "%", [fx, fy] = seatAt(e.s);
-    const age = olShownAge(shown, cr + ":" + e.c), fresh = age < OL_IN_MS, rot = (pdRank(e.c)*7 + PD_SUITS.indexOf(e.c[1])*5) % 13 - 6;
+    const age = olShownAge(shown, cr + ":" + e.c), sd = e.i*90, fresh = age < OL_IN_MS + sd, rot = (pdRank(e.c)*7 + PD_SUITS.indexOf(e.c[1])*5) % 13 - 6;
     const mark = e.j!==topJ ? "" : held ? " win" : topJ > 0 ? " top" : "";
-    return `<span class="olc${olRed(e.c) ? " r" : ""}${fresh ? " in" : ""}${mark}" data-c="${e.c}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${olOff(fx,x)};--fy:${olOff(fy,y)};--wx:${olOff(wx,x)};--wy:${olOff(wy,y)}${fresh ? `;--id:-${age}ms` : ""}">${olFace(e.c)}</span>`;
+    return `<span class="olc${olRed(e.c) ? " r" : ""}${fresh ? " in" : ""}${mark}" data-c="${e.c}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${olOff(fx,x)};--fy:${olOff(fy,y)};--wx:${olOff(wx,x)};--wy:${olOff(wy,y)}${fresh ? `;--id:${sd - age}ms` : ""}">${olFace(e.c)}</span>`;
   }).join("");
   ol.shown = shown;
   const give = swap ? v.give : null, mine = play && v.turn===me;
@@ -16580,6 +16585,7 @@ function pdGo(b, c){
   const same = hand.filter(x=> x[0]===c[0] && x!==c), cs = s.includes(c) ? s : [c, ...same.slice(0, (v.top ? v.top.cs.length : same.length + 1) - 1)], no = pdCheck(v.top, cs);
   if(no){ olRefuse(b, no); return false; }
   ol.pdSel = null;
+  $$("#app .ol-hand [data-pdcard]").forEach(x=>{ if(x!==b && cs.includes(x.dataset.pdcard)) x.classList.add("going"); });
   olAct(()=> olSend("pd_play", { p_cards:cs }));
   return true;
 }
@@ -16889,9 +16895,9 @@ function shTableHTML(v, fb){
   const topJ = centre.length ? centre[centre.length - 1].j : -1, sw = hold || lg, [wx, wy] = sw ? seatAt(sw.win) : ["50%","50%"], shown = new Map();
   const pile = centre.filter(e=> e.j > topJ - 3).map(e=>{
     const x = (50 + (e.i - (e.k - 1)/2)*9 + (e.j % 2 ? 1.5 : -1.5)).toFixed(1) + "%", y = (44 + (e.j - topJ)*3.5).toFixed(1) + "%", [fx, fy] = seatAt(e.s);
-    const age = olShownAge(shown, "sh:" + e.c), fresh = age < OL_IN_MS, rot = (shRank(e.c)*7 + "SHDC".indexOf(e.c[1])*5) % 13 - 6;
+    const age = olShownAge(shown, "sh:" + e.c), sd = e.i*90, fresh = age < OL_IN_MS + sd, rot = (shRank(e.c)*7 + "SHDC".indexOf(e.c[1])*5) % 13 - 6;
     const mark = e.j!==topJ ? "" : held ? " win" : " top";
-    return `<span class="olc${olRed(e.c) ? " r" : ""}${shSp(e.c)}${fresh ? " in" : ""}${mark}" data-c="${e.c}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${olOff(fx,x)};--fy:${olOff(fy,y)};--wx:${olOff(wx,x)};--wy:${olOff(wy,y)}${fresh ? `;--id:-${age}ms` : ""}">${olFace(e.c)}</span>`;
+    return `<span class="olc${olRed(e.c) ? " r" : ""}${shSp(e.c)}${fresh ? " in" : ""}${mark}" data-c="${e.c}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${olOff(fx,x)};--fy:${olOff(fy,y)};--wx:${olOff(wx,x)};--wy:${olOff(wy,y)}${fresh ? `;--id:${sd - age}ms` : ""}">${olFace(e.c)}</span>`;
   }).join("");
   ol.shown = shown;
   const tapSwap = swap && !(v.ready || [])[me], tapPlay = play && (src==="hand" || src==="up"), tapDown = mine && src==="down";
@@ -16968,6 +16974,7 @@ function shGo(b, c){
   const cs = s.includes(c) ? s : [c, ...from.filter(x=> x[0]===c[0] && x!==c)], no = shCheck(v.top, cs);
   if(no){ olRefuse(b, no); return false; }
   ol.shSel = null;
+  $$("#app .ol-hand [data-shcard]").forEach(x=>{ if(x!==b && cs.includes(x.dataset.shcard)) x.classList.add("going"); });
   olAct(()=> olSend("sh_play", { p_cards:cs }));
   return true;
 }
@@ -17938,7 +17945,7 @@ function cbTableHTML(v, fb){
   else if(x) say = `${x.s===me ? `Your ${x.kind}` : `${esc(names[x.s])}'s ${x.kind}`}: ${x.total}${next}`;
   const pk = `${v.dealNo}.${v.showAt}.${v.stage}`, pp = padFor && ol.cbPad && ol.cbPad.k===pk ? ol.cbPad : null, pn = pp ? pp.n : null, lo = v.stage==="counter" && x ? x.floor + 1 : 0;
   const pg = pp && pp.pg!=null ? pp.pg : lo > 23 ? 2 : lo > 11 ? 1 : 0, [a0, a1] = [[0, 11], [12, 23], [24, 29]][pg];
-  const pad = `<div class="cb-padw"><div class="cb-pad">${Array.from({length:a1 - a0 + 1}, (_, i)=> a0 + i).map(k=> `<button type="button" data-cbn="${k}" aria-pressed="${pn===k}"${k < lo ? " disabled" : ""}>${k}</button>`).join("")}</div><div class="cb-two"><button type="button" class="cb-bigb" data-cbpg="1" aria-pressed="${pg===1}">Big hand</button><button type="button" class="cb-bigb" data-cbpg="2" aria-pressed="${pg===2}">Mega hand</button></div><div class="cb-two"><button type="button" class="btn sm" id="cbClaim"${pn==null ? " disabled" : ""}>${pn==null ? "Claim" : `Claim ${pn}`}</button>${v.stage==="counter" ? '<button type="button" class="btn sm ghost" id="cbPass">No claim</button>' : ""}</div></div>`;
+  const pad = `<div class="cb-padw"><div class="cb-act"><button type="button" class="btn" id="cbClaim"${pn==null ? " disabled" : ""}>${pn==null ? "Claim" : `Claim ${pn}`}</button>${v.stage==="counter" ? '<button type="button" class="btn ghost" id="cbPass">No claim</button>' : ""}</div><div class="cb-pad">${Array.from({length:a1 - a0 + 1}, (_, i)=> a0 + i).map(k=> `<button type="button" data-cbn="${k}" aria-pressed="${pn===k}"${k < lo ? " disabled" : ""}>${k}</button>`).join("")}</div><div class="cb-two"><button type="button" class="cb-bigb" data-cbpg="1" aria-pressed="${pg===1}">Big hand</button><button type="button" class="cb-bigb" data-cbpg="2" aria-pressed="${pg===2}">Mega hand</button></div></div>`;
   const hand = v.hand.slice().sort((a, b)=> cbRk(b) - cbRk(a) || "CDHS".indexOf(a[1]) - "CDHS".indexOf(b[1])), deal = ph==="discard" && ol.dealt!==v.dealNo;
   if(ph==="discard") ol.dealt = v.dealNo;
   const mid = (hand.length - 1) / 2, step = hand.length > 1 ? Math.min(3.2, 26/(hand.length - 1)) : 0;
