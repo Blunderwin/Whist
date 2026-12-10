@@ -63,84 +63,84 @@ jobs:
             echo "longruns=$(jq -c '[.[].r] | unique' <<< "$long")"
             echo "shortruns=$(jq -c '[.[].r] | unique' <<< "$short")"
           } >> "$GITHUB_OUTPUT"
-          shard-long:
-            needs: [plan, shard-short]
-            if: ${{ !cancelled() && needs.plan.outputs.longruns != '[]' }}
-            runs-on: ubuntu-latest
-            timeout-minutes: 340
-            strategy:
-              fail-fast: false
-              max-parallel: 19
-              matrix: ${{ fromJSON(needs.plan.outputs.long) }}
-            steps:
-              - uses: actions/checkout@v5
-              - uses: actions/setup-node@v5
-                with:
-                  node-version: 22
-              - env:
-                  ONLY: ${{ matrix.only }}
-                  GAMES: ${{ matrix.games }}
-                  PLAYERS: ${{ matrix.players }}
-                  FIRST: ${{ matrix.first }}
-                  SEARCH: ${{ matrix.search }}
-                  LONE: ${{ matrix.lone }}
-                  ELO: ${{ matrix.elo }}
-                  MINUTES: ${{ matrix.minutes }}
-                  GAME: ${{ matrix.game }}
-                  O: ${{ matrix.o }}
-                  R: ${{ matrix.r }}
-                  I: ${{ matrix.i }}
-                run: |
-                  if [ "$GAME" = bridge ]; then
-                    old=""
-                    if [[ "$ONLY" == *.old* ]]; then git fetch --depth 1 origin main && git show FETCH_HEAD:index.html > old.html && old=old.html; fi
-                    node tools/bridgelab.mjs --only "$ONLY" --o "$O" --minutes "$MINUTES" --deals "$GAMES" --part "$I" --threads "$(nproc)" --save 0 --old "$old" --out "shard-$R-$I.json"
-                  elif [ -n "$GAME" ]; then
-                    node tools/gamelab.mjs --game "$GAME" --o "$O" --only "$ONLY" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
-                  else
-                    node tools/botlab.mjs --only "$ONLY" --lone "$LONE" --elo "$ELO" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --first "$FIRST" --search "$SEARCH" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
+  shard-long:
+    needs: [plan, shard-short]
+    if: ${{ !cancelled() && needs.plan.outputs.longruns != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 19
+      matrix: ${{ fromJSON(needs.plan.outputs.long) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - env:
+          ONLY: ${{ matrix.only }}
+          GAMES: ${{ matrix.games }}
+          PLAYERS: ${{ matrix.players }}
+          FIRST: ${{ matrix.first }}
+          SEARCH: ${{ matrix.search }}
+          LONE: ${{ matrix.lone }}
+          ELO: ${{ matrix.elo }}
+          MINUTES: ${{ matrix.minutes }}
+          GAME: ${{ matrix.game }}
+          O: ${{ matrix.o }}
+          R: ${{ matrix.r }}
+          I: ${{ matrix.i }}
+        run: |
+          if [ "$GAME" = bridge ]; then
+            old=""
+            if [[ "$ONLY" == *.old* ]]; then git fetch --depth 1 origin main && git show FETCH_HEAD:index.html > old.html && old=old.html; fi
+            node tools/bridgelab.mjs --only "$ONLY" --o "$O" --minutes "$MINUTES" --deals "$GAMES" --part "$I" --threads "$(nproc)" --save 0 --old "$old" --out "shard-$R-$I.json"
+          elif [ -n "$GAME" ]; then
+            node tools/gamelab.mjs --game "$GAME" --o "$O" --only "$ONLY" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
+          else
+            node tools/botlab.mjs --only "$ONLY" --lone "$LONE" --elo "$ELO" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --first "$FIRST" --search "$SEARCH" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
           fi
       - uses: actions/upload-artifact@v5
         with:
           name: shard-${{ matrix.r }}-${{ matrix.i }}
           path: shard-${{ matrix.r }}-${{ matrix.i }}.json
           retention-days: 7
-          shard-short:
-            needs: plan
-            if: ${{ needs.plan.outputs.shortruns != '[]' }}
-            runs-on: ubuntu-latest
-            timeout-minutes: 340
-            strategy:
-              fail-fast: false
-              max-parallel: 19
-              matrix: ${{ fromJSON(needs.plan.outputs.short) }}
-            steps:
-              - uses: actions/checkout@v5
-              - uses: actions/setup-node@v5
-                with:
-                  node-version: 22
-              - env:
-                  ONLY: ${{ matrix.only }}
-                  GAMES: ${{ matrix.games }}
-                  PLAYERS: ${{ matrix.players }}
-                  FIRST: ${{ matrix.first }}
-                  SEARCH: ${{ matrix.search }}
-                  LONE: ${{ matrix.lone }}
-                  ELO: ${{ matrix.elo }}
-                  MINUTES: ${{ matrix.minutes }}
-                  GAME: ${{ matrix.game }}
-                  O: ${{ matrix.o }}
-                  R: ${{ matrix.r }}
-                  I: ${{ matrix.i }}
-                run: |
-                  if [ "$GAME" = bridge ]; then
-                    old=""
-                    if [[ "$ONLY" == *.old* ]]; then git fetch --depth 1 origin main && git show FETCH_HEAD:index.html > old.html && old=old.html; fi
-                    node tools/bridgelab.mjs --only "$ONLY" --o "$O" --minutes "$MINUTES" --deals "$GAMES" --part "$I" --threads "$(nproc)" --save 0 --old "$old" --out "shard-$R-$I.json"
-                  elif [ -n "$GAME" ]; then
-                    node tools/gamelab.mjs --game "$GAME" --o "$O" --only "$ONLY" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
-                  else
-                    node tools/botlab.mjs --only "$ONLY" --lone "$LONE" --elo "$ELO" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --first "$FIRST" --search "$SEARCH" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
+  shard-short:
+    needs: plan
+    if: ${{ needs.plan.outputs.shortruns != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 19
+      matrix: ${{ fromJSON(needs.plan.outputs.short) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - env:
+          ONLY: ${{ matrix.only }}
+          GAMES: ${{ matrix.games }}
+          PLAYERS: ${{ matrix.players }}
+          FIRST: ${{ matrix.first }}
+          SEARCH: ${{ matrix.search }}
+          LONE: ${{ matrix.lone }}
+          ELO: ${{ matrix.elo }}
+          MINUTES: ${{ matrix.minutes }}
+          GAME: ${{ matrix.game }}
+          O: ${{ matrix.o }}
+          R: ${{ matrix.r }}
+          I: ${{ matrix.i }}
+        run: |
+          if [ "$GAME" = bridge ]; then
+            old=""
+            if [[ "$ONLY" == *.old* ]]; then git fetch --depth 1 origin main && git show FETCH_HEAD:index.html > old.html && old=old.html; fi
+            node tools/bridgelab.mjs --only "$ONLY" --o "$O" --minutes "$MINUTES" --deals "$GAMES" --part "$I" --threads "$(nproc)" --save 0 --old "$old" --out "shard-$R-$I.json"
+          elif [ -n "$GAME" ]; then
+            node tools/gamelab.mjs --game "$GAME" --o "$O" --only "$ONLY" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
+          else
+            node tools/botlab.mjs --only "$ONLY" --lone "$LONE" --elo "$ELO" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --first "$FIRST" --search "$SEARCH" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
           fi
       - uses: actions/upload-artifact@v5
         with:
