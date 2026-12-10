@@ -2,7 +2,7 @@
 // against index.html's Practice referee, and reports slice and move times.
 // node tools/benchtest.mjs               2 Daily deals, each level played twice: the rerun must match
 // node tools/benchtest.mjs --deals 100   100 Daily deals, each level once: average place and score, and head-to-heads on the same cards
-// node tools/benchtest.mjs --games       the game bench: Hard bots in every seat at tables of 3 to 7, each played twice: the rerun must match
+// node tools/benchtest.mjs --games       the game bench: Hard bots at tables of 3 to 7, then a Hard seat against three Experts, each played twice: the rerun must match
 // Reads the local supabase/functions/cw-bot/index.ts, so run it before redeploying. Node 18+ on the Mac.
 import { readFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
@@ -55,18 +55,19 @@ const board = (x, y)=> x.place!==y.place ? y.place - x.place : x.score - y.score
 
 let bad = 0, slow = 0;
 if(games){
-  for(let d = 0; d < 5; d++){
-    const n = 3 + d, start = Math.min(10, Math.floor(52 / n)), settings = { ...ST, startCards:start };
+  const cases = [3, 4, 5, 6, 7].map(n=> Array(n).fill("hard")).concat([["hard", "expert", "expert", "expert"]]);
+  for(let d = 0; d < cases.length; d++){
+    const lv = cases[d], n = lv.length, start = Math.min(10, Math.floor(52 / n)), settings = { ...ST, startCards:start };
     const D = { n, dealer:d % n, settings, decks:Array.from({ length:start }, ()=> L.prDeck()) };
     const rounds = Array.from({ length:start }, (_, r)=>{ const x = W.benchDeal({ r, rounds:[] }, D); return { cards:x.cards, dealerIndex:x.dealer, hands:x.dealt }; });
-    const G = { n, lv:Array(n).fill("hard"), seed:`g:test-${d}`, settings, rounds };
+    const G = { n, lv, seed:`g:test-${d}`, settings, rounds };
     try{
       const x = run("hard", G, W.gbenchResult), y = run("hard", G, W.gbenchResult);
       replay(x.S, D);
       if(JSON.stringify(x.S.rounds)!==JSON.stringify(y.S.rounds)) throw new Error(`a rerun differs: ${x.res.scores} then ${y.res.scores}`);
       if(x.res.hands.length!==start || x.res.scores.length!==n) throw new Error("the result has the wrong shape");
       slow = Math.max(slow, x.move);
-      console.log(`${n} players, ${start} hands: ${x.res.scores.join(" / ")} · ${x.calls} calls · slowest slice ${x.slice.toFixed(0)}ms, move ${x.move.toFixed(0)}ms · referee and rerun OK`);
+      console.log(`${n} players${lv[1]!=="hard" ? ` v ${lv[1]}` : ""}, ${start} hands: ${x.res.scores.join(" / ")} · ${x.calls} calls · slowest slice ${x.slice.toFixed(0)}ms, move ${x.move.toFixed(0)}ms · referee and rerun OK`);
     }catch(e){
       bad++;
       console.log(`${n} players: FAILED: ${e.message}`);

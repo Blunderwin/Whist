@@ -682,14 +682,14 @@ async function bench(day, level){
     return reply({ error:String(e && e.message || e) }, 500);
   }
 }
-// Game bench (HANDOFF §10 Bot in their seat): Hard bots in every seat replay a finished online game's hands, a slice a call. The server picks the game and lends it to one page token at a time.
+// Game bench (HANDOFF §10 Bot in their seat): a finished online game's hands replayed, a Hard bot in each person's seat and each bot seat at its own level, a slice a call. The server picks the game and lends it to one page token at a time.
 async function gbench(token){
   if(!/^[\w-]{8,64}$/.test(token)) return reply({ error:"Bad token" }, 400);
   try{
     const B = await rpc("cw_game_bench_next", { p_token:token });
     if(!B) return reply({ idle:true });
     if(B.busy) return reply({ busy:true });
-    const n = +B.players, G = { n, lv:Array(n).fill("hard"), seed:"g:" + B.game, settings:B.settings, rounds:B.rounds };
+    const n = +B.players, lv = Array.from({ length:n }, (_, i)=> (B.bots && B.bots[i] && B.bots[i].level) || "hard"), G = { n, lv, seed:"g:" + B.game, settings:B.settings, rounds:B.rounds };
     const S = B.state || benchDeal({ r:0, rounds:[] }, G), t0 = performance.now();
     while(!S.over && performance.now() - t0 < 400) benchStep(S, G, "hard");
     const res = S.over ? gbenchResult(S, G) : null;

@@ -256,6 +256,19 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   SECURITY DEFINER, granted to anon and authenticated, revoked from
   public. cw_dd_board's day (default null = today, capped at today)
   picks the Daily deal's day; was cw_dd_board(mode) until Dec 2026.
+  Every row carries game (the table's game_id); Experts and Impossible
+  give a row per go with attempt (Dec 2026, §24 Board).
+  cw_dd_mix(day, seats) (Dec 2026, §24 Compare bids) is SECURITY
+  DEFINER, granted to anon and authenticated, revoked from public: a
+  day's finished first goes (name, game id, late, settings, seat 0's
+  drink, rounds as [cards, bid, won] for seat 0, by start time); for
+  today only when seats ([{c: code, t: token}], the page's kept seat
+  tokens, first 20) holds a token matching a seat at today's finished
+  first go, else null. Gated on the seat token, not the device id,
+  because device ids are public (cw_devices, every game's devices) and
+  link seats to players everywhere, so hiding them is a rework of its
+  own; the token is never readable (token_hash only). Was cw_dd_mix(day,
+  device) for a day in Dec 2026.
   cw_dd_start(mode, name, drink, device, bots, day, again): day defaults
   to today; a past day is a late go (§24 Late plays); again true is a
   second go (§24 Second goes); was the 5-argument cw_dd_start until
@@ -285,9 +298,13 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   SECURITY DEFINER, execute granted to service_role only (cw-bot). next
   answers busy while another token holds an unfinished row's lease, else
   gives that token's own held game, else the newest eligible game without
-  a finished replay (done, not six-suit, daily or challenge, no "+" name,
-  1+ people, every hand dealt on record; 2+ people until Dec 2026), and
-  takes or renews a 20s lease.
+  a finished replay (done, not six-suit or daily, no "+" name, no
+  Impossible bot, 1+ people, every hand dealt on record; 2+ people, then
+  no challenge games, until Dec 2026), and takes or renews a 20s lease.
+  It returns the game's bots
+  with its players, settings and rounds (Dec 2026), so cw-bot keeps each
+  bot seat's level. Every row was cleared in Dec 2026 to be redone that
+  way.
   save writes only on a matching version and holder and never over a done
   row. cw_game_bench_list() (STABLE, SECURITY DEFINER, granted to anon
   and authenticated) gives every finished replay as {g, s, h}.
@@ -1173,7 +1190,8 @@ big-hand master, awardHowHTML, info
 button, awardInfo, awardHow, dialog.how, how it's worked out,
 Player-only games, people filter, hasBots, luck, Luck fold, luckStats,
 luckFoldsHTML, luckPlayerHTML, luckVerdict, luckShort, LUCK_MIN_HANDS,
-LUCK_MIN_HOOK, LUCK_HCP, LUCK_EXPLAIN, lPct, lSec, grievance, cards dealt,
+LUCK_MIN_HOOK, LUCK_MIN_SEAT, LUCK_HCP, LUCK_EXPLAIN, luckSeatTxt, seat
+luck, lPct, lSec, grievance, cards dealt,
 trumps held, bad beats, luck trail, luckTrailHTML, Speed demon, Agoniser,
 Optimist, Pessimist, Clairvoyant, Maverick, Thinking time, think, tell,
 pluck, Bids v the
@@ -1183,7 +1201,8 @@ cw_botbids, BB_MIN, BB_WORKER, bbSeed, bbProg, lab.src, vbots, pbots,
 bot-like, lean, hindsight, overruled, misleading hands, Nan's verdict,
 Bot in their seat, game bench, sb, sbRun, sbLoad, sbDrive, sbPending,
 sbStats, sbDefs, sbFoldHTML, sbPlayerHTML, sbEloHTML, sbFor, sbTotals,
-SB_MIN, SB_GROUPS, SB_KEY, cw_seatbench, cw_game_bench, gbench, seatbot,
+SB_MIN, SB_GROUPS, SB_KEY, cw_seatbench2, cw_game_bench, gbench, seat
+levels, quits, seatbot,
 pseatbot, sbProg, data-sbview, bot-adjusted rating, over the bot
 ════════════════════════════════════════════════════════════
 Two datasets (state.statMode), never mixed, each filterable by table size
@@ -1907,17 +1926,26 @@ else, from st.recent, so the table-size filter applies; bot seats
   trumps. Expected is a fair share of the trumps the caller didn't hold,
   c × (13 − caller's trumps)/(52 − c), hypergeometric variance; a plain
   c/4 would read everyone short, since callers pick their long suit.
+- Seat (online): where the Hard bot put in your seat finished in Bot in
+  their seat's replay (below), its place at the table with ties shared,
+  over sbGames (Hall of Fame games plus done solo games; only players
+  already in the table). Each game scores (seats below + ties/2)/(n − 1)
+  against ½, variance (n + 1)/(12(n − 1)), a uniform finish; luckSeatTxt
+  lists the places (1st 3, 2nd 2…). It says whether you're dealt winning
+  or losing seats, whatever you then do with them. Player page tile:
+  Seat's bot came 1st. Replaced Hooked online in Dec 2026.
 - Hooked: §10's Hooked (the dealer, hook in force and not relaxed, took
   exactly the banned number) against the whole table's rate, binomial.
-  The one figure real-card games have.
+  Real cards only, the one figure real-card games have.
 - Bad beats: hands of 3+ cards at least one standard deviation above
   average points, missed, against the table's rate. Shown, but not luck:
   missing is partly skill, so it stays out of the verdict.
 - Verdicts (luckVerdict): z ≤ −2 Grievance upheld, ≤ −1 Hard done by but
   could be chance, < 1 Grievance dismissed, < 2 Doing nicely, else Blessed;
   positive is lucky (Hooked's sign is flipped). The headline combines the
-  figures shown as Σz/√k. A figure needs LUCK_MIN_HANDS (20) hands, or
-  LUCK_MIN_HOOK (10) deals under the hook.
+  figures shown as Σz/√k. A figure needs LUCK_MIN_HANDS (20) hands,
+  LUCK_MIN_HOOK (10) deals under the hook, or LUCK_MIN_SEAT (5) replayed
+  games.
 - Thinking time: the median bidMs and card ms from the card record, auto
   moves left out; online only. The tell is the median bid time over
   missed contracts against made ones, from 8 of each; the list mentions it
@@ -1980,56 +2008,79 @@ have bid there.
   from olHash of the player's name, so they stay put. Lines speak to the
   player directly ({me}, first name), never about them.
 Bot in their seat (Dec 2026; sbRun, sbLoad, sbDrive, sbStats, sbDefs,
-sbFoldHTML, sbPlayerHTML, sbEloHTML): Hard bots in every seat replay each
-finished online game on the same cards, and each person's real score is
-set against the bot's in their seat. It has its own fold, boards and
-records; the 100 Club, awards, records and Elo don't read it.
+sbFoldHTML, sbPlayerHTML, sbEloHTML): each finished online game is
+replayed on the same cards with a Hard bot in each person's seat and the
+table's own bots at their own level, and each person's real score is set
+against the bot's in their seat. It has its own fold, boards and
+records; the 100 Club, awards, records and Elo don't read it. Luck's
+Seat figure (Luck, above) reads the same replays.
 - Replay: cw-bot's gbench on §24 Bench's referee, at any table size, from
   each stored round's hands, dealer and cards and the game's settings.
-  The bots are seeded on "g:" + the game id (think's f.seed, §24 Seeded
-  bots), so a replay always comes out the same. Stored once and shared
-  (cw_game_bench, §3). One replay runs at a time across every phone:
-  cw_game_bench_next lends the newest eligible game to one page token
-  (sb.token, random per page load) on a 20s lease and answers busy to the
-  rest. A finished replay is never redone, so a later bot change leaves
-  old games as they were (bv records the version).
-- Which games: done, not six-suit, daily or challenge, no team name, 1+
-  people, so solo bot tables and Easy and Medium bot tables are replayed
-  too; drawn and abandoned games are not. The stats read the Hall of Fame
-  games showing plus solo games against Hard bots only (sbGames; the
-  replay bots are Hard, so other levels wouldn't compare), under the same
-  table-size filter and none under Player-only or Championship. Solo
-  games feed nothing else. (Until Dec 2026 replays needed 2+ people,
-  which left 36 of 42 finished games out.)
+  Seat levels (lv) come from the game's bots, which next returns: a bot
+  seat keeps its level, a person's seat plays Hard. Team play reads lv as
+  live tables read bots, so Experts team against the Hard seat as they
+  did against the person. The bots are seeded on "g:" + the game id
+  (think's f.seed, §24 Seeded bots), so a replay comes out the same
+  unless a move is cut short by the 300ms move deadline (benchtest
+  --games reruns each case). Games with an Impossible bot aren't
+  replayed: nothing to learn from a bot that sees every hand, and its
+  exact search is what the deadline cuts short. Stored once and shared
+  (cw_game_bench, §3). One replay runs at
+  a time across every phone: cw_game_bench_next lends the newest eligible
+  game to one page token (sb.token, random per page load) on a 20s lease
+  and answers busy to the rest. A finished replay is never redone, so a
+  later bot change leaves old games as they were (bv records the
+  version). History: until Dec 2026 every seat replayed Hard, so only
+  games against Hard bots compared; every replay was then cleared and
+  redone with seat levels.
+- Which games: done, not six-suit or daily, no team name, no Impossible
+  bot, 1+ people, so solo tables up to Expert and the Experts challenge
+  are replayed. Drawn (a quit or a draw vote) and abandoned games never
+  are, so a quit or a restarted challenge counts nowhere here, runs
+  included. The stats read the Hall of Fame games showing plus done solo
+  games without an Impossible bot (sbGames, sbPending likewise), under
+  the same table-size filter and none under
+  Player-only or Championship. Solo games feed nothing else. Daily deals
+  stay out: their own bench (§24 Bench) already plays bots in your seat.
+  (Until Dec 2026 replays needed 2+ people, then solo games against Hard
+  bots only.)
 - Running: wireStats calls sbRun on every Online render. sbLoad reads
-  cw_game_bench_list into sb.d at most every 5 minutes (cached in
-  localStorage cw_seatbench for offline); then, if any loaded game lacks
-  a replay (sbPending), sbDrive posts {gbench: token} to cw-bot one call
-  after another (a 400ms slice each, 400 calls at most) while Hall of
-  Fame › Online stays open, the page is visible and no table is seated.
-  Idle waits 5 minutes, busy 30s, an error or an answer with no game 60s.
+  cw_game_bench_list into sb.d at most every 5 minutes, replacing what it
+  held (cached in localStorage cw_seatbench2 for offline; cw_seatbench
+  held the all-Hard replays); then, if any loaded game lacks a replay
+  (sbPending), sbDrive posts {gbench: token} to cw-bot one call after
+  another (a 400ms slice each, 400 calls at most) while Hall of Fame ›
+  Online stays open, the page is visible and no table is seated. Idle
+  waits 5 minutes, busy 30s, an error or an answer with no game 60s.
   #sbProg shows the hand being replayed; the page re-renders once when a
   run ends with anything new.
-- Figures (sbStats over st.recent, so the filter applies): per person
-  seat (bot seats, bot names, "+" names and forfeited seats left out),
-  real total minus the bot's. Over / Under the bot (average margin) and
-  Beats the bot / Bot does better (share of games over it) need SB_MIN = 5
-  replayed games only (awardRows with no HOF_MIN_GAMES gate, as solo games
-  aren't Hall of Fame games). A row opens the player page only for someone
-  in the Hall of Fame, and a record opens game detail only for a Hall of
-  Fame game. Longest run over /
-  under: a level game ends a run, from 2. Biggest win over / loss to the
+- Figures (sbStats over sbGames, so the filter applies): per person seat
+  (bot seats, bot names, "+" names and forfeited seats left out), real
+  total minus the bot's. Best / Worst against the bot (average margin)
+  and Most / Least often over the bot (share of games over it) need
+  SB_MIN = 5 replayed games only (awardRows with no HOF_MIN_GAMES gate,
+  as solo games aren't Hall of Fame games). Every card headlines its
+  leader whatever the sign, so the high and the low both show (until Dec
+  2026 Over the bot showed only above 0, and so on, under other names). A
+  row opens the player page only for someone in the Hall of Fame, and a
+  record opens game detail only for a Hall of Fame game. Longest run over
+  / under: a level game ends a run, from 2. Best / Worst game against the
   bot: one game, top RECORD_ROWS, rows open the game.
 - Where: Online only. A Bot in their seat fold (seatbot) after
   Rivalries: the explainer, #sbProg, cards under SB_GROUPS (Against the
   bot, Records) opening their boards (the defs join viewStatsWhist's
   awardDetail lookup; awardHowHTML has each), then everyone with SB_MIN
   replays, best margin first. The player page's own fold (pseatbot) after
-  Bids v the bots. Match history rows add "Bot in their seat N (±d)".
-  Game detail adds a Bots row under Total and a Show the bots' game
-  button (data-sbview, sb.view = that game's id) that swaps Hand by hand
-  to the bots' bids, tricks and trumps with their totals and the real ones
-  underneath; no hand replay in that view.
+  Bids v the bots: Against the bot, Over the bot, Longest run over and
+  under (each opening its board), Best game and Worst game (game detail
+  for a Hall of Fame game, else the hand viewer at its first hand).
+  Match history rows add "Bot in their seat N (±d)". Game detail adds a
+  Bots row under Total and a Show the bots' game button (data-sbview,
+  sb.view = that game's id) that swaps the standings (bots' totals and
+  winner, "Hard bot" in each person's seat, no rating line) and Hand by
+  hand to the bots' bids, tricks and trumps with their totals and the
+  real ones underneath. No card-by-card replay in that view: the bots'
+  cards are in cw_game_bench.state, which never reaches the page.
 - Bot-adjusted rating (admin only, §14; sbEloHTML on the Online
   Ratings page): eloRatings(games, luck) with luck = sbTotals. Each people
   pair's actual (1, ½ or 0) has the bots' result in their seats, minus ½,
@@ -3149,7 +3200,9 @@ Page:
   strips at the top of the home (#olMine, olMineHTML), refreshed with
   #olLobbies. (Until Dec 2026 the fold opened by itself when you had one
   to rejoin, and there were no strips.) olEnter keeps each seat token in
-  localStorage cw_ol_kept (olKeep, the last 10 tables), which olForget
+  localStorage cw_ol_kept (olKeep, the last 20 tables; 10 until Dec 2026,
+  raised for §24 Compare bids; cw_ol_live and cw_dd_mix read the first 20
+  sent, oldest first, so more needs both changed), which olForget
   never clears, so Leave can be undone. If cw_ol_live fails the fold is
   left out. A bots table its last person leaves is drawn at once, so it
   has nothing to rejoin.
@@ -5015,6 +5068,20 @@ Mac): no engine errors; V4PX8M2 +1.9 ±1.3, V4PX8MBJ +2.0 ±1.3 against
 V4PX8M at search 0.25; E20LW2M flat against a lone V4PX8M2, wild busts
 1.17 to 1.42; IMPT32BQ -2.0 ±1.2 margin, the reading run 19 is there to
 confirm. If V4PX8M2 reads below V4PX8MBJ, fsd goes back to 1.
+Run 19, short tier (reports 2026-12-09-2056, actions-1 to -5, 120
+minutes). Hard, V4PX8M2 against V4PX8M: +1.2 ±0.1 points a game at 3
+players (16,000 pairs), +1.0 ±0.2 at 5 (6,000), +0.8 ±0.1 at 6 (first
+hand 8, 10,000); against a lone MED +1.3 ±0.5 margin, lone makes flat
+(+0.4 ±0.4), wild busts 1.37 to 1.16; ×1.4 to ×1.6 the time. The second
+bump holds at every size. Expert, E20LW2M against E20LW2 with a lone
+V4PX8M2 (9,600 pairs): +1.0 ±0.4 margin, bots 76.9 from 75.6, bots made
+63% from 62%, lone won 6% from 8%, lone last 56% from 54%, the left bot
+1.2 below the others from 1.7; against it, lone makes -0.4 ±0.3 (the
+lone seat makes a little more) and wild busts 1.34 from 1.13; ×1.0 the
+time. By Picking winners it wins (bot points up, lone won and lone last
+held), so E20LW2M goes into BOT_CFG.expert.v4 at the next bump, with
+the long tier's Hard and Impossible reads. If people find the busts
+silly, wild 3 is the first lever. Long tier: pending.
 Closed, not to be retested without a new reason: est3, ftr, wds, wdp,
 wd 3 and 6, ftw 1, slot s, hoff, rs (worth 0.1 at most), fsd past 2,
 play-outs past ×8. Parked: hpol and every people lever, until
@@ -6500,7 +6567,7 @@ cw_dd__today, cw_dd__tot, ddPanelHTML, ddWire, ddPaint, ddLoad, ddStart,
 ddOrd, DD_MODES, DD_LEVEL, DD_HINT, ol.dd, ddPanel, ddGo, data-ddtab,
 nextDealer, settings.daily, settings.challenge, one go a day, quit is
 fourth, 6am, hand viewer, replay, hvOpen, hvPaint, hvHTML, hvGo, hvFind,
-hvDaily, hvDailyHTML, hvBox, data-hv, data-hvg, data-hvg0, hand of the week,
+hvDaily, hvBox, hv.out, outcome screen, data-hv, data-hvg, data-hvg0, hand of the week,
 past deals, Older, Newer, ddLoadDay, ddShift, ddPastDay, ol.dd.pday,
 ol.dd.past, data-ddday, late play, unranked, ddLate, cw_dd_runs.late,
 second go, cw_dd_runs.again, settings.again, data-ddagain, offline,
@@ -6508,8 +6575,10 @@ bench, cw_dd_bench, cw_dd_bench_load, cw_dd_bench_save, ddBench,
 ddBenchHTML, DD_BENCH, data-ddbench, ol.dd.bn, ol.dd.bq, bots in your seat,
 howPicks, howHTML, HOW_HCP, HOW_DAYS, data-how, howk, Crash of the week,
 Perfect game, seeded bots, seeded, think, board hidden, quit in hand,
-quit confirms, olDDQuit, olDDSure, mix a table, ddMixHTML, ddMixGames,
-DD_MIX, data-ddmix, ol.dd.mix, One go only, lockAsk, DD_TOP, show all, data-ddall, data-ddallx,
+quit confirms, olDDQuit, olDDSure, compare bids, mix a table, cw_dd_mix,
+ddMixLoad, ddMixBtn, ddMixHTML, ddMixClose, DD_MIX, data-ddmix,
+data-ddmixo, data-ddmixx, data-ddmixh, ol.dd.mix, ol.dd.mx, ddMix, mx-hd,
+One go only, lockAsk, DD_TOP, show all, data-ddall, data-ddallx,
 ddAll, ddAllClose, ol.dd.all, rematch settings
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. Schema and grants: §3 (Challenges).
@@ -6517,8 +6586,19 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   card from the stored round (hands = dealt hands, plays = tricks of
   {win, lead, cards[{c,s,ms,auto}]}). Page only, no schema. Ways in: a row
   of the game detail's Hand by hand table (Stats, any round with hands and
-  plays), and the Daily tab's Hand by hand buttons for the past deal on
-  show (games this phone has loaded).
+  plays), a score in Compare bids whose game this phone has loaded
+  (§24 Compare bids), any challenge board row whose game this phone has
+  loaded (data-hvg0, at its first hand; today's Daily deal games stay
+  hidden till 6am), and Bot in their seat's Best and Worst game tiles for
+  a solo game. Until Dec 2026 the Daily tab also had Hand by hand
+  buttons, one per player, for the past deal on show.
+  Each hand opens on its result (hv.out): every seat in bidding order with
+  bid, took, made or missed and the hand's points; Play it through (or
+  an arrow key) steps it card by card, End jumps to the last card, Result
+  goes back. A new hand, or another player's game of the deal, opens on
+  its result. While stepping, a seat reads "bid b · n tricks so far",
+  then "took n" at the end (until Dec 2026 it opened straight on the
+  cards and read "won n", which looked like a result of 0).
   In a daily game, a strip lists the same deal's other players at the same
   hand; tapping one swaps the game and keeps the hand. The daily player is
   the first seat not in bots. Keys: arrows step a card, Home/End jump, Esc
@@ -6547,19 +6627,23 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   that day's hands. Still one go a deal by name or device, on time or
   late. cw_dd_start takes the past day only for the Daily deal and only
   where cw_daily has its deck, deals it as on the day and marks the run
-  late. Late games join that day's Hand by hand and Same deal strips.
+  late. Late games join that day's Compare bids and Same deal strip.
 - Second goes: once your first go at a deal (on time or late) has
   finished, Play it again (data-ddagain) starts another, unranked, as
   often as you like, one in play at a time. Only you see them: the board
   leaves them out and its again list gives your best finished one (place,
   score, how many). The game carries settings.again, so hvDaily leaves
-  it out of Hand by hand and the Same deal strip.
+  it out of the Same deal strip, and cw_dd_mix leaves second goes out.
 - Offline: no Play, late or second-go buttons, a line saying challenges
   need a connection instead; your result for today still shows.
 - Experts and Impossible: three Expert, or three Impossible, bots on new
-  cards each time; the board keeps each name's best go (Experts: best
-  place, then score; Impossible: best score, then place) with games
-  played and, for Impossible, games not finished last.
+  cards each time. Every go is on the board, quits included (a quit is
+  last at the score reached), ordered Experts: place, then score;
+  Impossible: score, then place. Each row has its attempt, the name's nth
+  go counting quits, so a restart shows in the numbering. Until Dec 2026
+  the board kept each name's best go with games played and, for
+  Impossible, games not finished last. Finished Experts goes count in Bot
+  in their seat (§10); Impossible goes and quits never do.
 - Start (cw_dd_start(mode, name, drink, device, bots, day, again)): cw_ol_create a
   private 4-seat, 10-card table; settings gain nextDealer (the day's dealer
   from cw_daily for the Daily deal, else random) and daily (the date) or
@@ -6585,7 +6669,7 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   second person, so there is none against bots. The deck is tied to the
   table's cw_dd_runs row, not its settings. A rematch drops daily,
   challenge and again from its settings (Dec 2026), so it is an ordinary
-  table: not in Hand by hand or Same deal, no challenge quit warning, not
+  table: not in Compare bids or Same deal, no challenge quit warning, not
   hidden till 6am. It copied them before; no such game was stored. Today's
   daily games are hidden from anon reads (§3); the board shows names,
   places and scores only.
@@ -6605,12 +6689,15 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   game's rounds, or the live table's while in play. Daily: {day (the day
   asked for, default today), first (the first day anyone played), rows
   (that day: name, place or null while playing, score, hands, status,
-  late; late rows last; second goes left out), prev (the day before's
-  on-time top 3, kept for old pages), again (per name, that day's second
-  goes: best finished place and score, games finished, playing)};
-  Experts and Impossible ignore day: {rows: name, place, score, games,
-  notLast}. ddLoadDay keeps fetching a past day while a run or a second
-  go there is still in play.
+  late, game; late rows last; second goes left out), prev (the day
+  before's on-time top 3, kept for old pages), again (per name, that
+  day's second goes: best finished place and score, games finished,
+  playing)}; Experts and Impossible ignore day: {rows: name, place,
+  score, attempt, status, hands, game}, a row per go not in play (one
+  per name with games and notLast until Dec 2026). A row whose game this
+  phone has loaded opens the hand viewer (Hand viewer), and the Show all
+  sheet counts goes, not players, on those two boards. ddLoadDay keeps
+  fetching a past day while a run or a second go there is still in play.
   Place is 1 + seats scoring more than seat 0, ties shared.
 - Bench (Dec 2026): bots in your seat. For each day an Easy, a Medium and
   a Hard bot each play the deal from seat 0 against the same three Hard
@@ -6634,7 +6721,8 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   were. tools/benchtest.mjs plays the local cw-bot's bench at each level
   and checks it against the Practice referee, a rerun and the slice and
   move times; --games does the same for the game bench (§10 Bot in their
-  seat) at tables of 3 to 7. Run both after any change to the bench, the
+  seat) at tables of 3 to 7 of Hard bots, then a Hard seat against three
+  Experts. Run both after any change to the bench, the
   table rules or a cwbot.mjs regen, before redeploying.
 - Page: ddPanelHTML on the Online home, Whist, online only, under Play
   online: Challenges with a tab per board (ol.dd.tab), the hint, Play
@@ -6665,17 +6753,35 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   (ddAllClose), focus back to its button; ddPaint keeps its scroll
   through a reload. Until Dec 2026 the page showed only yesterday's top 3,
   then every row.
-- Mix a table (Dec 2026, page only): under Past deals, chips for each
-  board name whose game of that deal this phone has loaded (ddMixGames:
-  settings.daily, not again, earliest finished per name so a rematch
-  isn't taken). Pick 2 to DD_MIX (5); ol.dd.mix holds {day, sel} and
-  resets on a new day. Shows a shelf (gmShelf with a tag line: the
-  board's place on the day, "late" for a late go) and a Hand by hand
-  table, each column that person's own score and bid/won. Bids needn't
-  add up and the hook doesn't apply; trumps aren't shown, as called
-  trumps can differ by game.
+- Compare bids (Dec 2026): a button (data-ddmixo) reading "Compare with
+  other players" under today's board once it shows (your go finished)
+  and under a past deal's board, when 2+ people have finished that deal.
+  It opens a sheet (#ddMix) fed by
+  cw_dd_mix (§3; ddMixLoad, at most once a minute per day while open,
+  into ol.dd.mx). Today's comes back null unless one of this phone's
+  kept seat tokens (olKept, its last 20 tables) is its own finished
+  first go today; the sheet then says to open it on the phone
+  you played on. A sticky header (.mx-hd) holds the title, × and every
+  finished player as a chip in board order (pressed when picked; tap to
+  add or drop, up to DD_MIX, 5). It opens as a game between you and the
+  board's leader, or the second if you lead (else the top two);
+  ol.dd.mix holds {day, sel, touched, open} and resets on a new day.
+  Until Dec 2026 the header held only the picked names, with everyone
+  else in an Add someone list below.
+  Then a shelf (gmShelf, the board's place under each glass, "late" for a
+  late go) and a table, a column each and a row a hand: that person's
+  score and bid/won. A score whose game this phone has loaded (past days
+  only: today's games are hidden, §3) is a button (data-ddmixh) into the
+  hand viewer at that hand. Bids needn't add up and the hook doesn't
+  apply; trumps aren't shown, as called trumps can differ by game. ×,
+  the shade or Esc close it (ddMixClose), focus back to its button.
+  History: was Mix a table until Dec 2026: inline chips under Past deals
+  only, built from games this phone had loaded; the Daily tab's Hand by
+  hand buttons went at the same time.
 - Stats: these are solo bot tables, so splitOnline puts them in
   onlineBots and the Hall of Fame and Elo never count them (§10, §17).
+  Finished Experts games count in Bot in their seat and Luck's Seat
+  figure (§10); Impossible, the Daily deal and every quit don't.
 
 ════════════════════════════════════════════════════════════
 §23  BLACK MARIA

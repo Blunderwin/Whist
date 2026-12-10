@@ -1013,6 +1013,8 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-sheet .sh-hd small{display:block;font-size:13.5px;color:var(--ash)}
 .ol-x{flex:0 0 44px;height:44px;padding:0;border-radius:50%;border:1px solid var(--line-2);background:var(--card);color:var(--ink);font-size:24px;line-height:1}
 .ol-sheet .shelf{margin:12px 0 14px}
+.ol-sheet .mx-hd{position:sticky;top:-10px;z-index:2;margin:-10px -16px 0;padding:10px 16px 6px;background:var(--card);border-bottom:1px solid var(--line-2)}
+.mx-go{padding:0;border:none;background:none;color:inherit;font:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 .ol-pz{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));z-index:46;width:min(340px,calc(100% - 20px));transform:translateX(-50%)}
 .ol-pz-in{padding:14px 16px 12px;border-radius:18px;background:var(--card);color:var(--ink);text-align:center;box-shadow:0 0 0 1px var(--line-2),0 18px 36px -12px rgba(0,0,0,.7);animation:olMenuIn .2s cubic-bezier(.2,.7,.3,1.25)}
 .ol-pz-in h3{margin:0 0 6px;font-family:"Cinzel";font-size:19px;color:var(--ink)}
@@ -6841,16 +6843,16 @@ function findGameById(mode, id){
        eloGain:   E(`One game's change is k &times; (actual &minus; expected): actual counts 1 for each player finished above and &frac12; for a tie; ${vsExp.replace(', averaged over the table', ', summed over the table')} k = ${ELO_K} &divide; &radic;(players &minus; 1) &times; &radic;(rounds &divide; ${NORM_STANDARD_CARDS}) &times; the share of the table that deals (rounds &divide; players, at most 1). Biggest rise first; only games the player was ranked going into.`),
        eloDrop:   E(`One game's change is k &times; (actual &minus; expected): actual counts 1 for each player finished above and &frac12; for a tie; ${vsExp.replace(', averaged over the table', ', summed over the table')} k = ${ELO_K} &divide; &radic;(players &minus; 1) &times; &radic;(rounds &divide; ${NORM_STANDARD_CARDS}) &times; the share of the table that deals (rounds &divide; players, at most 1). Biggest fall first; only games the player was ranked going into.`)
      };
-     const sbHow = `Every finished online game is replayed by Hard bots in every seat, holding the same cards with the same dealer, rules and number of hands. The bots bid, call trumps and play for themselves, seeded by the game, so a replay always comes out the same. Bot seats at the real table, team games, six-suit games and forfeited seats are left out.`;
+     const sbHow = `Every finished online game is replayed on the same cards, with the same dealer, rules and number of hands: a Hard bot sits in each person's seat, and the table's own bots keep their level (Easy, Medium, Hard or Expert). The bots bid, call trumps and play for themselves, seeded by the game, so a replay comes out the same. Quit games, daily deals, games with an Impossible bot, team games, six-suit games, bot seats and forfeited seats are left out.`;
      Object.assign(H, {
-       sbOver:   [sbHow, `The figure is their real score minus the bot's in their seat, averaged over their replayed games. Highest first; the card shows only above 0. Needs ${SB_MIN}+ replayed games, solo games included; no other games minimum.`],
-       sbUnder:  [sbHow, `The figure is their real score minus the bot's in their seat, averaged over their replayed games. Lowest first; the card shows only below 0. Needs ${SB_MIN}+ replayed games, solo games included; no other games minimum.`],
-       sbBeat:   [sbHow, `The share of their replayed games where they outscored the bot in their seat; a level score counts as neither. Highest first; the card shows only above half. Needs ${SB_MIN}+ replayed games, solo games included; no other games minimum.`],
-       sbBeaten: [sbHow, `The share of their replayed games where they outscored the bot in their seat; a level score counts as neither. Lowest first; the card shows only below half. Needs ${SB_MIN}+ replayed games, solo games included; no other games minimum.`],
+       sbOver:   [sbHow, `The figure is their real score minus the bot's in their seat, averaged over their replayed games. Highest first, above or below 0. Needs ${SB_MIN}+ replayed games, solo games included; no other games minimum.`],
+       sbUnder:  [sbHow, `The figure is their real score minus the bot's in their seat, averaged over their replayed games. Lowest first, above or below 0. Needs ${SB_MIN}+ replayed games, solo games included; no other games minimum.`],
+       sbBeat:   [sbHow, `The share of their replayed games where they outscored the bot in their seat; a level score counts as neither. Highest first. Needs ${SB_MIN}+ replayed games, solo games included; no other games minimum.`],
+       sbBeaten: [sbHow, `The share of their replayed games where they outscored the bot in their seat; a level score counts as neither. Lowest first. Needs ${SB_MIN}+ replayed games, solo games included; no other games minimum.`],
        sbRunUp:  [sbHow, `Their replayed games in date order: the most in a row scoring over the bot in their seat. A level score or one under ends the run. Each player's longest, from 2; no games minimum.`],
        sbRunDn:  [sbHow, `Their replayed games in date order: the most in a row scoring under the bot in their seat. A level score or one over ends the run. Each player's longest, from 2; no games minimum.`],
-       sbBig:    Rt(sbHow, `One player in one game: their real score minus the bot's in their seat, biggest first.`),
-       sbBad:    Rt(sbHow, `One player in one game: their real score minus the bot's in their seat, most below first.`)
+       sbBig:    Rt(sbHow, `One player in one game: their real score minus the bot's in their seat, best first.`),
+       sbBad:    Rt(sbHow, `One player in one game: their real score minus the bot's in their seat, worst first.`)
      });
      const hs = /^hs(\d+)$/.exec(key);
      const h = hs ? A(`Contracts made on ${hs[1]}-card hands, each judged against the same hand size at the same table size.`, usual, `Needs 10+ such hands.`)
@@ -7603,16 +7605,16 @@ function playerAwardsHTML(defs, name){
   const suitSym = {S:'&#9824;&#xFE0E;',H:'&#9829;&#xFE0E;',D:'&#9830;&#xFE0E;',C:'&#9827;&#xFE0E;'};
   const ex = mode==="whist" ? eloRatings(state.games.whist).log.find(x=> x.g.id===g.id) : null;
 
-  const order = g.players.map((nm,i)=>({nm,i,pts:t[i]})).sort((a,b)=>b.pts-a.pts);
+  const sbb = sbFor(g), bots = !!sbb && sb.view===g.id, pts = bots ? sbb.s : t, hi = Math.max(...pts), gb = Array.isArray(g.bots) ? g.bots : [];
+  const order = g.players.map((nm,i)=>({nm,i,pts:pts[i]})).sort((a,b)=>b.pts-a.pts);
   const standings = order.map((row,pos)=>{
-    const win = ld.winners.includes(row.i);
+    const win = bots ? row.pts===hi : ld.winners.includes(row.i);
     const rk = ex ? ex.gn[row.i] + 1 : 0;
-    const eloTxt = ex ? `<span class="elo">Rating ${eloMoveHTML(ex, row.i)}${rk<ELO_RANKING_GAMES ? ` · ranking game ${rk} of ${ELO_RANKING_GAMES}` : ''}</span>` : '';
-    return `<li class="${win?'win':''}"><span><span class="pos">${pos+1}</span>${esc(row.nm)}</span><span class="pts">${row.pts}</span>${eloTxt}</li>`;
+    const eloTxt = ex && !bots ? `<span class="elo">Rating ${eloMoveHTML(ex, row.i)}${rk<ELO_RANKING_GAMES ? ` · ranking game ${rk} of ${ELO_RANKING_GAMES}` : ''}</span>` : '';
+    return `<li class="${win?'win':''}"><span><span class="pos">${pos+1}</span>${esc(row.nm)}${bots && !gb[row.i] ? ' <small style="color:var(--ash)">Hard bot</small>' : ''}</span><span class="pts">${row.pts}</span>${eloTxt}</li>`;
   }).join('');
 
   const head = `<tr><th>Rnd</th>${g.players.map(p=>`<th>${esc(p)}</th>`).join('')}</tr>`;
-  const sbb = sbFor(g), bots = !!sbb && sb.view===g.id;
   const body = g.rounds.filter(r=>r.recorded).map(r=>{
     const k = g.rounds.indexOf(r), bh = bots ? (sbb.h || [])[k] : null, R = bh ? { ...r, bids:bh[0], tricks:bh[1], trumps:bh[2] } : r;
     const rd = mode==="twist" ? roundDrinks(R, g.settings) : null;
@@ -7641,7 +7643,7 @@ function playerAwardsHTML(defs, name){
     <ul class="standings" style="margin-top:14px">${standings}</ul>
     <div class="pad" style="margin-top:14px">
     <h3>Hand by hand${bots ? ' &middot; the bots' : ''}</h3>
-    ${sbb ? `<div class="sub">${bots ? 'Hard bots in every seat on the same cards, bidding and calling trumps for themselves. Real totals underneath.' : 'Bots: what Hard bots in every seat scored on the same cards.'} <button type="button" class="btn ghost sm" data-sbview="${esc(g.id)}">${bots ? 'Show the real game' : "Show the bots' game"}</button></div>` : ''}
+    ${sbb ? `<div class="sub">${bots ? "The replay: a Hard bot in each person's seat and the table's bots at their own level, on the same cards, bidding and calling trumps for themselves. Real totals underneath." : "Bots: what the replay scored on the same cards, with a Hard bot in each person's seat."} <button type="button" class="btn ghost sm" data-sbview="${esc(g.id)}">${bots ? 'Show the real game' : "Show the bots' game"}</button></div>` : ''}
     ${!bots && g.rounds.some(hvOK) ? '<div class="sub">Tap a hand to replay it card by card.</div>' : ''}
       <table><thead>${head}</thead><tbody>${body||`<tr><td colspan="${g.players.length+1}" class="rh" style="color:var(--ash);text-align:center">No hands recorded</td></tr>`}</tbody><tfoot>${foot}</tfoot></table>
     </div>
@@ -7649,14 +7651,15 @@ function playerAwardsHTML(defs, name){
 }
 
 /* ---- Luck (§10 Luck): what the cards did to each player, set against chance. Online games carry the deal; games with real cards only the hook. ---- */
-const LUCK_MIN_HANDS = 20, LUCK_MIN_HOOK = 10, LUCK_HCP = { A:4, K:3, Q:2, J:1 };
-const LUCK_EXPLAIN = `<div class="picker-hint">Each figure is set against pure chance, so a grievance can be tested. Cards: high-card points (A 4, K 3, Q 2, J 1) against an average hand that size. Trumps: trumps held against a fair share of what the caller left, on hands someone else called. Hooked: deals where the hook made you miss, against everyone's rate. Upheld or Blessed needs a result chance gives about 1 time in 40; most grumbles are noise. From ${LUCK_MIN_HANDS} hands, or ${LUCK_MIN_HOOK} deals under the hook.</div>`;
+const LUCK_MIN_HANDS = 20, LUCK_MIN_HOOK = 10, LUCK_MIN_SEAT = 5, LUCK_HCP = { A:4, K:3, Q:2, J:1 };
+const LUCK_EXPLAIN = `<div class="picker-hint">Each figure is set against pure chance, so a grievance can be tested. Cards: high-card points (A 4, K 3, Q 2, J 1) against an average hand that size. Trumps: trumps held against a fair share of what the caller left, on hands someone else called. Seat: where the Hard bot put in your seat finished on the same cards (Bot in their seat), 1st, 2nd and so on, against an even spread. It says whether you're dealt winning or losing seats, not how often you win. Upheld or Blessed needs a result chance gives about 1 time in 40; most grumbles are noise. From ${LUCK_MIN_HANDS} hands, or ${LUCK_MIN_SEAT} replayed games.</div>`;
+const luckSeatTxt = p=> p.sPl.map((c, k)=> c ? `${ddOrd(k + 1)} ${c}` : "").filter(Boolean).join(", ");
 const lPct = x=>{ const r = Math.round(x * 100); return (r > 0 ? "+" : r < 0 ? "&minus;" : "&plusmn;") + Math.abs(r) + "%"; };
 const lSec = ms=> ms==null ? "&ndash;" : (ms / 1000).toFixed(1) + "s";
 function luckVerdict(z){ return z==null ? "Not enough hands yet" : z <= -2 ? "Grievance upheld" : z <= -1 ? "Hard done by, but could be chance" : z < 1 ? "Grievance dismissed: normal luck" : z < 2 ? "Doing nicely, could be chance" : "Blessed. No complaints allowed"; }
 function luckShort(z){ return z==null ? "" : z <= -2 ? "hard done by" : z <= -1 ? "unlucky?" : z < 1 ? "normal luck" : z < 2 ? "lucky?" : "blessed"; }
-function luckStats(games){
-  const P = {}, at = nm=> P[nm] ??= { name:nm, hands:0, hcp:0, hcpE:0, hcpV:0, tHands:0, tr:0, trE:0, trV:0, strong:0, strongMiss:0, hookN:0, hooked:0, bidMs:[], bidMade:[], bidMiss:[], cardMs:[], trail:[] };
+function luckStats(games, seats){
+  const P = {}, at = nm=> P[nm] ??= { name:nm, hands:0, hcp:0, hcpE:0, hcpV:0, tHands:0, tr:0, trE:0, trV:0, strong:0, strongMiss:0, hookN:0, hooked:0, bidMs:[], bidMade:[], bidMiss:[], cardMs:[], trail:[], sN:0, sU:0, sV:0, sPl:[] };
   let hookN = 0, hooked = 0, strong = 0, strongMiss = 0;
   for(const g of [...(games || [])].sort((a, b)=> Date.parse(a.finishedAt) - Date.parse(b.finishedAt))){
     if(!g.finishedAt) continue;
@@ -7688,13 +7691,26 @@ function luckStats(games){
       (r.plays || []).forEach(t=> (t.cards || []).forEach(e=>{ if(person(e.s) && !e.auto && Number.isFinite(e.ms)) at(g.players[e.s]).cardMs.push(e.ms); }));
     }
   }
+  // Seat (§10 Luck): where the replay's Hard bot in each person's seat finished, against a uniform finish.
+  for(const g of seats || []){
+    const b = sbFor(g), bots = Array.isArray(g.bots) ? g.bots : [];
+    if(!b || !g.finishedAt) continue;
+    const n = b.s.length;
+    g.players.forEach((nm, i)=>{
+      const p = P[nm];
+      if(!p || bots[i] || isBotName(nm) || String(nm || "").includes("+") || (g.forfeits && g.forfeits[i])) return;
+      const up = b.s.filter(v=> v > b.s[i]).length, lo = b.s.filter(v=> v < b.s[i]).length;
+      p.sN++; p.sU += (lo + (n - 1 - up - lo) / 2) / (n - 1) - 0.5; p.sV += (n + 1) / (12 * (n - 1)); p.sPl[up] = (p.sPl[up] || 0) + 1;
+    });
+  }
   const rate = hookN ? hooked / hookN : 0, z = (x, v)=> v > 0 ? x / Math.sqrt(v) : 0;
   const med = a=>{ if(!a.length) return null; const s = [...a].sort((x, y)=> x - y), m = s.length >> 1; return s.length & 1 ? s[m] : (s[m - 1] + s[m]) / 2; };
   for(const p of Object.values(P)){
     p.cardsOK = p.hands >= LUCK_MIN_HANDS; p.cardsPct = p.hcpE ? p.hcp / p.hcpE - 1 : 0; p.cardsZ = z(p.hcp - p.hcpE, p.hcpV);
     p.trOK = p.tHands >= LUCK_MIN_HANDS; p.trPct = p.trE ? p.tr / p.trE - 1 : 0; p.trZ = z(p.tr - p.trE, p.trV);
     p.hookOK = p.hookN >= LUCK_MIN_HOOK; p.hookRate = p.hookN ? p.hooked / p.hookN : 0; p.hookZ = -z(p.hooked - p.hookN * rate, p.hookN * rate * (1 - rate));
-    const zs = [p.cardsOK && p.cardsZ, p.trOK && p.trZ, p.hookOK && p.hookZ].filter(x=> x!==false);
+    p.seatOK = p.sN >= LUCK_MIN_SEAT; p.seatZ = z(p.sU, p.sV);
+    const zs = [p.cardsOK && p.cardsZ, p.trOK && p.trZ, seats ? p.seatOK && p.seatZ : p.hookOK && p.hookZ].filter(x=> x!==false);
     p.luckZ = zs.length ? zs.reduce((a, b)=> a + b, 0) / Math.sqrt(zs.length) : null;
     p.bidMed = med(p.bidMs); p.cardMed = med(p.cardMs);
     const a = med(p.bidMiss), b = med(p.bidMade);
@@ -7703,10 +7719,10 @@ function luckStats(games){
   return { players:Object.values(P), hookRate:rate, strongRate:strong ? strongMiss / strong : 0 };
 }
 function luckFoldsHTML(st){
-  const on = state.hofScope==="online", L = luckStats(st.recent), s = n=> n===1 ? "" : "s";
+  const on = state.hofScope==="online", L = luckStats(st.recent, on ? sbGames(st.recent) : null), s = n=> n===1 ? "" : "s";
   const row = (p, line)=> `<li class="hof-row" data-player="${esc(p.name)}" style="cursor:pointer"><span class="nv"><span class="nm">${esc(p.name)}</span><span class="aw-v">${line}</span></span><span class="chev">&rsaquo;</span></li>`;
   const lucky = L.players.filter(p=> p.luckZ!=null).sort((a, b)=> b.luckZ - a.luckZ || a.name.localeCompare(b.name));
-  const bits = p=> [p.cardsOK && `cards ${lPct(p.cardsPct)}`, p.trOK && `trumps ${lPct(p.trPct)}`, p.hookOK && `hooked ${p.hooked} of ${p.hookN}`].filter(Boolean).join(" &middot; ");
+  const bits = p=> [p.cardsOK && `cards ${lPct(p.cardsPct)}`, p.trOK && `trumps ${lPct(p.trPct)}`, on ? p.seatOK && `seat's bot ${luckSeatTxt(p)}` : p.hookOK && `hooked ${p.hooked} of ${p.hookN}`].filter(Boolean).join(" &middot; ");
   const luck = (on ? LUCK_EXPLAIN : `<div class="picker-hint">Only the hook here: games with real cards don't record the deal. Online games add cards and trumps.</div>`) + (lucky.length ? `<ul class="hof pairs">${lucky.map(p=> row(p, `${luckVerdict(p.luckZ)} &middot; ${bits(p)}`)).join("")}</ul>` : `<div class="picker-hint">Not enough hands yet.</div>`);
   const think = L.players.filter(p=> p.bidMs.length >= LUCK_MIN_HANDS).sort((a, b)=> a.bidMed - b.bidMed);
   const tell = p=> p.tell==null || Math.abs(p.tell) < .2 ? "" : ` &middot; ${Math.round(Math.abs(p.tell) * 100)}% ${p.tell > 0 ? "longer" : "quicker"} over bids they miss`;
@@ -7725,13 +7741,14 @@ function luckTrailHTML(p){
   return `<h3 class="sec">Card luck, hand by hand</h3><svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" role="img" aria-label="Card points ${d >= 0 ? "above" : "below"} chance over ${N} hands"><polygon points="${band}" fill="var(--line-2)" opacity=".6"/><line x1="0" x2="${W}" y1="${H/2}" y2="${H/2}" stroke="var(--ash)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><polyline points="${tr.map(([y], i)=> `${X(i)},${Y(y)}`).join(" ")}" fill="none" stroke="var(--gold)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="picker-hint">Card points over ${N} hands, as a running total above or below chance (now ${d >= 0 ? "+" : "&minus;"}${Math.abs(Math.round(d))}). The shaded band is where 19 in 20 players would sit; outside it is real luck.</div>`;
 }
 function luckPlayerHTML(st, nm){
-  const on = state.hofScope==="online", L = luckStats(st.recent), p = L.players.find(x=> x.name===nm);
+  const on = state.hofScope==="online", L = luckStats(st.recent, on ? sbGames(st.recent) : null), p = L.players.find(x=> x.name===nm);
   if(!p) return "";
   const t = (big, lbl, who)=> `<div class="stat"><div class="big">${big}</div><div class="lbl">${lbl}</div>${who ? `<div class="who">${who}</div>` : ""}</div>`;
   const tiles = [
     on && t(p.cardsOK ? lPct(p.cardsPct) : "&ndash;", "Cards dealt", p.cardsOK ? luckVerdict(p.cardsZ) : `${p.hands} of ${LUCK_MIN_HANDS} hands`),
     on && t(p.trOK ? lPct(p.trPct) : "&ndash;", "Trumps held", p.trOK ? luckVerdict(p.trZ) : `${p.tHands} of ${LUCK_MIN_HANDS} hands`),
-    t(p.hookN ? `${p.hooked}/${p.hookN}` : "&ndash;", "Hooked", p.hookOK ? `${Math.round(p.hookRate * 100)}% v ${Math.round(L.hookRate * 100)}% table &middot; ${luckVerdict(p.hookZ)}` : `${p.hookN} of ${LUCK_MIN_HOOK} deals`),
+    on && t(p.sN ? `${p.sPl[0] || 0}/${p.sN}` : "&ndash;", "Seat's bot came 1st", p.seatOK ? `${luckSeatTxt(p)} &middot; ${luckVerdict(p.seatZ)}` : `${p.sN} of ${LUCK_MIN_SEAT} replayed games`),
+    !on && t(p.hookN ? `${p.hooked}/${p.hookN}` : "&ndash;", "Hooked", p.hookOK ? `${Math.round(p.hookRate * 100)}% v ${Math.round(L.hookRate * 100)}% table &middot; ${luckVerdict(p.hookZ)}` : `${p.hookN} of ${LUCK_MIN_HOOK} deals`),
     on && p.strong && t(`${p.strongMiss}/${p.strong}`, "Bad beats", `strong hands missed v ${Math.round(L.strongRate * 100)}% table`)
   ].filter(Boolean).join("");
   const think = on && p.bidMs.length ? `<h3 class="sec">Thinking time</h3><div class="stat-grid">${t(lSec(p.bidMed), "To bid", `${p.bidMs.length} bids`)}${t(lSec(p.cardMed), "To play a card", `${p.cardMs.length} cards`)}${p.tell!=null ? t(lPct(p.tell), "Before a miss", "bid time v bids made") : ""}</div>` : "";
@@ -7864,9 +7881,9 @@ function bbPlayerHTML(st, nm){
   return foldHTML("pbots", "Bids v the bots", body + `<div class="picker-hint" id="bbProg"${t ? "" : " hidden"}>${t}</div>`, p && p.ok ? `${pc(p.like)} bot-like` : "");
 }
 /* ---- Bot in their seat (§10 Bot in their seat): Hard bots in every seat replay each finished online game on the same cards (cw-bot, cw_game_bench); each person's score is set against the bot's in their seat. ---- */
-const SB_KEY = "cw_seatbench", SB_MIN = 5;
+const SB_KEY = "cw_seatbench2", SB_MIN = 5;
 const SB_GROUPS = [['Against the bot', ['sbOver','sbUnder','sbBeat','sbBeaten']], ['Records', ['sbRunUp','sbRunDn','sbBig','sbBad']]];
-const SB_EXPLAIN = `<div class="picker-hint">Every finished online game is replayed by Hard bots in every seat, holding the same cards with the same dealer and rules. Each person's score is set against the bot's in their seat: over the bot means they did more with those cards than a Hard bot would. The bots bid and call trumps for themselves, so a hand can play out differently. Games alone against Hard bots count here too, and nowhere else in the Hall of Fame. Boards need ${SB_MIN} replayed games.</div>`;
+const SB_EXPLAIN = `<div class="picker-hint">Every finished online game is replayed on the same cards, with the same dealer and rules: a Hard bot sits in each person's seat and the table's own bots keep their level. Each person's score is set against the bot's in their seat: over the bot means they did more with those cards than a Hard bot would. The bots bid and call trumps for themselves, so a hand can play out differently. Games alone against bots, the Experts challenge included, count here too, and nowhere else in the Hall of Fame. Quit games and games with an Impossible bot never count. Boards need ${SB_MIN} replayed games.</div>`;
 const sb = { d:null, at:0, loading:false, run:false, wait:0, prog:"", view:null, token:Math.random().toString(36).slice(2) + Date.now().toString(36) };
 function sbData(){
   if(sb.d) return sb.d;
@@ -7881,7 +7898,7 @@ function sbPending(){
   const d = sbData(), people = g=> g.players.length - (Array.isArray(g.bots) ? g.bots.filter(Boolean).length : 0);
   return [...(state.games.online || []), ...(state.games.onlineBots || [])].some(g=>{
     const st = g.settings || {};
-    return g.status==="done" && !d.has(g.id) && st.suits!==6 && !st.daily && !st.challenge && people(g) >= 1 && !g.players.some(p=> String(p || "").includes("+")) && (g.rounds || []).length > 0 && g.rounds.every(r=> Array.isArray(r.hands));
+    return g.status==="done" && !d.has(g.id) && st.suits!==6 && !st.daily && people(g) >= 1 && !(Array.isArray(g.bots) ? g.bots : []).some(b=> b && b.level==="impossible") && !g.players.some(p=> String(p || "").includes("+")) && (g.rounds || []).length > 0 && g.rounds.every(r=> Array.isArray(r.hands));
   });
 }
 function sbPaint(){ if(state.tab==="stats" && state.hofScope==="online") render(); }
@@ -7890,10 +7907,10 @@ async function sbLoad(){
   if(sb.loading || !netUp || Date.now() - sb.at < 300000) return;
   sb.loading = true; sb.at = Date.now();
   try{
-    const rows = await Online.rpc("cw_game_bench_list"), d = sbData(), n = d.size;
-    if(Array.isArray(rows)) rows.forEach(x=> d.set(x.g, { s:x.s, h:x.h }));
+    const rows = await Online.rpc("cw_game_bench_list"), d = sbData(), was = JSON.stringify([...d]);
+    if(Array.isArray(rows)){ d.clear(); rows.forEach(x=> d.set(x.g, { s:x.s, h:x.h })); }
     sbSave();
-    if(d.size!==n) sbPaint();
+    if(JSON.stringify([...d])!==was) sbPaint();
   }catch(e){ sb.at = Date.now() - 240000; }
   finally{ sb.loading = false; }
 }
@@ -7922,13 +7939,13 @@ async function sbRun(){
   await sbLoad();
   if(sbPending()) sbDrive();
 }
-// The Hall of Fame games showing plus games alone against Hard bots (not Hall of Fame games), by the same table-size filter; none under Player-only or Championship.
+// The Hall of Fame games showing plus finished games alone against bots up to Expert, the Experts challenge included (not Hall of Fame games, not daily deals, none with an Impossible bot), by the same table-size filter; none under Player-only or Championship.
 function sbGames(recent){
   const cf = state.statFilter || "all", ids = new Set(recent.map(g=> g.id));
   if(cf==="people" || cf==="champ") return recent;
   return [...recent, ...(state.games.onlineBots || []).filter(g=>{
     const b = (Array.isArray(g.bots) ? g.bots : []).filter(Boolean), st = g.settings || {};
-    return g.status==="done" && g.finishedAt && !ids.has(g.id) && !st.daily && !st.challenge && st.suits!==6 && g.players.length - b.length===1 && b.every(x=> x.level==="hard") && (cf==="all" ? g.players.length >= 3 : g.players.length===+cf);
+    return g.status==="done" && g.finishedAt && !ids.has(g.id) && !st.daily && st.suits!==6 && g.players.length - b.length===1 && !b.some(x=> x.level==="impossible") && (cf==="all" ? g.players.length >= 3 : g.players.length===+cf);
   })];
 }
 function sbStats(games){
@@ -7953,17 +7970,17 @@ function sbDefs(S, names){
   const avg = p=> p.n >= SB_MIN ? p.sum / p.n : null, share = p=> p.n >= SB_MIN ? p.beat / p.n : null;
   const note = `players with ${SB_MIN}+ replayed games`, recs = `top ${RECORD_ROWS} · every replayed game`;
   const tag = g=> `${tableTag(g.players.length, g.rounds.length)} · ${new Date(g.finishedAt).toLocaleDateString()}`;
-  const one = asc=> [...S.seats].sort((a, b)=> asc ? a.d - b.d : b.d - a.d).slice(0, RECORD_ROWS).map(x=> ({ name:x.nm, val:`${sgn(x.d, 0)} · ${x.me} v the bot's ${x.bot} · ${tag(x.g)}`, game:(state.games.whist || []).includes(x.g) ? x.g.id : null, lead:asc ? x.d < 0 : x.d > 0 }));
+  const one = asc=> [...S.seats].sort((a, b)=> asc ? a.d - b.d : b.d - a.d).slice(0, RECORD_ROWS).map(x=> ({ name:x.nm, val:`${sgn(x.d, 0)} · ${x.me} v the bot's ${x.bot} · ${tag(x.g)}`, game:(state.games.whist || []).includes(x.g) ? x.g.id : null, lead:true }));
   const runs = (k, word)=> S.players.filter(p=> p[k] >= 2).sort((a, b)=> b[k] - a[k] || a.name.localeCompare(b.name)).map(p=> pl({ name:p.name, player:p.name, val:`${p[k]} games in a row ${word}`, lead:true }));
   return [
-    { key:'sbOver',   label:'Over the bot',            note, desc:"Who scores most over a Hard bot holding the same cards in their seat, on average.", rows:R(avg, (v, p)=> `${sgn(v)} a game · ${p.n} replayed`, { lead:v=> v > 0 }) },
-    { key:'sbUnder',  label:'Under the bot',           note, desc:"Who scores furthest under a Hard bot holding the same cards in their seat, on average.", rows:R(avg, (v, p)=> `${sgn(v)} a game · ${p.n} replayed`, { asc:true, lead:v=> v < 0 }) },
-    { key:'sbBeat',   label:'Beats the bot',           note, desc:"Who most often outscores the Hard bot in their seat.", rows:R(share, (v, p)=> `over the bot in ${pc(v)} · ${p.beat} of ${p.n}`, { lead:v=> v > 0.5 }) },
-    { key:'sbBeaten', label:'Bot does better',         note, desc:"Who least often outscores the Hard bot in their seat.", rows:R(share, (v, p)=> `over the bot in ${pc(v)} · ${p.beat} of ${p.n}`, { asc:true, lead:v=> v < 0.5 }) },
+    { key:'sbOver',   label:'Best against the bot',      note, desc:"Who scores most against a Hard bot holding the same cards in their seat, on average.", rows:R(avg, (v, p)=> `${sgn(v)} a game · ${p.n} replayed`, { lead:()=> true }) },
+    { key:'sbUnder',  label:'Worst against the bot',     note, desc:"Who scores least against a Hard bot holding the same cards in their seat, on average.", rows:R(avg, (v, p)=> `${sgn(v)} a game · ${p.n} replayed`, { asc:true, lead:()=> true }) },
+    { key:'sbBeat',   label:'Most often over the bot',   note, desc:"Who most often outscores the Hard bot in their seat.", rows:R(share, (v, p)=> `over the bot in ${pc(v)} · ${p.beat} of ${p.n}`, { lead:()=> true }) },
+    { key:'sbBeaten', label:'Least often over the bot',  note, desc:"Who least often outscores the Hard bot in their seat.", rows:R(share, (v, p)=> `over the bot in ${pc(v)} · ${p.beat} of ${p.n}`, { asc:true, lead:()=> true }) },
     { key:'sbRunUp',  label:'Longest run over the bot',  note:'every replayed game · each player\'s longest', desc:"The most games in a row scoring over the bot in their seat.", rows:runs('up', 'over the bot') },
     { key:'sbRunDn',  label:'Longest run under the bot', note:'every replayed game · each player\'s longest', desc:"The most games in a row scoring under the bot in their seat.", rows:runs('dn', 'under the bot') },
-    { key:'sbBig',    label:'Biggest win over the bot',  note:recs, desc:"The biggest score over the bot in their seat in one game.", rows:one(false) },
-    { key:'sbBad',    label:'Biggest loss to the bot',   note:recs, desc:"The biggest score under the bot in their seat in one game.", rows:one(true) }
+    { key:'sbBig',    label:'Best game against the bot',  note:recs, desc:"The best score against the bot in their seat in one game.", rows:one(false) },
+    { key:'sbBad',    label:'Worst game against the bot', note:recs, desc:"The worst score against the bot in their seat in one game.", rows:one(true) }
   ];
 }
 function sbFoldHTML(S, defs, names){
@@ -7976,14 +7993,17 @@ function sbPlayerHTML(st, nm){
   const S = sbStats(sbGames(st.recent)), p = S.players.find(x=> x.name===nm);
   if(!p) return "";
   const mine = S.seats.filter(x=> x.nm===nm), top = mine.reduce((a, x)=> !a || x.d > a.d ? x : a, null), low = mine.reduce((a, x)=> !a || x.d < a.d ? x : a, null);
-  const t = (big, lbl, who, key)=> `<div class="stat${key ? " tap" : ""}"${key ? ` role="button" tabindex="0" data-award="${key}"` : ""}><div class="big">${big}</div><div class="lbl">${lbl}</div>${who ? `<div class="who">${who}</div>` : ""}</div>`;
+  const t = (big, lbl, who, key, go)=> `<div class="stat${key || go ? " tap" : ""}"${key ? ` role="button" tabindex="0" data-award="${key}"` : go ? ` role="button" tabindex="0" ${go}` : ""}><div class="big">${big}</div><div class="lbl">${lbl}</div>${who ? `<div class="who">${who}</div>` : ""}</div>`;
+  const open = x=>{ const rs = hvRounds(x.g); return (state.games.whist || []).includes(x.g) ? `data-game="${esc(x.g.id)}"` : rs.length ? `data-how="${esc(x.g.id)}|${rs[0]}"` : ""; };
+  const day = x=> new Date(x.g.finishedAt).toLocaleDateString(undefined, { day:'numeric', month:'short' });
   const ok = p.n >= SB_MIN, run = p.run > 0 ? `${p.run} over in a row now` : p.run < 0 ? `${-p.run} under in a row now` : "level last time";
   const tiles = [
     t(ok ? sgn(p.sum / p.n) : "&ndash;", "Against the bot", ok ? `points a game &middot; ${p.n} replayed` : `${p.n} of ${SB_MIN} games replayed`, ok ? (p.sum >= 0 ? "sbOver" : "sbUnder") : ""),
-    t(`${p.beat}/${p.n}`, "Over the bot", `games &middot; ${p.under} under`, ok ? "sbBeat" : ""),
+    t(`${p.beat}/${p.n}`, "Over the bot", `games &middot; ${p.under} under`, ok ? (p.beat * 2 >= p.n ? "sbBeat" : "sbBeaten") : ""),
     t(p.up || "&ndash;", "Longest run over", run, p.up >= 2 ? "sbRunUp" : ""),
-    top && top.d > 0 && t(sgn(top.d, 0), "Best game", `${top.me} v the bot's ${top.bot}`),
-    low && low.d < 0 && t(sgn(low.d, 0), "Worst game", `${low.me} v the bot's ${low.bot}`)
+    t(p.dn || "&ndash;", "Longest run under", "games in a row under the bot", p.dn >= 2 ? "sbRunDn" : ""),
+    top && t(sgn(top.d, 0), "Best game", `${top.me} v the bot's ${top.bot} &middot; ${day(top)}`, "", open(top)),
+    low && low!==top && t(sgn(low.d, 0), "Worst game", `${low.me} v the bot's ${low.bot} &middot; ${day(low)}`, "", open(low))
   ].filter(Boolean).join("");
   return foldHTML("pseatbot", "Bot in their seat", `<div class="stat-grid">${tiles}</div>`, ok ? `${sgn(p.sum / p.n)} a game` : "");
 }
@@ -9515,11 +9535,9 @@ function wireStats(){
   $$('#app details[data-fold]').forEach(d=> d.addEventListener('toggle', ()=>{ state.folds[d.dataset.fold] = d.open; }));
   $$('#app .hof-row[data-player]').forEach(li=>{ li.onclick = ()=>{ if(Date.now()-drinkPickedAt<500) return; state.playerY = window.scrollY; state.playerDetail = li.dataset.player; state.pdTab = 'stats'; state.compareOn=false; state.gameDetail=null; state.drinkEdit=null; render(); window.scrollTo(0,0); }; });
   $$('#app [data-pdtab]').forEach(b=> b.onclick = ()=>{ state.pdTab = b.dataset.pdtab; state.drinkEdit = null; render(); });
-  $$('#app [data-how]').forEach(b=> b.onclick = ()=>{ const [id, ri] = b.dataset.how.split('|'); hvOpen(hvFind(id), +ri); });
-  $$('#app tr[data-hv]').forEach(tr=>{
-    const go = ()=>{ const [id, ri] = tr.dataset.hv.split('|'); hvOpen(hvFind(id), +ri); };
-    tr.onclick = go;
-    tr.onkeydown = e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); go(); } };
+  $$('#app [data-how]').forEach(b=>{
+    b.onclick = ()=>{ const [id, ri] = b.dataset.how.split('|'); hvOpen(hvFind(id), +ri); };
+    if(b.tagName!=='BUTTON') b.onkeydown = e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); b.onclick(); } };
   });
   $$('#app tr[data-hv]').forEach(tr=>{
     const go = ()=>{ const [id, ri] = tr.dataset.hv.split('|'); hvOpen(hvFind(id), +ri); };
@@ -9527,7 +9545,10 @@ function wireStats(){
     tr.onkeydown = e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); go(); } };
   });
   const openGame = id=>{ state.gameDetail = { mode: statDataset(), id, from: state.playerDetail, y: window.scrollY }; state.playerDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); };
-  $$('#app .hof-row[data-game]').forEach(li=>{ li.onclick = ()=> openGame(li.dataset.game); });
+  $$('#app .hof-row[data-game], #app .stat[data-game]').forEach(li=>{
+    li.onclick = ()=> openGame(li.dataset.game);
+    if(li.classList.contains('stat')) li.onkeydown = e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); li.onclick(); } };
+  });
   $$('#app [data-award]').forEach(b=>{
     b.onclick = ()=>{ state.awardDetail = { mode: statDataset(), key: b.dataset.award, from: state.playerDetail, y: window.scrollY }; state.boardView=0; state.playerDetail=null; state.gameDetail=null; state.compareOn=false; render(); window.scrollTo(0,0); };
     if(b.tagName!=='BUTTON') b.onkeydown = e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); b.onclick(); } };
@@ -9803,9 +9824,9 @@ function olName(){
   if(v && v!==LS.get(OL_NAME_KEY)){ LS.set(OL_NAME_KEY, v); applyPrefs(); }
   return v;
 }
-// Seat tokens kept past Leave (§16 Games in progress): the last 10 tables this device sat at, so Rejoin can take the seat back.
+// Seat tokens kept past Leave (§16 Games in progress): the last 20 tables this device sat at, so Rejoin can take the seat back and Compare bids can open today's deal; cw_ol_live and cw_dd_mix read 20 at most.
 function olKept(){ try{ const k = JSON.parse(LS.get("cw_ol_kept") || "{}"); return k && typeof k==="object" ? k : {}; }catch{ return {}; } }
-function olKeep(code, token){ const k = olKept(); delete k[code]; k[code] = token; LS.set("cw_ol_kept", JSON.stringify(Object.fromEntries(Object.entries(k).slice(-10)))); }
+function olKeep(code, token){ const k = olKept(); delete k[code]; k[code] = token; LS.set("cw_ol_kept", JSON.stringify(Object.fromEntries(Object.entries(k).slice(-20)))); }
 async function olEnter(r){
   nameOk.clear();
   Object.assign(ol, { code:r.code, token:r.token, watch:!!r.watch, view:null, err:"", form:"", sel:null, hold:null, linger:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, botAt:null, ann:null, pre:null, brPre:null, land:null, back:null, menu:false, endHold:null, leadAt:null, cbSel:null, cbPad:null, local:null, lo:null });
@@ -10130,7 +10151,7 @@ async function brOnline(){
 const DD_MODES = [["daily","Daily deal"],["expert","Experts"],["impossible","Impossible"]];
 const DD_TOP = 10;
 const DD_LEVEL = { daily:"hard", expert:"expert", impossible:"impossible" };
-const DD_HINT = { daily:"Today's ten hands, the same for everyone: you against three Hard bots. One go a day, a new deal at 6am. Ranked by finishing place, then score; quit and you're fourth.", expert:"You against three Expert bots, who play as a team to sink you. New cards every time. Ranked by best finish, then score.", impossible:"Three Impossible bots that see every hand, yours included. Ranked by best score, with how often you dodged last place." };
+const DD_HINT = { daily:"Today's ten hands, the same for everyone: you against three Hard bots. One go a day, a new deal at 6am. Ranked by finishing place, then score; quit and you're fourth.", expert:"You against three Expert bots, who play as a team to sink you. New cards every time. Every go goes on the board with its attempt number, ranked by finish, then score; a quit counts as last.", impossible:"Three Impossible bots that see every hand, yours included. Every go goes on the board with its attempt number, ranked by score, then finish." };
 const ddOrd = n=> n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th","st","nd","rd"][n % 10] || "th");
 const ddShift = (day, n)=> new Date(Date.parse(day + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const ddPastDay = d=> d && d.day ? (ol.dd.pday && ol.dd.pday < d.day ? ol.dd.pday : ddShift(d.day, -1)) : null;
@@ -10186,46 +10207,66 @@ function ddBenchHTML(b, day){
   const h = left.length ? Math.min(...left.map(l=> (x[l] && x[l].hand) || 1)) : 10;
   return `<div class="picker-hint"${left.length ? ` data-ddbench="${esc(day)}"` : ""}>Bots in your seat on this deal: ${got}${left.length ? `${got ? "; " : ""}${netUp ? `the rest are playing (hand ${h} of 10)…` : "not played yet."}` : ""}</div>`;
 }
-// Mix a table (§24 Mix a table): up to DD_MIX people's games of one past deal side by side, each with their own bids and tricks.
+// Compare bids (§24 Compare bids): up to DD_MIX people's games of one Daily deal side by side, each with their own bids and tricks; today's open only to a phone that has finished its go (cw_dd_mix).
 const DD_MIX = 5;
-function ddMixGames(day){
-  const by = new Map();
-  hvAll().filter(g=> g.settings && g.settings.daily===day && !g.settings.again && (g.rounds || []).some(r=> r.recorded))
-    .sort((a, b)=> Date.parse(a.finishedAt || 0) - Date.parse(b.finishedAt || 0))
-    .forEach(g=>{ const k = String(g.players[hvHuman(g)] || "").toLowerCase(); if(k && !by.has(k)) by.set(k, g); });
-  return by;
+async function ddMixLoad(day){
+  const D = ol.dd, X = D.mx ??= {}, x = X[day];
+  if(!netUp || !day || (x && Date.now() - x.at < 60000)) return;
+  X[day] = { at:Date.now(), data:x ? x.data : undefined };
+  try{ X[day].data = await Online.rpc("cw_dd_mix", { p_day:day, p_seats:Object.entries(olKept()).map(([c, t])=> ({ c, t })) }); D.err = ""; }
+  catch(e){ X[day].at = Date.now() - 50000; D.err = olMsg(e); }
+  ddPaint();
 }
-function ddMixHTML(day, rows){
-  const by = ddMixGames(day), M = ol.dd.mix && ol.dd.mix.day===day ? ol.dd.mix : (ol.dd.mix = { day, sel:[] });
-  const names = rows.map(r=> r.name).filter(n=> by.has(String(n).toLowerCase()));
-  if(names.length < 2) return "";
-  const sel = M.sel.filter(n=> names.includes(n));
-  const chips = names.map(n=>{ const on = sel.includes(n); return `<button type="button" class="chip" data-ddmix="${esc(n)}" aria-pressed="${on}"${!on && sel.length >= DD_MIX ? " disabled" : ""}>${esc(n)}</button>`; }).join("");
-  const head = `<h3 class="sec">Mix a table</h3><div class="picker-hint">Pick up to ${DD_MIX} people who played this deal to see their games as one table. Each keeps their own bids, so they won't add up to the hand, and the hook doesn't apply. Under each glass: where they finished on the day.</div><div class="chip-row">${chips}</div>`;
-  if(sel.length < 2) return head;
-  const gs = sel.map(n=> by.get(String(n).toLowerCase())), seat = gs.map(hvHuman);
-  const t = gs.map((g, k)=> totals(g)[seat[k]]), hi = Math.max(...t), lead = t.map((v, k)=> v===hi ? k : -1).filter(k=> k >= 0);
-  const drinks = gs.map((g, k)=> (Array.isArray(g.drinks) && g.drinks[seat[k]]) || drinkFor(sel[k]));
-  const place = sel.map(n=>{ const r = rows.find(x=> String(x.name).toLowerCase()===String(n).toLowerCase()); return !r || r.place==null ? "" : `${ddOrd(r.place)}${r.late ? " late" : ""}`; });
-  const n = Math.max(...gs.map(g=> g.rounds.length));
-  const body = Array.from({ length:n }, (_, i)=>{
-    const c = gs.find(g=> g.rounds[i]).rounds[i].cards;
-    return `<tr><td class="rh">${c}c</td>${gs.map((g, k)=>{
-      const r = g.rounds[i], s = seat[k];
-      if(!r || !r.recorded) return `<td class="sc">&middot;</td>`;
-      const b = r.bids[s], w = r.tricks[s];
-      return `<td class="sc"><span class="${b!=null && b===w ? "made" : ""}">${roundScore(b, w, g.settings)}</span><br><small style="color:var(--ash)">bid ${b ?? "·"}/${w ?? "·"}</small></td>`;
-    }).join("")}</tr>`;
-  }).join("");
-  return `${head}${gmShelf(`ddmix|${day}`, sel, drinks, t, lead, "ddmix", null, place)}<div class="pad"><table><thead><tr><th>Rnd</th>${sel.map(x=> `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${body}</tbody><tfoot><tr><td>Total</td>${t.map(v=> `<td>${v}</td>`).join("")}</tr></tfoot></table></div>`;
+function ddMixBtn(day, rows){
+  return rows.filter(r=> r.place!=null).length < 2 ? "" : `<button type="button" class="btn ghost sm" data-ddmixo="${esc(day)}" style="margin-top:8px">Compare with other players</button>`;
+}
+function ddMixHTML(day, rows, lbl){
+  const M = ol.dd.mix, x = (ol.dd.mx || {})[day], list = x ? x.data : undefined, key = n=> String(n).toLowerCase(), lo = key(LS.get(ME_KEY) || "");
+  const by = new Map((Array.isArray(list) ? list : []).map(p=> [key(p.name), p]));
+  const names = rows.map(r=> r.name).filter(n=> by.has(key(n)));
+  const sel = M.sel = (M.touched ? M.sel : [...names.filter(n=> key(n)===lo), ...names]).filter((n, i, a)=> names.includes(n) && a.indexOf(n)===i).slice(0, M.touched ? DD_MIX : 2);
+  const chip = n=>{ const on = sel.includes(n); return `<button type="button" class="chip" data-ddmix="${esc(n)}" aria-pressed="${on}"${!on && sel.length >= DD_MIX ? " disabled" : ""}>${esc(n)}</button>`; };
+  const hint = s=> `<div class="picker-hint">${s}</div>`;
+  const hd = `<div class="mx-hd"><div class="sh-hd"><div><h3>Compare with other players</h3><small>${esc(lbl)}${names.length >= 2 ? ` &middot; pick up to ${DD_MIX}` : ""}</small></div><button type="button" class="ol-x" data-ddmixx aria-label="Close compare">&times;</button></div>${names.length >= 2 ? `<div class="chip-row">${names.map(chip).join("")}</div>` : ""}</div>`;
+  let body = list===undefined ? hint(netUp ? "Loading…" : "Offline.") : list===null ? hint("Today's games open on the phone you played today's deal on, once your go has finished.") : names.length < 2 ? hint("Nobody else has finished this deal yet.") : sel.length < 2 ? hint("Pick two or more names above to compare.") : "";
+  if(Array.isArray(list) && sel.length >= 2){
+    const ps = sel.map(n=> by.get(key(n))), gs = ps.map(p=> p.id ? hvFind(p.id) : null);
+    const pts = ps.map(p=> p.rounds.map(r=> roundScore(r[1], r[2], p.settings)));
+    const t = pts.map(a=> a.reduce((s, v)=> s + v, 0)), hi = Math.max(...t), lead = t.map((v, k)=> v===hi ? k : -1).filter(k=> k >= 0);
+    const drinks = ps.map((p, k)=> p.drink || drinkFor(sel[k]));
+    const place = sel.map(n=>{ const r = rows.find(y=> key(y.name)===key(n)); return !r || r.place==null ? "" : `${ddOrd(r.place)}${r.late ? " late" : ""}`; });
+    let go = false;
+    const tb = Array.from({ length:Math.max(...ps.map(p=> p.rounds.length)) }, (_, i)=>{
+      const c = ps.find(p=> p.rounds[i]).rounds[i][0];
+      return `<tr><td class="rh">${c}c</td>${ps.map((p, k)=>{
+        const r = p.rounds[i], g = gs[k];
+        if(!r || r[1]==null) return `<td class="sc">&middot;</td>`;
+        const s = `<span class="${r[1]===r[2] ? "made" : ""}">${pts[k][i]}</span><br><small style="color:var(--ash)">bid ${r[1]}/${r[2] ?? "·"}</small>`;
+        if(!g || !hvOK(g.rounds[i])) return `<td class="sc">${s}</td>`;
+        go = true;
+        return `<td class="sc"><button type="button" class="mx-go" data-ddmixh="${esc(g.id)}|${i}" aria-label="Replay ${esc(sel[k])}'s hand ${i + 1}">${s}</button></td>`;
+      }).join("")}</tr>`;
+    }).join("");
+    body += hint(`Each keeps their own bids, so they won't add up to the hand, and the hook doesn't apply. Under each glass: where they finished on the day.${go ? " Tap an underlined score to replay that hand." : ""}`)
+      + gmShelf(`ddmix|${day}`, sel, drinks, t, lead, "ddmix", null, place)
+      + `<div class="pad"><table><thead><tr><th>Rnd</th>${sel.map(n=> `<th>${esc(n)}</th>`).join("")}</tr></thead><tbody>${tb}</tbody><tfoot><tr><td>Total</td>${t.map(v=> `<td>${v}</td>`).join("")}</tr></tfoot></table></div>`;
+  }
+  return `<button type="button" class="ol-shade" data-ddmixx aria-label="Close compare"></button><div class="ol-sheet" id="ddMix" role="dialog" aria-modal="true" aria-label="Compare with other players" tabindex="-1" style="outline:none">${hd}${body}</div>`;
+}
+function ddMixClose(){
+  const M = ol.dd.mix, d = M && M.open;
+  if(M) M.open = null;
+  ddPaint();
+  const b = d ? $(`#ddPanel [data-ddmixo="${CSS.escape(d)}"]`) : null;
+  if(b) b.focus({ preventScroll:true });
 }
 function ddPaint(){
-  const el = $("#ddPanel"), was = $("#ddAll");
+  const el = $("#ddPanel"), was = $("#ddAll") || $("#ddMix");
   if(!el || state.tab!=="online" || ol.code) return;
   const y = was ? was.scrollTop : 0;
   el.outerHTML = ddPanelHTML();
   ddWire();
-  const s = $("#ddAll");
+  const s = $("#ddAll") || $("#ddMix");
   if(s) s.scrollTop = y;
 }
 function ddAllClose(){
@@ -10253,27 +10294,37 @@ function ddWire(){
   };
   if(late) late.onclick = run(late.dataset.day);
   $$("#ddPanel [data-ddagain]").forEach(b=> b.onclick = run(b.dataset.ddagain, true));
-  $$("#ddPanel [data-hvg0]").forEach(b=> b.onclick = ()=> hvOpen(hvFind(b.dataset.hvg0), 0));
   $$("#ddPanel [data-ddday]").forEach(b=> b.onclick = ()=>{ if(!b.dataset.ddday) return; ol.dd.pday = b.dataset.ddday; ddPaint(); });
   $$("#ddPanel [data-ddbench]").forEach(e=> ddBench(e.dataset.ddbench));
-  $$("#ddPanel [data-ddmix]").forEach(b=> b.onclick = ()=>{ const M = ol.dd.mix, n = b.dataset.ddmix; M.sel = M.sel.includes(n) ? M.sel.filter(x=> x!==n) : [...M.sel, n].slice(0, DD_MIX); ddPaint(); });
+  $$("#ddPanel [data-ddmixo]").forEach(b=> b.onclick = ()=>{ const M = ol.dd.mix ??= { day:null, sel:[], touched:false, open:null }, d = b.dataset.ddmixo; if(M.day!==d) Object.assign(M, { day:d, sel:[], touched:false }); M.open = d; ddPaint(); });
+  $$("#ddPanel [data-ddmix]").forEach(b=> b.onclick = ()=>{ const M = ol.dd.mix, n = b.dataset.ddmix; M.touched = true; M.sel = M.sel.includes(n) ? M.sel.filter(x=> x!==n) : [...M.sel, n].slice(0, DD_MIX); ddPaint(); });
+  $$("#ddPanel [data-ddmixx]").forEach(b=> b.onclick = ddMixClose);
+  $$("#ddPanel [data-ddmixh]").forEach(b=> b.onclick = ()=>{ const [id, i] = b.dataset.ddmixh.split("|"), g = hvFind(id); if(g) hvOpen(g, +i); });
+  $$("#ddPanel [data-hvg0]").forEach(b=>{
+    b.onclick = ()=> hvOpen(hvFind(b.dataset.hvg0), 0);
+    b.onkeydown = e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); b.onclick(); } };
+  });
   $$("#ddPanel [data-ddall]").forEach(b=> b.onclick = ()=>{ ol.dd.all = b.dataset.ddall; ddPaint(); });
   $$("#ddPanel [data-ddallx]").forEach(b=> b.onclick = ddAllClose);
-  const sh = $("#ddAll");
+  const sh = $("#ddAll") || $("#ddMix"), shx = sh && sh.id==="ddMix" ? ddMixClose : ddAllClose;
   if(sh){
-    sh.onkeydown = e=>{ if(e.key==="Escape"){ e.preventDefault(); ddAllClose(); } };
-    if(!sh.contains(document.activeElement)) sh.focus({ preventScroll:true });
+    sh.onkeydown = e=>{ if(e.key==="Escape"){ e.preventDefault(); shx(); } };
+    if(!sh.contains(document.activeElement) && !$("#hvBox")) sh.focus({ preventScroll:true });
   }
   ddLoad(ol.dd.tab);
   if(ol.dd.tab==="daily") ddLoadDay(ddPastDay(ol.dd.data.daily));
+  if(ol.dd.mix && ol.dd.mix.open) ddMixLoad(ol.dd.mix.open);
 }
 function ddPanelHTML(){
   const D = ol.dd ??= { tab:"daily", data:{}, at:{}, err:"", past:{}, pat:{}, pday:null }, t = D.tab, d = D.data[t], me = LS.get(ME_KEY), lo = String(me || "").toLowerCase();
   const rows = d && Array.isArray(d.rows) ? d.rows : null, mine = rows && me ? rows.find(r=> String(r.name).toLowerCase()===lo) : null;
   const tabs = `<div class="seg sp-mode g3" role="group" aria-label="Challenge" style="margin-top:12px">${DD_MODES.map(([k, l])=> `<button type="button" class="btn sm ghost segbtn" data-ddtab="${k}" aria-pressed="${t===k}">${l}</button>`).join("")}</div>`;
   const fig = r=> t==="impossible" ? `${r.score}` : r.place==null ? "playing…" : `${ddOrd(r.place)} &middot; ${r.score}`;
-  const meta = r=> t==="daily" ? [r.late ? "late, unranked" : "", r.place==null ? `${r.hands} of 10 hands` : r.status!=="done" ? `quit in hand ${Math.min(r.hands + 1, 10)}` : ""].filter(Boolean).join(" &middot; ") : `${r.games} game${r.games===1 ? "" : "s"}${t==="impossible" ? ` &middot; ${r.notLast} not last &middot; best ${ddOrd(r.place)}` : ""}`;
-  const li = (r, i)=> `<li class="hof-row${String(r.name).toLowerCase()===lo ? " me" : ""}${r.late ? " late" : ""}"><span class="rk">${r.late ? "&ndash;" : i + 1}</span><span><span class="nm">${esc(r.name)}</span>${meta(r) ? `<br><span class="meta">${meta(r)}</span>` : ""}</span><span class="w">${fig(r)}</span><span class="meta"></span></li>`;
+  const meta = r=> t==="daily" ? [r.late ? "late, unranked" : "", r.place==null ? `${r.hands} of 10 hands` : r.status!=="done" ? `quit in hand ${Math.min(r.hands + 1, 10)}` : ""].filter(Boolean).join(" &middot; ") : [r.attempt ? `${ddOrd(r.attempt)} attempt` : "", t==="impossible" && r.place!=null ? ddOrd(r.place) : "", r.status && r.status!=="done" ? `quit in hand ${Math.min(r.hands + 1, 10)}` : ""].filter(Boolean).join(" &middot; ");
+  const li = (r, i)=>{
+    const g = r.game ? hvFind(r.game) : null, go = g && hvRounds(g).length ? ` data-hvg0="${esc(r.game)}" role="button" tabindex="0" style="cursor:pointer"` : "";
+    return `<li class="hof-row${String(r.name).toLowerCase()===lo ? " me" : ""}${r.late ? " late" : ""}"${go}><span class="rk">${r.late ? "&ndash;" : i + 1}</span><span><span class="nm">${esc(r.name)}</span>${meta(r) ? `<br><span class="meta">${meta(r)}</span>` : ""}</span><span class="w">${fig(r)}</span><span class="meta">${go ? '<span class="chev">&rsaquo;</span>' : ""}</span></li>`;
+  };
   const ul = rs=> `<ul class="hof">${rs.map((r, i)=> li(r, i)).join("")}</ul>`;
   const top = (rs, key)=>{
     if(rs.length <= DD_TOP) return ul(rs);
@@ -10284,7 +10335,7 @@ function ddPanelHTML(){
   const shut = t==="daily" && !!rows && !(mine && mine.place!=null);
   const why = !me ? "Sign in and play today's deal to see how everyone else did." : mine ? "Finish your go to see how everyone else did." : "Play today's deal to see how everyone else did.";
   const ghost = !shut ? "" : `<div class="picker-hint">${why} ${rows.length ? `${rows.length} ${rows.length===1 ? "player" : "players"} so far.` : "Nobody has played it yet."}</div><ul class="hof" aria-hidden="true">${Array.from({ length:5 }, (_, i)=> `<li class="hof-row late"><span class="rk">${i + 1}</span><span><span class="nm">&bull;&bull;&bull;&bull;&bull;&bull;</span></span><span class="w">&ndash;</span><span class="meta"></span></li>`).join("")}</ul>${rows.length > 5 ? `<div class="picker-hint">and ${rows.length - 5} more</div>` : ""}`;
-  const list = !rows ? wait : shut ? ghost : rows.length ? top(rows, `now:${t}`) + (t==="daily" ? ddBenchHTML(d, d.day) : "") : `<div class="picker-hint">Nobody yet. Be first.</div>`;
+  const list = !rows ? wait : shut ? ghost : rows.length ? top(rows, `now:${t}`) + (t==="daily" ? ddBenchHTML(d, d.day) + ddMixBtn(d.day, rows) : "") : `<div class="picker-hint">Nobody yet. Be first.</div>`;
   const pd = t==="daily" ? ddPastDay(d) : null, pb = pd ? D.past[pd] : null, yd = pd ? ddShift(d.day, -1) : null;
   const nb = (day, l)=> `<button type="button" class="btn ghost sm" data-ddday="${day || ""}"${day ? "" : " disabled"}>${l}</button>`;
   const lbl = pd===yd ? "Yesterday" : pd ? new Date(pd + "T12:00:00Z").toLocaleDateString(undefined, { weekday:"short", day:"numeric", month:"short", timeZone:"UTC" }) : "";
@@ -10296,14 +10347,15 @@ function ddPanelHTML(){
   };
   const lateGo = !me || !netUp || !pr || !pr.length ? "" : pm ? (pm.place==null ? `<div class="picker-hint">Your go at this deal is still in play: Rejoin it above.</div>` : ag(pb, pd))
     : `<button type="button" class="btn ghost" id="ddLate" data-day="${pd}" style="margin-top:8px">Play this deal late</button><div class="picker-hint">Missed it? A late go shows greyed out and unranked, as anyone can replay this deal's hands by now.</div>`;
-  const past = !pd ? "" : `<h3 class="sec" style="margin-top:28px">Past deals</h3><div class="gnav" style="margin:0 0 8px">${nb(d.first && pd > d.first ? ddShift(pd, -1) : null, "&lsaquo; Older")}<span>${lbl}</span>${nb(pd < yd ? ddShift(pd, 1) : null, "Newer &rsaquo;")}</div>${!pr ? wait : pr.length ? top(pr, pd) + ddBenchHTML(pb, pd) : `<div class="picker-hint">Nobody played this deal.</div>`}${lateGo}${pr && pr.length ? ddMixHTML(pd, pr) : ""}`;
+  const past = !pd ? "" : `<h3 class="sec" style="margin-top:28px">Past deals</h3><div class="gnav" style="margin:0 0 8px">${nb(d.first && pd > d.first ? ddShift(pd, -1) : null, "&lsaquo; Older")}<span>${lbl}</span>${nb(pd < yd ? ddShift(pd, 1) : null, "Newer &rsaquo;")}</div>${!pr ? wait : pr.length ? top(pr, pd) + ddBenchHTML(pb, pd) + ddMixBtn(pd, pr) : `<div class="picker-hint">Nobody played this deal.</div>`}${lateGo}`;
   const go = !me ? `<div class="picker-hint">Sign in first (Who am I?, top right): the boards need a player with a PIN.</div>`
     : t==="daily" && mine ? `<div class="picker-hint">${mine.place==null ? "Your go is still in play: Rejoin it above." : `You came ${ddOrd(mine.place)} with ${mine.score}. A new deal at 6am.`}</div>${mine.place!=null && netUp ? ag(d, d.day) : ""}`
     : !netUp ? `<div class="picker-hint">Offline: challenges are dealt and scored online, so they need a connection.</div>`
     : `<button type="button" class="btn" id="ddGo" style="display:flex;width:100%;margin-top:12px">${t==="daily" ? "Play today's deal" : t==="expert" ? "Take on the Experts" : "Take on Impossible"}</button>`;
   const allOf = D.all && D.all===`now:${t}` && rows && rows.length && !shut ? [rows, t==="daily" ? "Today's deal" : DD_MODES.find(m=> m[0]===t)[1]] : D.all && D.all===pd && pr ? [pr, lbl] : null;
-  const sheet = !allOf ? "" : `<button type="button" class="ol-shade" data-ddallx aria-label="Close board"></button><div class="ol-sheet" id="ddAll" role="dialog" aria-modal="true" aria-label="${allOf[1]}: everyone" tabindex="-1" style="outline:none"><div class="sh-hd"><div><h3>${allOf[1]}</h3><small>${allOf[0].length} players</small></div><button type="button" class="ol-x" data-ddallx aria-label="Close board">&times;</button></div>${ul(allOf[0])}</div>`;
-  return `<section class="panel" id="ddPanel"><h2>Challenges</h2>${tabs}<div class="sub">${DD_HINT[t]}</div>${go}<div class="feedback"${D.err ? "" : ` style="min-height:0;margin:12px 0 0"`}>${D.err ? `<span class="tag warn">${esc(D.err)}</span>` : ""}</div>${list}${past}${t==="daily" ? hvDailyHTML(pd) : ""}${sheet}</section>`;
+  const sheet = !allOf ? "" : `<button type="button" class="ol-shade" data-ddallx aria-label="Close board"></button><div class="ol-sheet" id="ddAll" role="dialog" aria-modal="true" aria-label="${allOf[1]}: everyone" tabindex="-1" style="outline:none"><div class="sh-hd"><div><h3>${allOf[1]}</h3><small>${allOf[0].length} ${D.all===`now:${t}` && t!=="daily" ? "goes" : "players"}</small></div><button type="button" class="ol-x" data-ddallx aria-label="Close board">&times;</button></div>${ul(allOf[0])}</div>`;
+  const mo = D.mix && D.mix.open, mix = !mo || t!=="daily" ? "" : d && mo===d.day && rows && !shut ? ddMixHTML(mo, rows, "Today's deal") : mo===pd && pr ? ddMixHTML(mo, pr, lbl) : "";
+  return `<section class="panel" id="ddPanel"><h2>Challenges</h2>${tabs}<div class="sub">${DD_HINT[t]}</div>${go}<div class="feedback"${D.err ? "" : ` style="min-height:0;margin:12px 0 0"`}>${D.err ? `<span class="tag warn">${esc(D.err)}</span>` : ""}</div>${list}${past}${sheet}${mix}</section>`;
 }
 // Daily puzzle (§25 Daily Puzzles): one decision a day from PZ, graded ahead by tools/puzzlegen.mjs. Answers stay on this phone (PZ_KEY).
 // PZ:BEGIN (tools/puzzlegen.mjs rewrites this block; one puzzle a line)
@@ -13209,18 +13261,13 @@ function olSR(t){
   r.textContent = t;
 }
 // Hand viewer (§24 Hand viewer): a finished online hand, card by card.
-const hv = { g:null, ri:0, step:0, from:null };
+const hv = { g:null, ri:0, step:0, from:null, out:true };
 function hvAll(){ return [...(state.games.online || []), ...(state.games.onlineBots || [])]; }
 function hvFind(id){ return hvAll().find(g=> g.id===id) || null; }
 function hvOK(r){ return !!r && Array.isArray(r.hands) && Array.isArray(r.plays) && r.plays.length > 0; }
 function hvRounds(g){ return (g && g.rounds || []).map((r, i)=> hvOK(r) ? i : -1).filter(i=> i>=0); }
 function hvHuman(g){ const b = Array.isArray(g.bots) ? g.bots : [], s = g.players.findIndex((_, i)=> !b[i]); return s<0 ? 0 : s; }
 function hvDaily(day){ return hvAll().filter(g=> g.settings && g.settings.daily===day && !g.settings.again && hvRounds(g).length).sort((a, b)=> totals(b)[hvHuman(b)] - totals(a)[hvHuman(a)]); }
-function hvDailyHTML(day){
-  const gs = day ? hvDaily(day) : [];
-  if(!gs.length) return "";
-  return `<h3 class="sec">Hand by hand</h3><div class="ol-quick">${gs.map(g=>{ const s = hvHuman(g); return `<button type="button" data-hvg0="${esc(g.id)}">${esc(g.players[s])} · ${totals(g)[s]}</button>`; }).join("")}</div>`;
-}
 function hvFlat(r){
   const flat = [], ends = [];
   r.plays.forEach((p, ti)=>{ (p.cards || []).forEach(e=> flat.push({ ...e, ti })); ends.push(flat.length); });
@@ -13230,7 +13277,7 @@ function hvOpen(g, ri){
   const ok = hvRounds(g);
   if(!ok.length) return;
   if(!hv.g) hv.from = document.activeElement;
-  hv.g = g; hv.ri = ok.includes(ri) ? ri : ok[0]; hv.step = 0;
+  hv.g = g; hv.ri = ok.includes(ri) ? ri : ok[0]; hv.step = 0; hv.out = true;
   hvPaint();
 }
 function hvClose(){
@@ -13243,7 +13290,9 @@ function hvGo(k){
   const g = hv.g;
   if(!g) return;
   const ok = hvRounds(g), at = ok.indexOf(hv.ri), { flat, ends } = hvFlat(g.rounds[hv.ri]), all = flat.length;
-  if(k==="prev" || k==="next"){ const to = ok[at + (k==="next" ? 1 : -1)]; if(to==null) return; hv.ri = to; hv.step = 0; }
+  if(k==="prev" || k==="next"){ const to = ok[at + (k==="next" ? 1 : -1)]; if(to==null) return; hv.ri = to; hv.step = 0; hv.out = true; }
+  else if(k==="out"){ hv.out = true; hv.step = 0; }
+  else if(hv.out){ hv.out = false; hv.step = k==="end" ? all : 0; }
   else if(k==="trick") hv.step = ends.find(e=> e > hv.step) ?? all;
   else hv.step = k==="start" ? 0 : k==="end" ? all : Math.max(0, Math.min(all, hv.step + (k==="fwd" ? 1 : k==="back" ? -1 : 0)));
   hvPaint();
@@ -13259,20 +13308,23 @@ function hvHTML(){
   const head = `<div class="sh-hd"><div><h3>Hand ${hv.ri+1} of ${g.rounds.length}</h3><small>${r.cards} card${r.cards===1 ? "" : "s"} · ${tr ? `${suit(tr)} trumps` : "No trumps"}${r.trumpsBy!=null ? `, called by ${nm(r.trumpsBy)}` : ""} · ${nm(r.dealerIndex)} dealt</small></div><button type="button" class="ol-x" data-hvx aria-label="Close replay">&times;</button></div>`;
   const seat = s=>{
     const left = olSortHand((r.hands[s] || []).filter(c=> !played.has(c)), tr), e = inT.get(s);
-    return `<div class="hv-seat${win===s ? " win" : ""}"><div class="hv-who"><b>${nm(s)}</b><span class="hv-bid">bid ${r.bids[s] ?? "·"} · won ${won[s]}</span>${e ? `<span class="hv-in">${olCardName(e.c)}</span>${e.auto ? "<small>auto</small>" : ""}` : ""}</div><div class="hv-hand">${left.map(olCardName).join(" ") || "<small>No cards left</small>"}</div></div>`;
+    return `<div class="hv-seat${win===s ? " win" : ""}"><div class="hv-who"><b>${nm(s)}</b><span class="hv-bid">bid ${r.bids[s] ?? "·"} · ${step===all ? `took ${won[s]}` : `${won[s]} trick${won[s]===1 ? "" : "s"} so far`}</span>${e ? `<span class="hv-in">${olCardName(e.c)}</span>${e.auto ? "<small>auto</small>" : ""}` : ""}</div><div class="hv-hand">${left.map(olCardName).join(" ") || "<small>No cards left</small>"}</div></div>`;
   };
   const lead = r.plays[0] ? r.plays[0].lead : (r.dealerIndex + 1) % n, top = trick.length ? olTop(trick, tr) : null;
   const line = !step ? `${nm(lead)} to lead.` : `Trick ${ti+1} of ${r.plays.length}: ${trick.map(e=> `${nm(e.s)} ${olCardName(e.c)}`).join(", ")}. ${done ? `<b>${nm(win)}</b> takes it.` : `${nm(top.s)} winning.`}`;
   const over = step===all ? `<div class="hv-trick">${bidOrder(r, n).map(s=> `${nm(s)} ${r.bids[s]!=null && r.bids[s]===won[s] ? "made" : "missed"} ${r.bids[s] ?? "·"}`).join(" · ")}</div>` : "";
+  const fin = Array(n).fill(0);
+  r.plays.forEach(p=>{ if(p.win!=null) fin[p.win]++; });
+  const out = bidOrder(r, n).map(s=>{ const bd = r.bids[s], m = bd!=null && bd===fin[s]; return `<div class="hv-seat${m ? " win" : ""}"><div class="hv-who"><b>${nm(s)}</b><span class="hv-bid">bid ${bd ?? "·"}, took ${fin[s]} &middot; ${m ? "made" : "missed"} &middot; ${roundScore(bd, fin[s], g.settings)} pts</span></div></div>`; }).join("");
   const b = (k, l, off, lab)=> `<button type="button" class="btn sm ghost" data-hvgo="${k}"${off ? " disabled" : ""}${lab ? ` aria-label="${lab}"` : ""}>${l}</button>`;
-  const nav = `<div class="hv-nav">${b("start", "&laquo;", !step, "Start of hand")}${b("back", "&lsaquo; Card", !step)}${b("fwd", "Card &rsaquo;", step===all)}${b("trick", "Trick &raquo;", step===all)}${b("end", "End", step===all, "End of hand")}</div>`;
-  const hands = `<div class="hv-nav">${b("prev", "&lsaquo; Hand", at<=0)}<span class="hv-pos">${step} of ${all} cards</span>${b("next", "Hand &rsaquo;", at<0 || at>=ok.length-1)}</div>`;
+  const nav = `<div class="hv-nav">${b("out", "Result", false, "Back to the result")}${b("start", "&laquo;", !step, "Start of hand")}${b("back", "&lsaquo; Card", !step)}${b("fwd", "Card &rsaquo;", step===all)}${b("trick", "Trick &raquo;", step===all)}${b("end", "End", step===all, "End of hand")}</div>`;
+  const hands = `<div class="hv-nav">${b("prev", "&lsaquo; Hand", at<=0)}<span class="hv-pos">${hv.out ? "Result" : `${step} of ${all} cards`}</span>${b("next", "Hand &rsaquo;", at<0 || at>=ok.length-1)}</div>`;
   const day = g.settings && g.settings.daily, others = day ? hvDaily(day) : [];
   const cmp = others.length > 1 ? `<div class="hv-cmp"><small>Same deal, other players</small><div class="ol-quick">${others.map(x=>{
     const s = hvHuman(x), rr = x.rounds[hv.ri], res = rr && rr.bids && rr.bids[s]!=null ? ` · bid ${rr.bids[s]}, took ${rr.tricks[s] ?? "·"} ${rr.bids[s]===rr.tricks[s] ? "✓" : "✗"}` : "";
     return `<button type="button" data-hvg="${esc(x.id)}"${x===g ? ' aria-pressed="true"' : ""}>${esc(x.players[s])}${res}</button>`;
   }).join("")}</div></div>` : "";
-  return head + `<div class="hv-trick">${line}</div>` + nav + bidOrder(r, n).map(seat).join("") + over + hands + cmp;
+  return head + (hv.out ? `<div class="hv-trick">How the hand went, in bidding order.</div>${out}<div class="hv-nav"><button type="button" class="btn sm" data-hvgo="play">Play it through &rsaquo;</button></div>` : `<div class="hv-trick">${line}</div>` + nav + bidOrder(r, n).map(seat).join("") + over) + hands + cmp;
 }
 function hvPaint(){
   if(!hv.g) return;
@@ -13284,7 +13336,7 @@ function hvPaint(){
       const t = e.target.closest("[data-hvgo],[data-hvg],[data-hvx]");
       if(!t || t.disabled) return;
       if(t.hasAttribute("data-hvx")) return hvClose();
-      if(t.dataset.hvg){ const x = hvFind(t.dataset.hvg), ok = hvRounds(x); if(ok.length){ hv.g = x; if(!ok.includes(hv.ri)) hv.ri = ok[0]; hv.step = 0; } return hvPaint(); }
+      if(t.dataset.hvg){ const x = hvFind(t.dataset.hvg), ok = hvRounds(x); if(ok.length){ hv.g = x; if(!ok.includes(hv.ri)) hv.ri = ok[0]; hv.step = 0; hv.out = true; } return hvPaint(); }
       hvGo(t.dataset.hvgo);
     };
     box.onkeydown = e=>{
