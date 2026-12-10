@@ -265,7 +265,10 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   cw_dd_mix(day, seats) (Dec 2026, §24 Compare bids) is SECURITY
   DEFINER, granted to anon and authenticated, revoked from public: a
   day's finished first goes (name, game id, late, settings, seat 0's
-  drink, rounds as [cards, bid, won] for seat 0, by start time); for
+  drink, rounds as [cards, bid, won] for seat 0, by start time), then the
+  day's Hard bench bot once done (name 'Hard bot', bot true, no id or
+  drink, the day's first run's settings less again, rounds from
+  cw_dd_bench.state; Dec 2026); for
   today only when seats ([{c: code, t: token}], the page's kept seat
   tokens, first 20) holds a token matching a seat at today's finished
   first go, else null. Gated on the seat token, not the device id,
@@ -273,6 +276,10 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   link seats to players everywhere, so hiding them is a rework of its
   own; the token is never readable (token_hash only). Was cw_dd_mix(day,
   device) for a day in Dec 2026.
+  cw_dd_game(game uuid) (Dec 2026, §24 Compare bids) is SECURITY DEFINER
+  SQL, granted to anon and authenticated, revoked from public: for a
+  finished Experts or Impossible go only, {settings, seats: [{name,
+  drink, rounds as [cards, bid, won]}] in seat order}; anything else null.
   cw_dd_start(mode, name, drink, device, bots, day, again): day defaults
   to today; a past day is a late go (§24 Late plays); again true is a
   second go (§24 Second goes); was the 5-argument cw_dd_start until
@@ -6688,7 +6695,7 @@ cw_dd__today, cw_dd__tot, ddPanelHTML, ddWire, ddPaint, ddLoad, ddStart,
 ddOrd, DD_MODES, DD_LEVEL, DD_HINT, ol.dd, ddPanel, ddGo, data-ddtab,
 nextDealer, settings.daily, settings.challenge, one go a day, quit is
 fourth, 6am, hand viewer, replay, hvOpen, hvPaint, hvHTML, hvGo, hvFind,
-hvDaily, hvBox, hv.out, outcome screen, data-hv, data-hvg, data-hvg0, hand of the week,
+hvDaily, hvBox, hv.out, outcome screen, data-hv, data-hvg, hand of the week,
 past deals, Older, Newer, ddLoadDay, ddShift, ddPastDay, ol.dd.pday,
 ol.dd.past, data-ddday, late play, unranked, ddLate, cw_dd_runs.late,
 second go, cw_dd_runs.again, settings.again, data-ddagain, offline,
@@ -6700,7 +6707,9 @@ quit confirms, olDDQuit, olDDSure, compare bids, mix a table, cw_dd_mix,
 ddMixLoad, ddMixBtn, ddMixHTML, ddMixClose, DD_MIX, data-ddmix,
 data-ddmixo, data-ddmixx, data-ddmixh, ol.dd.mix, ol.dd.mx, ddMix, mx-hd,
 One go only, lockAsk, DD_TOP, show all, data-ddall, data-ddallx,
-ddAll, ddAllClose, ol.dd.all, rematch settings
+ddAll, ddAllClose, ol.dd.all, rematch settings, data-ddpick, data-ddgame,
+data-ddlbl, cw_dd_game, ddGameLoad, ddGameHTML, ol.dd.gm, ol.dd.gx, mxGrid,
+mxShort, ddHard, Hard bot row, who has played
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. Schema and grants: §3 (Challenges).
 - Hand viewer: a sheet (hvBox) that replays a finished online hand card by
@@ -6708,10 +6717,10 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   {win, lead, cards[{c,s,ms,auto}]}). Page only, no schema. Ways in: a row
   of the game detail's Hand by hand table (Stats, any round with hands and
   plays), a score in Compare bids whose game this phone has loaded
-  (§24 Compare bids), any challenge board row whose game this phone has
-  loaded (data-hvg0, at its first hand; today's Daily deal games stay
-  hidden till 6am), and Bot in their seat's Best and Worst game tiles for
-  a solo game. Until Dec 2026 the Daily tab also had Hand by hand
+  (§24 Compare bids, including an Experts or Impossible game there),
+  and Bot in their seat's Best and Worst game tiles for a solo game.
+  Board rows opened the viewer at the first hand until Dec 2026 (data-hvg0);
+  they open Compare bids now. Until Dec 2026 the Daily tab also had Hand by hand
   buttons, one per player, for the past deal on show.
   Each hand opens on its result (hv.out): every seat in bidding order with
   bid, took, made or missed and the hand's points; Play it through (or
@@ -6819,8 +6828,9 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   playing)}; Experts and Impossible ignore day: {rows: name, place,
   score, attempt, status, hands, game}, a row per finished go (status
   done; quits too until Dec 2026, and one per name with games and
-  notLast before that). A row whose game this
-  phone has loaded opens the hand viewer (Hand viewer), and the Show all
+  notLast before that). A finished row opens Compare bids (§24 Compare
+  bids: on the Daily deal you and that player, data-ddpick; on Experts
+  and Impossible that game's four seats, data-ddgame), and the Show all
   sheet counts goes, not players, on those two boards. ddLoadDay keeps
   fetching a past day while a run or a second go there is still in play.
   Place is 1 + seats scoring more than seat 0, ties shared.
@@ -6856,10 +6866,10 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   deal's Play first asks One go only (lockAsk, no PIN rows): one ranked
   go, play it when you've time to finish, Step away keeps your seat for
   up to 6 hours, a forfeit places you last; Cancel starts nothing. A late
-  go or a second go doesn't ask. Today's Daily deal board shows blank
-  (always five greyed rows of dots, even before anyone has played, no
-  names or scores in the page, with how many have played and what
-  unlocks it; until Dec 2026 one row per player, up to five) until your first go
+  go or a second go doesn't ask. Today's Daily deal board shows only who
+  has played (Dec 2026): every name in name order, "playing" under
+  anyone mid-go, no place, score or tap, with what unlocks the rest
+  (before, five greyed rows of dots; before that one per player) until your first go
   there has finished (a quit counts). This is page only: cw_dd_board
   serves anyone. A quit row reads "quit in hand n", where n is hands + 1,
   because stored hands are finished ones. The Daily deal adds
@@ -6907,6 +6917,19 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   hand viewer at that hand. Bids needn't add up and the hook doesn't
   apply; trumps aren't shown, as called trumps can differ by game. ×,
   the shade or Esc close it (ddMixClose), focus back to its button.
+  The Hard bot (Dec 2026): once the day's Hard bench run is done
+  (§24 Bench), ddHard puts a "Hard bot" row on that day's board and Show
+  all, where its place and score fall, with a dash for a rank so people
+  keep theirs ("in your seat, unranked"), and cw_dd_mix gives its bids,
+  so it is a chip like anyone. The bench line under the board still lists it.
+  Board rows (Dec 2026): tapping a finished Daily deal row opens this
+  sheet on you and that player (just you on your own row), closing Show
+  all. An Experts or Impossible row opens the same sheet (ddGameHTML,
+  ol.dd.gm {id, lbl}) on that one game: no chips, all four seats from
+  cw_dd_game (ddGameLoad, once per game into ol.dd.gx), each seat's
+  place at that table under its glass. mxGrid draws the shelf and table
+  for both; mxShort gives first name and last initial ("… bot" names as
+  they are).
   History: was Mix a table until Dec 2026: inline chips under Past deals
   only, built from games this phone had loaded; the Daily tab's Hand by
   hand buttons went at the same time.
