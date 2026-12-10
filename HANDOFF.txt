@@ -2496,6 +2496,9 @@ Gated features:
 - Bot labs. The Practice panel's Bot lab (§17) and the Bridge panel's Bot
   lab fold (§18 Bots) show only in admin mode (the Bridge one was open to
   all until Dec 2026).
+- Cribbage house rules (§26). The House rules switch, Competitive crib and
+  the three flushes show only in admin mode (Dec 2026); outside it every
+  new table is Competitive crib with no flushes.
   History: until Dec 2026 the whole Online tab and the Hall of Fame's
   Online switch were admin only; then Bridge (§18: the Bridge panel, the
   Host form's Whist / Bridge switch, olHost's bridge tables and the Hall
@@ -2970,7 +2973,7 @@ KEYWORDS: online, Online tab, viewOnline, wireOnline, ol, Online.rpc, olPoll,
 olApply, olHold, olAnnounce, olAnnEnd, olBidAt, ol.bidDown, ol.bidUp, ol.ann, OL_ANN_MS, OL_HAND_MS, trumps overlay, hand done overlay, pre-move, queued card, ghost card, ol.pre, olPreSet, olPreSeat, olPreNo, olGhostHTML, olRefuse, olPreCheck, ol.land, olLand, olLandC, ol.back, ol.moved, ol.dragging, ol.dragEl, olDragPaint, ol.redraw, ol.fly, olFlyFrom, olFlyIn, glide, land animation, fly back, olClock, olBoot, olLegal, olForbidden, olGame, olTop,
 olTurnLeft, olPlayHint, olBuzz, olDrag, olPlayCard, olCardsHTML, drag, drop,
 rating cards, shelf, scorepad, scores sheet, ol.sheet, olPips, pips, bid chip, ol.bidAt, olOrd, place,
-table view, ol-on, ledger, Last, peek, bid box, compass, OL_SEATS, suit gap, bridge ready, lobby, host,
+table view, ol-on, ledger, Last, peek, bid box, compass, OL_SEATS, suit gap, bridge ready, lobby, host, ol-pick,
 join, public, private, table code, ?t= link, seat token, cw_online,
 cw_ol_tables, cw_ol_seats, cw_ol_events, cw_online_games, cw_ol_state,
 cw_ol_create, cw_ol_join, cw_ol_start, cw_ol_bid, cw_ol_trumps, cw_ol_play,
@@ -3140,13 +3143,15 @@ Page:
   connecting, lobby (code, share link, seats, host deals), table, done or
   closed. Home (olHomeHTML), top to bottom: Rejoin strips for your own
   games in play (#olMine, see Games in progress), the Whist / Other games
-  switch (ol.hostGame, localStorage cw_ol_game, like the §19 switch; Other
-  games adds a six-game grid and, past Bridge, a panel a game, §31; what
-  follows is Whist's and Bridge's), Play online
+  switch in a panel of its own (.ol-pick; ol.hostGame, localStorage
+  cw_ol_game, like the §19 switch; Other games adds a six-game grid and,
+  past Bridge, a panel a game, §31; what follows is Whist's and Bridge's),
+  Open tables (olOpenHTML, below), Play online
   (name, then Host a game / Join a game / Online bots, labelled With bots
   until Dec 2026, ol.form; each form's
   options are labelled rows of segmented buttons, segGrp, as in the Bridge
-  panel), Open tables (olOpenHTML, below), then Practice (§17) at
+  panel), at Whist one panel of two closed folds, Daily puzzle (§25) and
+  Challenges (§24), then Practice (§17) at
   Whist or the Bridge panel (§18) at Bridge, each led by the Practice fold
   (prFold, §17). Be the table shows at Whist only. Offline (netUp false,
   §3) the home is the switch, a one-line note and the Practice or Bridge
@@ -3155,7 +3160,9 @@ Page:
   labels, and Practice was always open.
   (Until Dec 2026 Open tables came last, playing bots online sat in a Play
   the bots panel with Practice, and the switch sat in the Host form with
-  both panels always shown.)
+  both panels always shown. Then, until later in Dec 2026, the switch
+  topped the Play online panel, Open tables came after Daily puzzle and
+  Challenges, and those two were open panels.)
 - ol holds client state (not in state). The seat token persists in
   localStorage cw_online {code, token, watch}; the name in cw_ol_name.
   Your name has the Real cards autocomplete (wireSuggest over allKnownNames,
@@ -5470,7 +5477,7 @@ last call by anyone else, then grows in (.ol-box.pop, olBoxIn; ol.boxAt
 keyed "b" + dealNo + ":" + auction length, so a level tap or Hint
 doesn't replay it). Until Dec 2026 the box snapped on at full size.
 History: until Dec 2026 they showed only the last call. Dummy goes face up
-after the opening lead as a strip above the felt (.br-dummy); on
+after the opening lead as a fan above the felt (.br-dummy, .ol-hand.dm); on
 dummy's turn its cards are the playable ones and the hand below is
 declarer's own. Bidding box (.br-box in .ol-box): levels 1–7 (ol.brLv,
 starting at the lowest legal), the five strains in rank order (♣ ♦ ♥ ♠
@@ -5501,16 +5508,14 @@ dummy's too when you declare (once dummy is face up), so both can wait at
 once, each as a ghost in its own seat's spot on the felt. A hand's cards
 stay playable (tap twice or drag) off its turn, including while you play
 the other hand; the tray lists each queue. Lead/follow expectation, drops
-and every flight as Whist (a dummy card flies back up into the dummy
-strip), worded for dummy ("dummy lost the lead"). Dummy's cards drag
-(.br-strip .olc.drag, lifted to 1.8× so the card shows round a thumb,
-transform !important so a .back/.ret animation can't take it from the
-finger), fly on when played (.held.fling, olFlyFrom; no pivot correction,
-the strip pivots at the centre) and shake on refusal like the hand's.
-(Until Dec 2026 a played dummy card froze where you let go.) The strip
-is always one row: cards overlap to fit (--ov from --gaps and --sg, as
-the hand), and so does the claim box's hand. It has no label: the
-felt's seat already names dummy. Off for
+and every flight as Whist (a dummy card flies back up into dummy's
+fan), worded for dummy ("dummy lost the lead"). Dummy is your hand's fan,
+smaller (Dec 2026): .ol-hand.dm inside .br-dummy, 46×66 cards, with the
+hand's arc, overlap, drag, fling and refusal, so its cards behave
+exactly as yours. History: until Dec 2026 a one-row strip of 30×44 cards
+(.br-strip, still the claim box's hand) lifted to 1.8× on drag, which
+stuttered on phones; before that a played dummy card froze where you
+let go. It has no label: the felt's seat already names dummy. Off for
 dummy's owner, hot-seat practice (no seat) and during a claim; a new deal
 (dealNo) clears
 it. Kept apart from ol.pre because olPlayCard clears ol.pre on every play.
@@ -6690,7 +6695,7 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
 KEYWORDS: challenges, Daily deal, daily, duplicate, Experts, Impossible,
 challenge board, cw_daily, cw_dd_runs, cw_dd_start, cw_dd_board,
 cw_dd__today, cw_dd__tot, ddPanelHTML, ddWire, ddPaint, ddLoad, ddStart,
-ddOrd, DD_MODES, DD_LEVEL, DD_HINT, ol.dd, ddPanel, ddGo, data-ddtab,
+ddOrd, DD_MODES, DD_LEVEL, DD_HINT, ol.dd, ol.ddOpen, ddPanel, ddGo, data-ddtab,
 nextDealer, settings.daily, settings.challenge, one go a day, quit is
 fourth, 6am, hand viewer, replay, hvOpen, hvPaint, hvHTML, hvGo, hvFind,
 hvDaily, hvBox, hv.out, outcome screen, data-hv, data-hvg, hand of the week,
@@ -6861,7 +6866,10 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   Experts. Run both after any change to the bench, the
   table rules or a cwbot.mjs regen, before redeploying.
 - Page: ddPanelHTML on the Online home, Whist, online only, under Play
-  online: Challenges with a tab per board (ol.dd.tab), the hint, Play
+  online: Challenges, a fold (closed until tapped; ol.ddOpen, set by its
+  summary in ddWire so ddPaint keeps it; an open panel until Dec 2026)
+  whose summary reads today's deal to play, in play or your place; in it
+  a tab per board (ol.dd.tab), the hint, Play
   (full width; a remembered player only, through unlockPlayer; Daily deal
   shows your result instead once you've played) and the board. The Daily
   deal's Play first asks One go only (lockAsk, no PIN rows): one ranked
@@ -6950,7 +6958,7 @@ bmTableHTML, bmDoneHTML, bmWire, ol.bmSel, ol.bmSeats, ol.bmLevel, bmShooter,
 bmTot, bmMoonOpts, bmMoonPts, bmBest, bmPick, bmMoonVal, bmEnd, bmChoose,
 bm_moon, data-bmmoon, shoot the moon, moon, reset, double, Q♠ can't be passed,
 data-bmpass, bm_pass, bmswap, BM_SWAP_MS, pass reveal, Other games, flat Monte Carlo, random
-rollouts
+rollouts, olPassSlots, olCardAria, pass slots, .pk
 ════════════════════════════════════════════════════════════
 Status: phases 2–5 (§31), Dec 2026: Practice with bots,
 online (§30), rated with a Hall of Fame (§31). Open to everyone since
@@ -7018,8 +7026,12 @@ You (points this round, red once any), Trumps, Scores, the menu. Seats show
 this round's points and the total; the lowest total is marked as the
 leader. While passing, your cards toggle (data-bmpass into ol.bmSel, 3 at
 most): a picked card leaves the fan for one of three slots in the middle
-of the felt (.bmpk; empty slots dashed), and a tap there takes it back
-(until Dec 2026 a pick was only raised). Once passed, the three stay in
+of the felt (olPassSlots, .olc.pk; empty slots dashed .ol-slot), and a
+tap there takes it back (until Dec 2026 a pick was only raised). The same
+slots serve Cribbage's throw (§26 Cribbage) and President's give (§28
+President). History: until Dec 2026 a picked card's label took
+olCardName's HTML, which broke the attribute and dropped the slot's
+position, so the card sat in the felt's corner; labels use olCardAria. Once passed, the three stay in
 the middle, untappable, until the passes land (bmPass keeps them in your
 hand till every seat has passed); ol.bmSel is kept and marked sent, so
 they never flick back to the fan and a second Pass is ignored. A box on the felt names who you
@@ -7061,7 +7073,7 @@ for the lead and first-trick rules.
 KEYWORDS: daily puzzle, puzzle, PZ, PZ:BEGIN, PZ:END, PZ_KEY, cw_pz, PZ_SQ,
 PZ_TYPE, pz, pzDay, pzShift, pzMine, pzNo, pzGrade, pzStreak, pzLabel,
 pzState, pzSceneHTML, pzResultHTML, pzShareText, pzPanelHTML, pzPaint,
-pzWire, pzPanel, data-pz, data-day, pzShare, pz-why, streak, share grid,
+pzWire, pzPanel, ol.pzOpen, data-pz, data-day, pzShare, pz-why, streak, share grid,
 tools/puzzlegen.mjs, tools/pznotes.json, explanations, notes, too many,
 SCRIPTS, sid, specFor, fit, bWeight, fresh deals, --pub, --redo, --fit,
 table shape, play it out, pzStart, pzFill, pzRng, pzPlay, pzAgainHTML,
@@ -7071,9 +7083,12 @@ tools/pzwhy.json, rebuild, dealOut, how the best answer is found
 Status: Dec 2026. The page and a Node tool; no schema, nothing online.
 - One decision a day, the same for everyone: bid (your hand, the bids
   before yours, the hook when you deal), trumps (you're the highest
-  bidder) or play (bids, trumps, the tricks so far, your hand). The panel
-  sits above Challenges on the Online home, works offline, and hides when
-  PZ is empty or Bridge is picked. Days run 6am to 6am London (pzDay).
+  bidder) or play (bids, trumps, the tricks so far, your hand). It is a
+  fold above Challenges in one panel on the Online home (closed until
+  tapped; ol.pzOpen, set in pzWire; its summary reads #N, to do or done,
+  and the streak; an open panel until Dec 2026). Answering needs no
+  server, but only the online home draws it; it hides when PZ is empty or
+  Bridge is picked. Days run 6am to 6am London (pzDay).
 - The list lives in the page between the PZ:BEGIN and PZ:END lines, one
   puzzle a line, written only by tools/puzzlegen.mjs. A puzzle: day, t,
   n, c (cards), d (dealer), s (your seat), nm (names, yours "You"), h
@@ -7268,7 +7283,11 @@ Rules (house default):
   mid-show. The done screen marks a skunk (under 91; under 31 at 61) and
   a double skunk (under 61); no bonus.
 Host options (the fold; ol.cbO through cbOpts), all off by default except
-Competitive crib, on by default since Dec 2026:
+Competitive crib. The four house rules (CB_HOUSE: Competitive crib and the
+three flushes) show only in admin mode (§14) since Dec 2026; outside it
+cbOpts forces Competitive crib on and the flushes off, whatever ol.cbO
+holds. Referee, server and bots keep them all so they can come back;
+cw_cb_create still takes any opts (a UI lock). Multi-crib stays open:
 - Multi-crib (3 and 4 players): six each, keep four. 3: a crib for each
   non-dealer, everyone throws one card to each (to[s] = [0, 1]), and each
   takes one from the deck. 4: a crib per side; partners throw both cards
@@ -7287,7 +7306,8 @@ Competitive crib, on by default since Dec 2026:
   unless everyone has answered or a counter-claim reaches the true count,
   so its length gives nothing away. Nothing pegs until the reveal. Pegging
   stays auto-counted.
-- House rules switches the last four together; each still sets apart.
+- House rules (admin only) switches the last four together; each still
+  sets apart.
 Referee: one move call for Practice and online, olSend("cw_cb_move",
 {p_kind, p_arg}): discard (the cards in to[] order), play (a card), claim
 and counter (a number; counter null is No claim), next (skip a timed
@@ -7319,8 +7339,10 @@ last count stays dimmed until the next card; the latest scoring call sits
 on the felt, each part a gold pill popping in turn (.cb-cp, timed from
 ol.cbCall so a redraw doesn't restart it); bots wait 1.8s after a scoring
 call (cbKick; olBotKick online). The hand sorts high on the left, ranks
-drawn large (.tbl.cb). Throwing: cards toggle into ol.cbSel and a box names the
-crib (two slots and Swap at 3-player multi-crib); Throw hides the thrown cards
+drawn large (.tbl.cb). Throwing: as Black Maria's pass (§23 Black Maria), a
+picked card (ol.cbSel) leaves the fan for a slot on the felt (olPassSlots,
+one per card thrown, named by crib at 3-player multi-crib, where Swap still
+swaps them) and a tap there takes it back; a box names the crib. Throw hides the thrown cards
 at once (ol.cbGone, keyed by deal, cleared when the send ends; back on error).
 Pegging: drag a card
 onto the felt or flick it up (olFling, §28), or tap a card, tap again to
@@ -7549,8 +7571,11 @@ Hand order (Dec 2026): sorted by drink then number at the deal; after
 that a drawn card takes the played card's slot (ol.loHand, keyed by
 code, round and first player; more than one new card re-sorts), pops
 (loPop, 1.1s, timed from ol.loNewC so a redraw doesn't restart it) and
-keeps a gold dot (.nw) until the next draw. The opponent's newest board
-card pops the same way (.pop, ol.loIn); your own keeps loIn. Online, a
+keeps a gold dot (.nw, bottom left, the corner the number and pip leave
+free) until the next draw. The opponent's newest board
+card pops the same way (.pop, ol.loIn); your own keeps loIn. The last card
+played by either side (M.last) carries the same dot at its chip's bottom
+left; chips are 34px tall (30 until Dec 2026) to make room. Online, a
 timed turn shows the move clock in the tray, the gold bar (.ol-tm) and
 seconds (#olSecs) that olClock drives as on the §16 table, on either
 player's turn; none against a lone bot or at a round's end. History:
@@ -7595,7 +7620,8 @@ pdTableHTML, pdDoneHTML, pdWire, ol.pdSel, ol.pdSeats, ol.pdHands,
 ol.pdLevel, data-pdcard, pd_play, pd_pass, pd_give, pile,
 exchange, swap, Scum, titles, pub ladder, Landlord, Designated Driver, match, skip, cur.skip, burn, Burnt, lastTrick.burn,
 tools/pdtest.mjs, olFling,
-pdGo, shGo, drag, flick, fling, pour, pdPourHTML, pdPourLeft, PD_POUR_MS
+pdGo, shGo, drag, flick, fling, pour, pdPourHTML, pdPourLeft, PD_POUR_MS,
+olFlySnap, olFlyIn, olPassSlots, give slots, .drop
 ════════════════════════════════════════════════════════════
 Status: phases 1–5 (§31), Dec 2026: rules core with a
 check script, Practice with bots, online (§30), rated with a Hall of Fame
@@ -7664,12 +7690,20 @@ as a tap would pick it. olFling is the drag for the other games' hands
 §16): past 10px the card follows the finger; let go over the felt, or
 flick up as olDrag, and go() plays it or refuses (olRefuse) and it springs
 back; ol.dragAt drops the click that follows; ol.dragging holds redraws
-as for Whist. A play of several cards (President, Shithead) lifts the
-rest out of the hand with the dragged one (pdGo, shGo), and on the pile
-each card of a play flies in 90ms after the one before (e.i). Until Dec
-2026 they all flew at once from the same spot and read as one card. No
+as for Whist. With a drop finder (Last Orders' markers, Shithead's swap)
+the target under the finger is lit (.drop) while held. A card played
+this way glides from where it was let go to the pile (olFlySnap, then
+olFlyIn, as Whist's olFlyFrom; aimed at the top pile card, else the
+felt), and every card of the play flies with it from its own place in
+the hand, landing together. History: until Dec 2026 a flicked card shot
+off the top of the screen and the play then flew in from the seat, each
+card 90ms after the one before (e.i; bots' plays still do). No
 Play button since Dec 2026. On your turn a box on the
-felt says so and holds Pass when following; at the swap it holds Give. Until the
+felt says so and holds Pass when following; at the swap it holds Give,
+and the cards to give go to slots on the felt as Black Maria's pass
+(§23 Black Maria), kept there once sent (ol.pdSel.sent) until the gives
+land. The exchange pour (below) doesn't play for a seat that is giving,
+so its bots don't wait for it. Until the
 first play the tray lists the cards you gave and got. When the gives land
 (swap to pd, no plays yet, moves to show) olApply announces pdswap
 (PD_SWAP_MS, 9s; a tap ends it; bots wait for it as for any overlay):
@@ -7780,10 +7814,13 @@ then cards in hand, swapping…/ready, nth out or Shithead. Your own table
 is a row of its own (.sh-row) above the fan while you swap or play from
 the hand. The fan holds the row being played: the hand (by rank, 2s and
 10s last), the face-up cards, or the face-down backs. At the swap the fan
-is the hand and the row the face-up cards: drag a card onto one in the
-other row (olFling with a drop target, shSwapAt), or tap one of each
-(ol.shSel {h, u}) and Swap; Ready when done. History: until Dec 2026 the
-swap was one fan split by a gap, swapping on the second tap.
+is the hand and the row the face-up cards, drawn larger while you swap
+(.sh-row.mine, 62×88; 54×77 on short screens): drag a card onto one in
+the other row (olFling with a drop target, shSwapAt; the card under the
+finger is lit), or tap one of each (ol.shSel {h, u}): the second tap
+swaps at once; Ready when done. History: until Dec 2026 the swap was one
+fan split by a gap, swapping on the second tap; then briefly two taps
+and a Swap button.
 Looks: special cards (shSp) carry an inner ring and a corner tag wherever
 a Shithead card shows: 2 Reset (blue), 10 Burn (orange), 7 ≤7 (purple), 8
 Skip (green); the minis keep the ring only. .olc.fd is the card back for
@@ -7942,13 +7979,14 @@ otherSaved(): cw_ol_other when otherGames() holds it, else Bridge, on load
 and both ways through toggleAdmin. A table code still joins any game.
 Opening another game is adding its key to OTHER_OPEN.
 - Bridge: the home as before (§16, §18).
-- A new game: one panel: its name, Your name (or Playing as), its rules
+- A new game: after the switch panel and Open tables (§16), one panel:
+  its name, Your name (or Playing as), its rules
   and options (the xxPanelHTML functions, now plain panel bodies), a Full
   rules fold under the overview (gmRulesHTML: the deal, play, special
   cards, scoring and winning, by game; Dec 2026), then gmActsHTML (online
   only): the Table row, Online with bots and Host a table (data-gmon;
   Cribbage's cbOnBots / cbOnHost) and a hint, then the Table code box to
-  join. Practice is a prFold (§17) in its own panel under Open tables:
+  join. Practice is a prFold (§17) in its own panel, last:
   one Deal button, keeping each game's id (bmDeal, pdDeal, shDeal, cbDeal,
   loDeal) and dealing from the panel's settings; folded online, open
   offline. Offline: the note and the options, then the fold. History:
