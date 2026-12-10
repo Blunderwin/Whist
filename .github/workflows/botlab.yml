@@ -2,8 +2,10 @@ name: Bot lab
 # The local lab (§17, Local lab) sharded across GitHub's runners. Started by pushing a change to lab/run.txt on any branch but main (that
 # branch's engine plays), or by Run workflow, which repeats a branch's run.txt. run.txt holds one or more runs, separated by a blank line;
 # each run's report is committed to lab/reports on that branch. A run with game= plays the other games through tools/gamelab.mjs (§32
-# Game Lab) instead, with o= as its options; first, search and lone don't apply there.
-# Shards run 19 at a time: the account runs 20 jobs at once, and one stays free for a Pages deploy.
+# Game Lab), or Bridge through tools/bridgelab.mjs with game=bridge (§18 Bots), instead, with o= as its options; first, search and lone
+# don't apply there. At Bridge only= takes one key or more, games= is deals a match-up in all, and a KEY.old key plays main's index.html.
+# Shards run 19 at a time: the account runs 20 jobs at once, and one stays free for a Pages deploy. elo= puts a Whist run in Elo mode
+# (tools/botlab.mjs --elo, §17 Local lab): random, or tables of KEY:N, comma separated, tables separated by ;.
 on:
   push:
     branches-ignore: [main]
@@ -32,18 +34,24 @@ jobs:
           m='[]'
           for r in $(seq 1 "$n"); do
             f="runs/$r.txt"
-            only=$(v only ""); games=$(v games 15000); shards=$(v shards 20); first=$(v first 10); search=$(v search 1); lone=$(v lone ""); minutes=$(v minutes 0); game=$(v game ""); o=$(v o "")
-            [[ -z "$game" || "$game" =~ ^(blackmaria|president|shithead|cribbage|lastorders)$ ]] || { echo "Run $r: game= takes blackmaria, president, shithead, cribbage or lastorders"; exit 1; }
+            only=$(v only ""); games=$(v games 15000); shards=$(v shards 20); first=$(v first 10); search=$(v search 1); lone=$(v lone ""); minutes=$(v minutes 0); game=$(v game ""); o=$(v o ""); elo=$(v elo "")
+            [[ -z "$game" || "$game" =~ ^(blackmaria|president|shithead|cribbage|lastorders|bridge)$ ]] || { echo "Run $r: game= takes blackmaria, president, shithead, cribbage, lastorders or bridge"; exit 1; }
             [[ "$o" =~ ^[A-Za-z0-9:,.]*$ ]] || { echo "Run $r: o= takes key:value pairs, comma separated"; exit 1; }
             if [ -n "$game" ]; then players=$(v players 0); else players=$(v players 4); fi
-            [[ "$only" =~ ^[A-Za-z0-9.+]+(,[A-Za-z0-9.+]+)+$ ]] || { echo "Run $r: only= takes two or more variant keys, comma separated"; exit 1; }
+            if [ "$game" = bridge ]; then
+              [[ "$only" =~ ^[A-Za-z0-9.+]+(,[A-Za-z0-9.+]+)*$ ]] || { echo "Run $r: only= takes one or more variant keys, comma separated"; exit 1; }
+            else
+              [[ "$only" =~ ^[A-Za-z0-9.+]+(,[A-Za-z0-9.+]+)+$ ]] || { echo "Run $r: only= takes two or more variant keys, comma separated"; exit 1; }
+            fi
             [[ "$lone" =~ ^[A-Za-z0-9.+]*$ ]] || { echo "Run $r: lone= takes one variant key"; exit 1; }
+            re='^(random|[A-Za-z0-9.+]+:[0-9]+(,[A-Za-z0-9.+]+:[0-9]+)*(;[A-Za-z0-9.+]+:[0-9]+(,[A-Za-z0-9.+]+:[0-9]+)*)*)$'
+            [[ -z "$elo" || "$elo" =~ $re ]] || { echo "Run $r: elo= takes random, or tables of KEY:N, comma separated, tables separated by ;"; exit 1; }
             for x in "$games" "$shards" "$players" "$first" "$minutes"; do [[ "$x" =~ ^[0-9]+$ ]] || { echo "Run $r: games, shards, players, first and minutes take whole numbers"; exit 1; }; done
             (( minutes <= 320 )) || { echo "Run $r: minutes= takes 320 at most, under a shard's timeout"; exit 1; }
             [[ "$search" =~ ^[0-9]*\.?[0-9]+$ ]] || { echo "Run $r: search= takes a number"; exit 1; }
             (( shards >= 1 && shards <= 64 )) || { echo "Run $r: shards= takes 1 to 64"; exit 1; }
             for i in $(seq 1 "$shards"); do
-              m=$(jq -c --argjson r "$r" --argjson i "$i" --arg only "$only" --arg games "$(( games / shards ))" --arg players "$players" --arg first "$first" --arg search "$search" --arg lone "$lone" --arg minutes "$minutes" --arg game "$game" --arg o "$o" '. + [{ r:$r, i:$i, only:$only, games:$games, players:$players, first:$first, search:$search, lone:$lone, minutes:$minutes, game:$game, o:$o }]' <<< "$m")
+              m=$(jq -c --argjson r "$r" --argjson i "$i" --arg only "$only" --arg games "$(( games / shards ))" --arg players "$players" --arg first "$first" --arg search "$search" --arg lone "$lone" --arg minutes "$minutes" --arg game "$game" --arg o "$o" --arg elo "$elo" '. + [{ r:$r, i:$i, only:$only, games:$games, players:$players, first:$first, search:$search, lone:$lone, minutes:$minutes, game:$game, o:$o, elo:$elo }]' <<< "$m")
             done
           done
           (( $(jq length <<< "$m") <= 256 )) || { echo "256 shards at most across all runs"; exit 1; }
@@ -55,74 +63,84 @@ jobs:
             echo "longruns=$(jq -c '[.[].r] | unique' <<< "$long")"
             echo "shortruns=$(jq -c '[.[].r] | unique' <<< "$short")"
           } >> "$GITHUB_OUTPUT"
-  shard-long:
-    needs: [plan, shard-short]
-    if: ${{ !cancelled() && needs.plan.outputs.longruns != '[]' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 340
-    strategy:
-      fail-fast: false
-      max-parallel: 19
-      matrix: ${{ fromJSON(needs.plan.outputs.long) }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-      - env:
-          ONLY: ${{ matrix.only }}
-          GAMES: ${{ matrix.games }}
-          PLAYERS: ${{ matrix.players }}
-          FIRST: ${{ matrix.first }}
-          SEARCH: ${{ matrix.search }}
-          LONE: ${{ matrix.lone }}
-          MINUTES: ${{ matrix.minutes }}
-          GAME: ${{ matrix.game }}
-          O: ${{ matrix.o }}
-          R: ${{ matrix.r }}
-          I: ${{ matrix.i }}
-        run: |
-          if [ -n "$GAME" ]; then
-            node tools/gamelab.mjs --game "$GAME" --o "$O" --only "$ONLY" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
-          else
-            node tools/botlab.mjs --only "$ONLY" --lone "$LONE" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --first "$FIRST" --search "$SEARCH" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
+          shard-long:
+            needs: [plan, shard-short]
+            if: ${{ !cancelled() && needs.plan.outputs.longruns != '[]' }}
+            runs-on: ubuntu-latest
+            timeout-minutes: 340
+            strategy:
+              fail-fast: false
+              max-parallel: 19
+              matrix: ${{ fromJSON(needs.plan.outputs.long) }}
+            steps:
+              - uses: actions/checkout@v5
+              - uses: actions/setup-node@v5
+                with:
+                  node-version: 22
+              - env:
+                  ONLY: ${{ matrix.only }}
+                  GAMES: ${{ matrix.games }}
+                  PLAYERS: ${{ matrix.players }}
+                  FIRST: ${{ matrix.first }}
+                  SEARCH: ${{ matrix.search }}
+                  LONE: ${{ matrix.lone }}
+                  ELO: ${{ matrix.elo }}
+                  MINUTES: ${{ matrix.minutes }}
+                  GAME: ${{ matrix.game }}
+                  O: ${{ matrix.o }}
+                  R: ${{ matrix.r }}
+                  I: ${{ matrix.i }}
+                run: |
+                  if [ "$GAME" = bridge ]; then
+                    old=""
+                    if [[ "$ONLY" == *.old* ]]; then git fetch --depth 1 origin main && git show FETCH_HEAD:index.html > old.html && old=old.html; fi
+                    node tools/bridgelab.mjs --only "$ONLY" --o "$O" --minutes "$MINUTES" --deals "$GAMES" --part "$I" --threads "$(nproc)" --save 0 --old "$old" --out "shard-$R-$I.json"
+                  elif [ -n "$GAME" ]; then
+                    node tools/gamelab.mjs --game "$GAME" --o "$O" --only "$ONLY" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
+                  else
+                    node tools/botlab.mjs --only "$ONLY" --lone "$LONE" --elo "$ELO" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --first "$FIRST" --search "$SEARCH" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
           fi
       - uses: actions/upload-artifact@v5
         with:
           name: shard-${{ matrix.r }}-${{ matrix.i }}
           path: shard-${{ matrix.r }}-${{ matrix.i }}.json
           retention-days: 7
-  shard-short:
-    needs: plan
-    if: ${{ needs.plan.outputs.shortruns != '[]' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 340
-    strategy:
-      fail-fast: false
-      max-parallel: 19
-      matrix: ${{ fromJSON(needs.plan.outputs.short) }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-      - env:
-          ONLY: ${{ matrix.only }}
-          GAMES: ${{ matrix.games }}
-          PLAYERS: ${{ matrix.players }}
-          FIRST: ${{ matrix.first }}
-          SEARCH: ${{ matrix.search }}
-          LONE: ${{ matrix.lone }}
-          MINUTES: ${{ matrix.minutes }}
-          GAME: ${{ matrix.game }}
-          O: ${{ matrix.o }}
-          R: ${{ matrix.r }}
-          I: ${{ matrix.i }}
-        run: |
-          if [ -n "$GAME" ]; then
-            node tools/gamelab.mjs --game "$GAME" --o "$O" --only "$ONLY" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
-          else
-            node tools/botlab.mjs --only "$ONLY" --lone "$LONE" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --first "$FIRST" --search "$SEARCH" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
+          shard-short:
+            needs: plan
+            if: ${{ needs.plan.outputs.shortruns != '[]' }}
+            runs-on: ubuntu-latest
+            timeout-minutes: 340
+            strategy:
+              fail-fast: false
+              max-parallel: 19
+              matrix: ${{ fromJSON(needs.plan.outputs.short) }}
+            steps:
+              - uses: actions/checkout@v5
+              - uses: actions/setup-node@v5
+                with:
+                  node-version: 22
+              - env:
+                  ONLY: ${{ matrix.only }}
+                  GAMES: ${{ matrix.games }}
+                  PLAYERS: ${{ matrix.players }}
+                  FIRST: ${{ matrix.first }}
+                  SEARCH: ${{ matrix.search }}
+                  LONE: ${{ matrix.lone }}
+                  ELO: ${{ matrix.elo }}
+                  MINUTES: ${{ matrix.minutes }}
+                  GAME: ${{ matrix.game }}
+                  O: ${{ matrix.o }}
+                  R: ${{ matrix.r }}
+                  I: ${{ matrix.i }}
+                run: |
+                  if [ "$GAME" = bridge ]; then
+                    old=""
+                    if [[ "$ONLY" == *.old* ]]; then git fetch --depth 1 origin main && git show FETCH_HEAD:index.html > old.html && old=old.html; fi
+                    node tools/bridgelab.mjs --only "$ONLY" --o "$O" --minutes "$MINUTES" --deals "$GAMES" --part "$I" --threads "$(nproc)" --save 0 --old "$old" --out "shard-$R-$I.json"
+                  elif [ -n "$GAME" ]; then
+                    node tools/gamelab.mjs --game "$GAME" --o "$O" --only "$ONLY" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
+                  else
+                    node tools/botlab.mjs --only "$ONLY" --lone "$LONE" --elo "$ELO" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --first "$FIRST" --search "$SEARCH" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
           fi
       - uses: actions/upload-artifact@v5
         with:
@@ -154,7 +172,9 @@ jobs:
       - env:
           LAB_PART: ${{ matrix.r }}
         run: |
-          if jq -e '.lab=="game"' "$(ls shards/*.json | head -n 1)" > /dev/null; then lab=gamelab; else lab=botlab; fi
+          f=$(ls shards/*.json | head -n 1)
+          lab=botlab
+          if jq -e '.lab=="game"' "$f" > /dev/null; then lab=gamelab; elif jq -e '.lab=="bridge"' "$f" > /dev/null; then lab=bridgelab; fi
           node "tools/$lab.mjs" --merge shards | tee report.txt
           { echo "~~~"; echo "Run ${{ matrix.r }}"; cat report.txt; echo "~~~"; } >> "$GITHUB_STEP_SUMMARY"
       - run: |
@@ -192,7 +212,9 @@ jobs:
       - env:
           LAB_PART: ${{ matrix.r }}
         run: |
-          if jq -e '.lab=="game"' "$(ls shards/*.json | head -n 1)" > /dev/null; then lab=gamelab; else lab=botlab; fi
+          f=$(ls shards/*.json | head -n 1)
+          lab=botlab
+          if jq -e '.lab=="game"' "$f" > /dev/null; then lab=gamelab; elif jq -e '.lab=="bridge"' "$f" > /dev/null; then lab=bridgelab; fi
           node "tools/$lab.mjs" --merge shards | tee report.txt
           { echo "~~~"; echo "Run ${{ matrix.r }}"; cat report.txt; echo "~~~"; } >> "$GITHUB_STEP_SUMMARY"
       - run: |

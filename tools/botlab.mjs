@@ -198,15 +198,16 @@ const sdev = a=>{ const m = mean(a); return Math.sqrt(a.reduce((x,y)=> x + (y-m)
 const COST = ["ms", "moves", "errs", "exact", "dead", "g", "bp", "lp", "bm", "bh", "lm", "lh", "lw", "ll", "sl", "sc", "sr", "pl", "pc", "pr", "ml", "mc", "mr", "al", "ac", "ar", "wb", "hg", "ht", "hp", "hw", "hm", "hh"];
 
 function opts(){
-  const o = { games:15000, players:4, first:10, threads:Math.max(1, cpus().length - 1), only:VARIANTS.map(x=> x.key).join(","), vs:"first", look:1000, min:0.5, search:1, crn:1, save:1, out:"", merge:"", lone:"", minutes:0 };
-  const a = process.argv.slice(2), text = ["only", "vs", "out", "merge", "lone"];
+  const o = { games:15000, players:4, first:10, threads:Math.max(1, cpus().length - 1), only:VARIANTS.map(x=> x.key).join(","), vs:"first", look:1000, min:0.5, search:1, crn:1, save:1, out:"", merge:"", lone:"", minutes:0, elo:"" };
+  const a = process.argv.slice(2), text = ["only", "vs", "out", "merge", "lone", "elo"];
   for(let i=0;i<a.length;i+=2){
     const k = a[i].replace(/^--/, "");
-    if(!(k in o) || a[i+1]==null) throw new Error(`Options: --games N --players 2-7 --first N --threads N --only KEYS --vs first|all|KEY --lone KEY --minutes M --look N --min X --search F --crn 1|0 --save 1|0 --out FILE --merge DIR (keys: ${VARIANTS.map(x=> x.key).join(", ")})`);
+    if(!(k in o) || a[i+1]==null) throw new Error(`Options: --games N --players 2-7 --first N --threads N --only KEYS --vs first|all|KEY --lone KEY --elo random|KEY:N,KEY:N;... --minutes M --look N --min X --search F --crn 1|0 --save 1|0 --out FILE --merge DIR (keys: ${VARIANTS.map(x=> x.key).join(", ")})`);
     o[k] = text.includes(k) ? a[i+1] : Number(a[i+1]);
   }
   if(!(o.players >= 2 && o.players <= 7) || !(o.first >= 1) || !(o.games >= 2) || !(o.threads >= 1) || !(o.search > 0) || !(o.look >= 0) || !(o.min >= 0) || !(o.minutes >= 0) || ![0, 1].includes(o.crn) || ![0, 1].includes(o.save))
     throw new Error("--players takes 2 to 7; --first, --games, --threads and --search take positive numbers; --look, --min and --minutes zero or more; --crn and --save 1 or 0.");
+  if(o.elo && o.players < 3) throw new Error("--elo needs 3 players or more: the app doesn't rate duels (§10).");
   return o;
 }
 
@@ -217,6 +218,7 @@ function main(){
   if(vs.length < 2 || vs.some(i=> i < 0) || new Set(vs).size!==vs.length) throw new Error(`--only takes two or more of ${VARIANTS.map(x=> x.key).join(", ")}`);
   const team = l=> l==="expert" || l==="impossible", lone = o.lone ? VARIANTS.findIndex(x=> x.key===o.lone) : -1;
   if(o.lone && lone < 0) throw new Error(`--lone takes one of ${VARIANTS.map(x=> x.key).join(", ")}`);
+  if(o.elo && lone >= 0) throw new Error("--elo rates whole tables: it takes no lone seat.");
   if(vs.some(i=> VARIANTS[i].person)) throw new Error("A stand-in person (PUND, PHOLD) plays only as the lone seat: --lone.");
   if(lone >= 0 && team(VARIANTS[lone].level) && vs.some(i=> VARIANTS[i].level===VARIANTS[lone].level)) throw new Error("The lone seat can't share a team level with a variant: it would play on their team.");
   const teams = vs.map(i=> VARIANTS[i].level).filter(team);
@@ -232,6 +234,7 @@ function main(){
     const miss = [c.est2 && !fit.B_EST2[at] && `B_EST2 "${at}"`, c.est3 && !fit.B_EST3[at] && `B_EST3 "${at}"`, (c.ftr || c.ftw) && !fit.B_CALL[o.players] && `B_CALL "${o.players}"`].filter(Boolean);
     if(miss.length) throw new Error(`${VARIANTS[i].key} needs ${miss.join(" and ")}, which index.html doesn't hold: it would fall back to an older model and read as a false result. Run tools/estfit.mjs first.`);
   }
+  if(o.elo) return eloRun(o, vs, html);
   const per = Math.max(1, Math.round(o.games / 2 / ups.length)), look = Math.round(o.look / 2), src = engineSource(html);
   const sent = ups.map(()=> 0), got = ups.map(()=> []), res = [], t0 = Date.now();
   const cost = Object.fromEntries(COST.map(k=> [k, VARIANTS.map(()=> 0)]));
@@ -287,6 +290,7 @@ function main(){
 function merge(o){
   const runs = readdirSync(o.merge).filter(f=> f.endsWith(".json")).map(f=> JSON.parse(readFileSync(join(o.merge, f), "utf8")));
   if(!runs.length) throw new Error(`No shard files (.json) in ${o.merge}`);
+  if(runs[0].elo) return eloMerge(o, runs);
   const A = runs[0], same = r=> JSON.stringify([r.vs, r.ref, r.star, r.o.players, r.o.first, r.o.search, r.o.crn, r.o.lone || ""]);
   if(runs.some(r=> same(r)!==same(A))) throw new Error("The shards don't share one setup (variants, reference, players, first hand, search, shared randoms, lone seat).");
   const cost = Object.fromEntries(Object.keys(A.cost).map(k=> [k, VARIANTS.map((_,i)=> runs.reduce((a,r)=> a + (r.cost[k][i] || 0), 0))]));
@@ -377,6 +381,109 @@ function report({ o, vs, ref, star, ups, res, cost, cards, ms, planned, shards }
   return lines.join("\n");
 }
 
+// Elo mode (§17, Local lab, Elo mode): whole tables played once each, rated afterwards as the app rates people.
+function eloRun(o, vs, html){
+  const tables = eloTables(o, vs), src = engineSource(html), res = [], t0 = Date.now();
+  const cost = Object.fromEntries(COST.map(k=> [k, VARIANTS.map(()=> 0)]));
+  let cards = o.first, done = false, paintAt = 0, busy = 0, sent = 0;
+  const finish = ()=>{
+    if(done) return;
+    done = true;
+    pool.forEach(w=> w.terminate());
+    const run = { o, vs, res, cost, cards, ms:Date.now() - t0, elo:true };
+    if(o.out) writeFileSync(o.out, JSON.stringify(run));
+    const text = eloReport(run, html);
+    console.log("\n" + text);
+    if(o.save && res.length) console.log(`\nSaved to ${save(text, "mac")}`);
+    process.exit(0);
+  };
+  const send = w=>{
+    if(sent < o.games && !(o.minutes && Date.now() - t0 > o.minutes * 60000)){ sent++; busy++; w.postMessage(["elo", eloSeat(tables, vs, o.players)]); }
+    else if(!busy) finish();
+  };
+  const pool = Array.from({length:Math.min(o.threads, o.games)}, ()=>{
+    const w = new Worker(fileURLToPath(import.meta.url), { workerData:{ src, n:o.players, cards:o.first, search:o.search, crn:false, lone:-1 } });
+    w.on("message", m=>{
+      busy--;
+      res.push({ s:m.s, t:m.t, r:m.r }); cards = m.cards;
+      for(const k of COST) m[k].forEach((x,i)=>{ cost[k][i] += x; });
+      if(Date.now() - paintAt > 5000){ paintAt = Date.now(); process.stdout.write(`\r${res.length} games · ${Math.round(res.length / ((Date.now() - t0) / 60000))} a minute   `); }
+      send(w);
+    });
+    w.on("error", e=>{ console.error("\nA worker failed; stopping with what's done:", e); finish(); });
+    return w;
+  });
+  pool.forEach(send);
+  process.on("SIGINT", finish);
+}
+// --elo random seats every seat from the --only pool at random; else tables KEY:N,KEY:N;KEY:N,... each drawn about equally often, seats shuffled.
+function eloTables(o, vs){
+  if(o.elo==="random") return null;
+  return o.elo.split(";").map(t=>{
+    const seat = t.split(",").flatMap(p=>{
+      const [k, c] = p.split(":"), i = VARIANTS.findIndex(x=> x.key===k);
+      if(!vs.includes(i) || !(Number(c) >= 1)) throw new Error(`--elo: ${p} isn't KEY:N with KEY in --only`);
+      return Array(Number(c)).fill(i);
+    });
+    if(seat.length!==o.players) throw new Error(`--elo: ${t} seats ${seat.length}, not ${o.players}`);
+    return seat;
+  });
+}
+function eloSeat(T, vs, n){ return shuffle(T ? T[Math.floor(Math.random()*T.length)].slice() : Array.from({length:n}, ()=> vs[Math.floor(Math.random()*vs.length)])); }
+// Shards' games are interleaved one by one, as if played at once.
+function eloMerge(o, runs){
+  const A = runs[0], same = r=> JSON.stringify([r.vs, r.o.players, r.o.first, r.o.search, r.o.elo]);
+  if(runs.some(r=> same(r)!==same(A))) throw new Error("The shards don't share one setup (variants, players, first hand, search, tables).");
+  const cost = Object.fromEntries(Object.keys(A.cost).map(k=> [k, VARIANTS.map((_,i)=> runs.reduce((a,r)=> a + (r.cost[k][i] || 0), 0))])), res = [];
+  for(let i=0; runs.some(r=> i < r.res.length); i++) for(const r of runs) if(i < r.res.length) res.push(r.res[i]);
+  const text = eloReport({ ...A, cost, res, ms:Math.max(...runs.map(r=> r.ms)), shards:runs.length }, readPage());
+  console.log(text);
+  if(o.save) console.log(`\nSaved to ${save(text, process.env.LAB_PART ? "actions-" + process.env.LAB_PART : "actions")}`);
+}
+// The page's own eloRatings (§10), read by name, over every game in play order from the start. Each variant is ELO_STABLE players and a
+// seat takes one not already at its table; a player's rating is its average over the second half of its games, a variant's the
+// games-weighted average of its players (±95% across them).
+const ELO_STABLE = 8;
+function eloReport({ o, vs, res, cost, cards, ms, shards }, html){
+  if(!res.length) return "No games finished.";
+  const eloRatings = new Function("state", "totals", "isDuel", `${["NORM_STANDARD_CARDS", "ELO_START", "eloK", "eloRatings"].map(x=> grab(html, x)).join("\n")}\nreturn eloRatings;`)({ games:{} }, g=> g.t, g=> g.players.length===2);
+  const games = res.map((g, k)=>{ const free = {}; return { finishedAt:k + 1, players:g.s.map(x=> x + "#" + (free[x] ||= shuffle([...Array(ELO_STABLE).keys()])).pop()), t:g.t, rounds:Array(g.r).fill(null), settings:{ startCards:cards } }; });
+  const E = eloRatings(games), by = {};
+  for(const e of [...E.ranked, ...E.ranking]){ const h = e.hist.slice(Math.floor(e.hist.length / 2)); if(h.length) (by[e.name.split("#")[0]] ||= []).push({ r:mean(h), n:h.length }); }
+  const seen = vs.filter(i=> by[i]), rate = i=> by[i].reduce((a,x)=> a + x.r*x.n, 0) / by[i].reduce((a,x)=> a + x.n, 0);
+  const band = i=> by[i].length > 1 ? 1.96 * sdev(by[i].map(x=> x.r)) / Math.sqrt(by[i].length) : NaN;
+  const pad = (s, w)=> String(s).padEnd(w), pc = (x, y)=> Math.round(100 * x / Math.max(1, y)) + "%", team = i=> ["expert", "impossible"].includes(VARIANTS[i].level), lines = [];
+  lines.push(`Local lab · Elo · ${o.players} players, first hand ${cards} · ${o.elo==="random" ? "every seat drawn at random from the pool" : "tables " + o.elo}${o.search!==1 ? ` · search ×${o.search}` : ""}${shards ? ` · ${shards} shards` : ""} · ${res.length} games · ${Math.round(ms/60000)} min`);
+  lines.push(`The page's own Elo (eloRatings, §10), every player from the start, games in play order. Each variant is ${ELO_STABLE} players; its rating is their average over the second half of their games (±95% across them). The players average 1500, so the scale is this pool's: read gaps.`);
+  const lad = seen.slice().sort((a,b)=> rate(b) - rate(a));
+  for(const i of lad){
+    const per = cost.ms[i] / Math.max(1, cost.moves[i]);
+    lines.push(`  ${pad(VARIANTS[i].key, 9)} ${pad(`${Math.round(rate(i))} ±${Math.round(band(i))}`, 11)} ${pad(`seats ${cost.hg[i]}`, 13)} pts ${pad((cost.ht[i]/cost.hg[i]).toFixed(1), 6)} made ${pad(pc(cost.hm[i], cost.hh[i]), 5)} place ${pad((cost.hp[i]/cost.hg[i]).toFixed(2), 5)} won ${pad(pc(cost.hw[i], cost.hg[i]), 5)} ${pad(`${per.toFixed(1)} ms a move`, 16)} ${cost.exact[i] ? `exact fell back ${pc(cost.dead[i], cost.exact[i])} · ` : ""}${cost.errs[i] ? cost.errs[i] + " engine errors · " : ""}${VARIANTS[i].what}`);
+  }
+  if(lad.length > 1) lines.push("", "Gaps down the ladder: " + lad.slice(1).map((i,k)=> `${VARIANTS[lad[k]].key} − ${VARIANTS[i].key} ${Math.round(rate(lad[k]) - rate(i))}`).join(" · ") + ".");
+  const tb = {};
+  for(const g of res){
+    const c = {}, top = Math.max(...g.t), nw = g.t.filter(x=> x===top).length;
+    g.s.forEach(x=>{ c[x] = (c[x] || 0) + 1; });
+    for(const v in c){
+      if(!team(+v) || c[v]===g.s.length) continue;
+      const T = (tb[v] ||= {})[c[v]] ||= { g:0, b:0, bn:0, w:0 };
+      T.g++;
+      g.s.forEach((x,i)=>{
+        if(x!==+v) return;
+        if(g.t[i]===top) T.w += 1/nw;
+        g.s.forEach((y,j)=>{ if(y!==+v){ T.bn++; T.b += g.t[i] > g.t[j] ? 1 : g.t[i]===g.t[j] ? 0.5 : 0; } });
+      });
+    }
+  }
+  if(Object.keys(tb).length){
+    lines.push("", "Team levels by their seats at the table: tables, the share of the other seats each of its bots beat, and how often one of its bots won.");
+    for(const v in tb) lines.push(`  ${pad(VARIANTS[v].key, 9)} ` + Object.entries(tb[v]).map(([k, T])=> `${k} of ${o.players}: ${T.g} tables, beat ${pc(T.b, T.bn)}, won ${pc(T.w, T.g)}`).join(" · "));
+  }
+  lines.push("", "Engine errors are moves where the engine threw and prBotMove played safe: any at all is a bug.");
+  return lines.join("\n");
+}
+
 // A job: one seating and one deck per hand, played twice with the two variants on alternate seats, then swapped. With crn each seat draws
 // from its own seeded stream, replayed for the swap, so the two variants in a seat see the same random numbers.
 function worker(){
@@ -390,7 +497,24 @@ function worker(){
     if(search!==1 && c.samples > 1){ c.samples = Math.max(1, Math.round(c.samples*search)); c.bidSamples = Math.max(1, Math.round(c.bidSamples*search)); }
     return c;
   });
+  // Elo mode: one game at the seating main drew, each seat on Math.random.
+  const eloGame = seat=>{
+    const S = Object.fromEntries(COST.map(k=> [k, VARIANTS.map(()=> 0)])), per = shuffle(E.BOT_PERSONAS.slice());
+    errs.fill(0); rand.fn = Math.random;
+    const P = E.prNew(seat.map((x,i)=> ({ name:"Seat "+i, bot:{ persona:per[i % per.length], level:VARIANTS[x].level, v:VARIANTS[x].v } })), cards, null);
+    while(P.status==="play"){
+      cur = seat[P.turn]; E.BOT_CFG[VARIANTS[cur].level] = cfgs[cur];
+      const t = performance.now(), x0 = E.B_STATS.exact, d0 = E.B_STATS.dead;
+      E.prBotMove(P); S.ms[cur] += performance.now() - t; S.moves[cur]++;
+      S.exact[cur] += E.B_STATS.exact - x0; S.dead[cur] += E.B_STATS.dead - d0;
+    }
+    const tot = E.totals(E.prGame(P)), top = Math.max(...tot), nw = tot.filter(x=> x===top).length;
+    seat.forEach((x,i)=>{ const tie = tot.filter(y=> y===tot[i]).length; S.hg[x]++; S.ht[x] += tot[i]; S.hp[x] += 1 + tot.filter(y=> y > tot[i]).length + (tie-1)/2; S.hw[x] += tot[i]===top ? 1/nw : 0; });
+    for(const r of P.rounds) r.bids.forEach((x,i)=>{ S.hh[seat[i]]++; if(x===r.tricks[i]) S.hm[seat[i]]++; });
+    return { s:seat, t:tot, r:P.rounds.length, ...S, errs:errs.slice(), cards:P.settings.startCards };
+  };
   parentPort.on("message", ([a, b])=>{
+    if(a==="elo") return parentPort.postMessage(eloGame(b));
     const S = Object.fromEntries(COST.map(k=> [k, VARIANTS.map(()=> 0)])), { ms, moves, exact, dead } = S, d = [0, 0];
     errs.fill(0);
     const per = shuffle(E.BOT_PERSONAS.slice()), dealer = Math.floor(Math.random()*n), decks = Array.from({length:cards}, ()=> E.prDeck()), sd = Array.from({length:n}, seed), L = lone >= 0 ? Math.floor(Math.random()*n) : -1;

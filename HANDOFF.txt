@@ -63,13 +63,16 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
    share), tools/botlab.mjs (the local lab, §17), tools/gamelab.mjs (the
    other games' lab, §32), tools/enginecheck.mjs
    (§17, Local lab), tools/tuttest.mjs (§17), tools/bridgetest.mjs (the
-   Bridge scoring check, §18), tools/cribbagetest.mjs (the Cribbage
+   Bridge scoring check, §18), tools/bridgelab.mjs (the Bridge lab, §18
+   Bots), tools/cribbagetest.mjs (the Cribbage
    scoring check, §26), tools/cwbot.mjs (§18 Online bots), tools/cwgames.mjs
    (§30),
    tools/puzzlegen.mjs (§25 Daily Puzzles), tools/benchtest.mjs (the
    Daily deal and game bench check, §24 Bench, §10 Bot in their seat), tools/pdtest.mjs (the
-   President check, §28) and tools/shtest.mjs (the Shithead check, §29).
-   .github/workflows/botlab.yml runs both labs on GitHub's runners;
+   President check, §28), tools/shtest.mjs (the Shithead check, §29) and
+   tools/lotest.mjs (the Last Orders check, §27).
+   .github/workflows/botlab.yml runs the labs (Whist, the other games,
+   Bridge) on GitHub's runners;
    lab/run.txt is its request and lab/reports holds every lab report.
 2. All game persistence goes through `Storage`. Views never call fetch or
    localStorage for games. The roster has its own adapter, PlayerDirectory.
@@ -257,7 +260,8 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   public. cw_dd_board's day (default null = today, capped at today)
   picks the Daily deal's day; was cw_dd_board(mode) until Dec 2026.
   Every row carries game (the table's game_id); Experts and Impossible
-  give a row per go with attempt (Dec 2026, §24 Board).
+  give a row per finished go with attempt, quits left off (Dec 2026,
+  §24 Board).
   cw_dd_mix(day, seats) (Dec 2026, §24 Compare bids) is SECURITY
   DEFINER, granted to anon and authenticated, revoked from public: a
   day's finished first goes (name, game id, late, settings, seat 0's
@@ -3450,7 +3454,10 @@ Page:
   release refreshes the held card. If the new view has no such card in the
   same place (hand over, game ended), the screen waits for release. The drop
   is judged against the latest view and the felt is looked up live for its
-  .drop ring. (Until Dec 2026 render() simply waited, so a player holding a
+  .drop ring. While any card is held the turn glow (olGlow on .ol-seat.turn
+  and .ol-act.mine) pauses: it animates box-shadow, a repaint every frame,
+  and when you play from dummy, dummy's seat glows on the felt under the
+  drag. (Until Dec 2026 render() simply waited, so a player holding a
   card saw a frozen table and thought nobody had played.) Practice
   Bridge bots wait too, as they do for a finished trick's hold (brKick
   rechecks every 120ms), and a Medium or Hard
@@ -3760,7 +3767,8 @@ model stack, V4PM, V4PX8M, V4PERN, V4PMX, V4PX8MX, V4PMN2, V4PMN3,
 V4PMN4, fsd dose, slot s, V4PMS, V4PMRS, V4PMJ, V4PMB, V4PMW3, V4PMW6,
 V4PMT1, E20LW2M, ship read, 19 at a time, max-parallel, rs clock fix,
 V4PX8M2, V4PX8MBJ, V4PX8MB, V4PX8MJ, V4PX8MRS, V4PX8MX, V4PX8EN, V4PX8ER,
-IMPT32BQ, second bump, run 18, run 19,
+IMPT32BQ, second bump, run 18, run 19, third bump, E20LW2M, run 20,
+Elo mode, --elo, elo=, eloRun, eloReport, eloTables, ELO_STABLE, BOT_ELO refresh, player-count check,
 V3, Bots V3, bCfg, v3, calibration, EXP, IMP,
 V4, V4.1, spread, later bidders spread, stochastic rounding, trick timing,
 V4.2, V4.3, V4.4, solo candidates, bSolo, max^n, solo exact, exact.solo, exact.nodes, reply, best reply, read, reading the play, k.seq,
@@ -4369,7 +4377,7 @@ branch but main, so a candidate is tested on its branch before it
 deploys; pushes to main never start one. Actions, Bot lab, Run workflow
 repeats a branch's run.txt. run.txt is key=value lines: only (required,
 the reference first), games (15000, in all), shards (20), players (4),
-first (10), search (1), lone (none), minutes (0, none; 320 at most). Several runs go in one run.txt,
+first (10), search (1), lone (none), minutes (0, none; 320 at most), elo (none; Elo mode, below). Several runs go in one run.txt,
 separated by a blank line: one workflow shards them all (256 shards at
 most), and each run gets its own merge, report (named actions-N, N its
 place in run.txt) and commit. A run over 120 minutes a shard is long:
@@ -4404,6 +4412,24 @@ short split (Dec 2026) every merge waited for every shard, and GitHub
 could queue long shards behind short ones; until Dec 2026 reports were
 committed to the branch that ran them, which made the next push from the
 Mac fail.
+Elo mode (--elo, run.txt elo=, Dec 2026): rates the bots as the app
+rates people, from scratch. Each job is one table played once, no swap,
+no shared randoms. --elo random seats every seat at random from --only,
+so every split of the levels turns up; else tables KEY:N,KEY:N;KEY:N,...
+(counts summing to players, each table drawn about equally often, seats
+shuffled). The report runs the page's own eloRatings (§10), read by name
+with eloK, ELO_START and NORM_STANDARD_CARDS (a stub totals reads each
+game's points), over every game in play order from 1500; --merge
+interleaves shards game by game. Each variant is ELO_STABLE (8) players
+and a seat takes one not at its table, so two seats of a variant are two
+players; a player's rating is its average over the second half of its
+games, a variant's the games-weighted average (±95% across its 8). The
+field averages 1500, so the scale is the pool's: read gaps. Team levels
+get a block by their seats at the table (1 of 6 to 5 of 6): tables, the
+share of the other seats each bot beat, how often one of them won. No
+duels (the app rates none) and no lone seat. An Impossible that never
+loses a pairing keeps climbing (Elo has no ceiling for a sure win), so
+its rating grows with the run: read it as a floor.
 Engine check (tools/enginecheck.mjs, Dec 2026): plays the same seeded
 games on two copies of the engine (--base: a file, or a git ref, HEAD by
 default, against the working index.html), cycling Easy to Impossible and
@@ -4506,14 +4532,16 @@ seat at k.v >= 4, so a V3 seat plays V3 exactly (engine check --upto 3):
 Hard V4PX8M2 (V4PX8M with fsd 2, bid samples 864 and hjit 0.15, from 9
 Dec 2026; V4PX8M, V4PX8 with the model stack, from the evening of 8 Dec;
 Where the bots stand, below),
-Expert E20LW2 (sumt 1, last 2, made
-20, wild 2, no exact endings, samples 960, bid samples 864; EXTLR4 until
+Expert E20LW2M (sumt 1, last 2, made
+20, wild 2, no exact endings, samples 960, bid samples 864, and Hard's
+model stack: est2 1, eslot r, fsd 1, ftw 0.5; from 10 Dec 2026, E20LW2
+before, EXTLR4 until
 Fair Expert, EXPTL before that), Impossible IMPNT (sumt 1, exact
-from 28 cards on 2M nodes; IMPT32BD held back on 9 Dec, Wider Impossible
-and Where the bots stand, below). Easy and Medium take the V4 engine (bRoll4)
+from 28 cards on 2M nodes; IMPT32BD tested and closed on 10 Dec, Where
+the bots stand, below). Easy and Medium take the V4 engine (bRoll4)
 with no new settings; Medium at V4 is unmeasured. botlab.mjs leaves v4
 out of every variant, so a variant stays its cfg over the flagless level
-and V4PX8M2, E20LW2 and IMPNT are the shipped bots. V4 stays open (Bot
+and V4PX8M2, E20LW2M and IMPNT are the shipped bots. V4 stays open (Bot
 version, above).
 Online bump (Dec 2026): cw-bot plays V4 at every level, its engine
 written by tools/cwbot.mjs (Server bots, below), with k.until 1.5s after
@@ -5003,11 +5031,13 @@ dealing and choose from one play-out.
 Where the bots stand (9 Dec 2026, evening): START HERE in a new session.
 Live, page and cw-bot, from the second bump (9 Dec 2026): Hard V4PX8M2
 (BOT_CFG.hard.v4: plain, samples 1920, bid samples 864, est2 1, eslot
-r, fsd 2, ftw 0.5, hjit 0.15), Expert E20LW2, Impossible IMPNT
-(unchanged: exact from 28 cards on 2M nodes, no deadline in Practice).
-BOT_VERSION 4, open. Before it, from the evening of 8 Dec: Hard V4PX8M
-(fsd 1, bid samples 216, no hjit). Going back is the old v4 object,
-cwbot re-run and cw-bot pasted again.
+r, fsd 2, ftw 0.5, hjit 0.15); Expert E20LW2M from the third bump (10
+Dec 2026; BOT_CFG.expert.v4 gains est2 1, eslot r, fsd 1, ftw 0.5);
+Impossible IMPNT (unchanged: exact from 28 cards on 2M nodes, no
+deadline in Practice). BOT_VERSION 4, open. Before them, from the
+evening of 8 Dec: Hard V4PX8M (fsd 1, bid samples 216, no hjit), Expert
+E20LW2. Going back is the old v4 object, cwbot re-run and cw-bot pasted
+again.
 Why Hard (run 18, commit 5f136ef, reports 2026-12-09-1846 actions-7 to
 -12, 300 minutes). Ship read: V4PX8M against V4PX8 +2.4 ±0.1 points a
 game, +4.7 ±0.3 win share at 4 players (37,000 pairs); +2.1 ±0.1 at 3,
@@ -5038,7 +5068,8 @@ deadline, falling back 13% against 4%: on a slow phone the deadline
 costs more than the wider exact gains (+0.8 on a 77-point margin). So
 Impossible stays IMPNT until run 19 reads IMPT32BD, IMPT32BH and
 IMPT32BQ against it; ship IMPT32BD only if IMPT32BQ is not below IMPNT,
-else Impossible keeps no deadline. Expert: no change.
+else Impossible keeps no deadline. Run 19 (below) put IMPT32BQ below,
+so the wider exact is closed and Impossible stays IMPNT.
 Bump steps (every change to a level's v4): edit BOT_CFG; node
 tools/cwbot.mjs (writes cw-bot's copy and prints each level's slowest
 move: Hard far under 1500 ms, Impossible at or under it); paste
@@ -5049,7 +5080,7 @@ logs for CPU-limit, memory or play-safe warnings (share keeps one memo a
 decision: watch memory at Impossible); play one Practice game at
 Impossible on a phone and note how long its first bids take. Record the
 date here: bot.v stays 4, so the date is the only mark.
-Next run (lab/run.txt on tobias, sized 19 at a time). New keys in
+Run 19 (lab/run.txt on tobias, 9 Dec 2026, commit b8ede9d). New keys in
 tools/botlab.mjs's VARIANTS: V4PX8M2 (the shipped Hard), V4PX8MBJ
 (V4PX8M with bid samples 864 and hjit 0.15, fsd 1: what fsd 2 adds on
 the ×8 base), IMPT32BQ (IMPT32BD at ms 375, a phone at a quarter of a
@@ -5081,10 +5112,57 @@ lone seat makes a little more) and wild busts 1.34 from 1.13; ×1.0 the
 time. By Picking winners it wins (bot points up, lone won and lone last
 held), so E20LW2M goes into BOT_CFG.expert.v4 at the next bump, with
 the long tier's Hard and Impossible reads. If people find the busts
-silly, wild 3 is the first lever. Long tier: pending.
+silly, wild 3 is the first lever.
+Run 19, long tier (reports 2026-12-10-0157, actions-6 to -8, 300
+minutes). Hard, 4 players, against V4PX8M (24,000 pairs a match-up):
+V4PX8M2 +1.0 ±0.1 points a game, +2.5 ±0.4 win share; V4PX8MBJ (the
+same at fsd 1) +0.7 ±0.1, +1.5 ±0.4; both ×1.5 the time. fsd 2 adds
+about 0.3 on the ×8 base (indirect, ±0.14), so the second bump stands
+as shipped. Impossible, lone V2, against IMPNT with no deadline (about
+2,600 pairs a match-up), margin at 4 players / 3 players: IMPT32BD +0.1
+±0.2 / -0.3 ±0.2, IMPNTD -0.6 / -0.8, IMPT32BH -0.9 / -1.8, IMPT32BQ
+-2.1 / -3.0; lone makes within ±0.2 throughout, lone won 0% and last
+100% in every row. Under a deadline the wider exact only buys back what
+the deadline costs, and loses it on anything slower than a runner, so
+Practice keeps IMPNT with no deadline. Online, IMPT32BD would lead
+IMPNTD (what cw-bot plays) by +0.7 / +0.5, but at half speed falls
+behind it (-0.3 / -1.0), and Supabase's speed against a runner is
+unmeasured: not worth +0.5 on a 77-point margin, so cw-bot keeps IMPNT.
+cw-bot's 1.5s deadline costs online Impossible about 0.7 margin against
+Practice; nobody will feel it. Then E20LW2M shipped (third bump, 10 Dec).
+Run 20 (lab/run.txt, pushed in one with the other games' run, §32, and
+the Elo runs, below; these parts long, 300 minutes): the player-count
+check on the shipped bots, not a tweak. V4PX8M2 against V4PX8M at 2
+players (1 shard) and at 7 (first hand 7, 2 shards), the first lab games
+at either size; E20LW2M against E20LW2 with a lone V4PX8M2 at 3, 5 and 6
+players (first hand 8), 1 shard
+each. Not-below checks: a size reading below looks at its slot r fit
+first (tools/estfit.mjs). After it nothing is queued; open by likely
+worth: wild busts (Hard 1.16, Expert 1.34 a game) if people notice
+them, then the unbuilt per-phase ceiling and fitted play-out policy
+(Next Hard levers, above).
+Run 20, Elo (same push; Elo mode, from scratch on the shipped bots:
+EASY4, MED4, V4PX8M2, E20LW2M, IMPNT). Short, 120 minutes, 19 shards,
+beside the other games' 19 (two waves): Easy, Medium and Hard at random
+seats at 4 players (7 shards), 3 (6) and 6 (first hand 8, 6). This sets
+BOT_ELO's easy, medium and hard, as the final V3 run did in the page
+lab; the gaps at 3 and 6 check the Elo factors (§10). Hard has gained
+about 3.4 points a game on V4PX8 since the ladder check put Medium at
+the midpoint, so if Medium now sits well under the Easy–Hard midpoint,
+Medium's temperature is the dial (Bots V3). Long, 300 minutes, 13
+shards beside the player-count check's 6: all five at random seats at 4
+(4 shards) and 6 players (3), and Hard with Expert, and with Impossible,
+at 6 players on every split from 5 and 1 to 1 and 5 (3 shards each),
+read in the team block. BOT_ELO for Expert and Impossible: their
+five-level rating shifted by Hard's difference between the two pools, so
+Hard reads its ladder value; Impossible's as a floor. Then BOT_ELO in
+index.html and the figures here (Online bots, above). Report order:
+actions-1 to -5 the other games, 6 to 8 the ladder, 9 to 12 the
+five-level and split runs, 13 to 17 the player-count check.
 Closed, not to be retested without a new reason: est3, ftr, wds, wdp,
 wd 3 and 6, ftw 1, slot s, hoff, rs (worth 0.1 at most), fsd past 2,
-play-outs past ×8. Parked: hpol and every people lever, until
+play-outs past ×8, Impossible's wider exact (IMPT32*) and a deadline in
+Practice. Parked: hpol and every people lever, until
 cw_online_games holds enough hands for a fitted play model
 (tools/peoplefit.mjs is the check; split Hard by date at 8 Dec and
 9 Dec). Loose ends: cw-bot's know sends no people (nothing live reads
@@ -5254,7 +5332,9 @@ KEYWORDS: bridge, contract bridge, scoring, rubber, Chicago, brTrickPts,
 brUnder, brParts, brDealScore, brHonours, brChicagoVul, brVul, brSheet,
 vulnerable, vulnerability, partscore, game, slam, insult, honours,
 doubled, redoubled, above the line, below the line, bridgetest,
-bridgelab, tools/bridgelab.mjs, old engine,
+bridgelab, tools/bridgelab.mjs, old engine, Bridge lab, double dummy,
+ddSolver, ddTricks, par, parOf, grade, bidding IMPs, BRE, BRM, BRH,
+KEY.old, game=bridge, --check,
 tools/bridgetest.mjs, briefs/bridge.md, practice, hot seat, brStart,
 brNew, brDeal, brCalls, brCall, brPlay, brEnd, brAct, brView, eye,
 brTableHTML, brSheetHTML, brDoneHTML, brPanelHTML, brWire, BR_NAMES,
@@ -5282,7 +5362,7 @@ brOnline, segGrp, p_best, p_always, settings.best, settings.always,
 contract overlay, deal overlay, olAnnounce, Your lead, ol.leadAt, pulse,
 .ol-bar.wh, ace panel
 ════════════════════════════════════════════════════════════
-Status: phases 1–6 of briefs/bridge.md, Dec 2026: the scoring core
+Status: phases 1–8 of briefs/bridge.md, Dec 2026: the scoring core
 (pure functions at the end of index.html's game logic), a practice
 table (Practice), the server and online page, the house bidding rule
 table (Bidding), Easy, Medium and Hard bots in practice with a lab
@@ -5694,19 +5774,60 @@ tables in Online bots, below.
   deals through the referee (any refused move fails) and prints how many
   contracts were made (Easy 56%, Dec 2026), then a few Medium and Hard
   deals, timed. Strength is measured in the Bot lab, not the check.
-- Local lab: tools/bridgelab.mjs plays seeded deals twice, the pairs
-  swapped, between two engine:level sides (--a, --b; new is index.html,
-  old a saved copy given by --old), each bidding and playing with its
-  own copy's code on the new referee, and prints a's edge in IMPs ±2
-  standard errors, made of declared, ms a move and engine errors (any is
-  a bug; the move falls back to No bid or a safe card). It measures an
-  engine change against the last commit, which the Bot lab can't: both
-  its levels share the change. Dec 2026, the audit's fixes against the
-  engine before them: Easy +0.04 ±0.23 and Medium +0.02 ±0.22 (2000
-  deals), Hard +0.39 ±0.40 (600, made 72% of contracts against 69%). The
-  invitation and play-rule changes are neutral; the exact solver is
-  Hard's gain. The bots' guess at the hidden hands, not their play
-  rules, is the lever, as with Whist (§17).
+- Bridge lab (tools/bridgelab.mjs, rebuilt Dec 2026): variants (VARIANTS:
+  BRE, BRM, BRH as shipped, others a BR_BOT row with cfg over it and a
+  persona, e.g. BRH80, BRHX32, BRHG; KEY.old plays the --old engine, a
+  saved index.html, on the new referee) play seeded deals (--seed, else
+  random; dealer and vulnerability by board, --o vul:0 for nobody)
+  twice, the pairs swapped, each against the first key in --only. One
+  key plays itself at every seat on one table. Bot randomness is seeded
+  per seat, the same at both tables. Worker threads as gamelab
+  (--threads, --minutes). It measures an engine change against the last
+  commit, which the page's Bot lab can't: both its levels share the
+  change.
+- Double dummy: ddSolver, the tool's own exact solver (bitmask hands,
+  null-window searches, a table at each trick's start keyed on each
+  suit's owners in rank order, sure top tricks and one hand's run of top
+  trumps as cuts, the table cleared past 8,000,000 entries since a Map
+  holds under 16.7M; clearing at 2,000,000 nearly tripled the searches on
+  hard deals), solves every deal: all 20 contracts (--o par:1,
+  the default) or only those bid (par:0). --o budget caps nodes a deal
+  (0, the default, for none); past it a deal falls back to the contracts
+  bid, then counts in total only, which leans the figures towards easy
+  deals. A full deal takes 17–109s alone on the Mac (Dec 2026); --o
+  par:0 solves at most the two contracts bid, for quick engine
+  comparisons. Long runs go to Actions. Baseline, Dec 2026 (BRH at every
+  seat, 50 deals, all
+  solved): declaring level with double dummy (−0.02 tricks); 4.58 IMPs
+  from par a table, 36% of tables at par; the most IMPs lost to game
+  down (18% of tables, 8.9 IMPs each) and missed slam (10%, 12.6). With
+  a 3,000,000-node budget the same run read declaring +1.09: only the
+  easy deals were solved. Each edge splits into total (real results),
+  bidding (both tables' contracts scored double dummy) and play (the
+  rest). Per variant: made of declared, declaring (tricks less double
+  dummy's), defending (double dummy's less declarer's), ms a move,
+  slowest, engine errors (any is a bug; the move falls back to No bid or
+  a safe card).
+- Par (parOf, approximate): each pair's making contracts, each against
+  the other pair's best answer above it (bid on and make, or sacrifice
+  doubled); the pair with the bigger plain making score owns the deal.
+  grade puts each table's contract in one category on one pair (par,
+  missed game, missed slam, wrong contract, partscore / game / slam
+  down, outbid, over-competed, passed out) with the IMPs it lost; the
+  report tabulates them by variant, with IMPs from par a table.
+- --check: the solver against the page's brDD on 240 random endings of
+  2–7 cards each, every strain and lead; four whole suits; par on two
+  set tables; then five full deals timed. Exits 1 on any miss. Run it
+  after any change to the solver or parOf.
+- Reports: lab/reports/<time>-bridge-mac.txt, or bridge-actions-<part>
+  from Actions (lab/run.txt game=bridge: only= one key or more, games=
+  deals a match-up in all, split across shards, o= as above; a .old key
+  fetches main's index.html as the old engine).
+History: until Dec 2026 bridgelab.mjs took --a / --b engine:level pairs
+on one thread, with no double dummy, so bidding went unmeasured. Its
+audit figures: Easy +0.04 ±0.23, Medium +0.02 ±0.22 (2000 deals), Hard
++0.39 ±0.40 (600, made 72% against 69%): the exact ending was Hard's
+gain; the hidden-hand guess, not the play rules, is the lever (§17).
 Online bots (phase 6, Dec 2026): bots fill seats at online tables and
 stand in for people who time out.
 - Seating: the host adds bots in the Bridge lobby with Whist's Add a bot
@@ -6637,13 +6758,14 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
 - Offline: no Play, late or second-go buttons, a line saying challenges
   need a connection instead; your result for today still shows.
 - Experts and Impossible: three Expert, or three Impossible, bots on new
-  cards each time. Every go is on the board, quits included (a quit is
-  last at the score reached), ordered Experts: place, then score;
-  Impossible: score, then place. Each row has its attempt, the name's nth
-  go counting quits, so a restart shows in the numbering. Until Dec 2026
-  the board kept each name's best go with games played and, for
-  Impossible, games not finished last. Finished Experts goes count in Bot
-  in their seat (§10); Impossible goes and quits never do.
+  cards each time, as many goes as you like. Every finished go is on the
+  board, ordered Experts: place, then score; Impossible: score, then
+  place. Quits are left off (Dec 2026; before, a quit showed as last at
+  the score reached). Each row has its attempt, the name's nth go
+  counting quits, so a gap in the numbering is a quit or a game in play.
+  Until Dec 2026 the board kept each name's best go with games played
+  and, for Impossible, games not finished last. Finished Experts goes
+  count in Bot in their seat (§10); Impossible goes and quits never do.
 - Start (cw_dd_start(mode, name, drink, device, bots, day, again)): cw_ol_create a
   private 4-seat, 10-card table; settings gain nextDealer (the day's dealer
   from cw_daily for the Daily deal, else random) and daily (the date) or
@@ -6659,11 +6781,13 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   confirm() boxes, kept on purpose over an in-page dialog: their buttons
   can't be relabelled, so the text says in capitals what is lost (FORFEIT,
   LAST) and spells out "OK = quit, Cancel = keep playing".
-- Fairness: a quit counts as last at the score reached (status drawn after
-  Leave or a draw vote, abandoned after the 6-hour sweep). The solo Leave
-  and End as a draw confirms add olDDQuit's line (Daily deal: 4th and your
-  one go used; Experts and Impossible: a last-place game; nothing on a
-  second go) and point to Step away · keep my seat, as the table waits for
+- Fairness: a Daily deal quit counts as last at the score reached (status
+  drawn after Leave or a draw vote, abandoned after the 6-hour sweep); an
+  Experts or Impossible quit is left off the board but still takes an
+  attempt number. The solo Leave and End as a draw confirms add olDDQuit's
+  line (Daily deal: 4th and your one go used; Experts and Impossible: off
+  the board, still an attempt; nothing on a second go) and point to Step
+  away · keep my seat, as the table waits for
   a lone person (§16 Turn timer, no clock alone). Until Dec 2026 they only
   said "ends here as a draw". Undo needs a
   second person, so there is none against bots. The deck is tied to the
@@ -6693,8 +6817,9 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   before's on-time top 3, kept for old pages), again (per name, that
   day's second goes: best finished place and score, games finished,
   playing)}; Experts and Impossible ignore day: {rows: name, place,
-  score, attempt, status, hands, game}, a row per go not in play (one
-  per name with games and notLast until Dec 2026). A row whose game this
+  score, attempt, status, hands, game}, a row per finished go (status
+  done; quits too until Dec 2026, and one per name with games and
+  notLast before that). A row whose game this
   phone has loaded opens the hand viewer (Hand viewer), and the Show all
   sheet counts goes, not players, on those two boards. ddLoadDay keeps
   fetching a past day while a run or a second go there is still in play.
@@ -6746,8 +6871,9 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   past day into ol.dd.past, and stops once nobody that day is still
   playing. ddPaint redraws just #ddPanel so typing elsewhere on the home
   survives. ddStart sends cw_dd_start, then olEnter like Online bots.
-  Every board (today's, Past deals, Experts, Impossible) shows its top
-  DD_TOP (10), plus your own row at its real rank if lower, then Show all
+  Every board shows its top DD_TOP[tab] (10 for today's and Past deals,
+  5 for Experts and Impossible), plus your own row at its real rank if
+  lower, then Show all
   N (data-ddall: now:<tab> or the past day) opening a sheet (#ddAll,
   ol.dd.all) with every row. It closes on the ×, the shade or Esc
   (ddAllClose), focus back to its button; ddPaint keeps its scroll
@@ -7246,11 +7372,12 @@ loBest, loPool, loCanClaim, loWon, loEnd, loClaims, loCanPlay, loMoves,
 loNew, loDeal, loPlay, loNext, loNextRound, loAtLeast, loEst, loOdds,
 loWinsWith, loBotPick, loBotMove, loKick, loStart, loPanelHTML, loSideText,
 loPeekText, loHTML, loWire, ol.loSel, ol.loPeek, ol.loShown, ol.loLevel,
-ol.loRounds, data-lom, data-locard, markers, early, theme,
+ol.loRounds, data-lom, data-locard, markers, early, theme, tools/lotest.mjs,
 pub, beer mats, clock, last orders bell, ol.loBell, Time please,
 claim, Expert, match play, stall, Schotten Totten, sideways, landscape,
 drag, olFling, lo-col.drop, flip, column wash, --mk-open, --mk-bg,
-loOrderHTML, ol.loInfo, lo-ib, info, colour run
+loOrderHTML, ol.loInfo, lo-ib, info, colour run, loPop, ol.loIn, ol.loHand,
+ol.loNewC, .nw, just drawn, move clock, olClock, olSecs
 ════════════════════════════════════════════════════════════
 Status: phases 2–5 (§31), Dec 2026, for the base game
 (Expert claims built too, offered until Dec 2026; below): Practice against one bot, online (§30), rated with a
@@ -7351,6 +7478,17 @@ a round's end) swaps the tray for the order of threes (loOrderHTML: each
 kind with example chips, best first), as the rules fold's Threes does;
 picking a card or a marker closes it. The tray notes the last play, claims and passes; at a
 round's end the result, the match score, then Next round or Deal again.
+Hand order (Dec 2026): sorted by drink then number at the deal; after
+that a drawn card takes the played card's slot (ol.loHand, keyed by
+code, round and first player; more than one new card re-sorts), pops
+(loPop, 1.1s, timed from ol.loNewC so a redraw doesn't restart it) and
+keeps a gold dot (.nw) until the next draw. The opponent's newest board
+card pops the same way (.pop, ol.loIn); your own keeps loIn. Online, a
+timed turn shows the move clock in the tray, the gold bar (.ol-tm) and
+seconds (#olSecs) that olClock drives as on the §16 table, on either
+player's turn; none against a lone bot or at a round's end. History:
+until Dec 2026 the hand re-sorted on every draw and the clock ran
+unseen, so a slow turn was played for you without warning.
 Bot (loBotPick): every card on every open marker, valued as the sum over
 open markers of a weight (1, plus 0.5 for each claimed neighbour) times its
 chance of winning that marker (loOdds: certain from loBest proofs, else a
@@ -7370,7 +7508,15 @@ sampled hands of unseen cards. loKick moves 750ms
 after the human's play; any error falls back to a legal move (loMoves).
 Online with server bots: §30. Elo and Hall of Fame (its own 2-player
 ladder, §0 invariant 9): §31.
-Lab: §32. Not built: a check script, Twist.
+Check: node tools/lotest.mjs on the Mac. Hand-checked values (each kind of
+three, loBest), the deal and its record, refused plays, claims (waiting
+while beatable, equal sides to the first finished, a proof once a needed
+card is on the table), three in a row, five markers and the next round,
+Expert's claim on the claimer's next turn, stalls won and drawn, the view
+turned for seat 1, then 400 bot-only matches (1, 3 and 5 rounds, half
+Expert) checking every card is in one place and points add up; it logs
+each level's share of rounds won. Dec 2026.
+Lab: §32. Not built: Twist.
 
 ════════════════════════════════════════════════════════════
 §28  PRESIDENT
@@ -7456,10 +7602,11 @@ felt says so and holds Pass when following; at the swap it holds Give. Until the
 first play the tray lists the cards you gave and got. When the gives land
 (swap to pd, no plays yet, moves to show) olApply announces pdswap
 (PD_SWAP_MS, 9s; a tap ends it; bots wait for it as for any overlay):
-your hand as dealt with the cards that leave lifting off in red, To and
-From rows, then your hand now with the new cards popping gold, each in
-turn (.pdsw, timed from --pa so a redraw doesn't restart it; the hands
-are fixed on ann.sw at first draw). Before that, the exchange pour (§9
+a Sent to row, then a Received from row with the new cards popping gold
+(.pdsw.lite, timed from --pa so a redraw doesn't restart it; the moves
+are fixed on ann.sw at first draw; until Dec 2026 it also showed your
+hand as dealt and your hand now, which overflowed the page at 3 or 4
+players; Black Maria's pass reveal, §23, keeps both). Before that, the exchange pour (§9
 Glasses) starts at the swap phase's first draw. In Practice the bots hold
 their give-backs and Scum's lead until it ends (pdPourLeft in pdKick), so
 the pour, the gives and pdswap follow one another. It carries into the
@@ -7676,7 +7823,7 @@ nothing if a game stalls or a bot falls back to safe play. Then paste
 supabase/functions/cw-games/index.ts into the dashboard's Edge Functions
 editor as cw-games with Verify JWT on (§17). Re-run and redeploy after any
 change to a copied function.
-Not built: Watch, rematch, a clock shown on the Last Orders board, Twist.
+Not built: Watch, rematch, Twist.
 
 ════════════════════════════════════════════════════════════
 §31  OTHER GAMES — SWITCH, HALL OF FAME & ELO
@@ -7821,7 +7968,9 @@ BMM, BMH, BMH60, BMH240, BMHP, BMHP60, BMHP240, BME12, BME20, PDE, PDM,
 PDH, PDH0, PDH0K, PDM2, PDEP, SHE, SHM, SHH, SHH8, SHHK, SHE50, SHES, CBE,
 CBM, CBH, CBH400, CBM0, CBE20, CBE10, CBMS, CBHF, CBHF5, LOE, LOM, LOH, LOHS20, LOHS45,
 LOHN0, LOHN1, LOE15, LOE0, BMHS, BMHSO, BMHSP, BMHT, PDHB, PDHBK, SHHP,
-SHHP8, CBHL, CBHL80, LOHR, LOHR8, Hard levers, baseline
+SHHP8, CBHL, CBHL80, LOHR, LOHR8, Hard levers, baseline, BMHC, BMHC60,
+PDHMC, PDHMC30, SHHM, SHHMJ, CBHP5, CBHP1, CBHE, CBHPE, LOHT1, LOHT2,
+LOHT1W, LOHH, LOHH5, pdBotMC, pdRoll, same, mc, mem, pv, end, tie, hold
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026. First baselines (Mac, 2026-12-08, reports
 -blackmaria-mac to -shithead-mac): no engine errors or stalls.
@@ -7940,18 +8089,39 @@ each variant's raw seats (its unit, won, last: Shithead's Shithead, Black
 Maria's most penalties). A pair past 20,000 moves is dropped as stalled
 and counted. Saved as lab/reports/<time>-<game>-mac.txt, or
 -<game>-actions-<part>.txt from Actions.
-Actions: a run in lab/run.txt with game= goes to gamelab.mjs, o= as its
+Actions: a run in lab/run.txt with game= goes to gamelab.mjs (game=bridge
+to bridgelab.mjs, §18 Bots), o= as its
 options; players defaults to the game's; first, search and lone don't
 apply. The merge job picks the tool from the shards' lab field. Same
 19-shard cap as the Whist lab.
 Hard levers (Dec 2026, in the level tables, off at every level until a run
-picks them): Black Maria smart, opass, ms (§23); President boss (§28);
-Shithead press and seven (§29); Cribbage look (§26); Last Orders reply (§27). Shipping
+picks them): Black Maria smart, opass, ms, same (§23); President boss, mc
+(§28); Shithead press, seven, mem (§29); Cribbage look, pv, end (§26); Last
+Orders reply, tie, hold (§27). The second set (Dec 2026, not yet labbed):
+- same (Black Maria): each sample's rollouts draw one seeded stream for
+  every card or pass compared (bmRoll's sd), so options differ less by luck.
+- mc, ms (President): pdBotMC deals the unseen cards mc times (the bot's own
+  swap gives, still unplayed, sit with whoever got them) and finishes the
+  hand from each lead (whole ranks) or follow (each set that beats, or pass)
+  by pdRoll, every seat on the bot's own rules with mc and pass off; most
+  points wins, the rule move on ties; ms checked after 8 deals.
+- mem (Shithead, a rank): rebuilds the next seat's known hand from the log
+  (cards swapped up into hand, pick-ups, less hand plays; dropped if the
+  replayed pile doesn't match); when its hand or face-up row is wholly
+  known, plays the lowest group up to mem it can't follow, never an 8.
+- pv (Cribbage throw): pv × the kept four's pegging worth (½ a card of 4
+  or under, 1 a pair). end (pegging): +1000 for a card that pegs out; an
+  opponent's sampled reply that pegs out costs 100. cw-bot's table has no
+  score, so end does nothing online until cw_cb__know sends it.
+- tie, eps, hold (Last Orders): tie 1 plays the lowest card among moves
+  within eps of the best, 2 the marker its side has most on; hold docks a
+  move hold for each card left in hand of its number or next to it in its
+  colour.
+Shipping
 one is a change to the table's hard row, then cwgames.mjs and cwbot.mjs and
 a redeploy. Baseline: compare a lever only against the shipped Hard in the
 same run (same deals); runs share no deals, so the first baselines are a
 guide, not a reference. Black Maria's pass was always trump-aware: its
 rollouts use the round's trumps.
-Not built: Cribbage win-probability play near the goal; Last Orders holding
-back formation cards; Shithead pile memory; a page lab fold; lone-seat
-runs.
+Not built: Cribbage throwing for the goal (end covers pegging only); a page
+lab fold; lone-seat runs.

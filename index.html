@@ -935,6 +935,9 @@ body:has(.tbl.tm) .wrap{max-width:none}
   .pdsw-m.come{animation-delay:calc(var(--pa,0s) + 3.6s)}
   .pdsw-row.a{animation:pdswIn .8s ease-out calc(var(--pa,0s) + 4.8s) both}
   .pdsw-c.new{animation:pdswNew 1s ease-out calc(var(--pa,0s) + 5.6s) both}
+  .pdsw.lite .pdsw-m{animation-delay:calc(var(--pa,0s) + .3s)}
+  .pdsw.lite .pdsw-m.come{animation-delay:calc(var(--pa,0s) + 1.3s)}
+  .pdsw.lite .pdsw-c.new{animation-delay:calc(var(--pa,0s) + 2s)}
 }
 @keyframes pdswIn{from{opacity:0;transform:translateY(10px)}}
 @keyframes pdswOut{to{opacity:.35;transform:translateY(-8px);box-shadow:0 0 0 2px #c8102e}}
@@ -1380,6 +1383,12 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .lo-hand .lo-c.drag.going{opacity:0;transition:opacity .2s}
 .lo-col.drop{background:rgba(246,214,107,.24);box-shadow:inset 0 0 0 2px var(--gold)}
 @keyframes loIn{from{opacity:0;transform:scale(1.35)}}
+@keyframes loPop{0%{opacity:0;scale:.2;box-shadow:0 0 0 2.5px #f6d66b,0 0 18px 2px rgba(246,214,107,.9)}22%{opacity:1;scale:1.7}40%{scale:.9}55%{scale:1.1}70%{scale:1}75%{box-shadow:0 0 0 2.5px #f6d66b,0 0 18px 2px rgba(246,214,107,.9)}}
+.lo-hand .lo-c.nw::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#e8b52c;box-shadow:0 0 0 1.5px #7a5300}
+.lo-col:has(.lo-c.pop){z-index:2}
+.lo-c.pop{z-index:2}
+.lo-tbl .ol-act .ol-tm{top:6px}
+.lo-tbl .ol-secs{color:#e2bd62}
 @keyframes loWon{0%{background:var(--mk-open);rotate:y 0deg;scale:1}49.9%{background:var(--mk-open);rotate:y 90deg;scale:1.35}50%{background:var(--mk-bg);rotate:y 90deg;scale:1.35}100%{background:var(--mk-bg);rotate:y 0deg;scale:1}}
 .lo-tbl .lo-col.mine{background:linear-gradient(0deg,rgba(255,232,160,.5),rgba(255,232,160,.14) 75%);box-shadow:inset 0 0 0 2px #f6d66b}
 .lo-tbl .lo-col.theirs{background:linear-gradient(180deg,rgba(40,0,6,.62),rgba(40,0,6,.2) 75%);box-shadow:inset 0 0 0 2px #ff5a66}
@@ -1440,6 +1449,8 @@ body:has(.tbl.tm) .wrap{max-width:none}
   .tbl.lo-tbl .lo-hand .lo-c b{top:4px;left:5px;font-size:18px}
   .tbl.lo-tbl .lo-hand .lo-c i{right:4px;bottom:4px;font-size:19px}
   .tbl.lo-tbl .lo-hand .lo-c.sel{transform:translateX(8px)}
+  .tbl.lo-tbl .ol-secs{position:absolute;right:8px;bottom:6px;font-size:13px}  .lo-sd .lo-c.in{animation:loIn .35s cubic-bezier(.2,.7,.3,1)}
+  .lo-c.pop{animation:loPop 1.1s ease-out var(--pd,0s) both}
 }
 @media (orientation:portrait) and (max-width:500px){
     html .tbl.lo-tbl:not(.ol-board){inset:auto;top:0;left:100vw;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:rotate(90deg);padding:max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px)) max(8px,env(safe-area-inset-top,0px))}
@@ -1464,7 +1475,8 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .lo-ib{position:absolute;top:6px;right:6px;width:24px;height:24px;padding:0;border-radius:50%;border:1px solid rgba(226,189,98,.6);background:rgba(0,0,0,.25);color:#f6d66b;font-family:"Cinzel",serif;font-size:13px;font-weight:700;font-style:italic;line-height:1;cursor:pointer}
 .lo-ib[aria-pressed="true"]{background:#f6d66b;color:#2e180a}
 @media (prefers-reduced-motion:no-preference){
-  .lo-sd .lo-c.in{animation:loIn .35s cubic-bezier(.2,.7,.3,1)}
+    .lo-sd .lo-c.in{animation:loIn .35s cubic-bezier(.2,.7,.3,1)}
+    .lo-c.pop{animation:loPop 1.1s ease-out var(--pd,0s) both}
   .lo-mk.won{animation:loWon .7s cubic-bezier(.3,.7,.4,1)}
   .lo-col.nope{animation:olNope .32s ease-in-out}
 }
@@ -1481,6 +1493,7 @@ body:has(.tbl.tm) .wrap{max-width:none}
   .ol-hand .olc.ret{animation:olRet .35s cubic-bezier(.2,.7,.3,1) backwards}
   .br-strip .olc.ret{animation:olRetS .3s cubic-bezier(.2,.7,.3,1) backwards}
   .ol-seat.turn,.ol-act.mine{animation:olGlow 1.4s ease-in-out infinite alternate}
+  .tbl:has(.drag) :is(.ol-seat.turn,.ol-act.mine){animation-play-state:paused}
   .ol-act.pulse{animation:olPulse .8s ease-out 2}
   .ol-call{animation:olPop .25s ease-out}
   .ol-ann.in{animation:olFade .2s ease-out}
@@ -10149,9 +10162,9 @@ async function brOnline(){
 }
 // Challenges (§24): the Daily deal (the day's ten hands, you against three Hard bots, one go) and the Expert and Impossible boards; dealt and scored on the server.
 const DD_MODES = [["daily","Daily deal"],["expert","Experts"],["impossible","Impossible"]];
-const DD_TOP = 10;
+const DD_TOP = { daily:10, expert:5, impossible:5 };
 const DD_LEVEL = { daily:"hard", expert:"expert", impossible:"impossible" };
-const DD_HINT = { daily:"Today's ten hands, the same for everyone: you against three Hard bots. One go a day, a new deal at 6am. Ranked by finishing place, then score; quit and you're fourth.", expert:"You against three Expert bots, who play as a team to sink you. New cards every time. Every go goes on the board with its attempt number, ranked by finish, then score; a quit counts as last.", impossible:"Three Impossible bots that see every hand, yours included. Every go goes on the board with its attempt number, ranked by score, then finish." };
+const DD_HINT = { daily:"Today's ten hands, the same for everyone: you against three Hard bots. One go a day, a new deal at 6am. Ranked by finishing place, then score; quit and you're fourth.", expert:"You against three Expert bots, who play as a team to sink you. New cards every time, as many goes as you like. Every finished go goes on the board with its attempt number, ranked by finish, then score.", impossible:"Three Impossible bots that see every hand, yours included. As many goes as you like. Every finished go goes on the board with its attempt number, ranked by score, then finish." };
 const ddOrd = n=> n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th","st","nd","rd"][n % 10] || "th");
 const ddShift = (day, n)=> new Date(Date.parse(day + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const ddPastDay = d=> d && d.day ? (ol.dd.pday && ol.dd.pday < d.day ? ol.dd.pday : ddShift(d.day, -1)) : null;
@@ -10327,9 +10340,10 @@ function ddPanelHTML(){
   };
   const ul = rs=> `<ul class="hof">${rs.map((r, i)=> li(r, i)).join("")}</ul>`;
   const top = (rs, key)=>{
-    if(rs.length <= DD_TOP) return ul(rs);
+    const n = DD_TOP[t];
+    if(rs.length <= n) return ul(rs);
     const mi = rs.findIndex(r=> String(r.name).toLowerCase()===lo);
-    return `<ul class="hof">${rs.map((r, i)=> i < DD_TOP || i===mi ? li(r, i) : "").join("")}</ul><button type="button" class="btn ghost sm" data-ddall="${esc(key)}" style="margin-top:8px">Show all ${rs.length}</button>`;
+    return `<ul class="hof">${rs.map((r, i)=> i < n || i===mi ? li(r, i) : "").join("")}</ul><button type="button" class="btn ghost sm" data-ddall="${esc(key)}" style="margin-top:8px">Show all ${rs.length}</button>`;
   };
   const wait = `<div class="picker-hint">${netUp ? "Loading…" : "Offline."}</div>`;
   const shut = t==="daily" && !!rows && !(mine && mine.place!=null);
@@ -10804,7 +10818,7 @@ function olTM(v){ return v.me!=null && !!(v.settings || {}).table && !!v.screen;
 function olDDQuit(v){
   const s = v.settings || {};
   if(s.again || !(s.daily || s.challenge)) return "";
-  return (s.daily ? "THIS IS YOUR ONLY RANKED ATTEMPT.\n\nAre you sure you want to FORFEIT it? You'll come LAST (4th) on this deal's board and can't get it back." : "QUIT THIS CHALLENGE?\n\nIt goes on the board as a LAST-PLACE game.") + "\n\nOK = quit now.\nCancel = keep playing. To come back later, use Step away · keep my seat.";
+  return (s.daily ? "THIS IS YOUR ONLY RANKED ATTEMPT.\n\nAre you sure you want to FORFEIT it? You'll come LAST (4th) on this deal's board and can't get it back." : "QUIT THIS CHALLENGE?\n\nIt won't go on the board, but it still counts as an attempt.") + "\n\nOK = quit now.\nCancel = keep playing. To come back later, use Step away · keep my seat.";
 }
 // A ranked Daily deal asks a second time before a quit (§24 Quit confirms).
 function olDDSure(v){
@@ -13681,7 +13695,7 @@ const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,   bidSamples:0,   voids:false, weigh:false, temp:0 },
   medium: { eps:0,   bidNoise:0, samples:12,  bidSamples:12,  voids:true,  weigh:false, temp:1, v3:{ samples:30, bidSamples:30, weigh:true, temp:0.5 } },
   hard:   { eps:0,   bidNoise:0, samples:240, bidSamples:216, voids:true,  weigh:true,  temp:0, own:true, v4:{ plain:true, samples:1920, bidSamples:864, est2:1, eslot:"r", fsd:2, ftw:0.5, hjit:0.15 } },
-  expert:     { eps:0, bidNoise:0, samples:240, bidSamples:216, voids:true, weigh:true,  temp:0, own:true, team:true, exact:{ cards:16, samples:40 }, v4:{ sumt:1, last:2, made:20, wild:2, exact:null, samples:960, bidSamples:864 } },
+  expert:     { eps:0, bidNoise:0, samples:240, bidSamples:216, voids:true, weigh:true,  temp:0, own:true, team:true, exact:{ cards:16, samples:40 }, v4:{ sumt:1, last:2, made:20, wild:2, exact:null, samples:960, bidSamples:864, est2:1, eslot:"r", fsd:1, ftw:0.5 } },
   impossible: { eps:0, bidNoise:0, samples:1,   bidSamples:1,   voids:true, weigh:false, temp:0, own:true, team:true, peek:true, exact:{ cards:28, samples:1 }, v4:{ sumt:1, exact:{ cards:28, samples:1, nodes:2000000 } } }
 };
 const BOT_PERSONAS = [
@@ -15737,7 +15751,7 @@ const BM_TR = "CDHSN", BM_K = 3, BM_CARDS = 10;
 const BM_PASS = n=> n===5 ? [1, -1, 2, -2, 1] : [1, -1, 1, -1, 1];
 // Levels (§23, tuned in §32's lab): play / pass samples; smart rollouts (dump the costliest losing card, take a forced trick with the costliest);
 // opass (the other seats' sampled passes are their costliest cards); ms (a time budget a move once 8 play or 2 pass samples are in; 0 none).
-const BM_LV = { easy:{ play:20, pass:6, smart:false, opass:false, ms:0 }, medium:{ play:60, pass:30, smart:false, opass:false, ms:0 }, hard:{ play:120, pass:120, smart:true, opass:false, ms:400 } };
+const BM_LV = { easy:{ play:20, pass:6, smart:false, opass:false, ms:0, same:false }, medium:{ play:60, pass:30, smart:false, opass:false, ms:0, same:false }, hard:{ play:120, pass:120, smart:true, opass:false, ms:400, same:false } };
 const bmPts = c=> c[1]==="H" ? 1 : c==="QS" ? 13 : c==="KS" || c==="AS" ? 10 : 0;
 // Shooting the moon (§23): one seat took every point of the round, so it scores 0 and every other seat the round's total.
 const bmMoon = p=>{ const w = p.filter(x=> x > 0); return w.length===1 ? p.map(x=> x ? 0 : w[0]) : p; };
@@ -15848,14 +15862,15 @@ function bmSample(M, s, see){
   }
   return null;
 }
-function bmRoll(H, trick, turn, tr, pts0, smart){
+function bmRoll(H, trick, turn, tr, pts0, smart, sd){
   const n = H.length, pts = pts0.slice(), cost = y=> bmPts(y)*20 + olRank(y);
+  const rnd = sd==null ? Math.random : ()=>{ sd = sd + 0x6D2B79F5 | 0; let q = Math.imul(sd ^ sd >>> 15, 1 | sd); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; };
   let t = trick.slice();
   for(;;){
     if(t.length===n){ const w = olTop(t, tr).s; for(const e of t) pts[w] += bmPts(e.c); t = []; turn = w; }
     if(!t.length && !H[turn].length) return bmMoon(pts);
     const L = bmLegal(H[turn], t);
-    let x = L[Math.floor(Math.random()*L.length)];
+    let x = L[Math.floor(rnd()*L.length)];
     if(smart && t.length && L.length > 1){
       const lose = L.filter(y=> olTop([...t, { s:turn, c:y }], tr).s!==turn);
       if(lose.length) x = lose.reduce((a, y)=> cost(y) > cost(a) ? y : a);
@@ -15871,9 +15886,9 @@ function bmBotPlay(M, s, lv){
   const see = bmSee(M, s), sum = legal.map(()=> 0);
   for(let k=0;k<L.play;k++){
     if(L.ms && k >= 8 && Date.now() - t0 > L.ms) break;
-    const D = bmSample(M, s, see);
+    const D = bmSample(M, s, see), sd = L.same ? Math.floor(Math.random()*4294967296) : null;
     if(!D) break;
-    legal.forEach((x, i)=>{ const H = D.map(a=> a.slice()); H[s].splice(H[s].indexOf(x), 1); sum[i] += bmRoll(H, [...M.trick, { s, c:x }], (s + 1) % M.n, c.trumps, c.pts, L.smart)[s]; });
+    legal.forEach((x, i)=>{ const H = D.map(a=> a.slice()); H[s].splice(H[s].indexOf(x), 1); sum[i] += bmRoll(H, [...M.trick, { s, c:x }], (s + 1) % M.n, c.trumps, c.pts, L.smart, sd)[s]; });
   }
   let b = 0; sum.forEach((x, i)=>{ if(x < sum[b]) b = i; });
   return legal[b];
@@ -15886,11 +15901,11 @@ function bmBotPass(M, s, lv){
   const sum = combos.map(()=> 0);
   for(let k=0;k<L.pass;k++){
     if(L.ms && k >= 2 && Date.now() - t0 > L.ms) break;
-    const P = bShuffle(pool.slice()), D = c.hands.map((x, t)=> t===s ? null : P.splice(0, x.length)), out = D.map(x=> x ? (L.opass ? worst(can(x)) : bShuffle(can(x)).slice(0, BM_K)) : null);
+    const P = bShuffle(pool.slice()), D = c.hands.map((x, t)=> t===s ? null : P.splice(0, x.length)), out = D.map(x=> x ? (L.opass ? worst(can(x)) : bShuffle(can(x)).slice(0, BM_K)) : null), sd = L.same ? Math.floor(Math.random()*4294967296) : null;
     combos.forEach((cb, i)=>{
       const H = D.map((x, t)=> t===s ? h.filter(y=> !cb.includes(y)) : x.filter(y=> !out[t].includes(y)));
       for(let t=0;t<n;t++) H[(t + c.dir + n) % n].push(...(t===s ? cb : out[t]));
-      sum[i] += bmRoll(H, [], c.lead, c.trumps, Array(n).fill(0), L.smart)[s];
+      sum[i] += bmRoll(H, [], c.lead, c.trumps, Array(n).fill(0), L.smart, sd)[s];
     });
   }
   let b = 0; sum.forEach((x, i)=>{ if(x < sum[b]) b = i; });
@@ -16237,18 +16252,69 @@ function pdView(M, me = 0){
 // never); keep2: pass rather than follow with 2s while holding more than keep2 (0 never); pass: a chance of passing anyway; end2: with two
 // ranks left, lead the 2s; give1: give back singletons first; boss: count this hand's plays and lead or follow with a play no unseen cards
 // can match or beat when, after it, at most one group in hand could still be beaten; burn: follow with the rank that completes four and burns the pile.
+// mc (0 off): Monte Carlo over mc sampled deals of the unseen cards, each option finished out on these rules (pdBotMC); ms: its time budget a move.
 const PD_LV = {
-  easy:{ single:false, exact:false, twos:false, hold:0, keep2:0, pass:.08, end2:false, give1:false, boss:false, burn:false },
-  medium:{ single:false, exact:true, twos:false, hold:0, keep2:0, pass:0, end2:false, give1:true, boss:false, burn:true },
-  hard:{ single:false, exact:true, twos:true, hold:0, keep2:6, pass:0, end2:false, give1:true, boss:true, burn:true }
+  easy:{ single:false, exact:false, twos:false, hold:0, keep2:0, pass:.08, end2:false, give1:false, boss:false, burn:false, mc:0, ms:0 },
+  medium:{ single:false, exact:true, twos:false, hold:0, keep2:0, pass:0, end2:false, give1:true, boss:false, burn:true, mc:0, ms:0 },
+  hard:{ single:false, exact:true, twos:true, hold:0, keep2:6, pass:0, end2:false, give1:true, boss:true, burn:true, mc:0, ms:0 }
 };
 function pdBotGive(h, k, lv){
   const cnt = {}; for(const c of h) cnt[c[0]] = (cnt[c[0]] || 0) + 1;
   return h.slice().sort((a, b)=> ((PD_LV[lv] || PD_LV.hard).give1 ? (cnt[a[0]] > 1) - (cnt[b[0]] > 1) : 0) || pdRank(a) - pdRank(b)).slice(0, k);
 }
-// A play for seat s, or null to pass.
+// The rest of a hand on a copy S (pdPlay, pdPass, pdNext and pdClear's rules), every seat on ro's rules, the first move mv (null passes); me's points.
+function pdRoll(S, n, me, ro, mv){
+  const M = { cur:S };
+  const clear = ()=>{ const w = S.lastBy; let lead = w; for(let k=0;k<n && !S.hands[lead].length;k++) lead = (w + k + 1) % n; S.pile = []; S.passed = Array(n).fill(false); S.turn = lead; };
+  const next = (t, skip)=>{
+    let sk = false;
+    for(let k=1;k<n;k++){ const u = (t + k) % n; if(u!==S.lastBy && S.hands[u].length && !S.passed[u]){ if(skip){ skip = false; sk = true; continue; } S.turn = u; return; } }
+    if(sk && S.hands[t].length){ S.turn = t; return; }
+    clear();
+  };
+  for(let g=0;g<500;g++){
+    const k = S.out.indexOf(me);
+    if(k >= 0) return n - 1 - k;
+    if(S.hands.filter(x=> x.length).length < 2) return 0;
+    const t = S.turn, top = S.pile.at(-1);
+    let cs = g ? pdBotPlay(M, t, ro) : mv;
+    if(!cs && !top) cs = pdSort(S.hands[t]).slice(0, 1);
+    if(!cs){ S.passed[t] = true; next(t); continue; }
+    S.hands[t] = S.hands[t].filter(x=> !cs.includes(x));
+    S.pile.push({ s:t, cs }); S.log.push({ s:t, cs }); S.lastBy = t;
+    if(!S.hands[t].length) S.out.push(t);
+    if(S.hands.filter(x=> x.length).length < 2) continue;
+    let run = 0;
+    for(let j=S.pile.length - 1;j >= 0 && S.pile[j].cs[0][0]===cs[0][0];j--) run += S.pile[j].cs.length;
+    if(run >= 4) clear(); else next(t, !!top && cs[0][0]===top.cs[0][0]);
+  }
+  return (n - 1)/2;
+}
+// PD_LV mc: every lead (whole ranks) or follow (each set that beats, or pass) over mc deals of the unseen cards; the bot's own swap gives are known.
+function pdBotMC(M, s, L){
+  const c = M.cur, n = M.n, h = c.hands[s], top = c.pile.at(-1), ro = { ...L, mc:0, pass:0 }, t0 = Date.now(), cand = [];
+  if(!top) for(const g of pdGroups(h)) cand.push(g);
+  else { const k = top.cs.length; for(const g of pdGroups(h)) if(g.length >= k && pdRank(g[0]) >= pdRank(top.cs[0])) cand.push(g.slice(0, k)); if(cand.length) cand.push(null); }
+  if(cand.length < 2) return cand[0] || null;
+  const fin = cand.find(cs=> cs && cs.length===h.length);
+  if(fin) return fin;
+  const rule = pdBotPlay(M, s, ro), key = cs=> cs ? cs.join() : "", gone = new Set(h), known = Array.from({length:n}, ()=> []);
+  for(const e of c.log || []) if(e.cs) e.cs.forEach(x=> gone.add(x));
+  for(const w of c.swaps || []) if(w.from===s && w.cs) for(const x of w.cs) if(!gone.has(x)){ known[w.to].push(x); gone.add(x); }
+  const pool = pdCards().filter(x=> !gone.has(x)), sum = cand.map(()=> 0);
+  for(let k=0;k<L.mc;k++){
+    if(L.ms && k >= 8 && Date.now() - t0 > L.ms) break;
+    const P = bShuffle(pool.slice()), H = c.hands.map((x, t)=> t===s ? h : [...known[t], ...P.splice(0, x.length - known[t].length)]);
+    cand.forEach((cs, i)=>{ sum[i] += pdRoll({ hands:H.map(x=> x.slice()), pile:c.pile.slice(), log:(c.log || []).slice(), passed:c.passed.slice(), lastBy:c.lastBy, out:c.out.slice(), turn:s }, n, s, ro, cs); });
+  }
+  let b = Math.max(0, cand.findIndex(cs=> key(cs)===key(rule)));
+  sum.forEach((x, i)=>{ if(x > sum[b]) b = i; });
+  return cand[b];
+}
+// A play for seat s, or null to pass. lv: a level, or a PD_LV row (pdBotMC's rollouts).
 function pdBotPlay(M, s, lv){
-  const L = PD_LV[lv] || PD_LV.hard, c = M.cur, h = c.hands[s], G = pdGroups(h), top = c.pile.at(-1), two = g=> g[0][0]==="2", seen = {};
+  const L = typeof lv==="object" ? lv : PD_LV[lv] || PD_LV.hard, c = M.cur, h = c.hands[s], G = pdGroups(h), top = c.pile.at(-1), two = g=> g[0][0]==="2", seen = {};
+  if(L.mc) return pdBotMC(M, s, L);
   if(L.boss){ for(const x of h) seen[x[0]] = (seen[x[0]] || 0) + 1; for(const e of c.log || []) if(e.cs) for(const x of e.cs) seen[x[0]] = (seen[x[0]] || 0) + 1; }
   const boss = (q, k)=> [...PD_RANKS.slice(PD_RANKS.indexOf(q))].every(r=> 4 - (seen[r] || 0) < k);
   const plan = (g, k)=> pdGroups(h.filter(x=> !g.slice(0, k).includes(x))).filter(x=> !boss(x[0][0], x.length)).length <= 1;
@@ -16418,12 +16484,10 @@ function pdTableHTML(v, fb){
   }
   const sa = !between && !annHTML && ol.ann && ol.ann.kind==="pdswap" && ol.ann.r===v.roundIdx ? ol.ann : null;
   if(sa){
-    if(!sa.sw){ const mv = v.moves || [], after = pdSort(v.hand || []), got = mv.filter(w=> w.to===me).flatMap(w=> w.cs), gave = mv.filter(w=> w.from===me).flatMap(w=> w.cs); sa.sw = { mv, after, got, gave, before:pdSort([...after, ...gave].filter(c=> !got.includes(c))) }; }
-    const { mv, after, got, gave, before } = sa.sw, chip = (c, k)=> `<b class="pdsw-c${olRed(c) ? " r" : ""}${k ? " " + k : ""}">${pdRw(c)}${OL_SUIT[c[1]]}</b>`;
-    annHTML = `<button type="button" class="ol-ann${sa.fresh ? " in" : ""}" id="olAnn"><span class="ol-ann-in wide pdsw" style="--pa:-${Math.max(0, PD_SWAP_MS - (sa.until - Date.now()))}ms"><span class="h">Cards change hands</span><span class="by">You're the <b>${title(me)}</b> this hand</span>`
-      + `<span class="pdsw-row b"><small>Your hand as dealt</small><span class="pdsw-cs">${before.map(c=> chip(c, gave.includes(c) ? "out" : "")).join("")}</span></span>`
-      + `<span class="pdsw-x">${mv.map(w=> `<span class="pdsw-m${w.from===me ? "" : " come"}"><small>${w.from===me ? `To ${esc(names[w.to])}` : `From ${esc(names[w.from])}`}</small><span class="pdsw-cs">${pdSort(w.cs).map(c=> chip(c, "")).join("")}</span></span>`).join("")}</span>`
-      + `<span class="pdsw-row a"><small>Your hand now</small><span class="pdsw-cs">${after.map(c=> chip(c, got.includes(c) ? "new" : "")).join("")}</span></span></span></button>`;
+    if(!sa.sw) sa.sw = { mv:v.moves || [] };
+    const { mv } = sa.sw, chip = (c, k)=> `<b class="pdsw-c${olRed(c) ? " r" : ""}${k ? " " + k : ""}">${pdRw(c)}${OL_SUIT[c[1]]}</b>`;
+    annHTML = `<button type="button" class="ol-ann${sa.fresh ? " in" : ""}" id="olAnn"><span class="ol-ann-in wide pdsw lite" style="--pa:-${Math.max(0, PD_SWAP_MS - (sa.until - Date.now()))}ms"><span class="h">Cards change hands</span><span class="by">You're the <b>${title(me)}</b> this hand</span>`
+      + `<span class="pdsw-x">${mv.map(w=> `<span class="pdsw-m${w.from===me ? "" : " come"}"><small>${w.from===me ? `Sent to ${esc(names[w.to])}` : `Received from ${esc(names[w.from])}`}</small><span class="pdsw-cs">${pdSort(w.cs).map(c=> chip(c, w.from===me ? "" : "new")).join("")}</span></span>`).join("")}</span></span></button>`;
     sa.fresh = false;
   }
   const moves = v.moves || [];
@@ -16668,10 +16732,11 @@ function shView(M, me = 0){
 // above at; press (a rank, "" off): against a next seat on its face-up row, the lowest group none of its up cards can follow (no 7 or 8); on
 // its blind row, the highest group at or above press. seven (0 off): 1 plays a 7 when the next seat is on its face-up row with nothing that
 // goes on it, 2 also keeps 7s back while another ordinary rank goes. Otherwise the lowest ordinary rank whole, then one 2, then one 10.
+// mem (a rank, "" off): when the next seat's cards are all known (its face-up row, or a hand rebuilt from the log), the lowest group up to mem it can't follow, never an 8.
 const SH_LV = {
-  easy:{ swap:false, rand:.5, burn:0, at:"Q", press:"", seven:0 },
-  medium:{ swap:true, rand:.2, burn:0, at:"Q", press:"", seven:0 },
-  hard:{ swap:true, rand:0, burn:0, at:"Q", press:"", seven:1 }
+  easy:{ swap:false, rand:.5, burn:0, at:"Q", press:"", seven:0, mem:"" },
+  medium:{ swap:true, rand:.2, burn:0, at:"Q", press:"", seven:0, mem:"" },
+  hard:{ swap:true, rand:0, burn:0, at:"Q", press:"", seven:1, mem:"" }
 };
 function shBotSwaps(M, s){
   const want = shSort([...M.hands[s], ...M.up[s]]).slice(-SH_K), H = M.hands[s].slice(), U = M.up[s].slice(), out = [];
@@ -16690,8 +16755,23 @@ function shBotPlay(M, s, lv){
   const ten = G.find(g=> g[0][0]==="T");
   if(L.burn && ten && M.trick.length >= L.burn && (!plain.length || shRank(plain[0][0]) >= shRank(L.at))) return [ten[0]];
   let nx = -1;
-  if(L.press || L.seven){ const d = M.dir || 1; for(let k=1;k<=M.n && nx < 0;k++){ const u = ((s + d*k) % M.n + M.n) % M.n; if(u!==s && !M.out.includes(u)) nx = u; } }
+  if(L.press || L.seven || L.mem){ const d = M.dir || 1; for(let k=1;k<=M.n && nx < 0;k++){ const u = ((s + d*k) % M.n + M.n) % M.n; if(u!==s && !M.out.includes(u)) nx = u; } }
   const ns = nx >= 0 ? shSrc(M, nx) : null;
+  if(L.mem && nx >= 0 && plain.length > 1){
+    let K = ns==="up" ? M.up[nx] : null;
+    if(ns==="hand"){
+      const kn = [], pile = [], r0 = M.dealt && (M.log || []).find(e=> e.k==="ready" && e.s===nx);
+      if(r0) kn.push(...M.dealt.up[nx].filter(c=> !r0.up.includes(c)));
+      const lay = cs=>{ pile.push(...cs); const r = pile[pile.length - 1][0]; let k = 0; for(let i=pile.length - 1;i >= 0 && pile[i][0]===r;i--) k++; if(r==="T" || k >= 4) pile.length = 0; };
+      for(const e of M.log || []){
+        if(e.k==="play"){ if(e.s===nx && e.from==="hand") for(const c of e.cs){ const i = kn.indexOf(c); if(i >= 0) kn.splice(i, 1); } lay(e.cs); }
+        else if(e.k==="pick"){ if(e.s===nx) kn.push(...pile); pile.length = 0; }
+        else if(e.k==="flip"){ if(e.ok) lay([e.c]); else { pile.push(e.c); if(e.s===nx) kn.push(...pile); pile.length = 0; } }
+      }
+      if(pile.join()===M.trick.map(e=> e.c).join() && kn.length===M.hands[nx].length) K = kn;
+    }
+    if(K){ const g = plain.find(x=> x[0][0]!=="8" && shRank(x[0]) <= shRank(L.mem) && !K.some(k=> shGoes(x[0], k))); if(g) return g; }
+  }
   if(L.seven){
     const sv = plain.find(g=> g[0][0]==="7");
     if(sv && ns==="up" && M.up[nx].every(u=> u[0]!=="2" && u[0]!=="T" && shRank(u) > shRank(sv[0]))) return sv;
@@ -17102,10 +17182,11 @@ function loWinsWith(M, s, c, m){
 // Bot levels (§27, tuned in §32's lab): noise (0 to noise added to each move's value), rand (a chance of any legal move), scale (the
 // logistic's width in formation points), bonus (for a move that wins the round), nb (the weight each claimed neighbour adds to a marker),
 // reply (0 off: the best reply candidates each lose the opponent's best answer, averaged over rs sampled hands of unseen cards).
+// tie (0 off): among moves within eps of the best, 1 plays the lowest card, 2 the marker its side has most on; hold: a move loses hold for each card left in hand of its number or next to it in its colour.
 const LO_LV = {
-  easy:{ noise:.6, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6 },
-  medium:{ noise:0, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6 },
-  hard:{ noise:.15, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6 }
+  easy:{ noise:.6, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6, tie:0, eps:0, hold:0 },
+  medium:{ noise:0, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6, tie:0, eps:0, hold:0 },
+  hard:{ noise:.15, rand:0, scale:300, bonus:50, nb:.5, reply:0, rs:6, tie:0, eps:0, hold:0 }
 };
 function loBotPick(M, s, L = LO_LV.hard){
   const hand = M.hands[s], seen = loOnTable(M);
@@ -17121,7 +17202,7 @@ function loBotPick(M, s, L = LO_LV.hard){
     open.forEach((m, i)=>{
       const k = M.mk[m];
       if(k.side[s].length >= LO_NEED) return;
-      opts.push({ c, m, v:sum - w[m]*base[i] + w[m]*odds(m, h, [...k.side[s], c]) + (loWinsWith(M, s, c, m) ? L.bonus : 0) });
+      opts.push({ c, m, v:sum - w[m]*base[i] + w[m]*odds(m, h, [...k.side[s], c]) + (loWinsWith(M, s, c, m) ? L.bonus : 0) - (L.hold ? L.hold*h.filter(x=> loNum(x)===loNum(c) || (x[1]===c[1] && Math.abs(loNum(x) - loNum(c))===1)).length : 0) });
     });
   }
   const oh = M.hands[1 - s].length;
@@ -17149,7 +17230,9 @@ function loBotMove(M){
   if(!opts.length) opts = loMoves(M, s).map(o=> ({ ...o, v:0 }));
   if(!opts.length) return;
   opts.forEach(o=>{ o.r = o.v + L.noise*Math.random(); });
-  const b = L.rand && Math.random() < L.rand ? opts[Math.floor(Math.random()*opts.length)] : opts.reduce((a, o)=> o.r > a.r ? o : a);
+  const rn = L.rand && Math.random() < L.rand;
+  let b = rn ? opts[Math.floor(Math.random()*opts.length)] : opts.reduce((a, o)=> o.r > a.r ? o : a);
+  if(!rn && L.tie){ const near = opts.filter(o=> o.r >= b.r - L.eps), key = o=> L.tie===1 ? -loNum(o.c) : M.mk[o.m].side[s].length; b = near.reduce((a, o)=> key(o) > key(a) ? o : a); }
   loPlay(M, s, b.c, b.m);
 }
 function loKick(){
@@ -17200,9 +17283,12 @@ function loHTML(M, fb){
   ol.loShown = M.version;
   const now = M.claimed.filter(x=> x.at===M.moveNo), won = new Set(fresh ? now.map(x=> x.m) : []), line = new Set();
   if(M.how==="three") M.mk.forEach((k, m)=>{ if(m + 2 < LO_MK && [0, 1, 2].every(j=> M.mk[m + j].owner===M.winner)) [0, 1, 2].forEach(j=> line.add(m + j)); });
-  const chip = (c, cls)=> `<span class="lo-c${cls}" style="--lc:${LO_HUE[c[1]]}"><b>${c[0]}</b><i>${LO_PIP[c[1]]}</i></span>`;
+  const chip = (c, cls, st = "")=> `<span class="lo-c${cls}" style="--lc:${LO_HUE[c[1]]}${st}"><b>${c[0]}</b><i>${LO_PIP[c[1]]}</i></span>`;
+  const lk = M.last ? `${M.code || ""}.${M.round}.${M.moveNo}.${M.last.c}` : "";
+  if(!ol.loIn || ol.loIn.k!==lk) ol.loIn = { k:lk, at:Date.now() };
+  const inAge = Date.now() - ol.loIn.at;
   const cols = M.mk.map((k, m)=>{
-    const side = s=> k.side[s].map(c=> chip(c, fresh && M.last && M.last.c===c ? " in" : "")).join("");
+    const side = s=> k.side[s].map(c=> M.last && M.last.c===c && M.last.s===1 && inAge < 1100 ? chip(c, " pop", `;--pd:-${inAge}ms`) : chip(c, fresh && M.last && M.last.c===c ? " in" : "")).join("");
     const can = mine && sel && k.owner==null && k.side[0].length < N, who = k.owner===0 ? ", yours" : k.owner===1 ? `, ${op}'s` : "";
     return `<button type="button" class="lo-col${can ? " can" : ""}${ol.loPeek===m ? " peek" : ""}${k.owner===0 ? " mine" : k.owner===1 ? " theirs" : ""}" data-lom="${m}" aria-label="Marker ${m + 1}${who}"><span class="lo-sd op">${side(1)}</span><span class="lo-mk${won.has(m) ? " won" : ""}${line.has(m) ? " line" : ""}">${m + 1}</span><span class="lo-sd me">${side(0)}</span></button>`;
   }).join("");
@@ -17234,9 +17320,18 @@ function loHTML(M, fb){
   if(notes.length) say += `<br><span class="q">${notes.join(" · ")}</span>`;
   const bc = (lab, val, sub)=> `<div class="ol-bc"><small>${lab}</small><b>${val}</b><em>${sub}</em></div>`;
   const bar = `<div class="ol-bar wh">${bc("You", held(0), "markers")}${bc(op, held(1), "markers")}${clk}${M.rounds > 1 ? bc("Round", `${Math.min(M.round + 1, M.rounds)}<span class="of">/${M.rounds}</span>`, `${M.scores[0]}–${M.scores[1]}`) : ""}<button type="button" class="ol-x ol-quit" id="${M.gm ? "olLeave" : "loQuit"}" aria-label="Leave">&times;</button></div>`;
-  const hand = M.hands[0].slice().sort((a, b)=> LO_COL.indexOf(a[1]) - LO_COL.indexOf(b[1]) || loNum(a) - loNum(b));
-  const handHTML = hand.map(c=> `<button type="button" class="lo-c${c===sel ? " sel" : ""}" data-locard="${c}" style="--lc:${LO_HUE[c[1]]}" aria-label="${loName(c)}" aria-pressed="${c===sel}"${over ? " disabled" : ""}><b>${c[0]}</b><i>${LO_PIP[c[1]]}</i></button>`).join("");
-  return `<div class="tbl lo-tbl">${bar}<div class="ol-felt lo-felt">${cols}</div><div class="ol-act${mine ? " mine" : ""}">${over ? "" : `<button type="button" class="lo-ib" id="loInfo" aria-pressed="${!!ol.loInfo}" aria-label="How threes rank">i</button>`}<div class="say">${say}${ctl ? `<div class="row" style="margin-top:8px">${ctl}</div>` : ""}${fb}</div></div><div class="lo-hand">${handHTML}</div></div>`;
+  const hk = `${M.code || ""}.${M.round}.${M.first}`, hn = M.hands[0], lh = ol.loHand && ol.loHand.k===hk ? ol.loHand.cs : null, add = lh ? hn.filter(c=> !lh.includes(c)) : [];
+  let hand;
+  if(lh && add.length <= 1){
+    if(add.length && (!ol.loNewC || ol.loNewC.c!==add[0])) ol.loNewC = { k:hk, c:add[0], at:Date.now() };
+    hand = lh.map(c=> hn.includes(c) ? c : add.shift()).filter(Boolean).concat(add);
+  }
+  else { hand = hn.slice().sort((a, b)=> LO_COL.indexOf(a[1]) - LO_COL.indexOf(b[1]) || loNum(a) - loNum(b)); ol.loNewC = null; }
+  ol.loHand = { k:hk, cs:hand };
+  const nw = ol.loNewC && ol.loNewC.k===hk && hand.includes(ol.loNewC.c) ? ol.loNewC : null, nwAge = nw ? Date.now() - nw.at : Infinity;
+  const handHTML = hand.map(c=> `<button type="button" class="lo-c${c===sel ? " sel" : ""}${nw && nw.c===c ? " nw" + (nwAge < 1100 ? " pop" : "") : ""}" data-locard="${c}" style="--lc:${LO_HUE[c[1]]}${nw && nw.c===c && nwAge < 1100 ? `;--pd:-${nwAge}ms` : ""}" aria-label="${loName(c)}${nw && nw.c===c ? ", just drawn" : ""}" aria-pressed="${c===sel}"${over ? " disabled" : ""}><b>${c[0]}</b><i>${LO_PIP[c[1]]}</i></button>`).join("");
+  const timed = !!M.gm && M.status==="play" && !over && !!M.deadline;
+  return `<div class="tbl lo-tbl">${bar}<div class="ol-felt lo-felt">${cols}</div><div class="ol-act${mine ? " mine" : ""}">${timed ? '<i class="ol-tm"></i>' : ""}${over ? "" : `<button type="button" class="lo-ib" id="loInfo" aria-pressed="${!!ol.loInfo}" aria-label="How threes rank">i</button>`}<div class="say">${say}${ctl ? `<div class="row" style="margin-top:8px">${ctl}</div>` : ""}${fb}</div>${timed ? '<span class="ol-secs" id="olSecs"></span>' : ""}</div><div class="lo-hand">${handHTML}</div></div>`;
 }
 function loWire(){
   $$("#app [data-lolevel]").forEach(b=> b.onclick = ()=>{ ol.loLevel = b.dataset.lolevel; render(); });
@@ -17427,7 +17522,7 @@ const CB_HOUSE = ["comp", "longFlush", "starterFlush", "pegFlush"];
 // to answer with, avoid run set-ups), under (a chance of undercounting a claim), counter (a chance of counter-claiming a miss), flush (with
 // pegging flushes on, the weight on a card that leaves 3+ of a suit back to back for the next player to extend; 0 ignores it), look (0 off:
 // pegging searches the next seat's best reply over look sampled hands, and at 2 players its own answer, in place of the penalties).
-const CB_LV = { easy:{ crib:0, wild:.1, smart:false, under:.1, counter:0, flush:0, look:0 }, medium:{ crib:24, wild:0, smart:false, under:0, counter:.5, flush:0, look:0 }, hard:{ crib:120, wild:0, smart:true, under:0, counter:1, flush:5, look:80 } };
+const CB_LV = { easy:{ crib:0, wild:.1, smart:false, under:.1, counter:0, flush:0, look:0, pv:0, end:0 }, medium:{ crib:24, wild:0, smart:false, under:0, counter:.5, flush:0, look:0, pv:0, end:0 }, hard:{ crib:120, wild:0, smart:true, under:0, counter:1, flush:5, look:80, pv:0, end:0 } };
 const CB_ALL = [...OL_RANKS].flatMap(r=> [..."CDHS"].map(s=> r + s));
 const cbSay = x=> `${x.k==="go" ? "last card" : x.k}${/run|flush/.test(x.k) ? " for" : ""} ${x.p}`;
 const cbSide = (M, s)=> M.n===4 ? s % 2 : s;
@@ -17598,6 +17693,7 @@ function cbBotThrow(M, s, lv){
     const keep = h.filter(x=> !d.includes(x));
     let v = pool.reduce((a, st)=> a + cbShow(keep, st, false, M.o).total, 0) / pool.length;
     for(const sm of S) sm.add.forEach((add, i)=>{ if(add) v += sign[i]*cbShow([...d.filter((_, j)=> to[j]===i), ...add], sm.st, true, M.o).total / S.length; });
+    if(L.pv){ let p = keep.filter(x=> cbVal(x) <= 4).length*.5; for(let i=0;i<keep.length;i++) for(let j=i+1;j<keep.length;j++) if(keep[i][0]===keep[j][0]) p++; v += L.pv*p; }
     if(v > bv){ bv = v; best = d; }
   }
   return best;
@@ -17608,6 +17704,7 @@ function cbBotPeg(M, s, lv){
   const seq = P.seq.map(e=> e.c), seen = [...h, ...P.played.map(e=> e.c), c.starter], hard = L.smart, fl = M.o.pegFlush ? L.flush : 0;
   let nx = -1, nl = 0;
   for(let k=1;k<M.n && nx < 0;k++){ const t = (s + k) % M.n, left = 4 - P.played.filter(e=> e.s===t).length; if(left > 0){ nx = t; nl = left; } }
+  const sc = L.end && M.score ? M.score : null, mine = sc ? M.o.goal - sc[cbSide(M, s)] : Infinity, theirs = sc && nx >= 0 && cbSide(M, nx)!==cbSide(M, s) ? M.o.goal - sc[cbSide(M, nx)] : Infinity;
   const S = [];
   if(L.look && nx >= 0){
     const gone = new Set([...seen, ...((c.discards && c.discards[s]) || [])]), pool = CB_ALL.filter(y=> !gone.has(y));
@@ -17616,14 +17713,14 @@ function cbBotPeg(M, s, lv){
   let best = ok[0], bv = -Infinity;
   for(const x of ok){
     const t = P.count + cbVal(x), r = cbPegPts([...seq, x], M.o), un = 4 - seen.filter(y=> y[0]===x[0]).length, last = seq.length ? cbRk(seq[seq.length - 1]) : 0;
-    let v = 10*r.total + .1*cbVal(x);
+    let v = 10*r.total + .1*cbVal(x) + (r.total >= mine ? 1000 : 0);
     if(S.length){
       const q = [...seq, x], rest = h.filter(y=> y!==x), ans = (u, q2)=> rest.reduce((a, z)=> u + cbVal(z) <= 31 ? Math.max(a, cbPegPts([...q2, z], M.o).total) : a, 0);
       let opp = 0, back = 0;
       if(t < 31) for(const H of S){
         let bo = -1, by = null;
         for(const y of H) if(t + cbVal(y) <= 31){ const p = cbPegPts([...q, y], M.o).total; if(p > bo){ bo = p; by = y; } }
-        if(by){ opp += bo; if(M.n===2) back += ans(t + cbVal(by), [...q, by]); }
+        if(by){ opp += bo >= theirs ? 100 : bo; if(M.n===2) back += ans(t + cbVal(by), [...q, by]); }
         else if(M.n===2) back += ans(t, q) || (rest.every(z=> t + cbVal(z) > 31) ? 1 : 0);
       }
       v += 10*(back - opp)/S.length;
