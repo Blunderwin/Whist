@@ -10919,7 +10919,8 @@ const PZ = [
 {"day":"2027-01-11","t":"trumps","n":4,"c":7,"d":2,"s":1,"nm":["Dylan","You","Aisha","Bernard"],"h":"ASKCQHJC3C3D4C","b":[3,4,0,2],"tr":null,"ld":3,"pl":"","o":[["S",8,29,1],["H",9,30,2],["D",5,25,2],["C",68,105,5],["N",36,65,5]],"hb":"C","mb":"N","k":192,"lv":"hard","x":["2H7D9H5HTD4S9S","ASKCQHJC3C3D4C","TS8H6C5C7S9D9C","5S3H4HAC2SADTH"],"xs":1},
 {"day":"2027-01-12","t":"play","n":3,"c":5,"d":2,"s":0,"nm":["You","Rita","Dave"],"h":"QDJD6D2STH","b":[0,3,0],"tr":"C","ld":0,"pl":"2STS7S3D7D6D2C","o":[["TH",79,82,21],["QD",66,70,34],["JD",67,71,33]],"hb":"TH","mb":"JD","k":192,"lv":"hard","x":["QDJD6D2STH","TS3DKCKD8H","7S7D2CQC9H"],"xs":1},
 {"day":"2027-01-13","t":"bid","n":3,"c":9,"d":1,"s":1,"nm":["Doreen","You","Harriet"],"h":"KH7HQH4S2D4CKS6D8S","b":[2,null,6],"tr":null,"ld":2,"pl":"","o":[[0,27,45,73],[2,56,74,15],[3,32,54,6],[4,9,32,1],[5,4,27,0],[6,0,24,0],[7,0,36,0],[8,0,36,0],[9,0,37,0]],"hb":2,"mb":8,"k":192,"lv":"hard","x":["2S5S5C3D5DJDJSTC3C","KH7HQH4S2D4CKS6D8S","8CADJC9SAC5H9CQCKD"],"xs":1},
-{"day":"2027-01-14","t":"trumps","n":4,"c":7,"d":0,"s":3,"nm":["Tamsin","Elliot","Megan","You"],"h":"5S7DJCJS2D8DKS","b":[0,1,2,3],"tr":null,"ld":1,"pl":"","o":[["S",59,89,19],["H",11,25,3],["D",45,73,22],["C",21,37,2],["N",23,45,19]],"hb":"S","mb":"D","k":192,"lv":"hard","x":["4D9D8C4S6DTS4H","2SQH9CADTHKCJD","6HQCQSTCKD6C3C","5S7DJCJS2D8DKS"],"xs":1}
+{"day":"2027-01-14","t":"trumps","n":4,"c":7,"d":0,"s":3,"nm":["Tamsin","Elliot","Megan","You"],"h":"5S7DJCJS2D8DKS","b":[0,1,2,3],"tr":null,"ld":1,"pl":"","o":[["S",59,89,19],["H",11,25,3],["D",45,73,22],["C",21,37,2],["N",23,45,19]],"hb":"S","mb":"D","k":192,"lv":"hard","x":["4D9D8C4S6DTS4H","2SQH9CADTHKCJD","6HQCQSTCKD6C3C","5S7DJCJS2D8DKS"],"xs":1},
+{"day":"2027-01-15","t":"play","n":3,"c":10,"d":0,"s":0,"nm":["You","Una","Reggie"],"h":"KC6D5HQH7HQC6H8SJSKD","b":[3,8,3],"tr":"D","ld":1,"pl":"QSASJS3S8S4D9HTHQHKCAC6CAD3H6DTD4SKD","o":[["7H",46,75,24],["6H",45,75,24],["5H",45,75,24],["QC",67,95,9]],"hb":"QC","mb":"6H","k":192,"lv":"hard","x":["KC6D5HQH7HQC6H8SJSKD","QS4D9HACADTD9DAH4H2D","AS3STH6C3H4S3C2C5SKH"],"xs":1}
 ];
 // PZ:END
 const PZ_KEY = "cw_pz";
@@ -18521,10 +18522,13 @@ function cbTableHTML(v, fb){
   const stat = s=> ph==="discard" ? `<span class="ol-ct">${v.waiting.includes(s) ? "throwing…" : "thrown"}</span>`
     : ph==="peg" && !P.done ? (P.go.includes(s) ? '<span class="ol-ct bust">Go</span>' : `<span class="ol-ct">${v.players[s].count} left</span>`) : '<span class="ol-ct"></span>';
   const chip = s=> `<span class="bw">${stat(s)}<span class="ol-tot">${cap(v.score[side(s)])}</span></span>`;
+  const goR = `${v.cuts.join("")}.${v.dealNo}`;
+  if(!ol.cbGo || ol.cbGo.r!==goR) ol.cbGo = { r:goR };
+  const goAge = s=> play && ph==="peg" && !P.done && P.go.includes(s) ? Date.now() - (ol.cbGo[`${P.played - P.seq.length}.${s}`] ??= Date.now()) : null;
   const seats = v.players.map((p, s)=>{
     if(s===me) return "";
-    const [sx, sy] = seatAt(s);
-    return `<div class="ol-seat${play && v.turn===s ? " turn" : ""}${lead(side(s)) ? " lead" : ""}" data-sn="${s}" style="left:${sx};top:${sy}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top"><span class="nm">${esc(names[s])}</span>${cribTag(s)}</span>${chip(s)}</div>`;
+    const [sx, sy] = seatAt(s), ga = goAge(s);
+    return `<div class="ol-seat${play && v.turn===s ? " turn" : ""}${lead(side(s)) ? " lead" : ""}" data-sn="${s}" style="left:${sx};top:${sy}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top"><span class="nm">${esc(names[s])}</span>${cribTag(s)}</span>${chip(s)}${ga!=null && ga < 1800 ? `<span class="ol-say w" aria-hidden="true" style="--bd:-${ga}ms"><b>Go</b></span>` : ""}</div>`;
   }).join("");
   let centre = "", panel = "", call = "", box = "";
   if(ph==="peg"){
@@ -18575,18 +18579,21 @@ function cbTableHTML(v, fb){
   const myPeg = play && ph==="peg" && !P.done && v.turn===me, psel = myPeg && ol.cbSel && ol.cbSel.k===`${v.dealNo}.${P.played}` ? ol.cbSel.c : null;
   const padFor = play && !!x && (v.stage==="claim" && x.s===me || v.stage==="counter" && x.elig.includes(me) && !x.acted.includes(me));
   const next = ol.local || v.players.filter(p=> !p.bot).length===1 ? '<button type="button" class="btn sm ghost cb-next" id="cbNext">Next</button>' : "";
+  const goers = play && ph==="peg" && !P.done ? P.go : [];
+  const goSay = goers.length ? `<b>${goers.map(nameOf).join(" &amp; ")}</b> ${goers.length > 1 || goers[0]===me ? "say" : "says"} Go · ` : "";
   let say = "";
   if(!play) say = "That's the game. Final scores next…";
   else if(pick) say = two ? "Pick one card for each crib" : `Pick ${v.need} for ${cribName(v.to[0])}`;
   else if(ph==="discard") say = gone && v.waiting.every(s=> s===me) ? "Thrown" : `Waiting for ${v.waiting.filter(s=> !gone || s!==me).map(s=> esc(names[s])).join(", ")}`;
-  else if(ph==="peg") say = P.done ? `All played. The show next…${next}` : myPeg ? `Your play · count ${P.count}<br><span class="q">${psel ? `Tap ${olCardName(psel)} again, or flick it up` : "Flick a card up, or tap it twice"}</span>` : `${esc(names[v.turn] || "")} to play · count ${P.count}`;
+  else if(ph==="peg") say = P.done ? `All played. The show next…${next}` : myPeg ? `${goSay}Your play · count ${P.count}<br><span class="q">${psel ? `Tap ${olCardName(psel)} again, or flick it up` : "Flick a card up, or tap it twice"}</span>` : `${goSay}${esc(names[v.turn] || "")} to play · count ${P.count}`;
   else if(x && v.stage==="claim") say = x.s===me ? `Count ${x.kind==="crib" ? "your crib" : "your hand"} with the starter, then claim` : `${esc(names[x.s])} is counting…`;
   else if(x && v.stage==="counter") say = padFor ? "Missed any? Claim the full count, or No claim" : "Waiting for claims…";
   else if(x) say = `${x.s===me ? `Your ${x.kind}` : `${esc(names[x.s])}'s ${x.kind}`}: ${x.total}${next}`;
   const pk = `${v.dealNo}.${v.showAt}.${v.stage}`, pp = padFor && ol.cbPad && ol.cbPad.k===pk ? ol.cbPad : null, pn = pp ? pp.n : null, lo = v.stage==="counter" && x ? x.floor + 1 : 0;
   const pg = pp && pp.pg!=null ? pp.pg : lo > 23 ? 2 : lo > 11 ? 1 : 0, [a0, a1] = [[0, 11], [12, 23], [24, 29]][pg];
   const pad = `<div class="cb-padw"><div class="cb-act"><button type="button" class="btn" id="cbClaim"${pn==null ? " disabled" : ""}>${pn==null ? "Claim" : `Claim ${pn}`}</button>${v.stage==="counter" ? '<button type="button" class="btn ghost" id="cbPass">No claim</button>' : ""}</div><div class="cb-pad">${Array.from({length:a1 - a0 + 1}, (_, i)=> a0 + i).map(k=> `<button type="button" data-cbn="${k}" aria-pressed="${pn===k}"${k < lo ? " disabled" : ""}>${k}</button>`).join("")}</div><div class="cb-two"><button type="button" class="cb-bigb" data-cbpg="1" aria-pressed="${pg===1}">Big hand</button><button type="button" class="cb-bigb" data-cbpg="2" aria-pressed="${pg===2}">Mega hand</button></div></div>`;
-  const hand = v.hand.filter(c=> (!gone || !gone.includes(c)) && !sel.includes(c)).sort((a, b)=> cbRk(b) - cbRk(a) || "CDHS".indexOf(a[1]) - "CDHS".indexOf(b[1])), deal = ph==="discard" && ol.dealt!==v.dealNo;
+  const out = ph==="discard" ? gone || v.discarded || [] : [];
+  const hand = v.hand.filter(c=> !out.includes(c) && !sel.includes(c)).sort((a, b)=> cbRk(b) - cbRk(a) || "CDHS".indexOf(a[1]) - "CDHS".indexOf(b[1])), deal = ph==="discard" && ol.dealt!==v.dealNo;
   if(ph==="discard") ol.dealt = v.dealNo;
   const mid = (hand.length - 1) / 2, step = hand.length > 1 ? Math.min(3.2, 26/(hand.length - 1)) : 0;
   const handHTML = hand.map((c, i)=>{
