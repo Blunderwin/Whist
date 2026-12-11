@@ -1165,7 +1165,9 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-trick .olc.cb-old{opacity:.4}
 .cb-ctag{flex:none;margin-left:5px;padding:0 5px;border-radius:6px;background:var(--gold);color:#3d2a00;font-family:"Cinzel";font-size:9px;font-weight:700;letter-spacing:.08em;line-height:15px;text-transform:uppercase}
 .tbl:is(.cb,.eu) .ol-seat{width:max-content;min-width:110px;max-width:140px}
-.tbl:is(.cb,.eu) .ol-seat .ol-ct{white-space:normal}
+.tbl.eu .ol-seat.pt{max-width:200px}
+.tbl:is(.cb,.eu) .ol-seat .ol-ct{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.eu-ptag{flex:none;margin-left:5px;padding:0 5px;border-radius:6px;box-shadow:inset 0 0 0 1.5px var(--blue);color:var(--blue);font-family:"Cinzel";font-size:9px;font-weight:700;letter-spacing:.08em;line-height:15px;text-transform:uppercase}
 .cb-show{position:absolute;left:50%;top:50%;z-index:3;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:7px;width:min(330px,calc(100% - 24px));max-height:calc(100% - 20px);overflow:auto;padding:10px 10px 12px;border-radius:18px;background:rgba(8,30,18,.82);box-shadow:0 0 0 1px rgba(246,214,107,.35);color:#fff;text-align:center}
 .cb-show h3{margin:0;font-family:"Cinzel";font-size:15px;font-weight:700;letter-spacing:.04em;color:var(--gold-lite)}
 .cb-show p{margin:0;font-size:13.5px;color:rgba(255,255,255,.8)}
@@ -17472,13 +17474,13 @@ function euTableHTML(v, fb){
   const live = !between && !v.end && v.status==="play", bidding = live && (v.phase==="bid1" || v.phase==="bid2"), myBid = bidding && v.me!=null && v.turn===v.me;
   const discarding = live && v.phase==="discard", myDisc = discarding && v.me!=null && v.turn===v.me, upS = v.up ? v.up[1] : null;
   if(ol.euK!==v.dealNo){ ol.euK = v.dealNo; ol.euAlone = false; ol.euSel = null; }
-  const said = s=>{ const b = (v.bids || []).filter(x=> x.s===s).at(-1); return !b ? "" : b.k==="pass" ? "pass" : (b.k==="order" ? (s===v.dealer ? "picks it up" : "orders it up") : `names ${OL_SUIT[b.suit]}`) + (b.alone ? ", alone" : ""); };
+  const said = s=>{ const b = (v.bids || []).filter(x=> x.s===s).at(-1); return !b ? "" : b.k==="pass" ? "pass" : (b.k==="order" ? (s===v.dealer ? "picks up" : "orders up") : `names ${OL_SUIT[b.suit]}`) + (b.alone ? ", alone" : ""); };
   const tks = between ? last.tricks || [0, 0] : v.tricks || [0, 0];
   const seats = v.players.map((p, s)=>{
     if(s===me) return "";
     const [x, y] = seatAt(s), turn = !between && v.turn===s, b = bidding || discarding ? said(s) : "";
     const ct = out===s ? "sitting out" : b || `${tks[s % 2]} tricks`;
-    return `<div class="ol-seat${turn ? " turn" : ""}" data-sn="${s}" style="left:${x};top:${y}${out===s ? ";opacity:.5" : ""}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top"><span class="nm">${esc(names[s])}</span></span><span class="ol-ct">${s % 2===us ? "partner · " : ""}${ct}</span></div>`;
+    return `<div class="ol-seat${turn ? " turn" : ""}${s % 2===us ? " pt" : ""}" data-sn="${s}" style="left:${x};top:${y}${out===s ? ";opacity:.5" : ""}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top"><span class="nm">${esc(names[s])}</span>${s % 2===us ? '<span class="eu-ptag">partner</span>' : ""}</span><span class="ol-ct">${ct}</span></div>`;
   }).join("");
   const lead = held || centre.length < 2 ? null : euTop(centre, tr);
   const sw = hold || lg, [wx, wy] = sw ? seatAt(sw.win) : ["50%","50%"], shown = new Map();
