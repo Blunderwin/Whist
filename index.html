@@ -1276,6 +1276,7 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-chatb{position:absolute;right:22px;bottom:18px;z-index:3;width:44px;height:34px;padding:0;border-radius:999px;border:1px solid rgba(246,214,107,.45);background:rgba(8,30,18,.55);color:var(--gold-lite);touch-action:manipulation}
 .ol-chatb svg{display:block;width:18px;height:18px;margin:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .ol-chatb.tray{position:relative;right:auto;bottom:auto;flex:0 0 40px;height:36px;border-color:var(--line-2);background:var(--card);color:var(--ink)}
+.ol-chatb.done{top:14px;right:16px;bottom:auto;border-color:var(--line-2);background:var(--card);color:var(--ink)}
 .ol-chatl{position:relative}
 .ol-chatb .dot,.ol-chatl .dot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--card)}
 .ol-me,.ol-seats li{position:relative}
@@ -11592,11 +11593,11 @@ function olDoneHTML(v){
     </div>
     <ul class="standings">${order.map(i=>`<li class="${ld.winners.includes(i) ? "win" : ""}${v.me===i ? " is-live" : ""}"><span><span class="pos">${pos(i)}</span>${esc(olNames(v)[i])}</span><span class="pts">${ld.totals[i]}</span><span class="ol-made">made ${made(i)} of ${R.length}</span></li>`).join("")}</ul>
     ${hbh}
-    ${olChatLink(v)}
+    ${olChatBtn(v, "done")}
     ${v.tut && ol.tuBridge ? `<button type="button" class="btn" data-brcourse="0" style="margin-top:14px">On to Bridge: part 1</button>` : ""}
     ${ol.local && !v.pz ? `<button type="button" class="btn${v.tut && ol.tuBridge ? " ghost" : ""}" id="${v.tut ? "tuStart" : "prAgain"}" style="margin-top:${v.tut && ol.tuBridge ? 10 : 14}px">${v.tut ? "Play it again" : "Deal again"}</button>` : ""}
     ${v.pz ? pzAgainHTML(v.pz) : ""}
-    ${!ol.local && v.me!=null ? `<button type="button" class="btn" id="olRematch" style="margin-top:14px">${v.rematch ? "Join the rematch" : "Rematch"}</button><div class="picker-hint" style="text-align:center">${v.rematch ? "A rematch is open: same seats, the deal moves one along." : "Same players and seats, the deal moves one along. Everyone else gets a Join button."}</div>` : ""}
+    ${olRematchHTML(v)}
     <button type="button" class="btn${ol.local || v.me!=null ? " ghost" : ""}" id="olBack" style="margin-top:10px">Back to Online</button>
   </section>`;
 }
@@ -13848,6 +13849,11 @@ function olMsgHTML(m, bare){
 function olChatOK(v){ return !!v && !v.bridge && !v.tut && !ol.watch && ["lobby","play","done"].includes(v.status) && (ol.local ? !(v.bm || v.pd || v.sh || v.cb || v.lo) : !!(ol.token && v.meName)); }
 function olChatBtn(v, cls){ return olChatOK(v) ? `<button type="button" class="ol-chatb${cls ? " " + cls : ""}" id="olChat" aria-label="Chat and emotes">${OL_CHAT_SVG}<i class="dot"${ol.unread ? "" : " hidden"}></i></button>` : ""; }
 function olChatLink(v){ return olChatOK(v) ? `<button type="button" class="btn ghost ol-chatl" id="olChat" style="margin-top:10px">Chat and emotes<i class="dot"${ol.unread ? "" : " hidden"}></i></button>` : ""; }
+function olRematchHTML(v){
+  if(ol.local || (v.bridge ? v.seat==null : v.me==null)) return "";
+  const wh = !v.bridge && !v.gm && !v.cb;
+  return `<button type="button" class="btn" id="olRematch" style="margin-top:14px">${v.rematch ? "Join the rematch" : "Rematch"}</button><div class="picker-hint" style="text-align:center">${v.rematch ? `A rematch is open: same ${wh ? "seats, the deal moves one along" : "players, a fresh deal"}.` : wh ? "Same players and seats, the deal moves one along. Everyone else gets a Join button." : "Same players, a fresh deal. Everyone else gets a Join button."}</div>`;
+}
 function olDock(){
   let d = $("#olDock");
   if(!d){ d = document.createElement("div"); d.id = "olDock"; d.className = "ol-dock"; d.setAttribute("aria-live", "polite"); document.body.appendChild(d); }
@@ -13974,7 +13980,7 @@ function olChatOpen(){
   if(!olChatOK(v)) return;
   olChatClose();
   ol.chatFrom = document.activeElement;
-  const tab = ol.unread ? "chat" : ol.chatTab || "emo";
+  const tab = "chat";
   ol.chat = true; ol.unread = 0;
   const text = !(v.public && myPrefs().pubChat===false), box = document.createElement("div");
   box.id = "olChatBox";
@@ -13987,7 +13993,7 @@ function olChatOpen(){
   $$("#olChatBox [data-olemo]").forEach(b=> b.onclick = ()=>{ olChatClose(); olSay("emote", b.dataset.olemo); });
   $$("#olChatBox [data-oltone]").forEach(b=> b.onclick = ()=>{ const k = olTonePick(b.dataset.oltone); olChatClose(); if(k) olSay("quick", k); });
   $$("#olChatBox [data-oltab]").forEach(b=> b.onclick = ()=>{
-    const k = ol.chatTab = b.dataset.oltab;
+    const k = b.dataset.oltab;
     $$("#olChatBox [data-oltab]").forEach(x=> x.setAttribute("aria-pressed", x===b));
     $$("#olChatBox [data-olpane]").forEach(p=> p.hidden = p.dataset.olpane!==k);
     const l = $("#olChatLog"); if(l) l.scrollTop = l.scrollHeight;
@@ -16715,8 +16721,9 @@ function bmDoneHTML(v){
     </div>
     <ul class="standings">${order.map(s=> `<li class="${wins.includes(s) ? "win" : ""}${me===s ? " is-live" : ""}"><span><span class="pos">${pos(s)}</span>${esc(names[s])}</span><span class="pts">${tot[s]}</span></li>`).join("")}</ul>
     ${rbr}
-    ${olChatLink(v)}
+    ${olChatBtn(v, "done")}
     ${ol.local ? `<button type="button" class="btn" id="bmAgain" style="margin-top:14px">Deal again</button>` : ""}
+    ${olRematchHTML(v)}
     <button type="button" class="btn ghost" id="olBack" style="margin-top:10px">Back to Online</button>
   </section>`;
 }
@@ -17183,8 +17190,9 @@ function pdDoneHTML(v){
     </div>
     <ul class="standings">${order.map(s=> `<li class="${wins.includes(s) ? "win" : ""}${me===s ? " is-live" : ""}"><span><span class="pos">${pos(s)}</span>${esc(names[s])}</span><span class="pts">${tot[s]}</span></li>`).join("")}</ul>
     ${hbh}
-    ${olChatLink(v)}
+    ${olChatBtn(v, "done")}
     ${ol.local ? `<button type="button" class="btn" id="pdAgain" style="margin-top:14px">Deal again</button>` : ""}
+    ${olRematchHTML(v)}
     <button type="button" class="btn ghost" id="olBack" style="margin-top:10px">Back to Online</button>
   </section>`;
 }
@@ -17585,8 +17593,9 @@ function shDoneHTML(v){
       <div class="suits" aria-hidden="true"><span>&spades;&#xFE0E;</span><span class="r">&hearts;&#xFE0E;</span><span>&clubs;&#xFE0E;</span><span class="r">&diams;&#xFE0E;</span></div>
     </div>
     <ul class="standings">${o.map((s, k)=> `<li class="${!k && !v.drawn ? "win" : ""}${me===s ? " is-live" : ""}"><span><span class="pos">${k + 1}</span>${esc(names[s])}</span><span class="pts">${s===sh ? "Shithead" : k ? olOrd(k + 1) + " out" : "first out"}</span></li>`).join("")}</ul>
-    ${olChatLink(v)}
+    ${olChatBtn(v, "done")}
     ${ol.local ? `<button type="button" class="btn" id="shAgain" style="margin-top:14px">Deal again</button>` : ""}
+    ${olRematchHTML(v)}
     <button type="button" class="btn ghost" id="olBack" style="margin-top:10px">Back to Online</button>
   </section>`;
 }
@@ -17970,7 +17979,7 @@ function loHTML(M, fb){
     say = `${end ? '<span class="lo-time">Time, please!</span>' : ""}${glasses}<b>${w < 0 ? "A draw" : w===0 ? (multi ? "You win the round" : "You win") : `${op} wins${multi ? " the round" : ""}`}</b> · ${how}`;
     if(multi) say += `<br><span class="q">Round ${M.results.length} of ${M.rounds} · you ${M.scores[0]}, ${op} ${M.scores[1]}${end ? ` · ${M.scores[0]===M.scores[1] ? "the match is drawn" : M.scores[0] > M.scores[1] ? "you win the match" : `${op} wins the match`}` : ""}</span>`;
     if(end && M.gm) say += `<br><span class="q">${gmSaved(M)}</span>`;
-    ctl = end ? (M.gm ? `<button type="button" class="btn sm ghost" id="olBack">Back</button>` : `<button type="button" class="btn sm" id="loAgain">Deal again</button><button type="button" class="btn sm ghost" id="loQuitB">Back</button>`) : `<button type="button" class="btn sm" id="loNext">Next round</button>`;
+    ctl = end ? (M.gm ? `<button type="button" class="btn sm" id="olRematch">${M.rematch ? "Join the rematch" : "Rematch"}</button><button type="button" class="btn sm ghost" id="olBack">Back</button>` : `<button type="button" class="btn sm" id="loAgain">Deal again</button><button type="button" class="btn sm ghost" id="loQuitB">Back</button>`) : `<button type="button" class="btn sm" id="loNext">Next round</button>`;
   }
   else if(ol.loPeek!=null) say = loPeekText(M, ol.loPeek);
   else if(mine) say = sel ? `Play the ${loName(sel)}: tap a marker` : "Your turn · pick a card, then a marker";
@@ -18107,7 +18116,7 @@ function gmLobbySub(v){
   return [OL_GAME_NAME[v.game], o.hands ? `${o.hands} hands` : "", o.rounds > 1 ? `${o.rounds} rounds` : "", o.expert ? "Expert claims" : "", min===v.maxSeats ? "" : `${min} to ${v.maxSeats} players`].filter(Boolean).join(" · ");
 }
 function gmEndHTML(v){
-  return `<section class="panel"><h2>${esc(OL_GAME_NAME[v.game] || "Game")} · <span class="mono">${esc(v.code)}</span></h2><div class="sub">${v.drawn ? "Ended in a draw by vote. Saved, not rated." : "This game has ended."}</div>${olChatLink(v)}<button type="button" class="btn" id="olBack" style="margin-top:14px">Back to Online</button></section>`;
+  return `<section class="panel" style="position:relative"><h2>${esc(OL_GAME_NAME[v.game] || "Game")} · <span class="mono">${esc(v.code)}</span></h2><div class="sub">${v.drawn ? "Ended in a draw by vote. Saved, not rated." : "This game has ended."}</div>${olChatBtn(v, "done")}${olRematchHTML(v)}<button type="button" class="btn ghost" id="olBack" style="margin-top:10px">Back to Online</button></section>`;
 }
 function gmForm(game){
   if(game==="blackmaria") return { n:ol.bmSeats || 4, lv:ol.bmLevel || "medium", o:{} };
@@ -18645,8 +18654,9 @@ function cbDoneHTML(v){
     </div>
     <ul class="standings">${order.map(t=> `<li class="${t===w ? "win" : ""}${t===mine ? " is-live" : ""}"><span><span class="pos">${pos(t)}</span>${sideName(t)}</span><span class="pts">${cap(v.score[t])}${sk(t) ? ` · ${sk(t)}` : ""}</span></li>`).join("")}</ul>
     ${dbd}
-    ${olChatLink(v)}
+    ${olChatBtn(v, "done")}
     ${ol.local ? '<button type="button" class="btn" id="cbAgain" style="margin-top:14px">Deal again</button>' : ""}
+    ${olRematchHTML(v)}
     <button type="button" class="btn ghost" id="olBack" style="margin-top:10px">Back to Online</button>
   </section>`;
 }
@@ -18918,7 +18928,8 @@ function brDoneHTML(v){
     <ul class="standings">${order.map(i=> `<li class="${w===i ? "win" : ""}${mine(i) ? " is-live" : ""}"><span><span class="pos">${s.total[i] < s.total[1 - i] ? 2 : 1}</span>${pair(i)}</span><span class="pts">${s.total[i]}</span><span class="ol-made">${["N–S", "E–W"][i]} · made ${made(i)} of ${decl(i).length} declared</span></li>`).join("")}</ul>
     ${brSheetHTML(v)}
     ${ol.local ? `<button type="button" class="btn" id="brAgain" style="margin-top:14px">Deal again</button>` : ""}
-    <button type="button" class="btn${ol.local ? " ghost" : ""}" id="olBack" style="margin-top:10px">Back to Online</button>
+    ${olRematchHTML(v)}
+    <button type="button" class="btn${ol.local || v.seat!=null ? " ghost" : ""}" id="olBack" style="margin-top:10px">Back to Online</button>
   </section>`;
 }
 // Bridge Hall of Fame (§18 Hall of Fame): finished online Bridge games with no bot, oldest first; the local copy when offline.

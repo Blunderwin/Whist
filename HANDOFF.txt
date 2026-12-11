@@ -371,7 +371,9 @@ tables and cw_players took anon insert and update on all rows.
   cw_ol_tables.rematch (uuid → cw_ol_tables.id, on delete set null): the
   lobby cw_ol_rematch opened from this finished table (§16 Done). Added Dec
   2026. cw_ol_rematch drops daily, challenge and again from the copied
-  settings (Dec 2026; it copied them whole before).
+  settings (Dec 2026; it copied them whole before), copies the game and,
+  at Whist only, sets nextDealer. Every game since late Dec 2026 (Whist
+  only before).
   cw_ol_tables.bot_claim (int) and bot_claim_at (timestamptz): unused,
   always null. cw_ol_bot_know is STABLE and claims nothing; cw-bot searches
   once per table version per instance (§17, Server bots) and
@@ -506,7 +508,9 @@ tables and cw_players took anon insert and update on all rows.
   answer, {same} included. msgs is [] unless the caller holds a seat or the
   table is in table mode, and always [] at Bridge (Dec 2026; before, anyone
   with a code read a table's chat). The old three-argument signature was
-  dropped so PostgREST has one candidate.
+  dropped so PostgREST has one candidate. It also adds rematch (the open
+  rematch's code, as cw_ol__view gives Whist) to the cw-games, Bridge and
+  Cribbage views (late Dec 2026).
 - cw_cb_games — closed online Cribbage games (§26 Saved), Dec 2026: id
   uuid pk, created_at, started_at, finished_at, code, n, players, drinks,
   bots (each seat's bot as cw_online_games keeps it: level and persona,
@@ -540,7 +544,8 @@ tables and cw_players took anon insert and update on all rows.
   Black Maria, President, Shithead or Last Orders lobby, stuck until the
   6-hour sweep). cw_ol_bid and cw_ol_trumps need no guard: these tables
   keep phase null, and cw_ol__bid and cw_ol__trumps refuse anything but
-  bid and trumps; cw_ol_rematch and cw_ol_set_table were Whist only.
+  bid and trumps; cw_ol_set_table is Whist only, and cw_ol_rematch copies
+  the game into the new lobby (every game since late Dec 2026).
   Cribbage tables, Dec 2026: cw_ol_tables' game check allows 'cribbage'
   and its phase check 'discard', 'peg' and 'show'; a Cribbage table's cur
   is the whole game as jsonb and cw_ol_seats.hand stays empty. cw_cb_create,
@@ -3798,7 +3803,11 @@ Page:
   button into Join the rematch, which seats them under the same seat
   token. cw_ol_start keeps the ord order and starts the deal at the first
   seat from nextDealer round, so the deal moves one along; newcomers sit
-  last. A watcher follows the rematch by itself (olWatch). Whist only.
+  last. A watcher follows the rematch by itself (olWatch). Every game
+  since late Dec 2026 (olRematchHTML on each done screen; a small button
+  beside Back at Last Orders): the others keep players, settings and bots,
+  but their own start draws seats and the deal afresh, so the hint says
+  "a fresh deal". Practice keeps Deal again instead.
 - Votes (Dec 2026; olCanVote, olVoteOpen, olVoteHTML, cw_ol_vote): at any
   online table (Whist or Bridge), any seated person who isn't timed out
   can ask, from the game menu, to pause, to carry on, to end in a draw or
@@ -6667,7 +6676,7 @@ OL_EMO_KIT, olEmoArt, ol-emo, ema, emHalo, emDefs, d.face, drink faces,
 Nans, Bunny, Gloria, Kamala, Abuela, Yiayia, outfits, olNanOrder, peek,
 Lefkara, zivania, olNanIdx, olNanOf, olNanName, olEmoLabel, OL_NAN_EMO, OL_NAN_OWN, OL_NAN_EVIL, evil Nans, horns, lit, emote gallery, emoLab, emoLab.evil,
 emoLabHTML, EMO_LAB_NANS, olSR, ol.srSaid, ol.msgSeen, ol.chatFrom, olLife,
-ol.chatTab, data-oltab, data-olpane, Table talk, other games chat
+data-oltab, data-olpane, Table talk, other games chat
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. Emoji were swapped for drawn emotes later the same month.
 Online tables (lobby, play, done) of Whist and, from late Dec 2026, Black
@@ -6876,13 +6885,14 @@ Server side: §3 (Chat).
   OL_EMO_KIT.
 - Chat sheet: the chat button (felt bottom right; the tray at a table-mode
   game and at Last Orders, whose bubbles go to the dock as it has no seats;
-  a Chat and emotes button in the lobby and on every done screen) opens
+  top right of every done screen, .ol-chatb.done; a Chat and emotes button
+  in the lobby) opens
   #olChatBox on body, outside render(), so polls never wipe what you're
   typing. An emote or quick line sends and closes; typed chat stays open.
   The sheet (Table talk) has two tabs: Emotes (the 12, four to a row) and
   Chat (log, quick lines, text box); the mute buttons sit under both. It
-  opens on Chat when there is unread chat, else on the last tab tapped
-  (ol.chatTab, Emotes at first). Both panes are built once and switched
+  always opens on Chat (late Dec 2026; before, on Chat only with unread
+  chat, else the last tab tapped, ol.chatTab). Both panes are built once and switched
   with hidden, so switching tabs keeps what you've typed. History: one
   combined panel until Dec 2026.
   Opening moves focus into the sheet and closing gives it back
@@ -8514,7 +8524,7 @@ nothing if a game stalls or a bot falls back to safe play. Then paste
 supabase/functions/cw-games/index.ts into the dashboard's Edge Functions
 editor as cw-games with Verify JWT on (§17). Re-run and redeploy after any
 change to a copied function.
-Not built: Watch, rematch, Twist.
+Not built: Watch, Twist. Rematch: §16 Done.
 
 ════════════════════════════════════════════════════════════
 §31  OTHER GAMES — SWITCH, HALL OF FAME & ELO
