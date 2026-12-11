@@ -766,8 +766,11 @@ compareSel, compareSearch), folds (which Hall of Fame sections are open,
 boot loads the active games, then the finished Whist, Twist, online and
 Bridge games in parallel with the roster and device links (each read times
 out, §3), then favourite drinks and shuffle sets, restores
-the last tab (localStorage cw_tab, a UI preference, not game data), then
-renders; a storage failure starts fresh rather than blocking.
+the tab, then renders; a storage failure starts fresh rather than blocking.
+The app opens on Online, except mid-game: with a Real cards game in play
+(Whist, Twist or the Bridge score card) it returns to the last table tab
+(localStorage cw_tab, a UI preference, not game data). History: until Dec
+2026 it always restored the last tab.
 state.tab is "twist" while the Real cards tab shows Twist: setTab lights the
 Real cards button (data-view "whist") for it, and that button returns to
 Whist or Twist, whichever was last picked (localStorage cw_table, set by
@@ -2242,8 +2245,8 @@ red from the court-card pictures. Light and dark (below). :root tokens and jobs:
   read. The selected drink is ringed gold. The shelf is wood, not navy (§9),
   its browns inline in .shelf; it kept the 6px white rim.
 No green: made is blue. COMPARE_SWATCHES are blue, red, gold, ink. Fonts:
-Cinzel (display), Spectral (body), Space Mono (figures). Phone-first,
-viewport-fit=cover.
+    <span class="pill" id="storeBadge">Local table</span>  const savedTab = LS.get(TAB_KEY), midGame = !!(state.active.whist || state.active.twist || ott.g);
+  state.tab = midGame && ["whist","twist"].includes(savedTab) ? savedTab : "online";  return `<details class="fold" data-fold="howk"${state.folds.howk ? ' open' : ''}><summary>
 Helper text v buttons: .sub and .picker-hint keep clear of buttons through
 neighbour rules, not per-site margins: text then .btn/.row 12px; .btn, .row
 or .seg then text 10px; .picker-hint 12px below. An inline margin still wins,
@@ -7153,8 +7156,9 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   hand; tapping one swaps the game and keeps the hand. The daily player is
   the first seat not in bots. Keys: arrows step a card, Home/End jump, Esc
   closes. A trick ends where the stored plays say, not every n cards.
-- Hand of the week (Stats, online scope, a fold above Recent games, open
-  until closed): online games finished in the last 7 days (HOW_DAYS),
+- Hand of the week (Stats, online scope, a fold above Recent games, closed
+  until tapped like every foldHTML fold; it was open by default until Dec
+  2026): online games finished in the last 7 days (HOW_DAYS),
   people's seats only, rounds with hands and plays. Points are A 4, K 3,
   Q 2, J 1 (HOW_HCP), as a share of every hand dealt that round; expected
   tricks = share × cards. Picks: Daylight robbery (a made bid of 1+ with
