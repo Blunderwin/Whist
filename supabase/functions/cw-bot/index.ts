@@ -3,7 +3,7 @@
 // are written by tools/cwbot.mjs from index.html between their engine markers: never by hand. Re-run it and redeploy after any bot engine or BOT_CFG change.
 const SB_URL = Deno.env.get("SUPABASE_URL");
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || (JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default);
-const CORS = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods":"POST, OPTIONS" };
+const CORS = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-cw-pass, x-cw-admin", "Access-Control-Allow-Methods":"POST, OPTIONS" };
 
 // >>> whist engine: written by tools/cwbot.mjs from index.html; don't edit by hand.
 const OL_RANKS = "23456789TJQKA";
@@ -1415,7 +1415,7 @@ function once(code, v){
 }
 
 Deno.serve(async req=>{
-  if(req.method==="OPTIONS") return new Response("ok", { headers:CORS });
+  if(req.method==="OPTIONS") return new Response("ok", { headers:{ ...CORS, "Access-Control-Allow-Headers":req.headers.get("Access-Control-Request-Headers") || CORS["Access-Control-Allow-Headers"] } });
   let code = "", body = {};
   try{ body = (await req.json()) || {}; code = String(body.code || "").trim().slice(0, 8); }catch(_){}
   if(!code && body.bench) return bench(String(body.bench), String(body.level || ""));

@@ -3,7 +3,7 @@
 // own, written between the games engine markers by tools/cwgames.mjs: never by hand. Re-run it and redeploy after any change to those functions.
 const SB_URL = Deno.env.get("SUPABASE_URL");
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || (JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default);
-const CORS = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods":"POST, OPTIONS" };
+const CORS = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-cw-pass, x-cw-admin", "Access-Control-Allow-Methods":"POST, OPTIONS" };
 
 // >>> games engine: written by tools/cwgames.mjs from index.html; don't edit by hand.
 const GM = (()=>{
@@ -980,7 +980,7 @@ async function run(code, token, f){
 }
 
 Deno.serve(async req=>{
-  if(req.method==="OPTIONS") return new Response("ok", { headers:CORS });
+  if(req.method==="OPTIONS") return new Response("ok", { headers:{ ...CORS, "Access-Control-Allow-Headers":req.headers.get("Access-Control-Request-Headers") || CORS["Access-Control-Allow-Headers"] } });
   let b = {};
   try{ b = await req.json(); }catch(_){}
   const code = String(b.code || "").trim().slice(0, 8), token = typeof b.token==="string" && b.token ? b.token.slice(0, 64) : null, op = b.op;

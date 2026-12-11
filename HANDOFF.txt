@@ -3985,7 +3985,7 @@ carries its deviceId so admin links (§14) can tie seats to players later.
 ════════════════════════════════════════════════════════════
 §17  Bots & Practice
 KEYWORDS: bot, bots, practice, With bots, ol.botLevel, Play online, prOnline,
-BOT_ELO, BOT_VERSION, bot version, server bots, cw-bot, olBotKick,
+BOT_ELO, BOT_VERSION, bot version, server bots, cw-bot, olBotKick, CORS,
 olBotPick, cw_ol_add_bot, cw_ol_bot_move, botMs, BOT_NAMES, botNames, NAN_NAMES, OL_CAST,
 bot names, hidden persona, BOT_TAG, isBotName, hasBots, splitOnline,
 prSeat, prBegin, prMs, persona, BOT_PERSONAS, BOT_LEVELS, BOT_CFG, easy,
@@ -5649,7 +5649,14 @@ threw and played safe (engine errors on every move, 0.0 ms a move). Lab
 readings from that span are void; Easy was unaffected.
 Server bots (Dec 2026): bots sit at online tables and think on Supabase,
 in the cw-bot Edge Function (supabase/functions/cw-bot/index.ts, deployed
-from the dashboard's Edge Functions editor, Verify JWT on). Decisions:
+from the dashboard's Edge Functions editor, Verify JWT on). Its CORS
+Allow-Headers, and cw-games', list x-cw-pass and x-cw-admin, as
+SupabaseAdapter._h sends them (§20), and a preflight is answered with
+whatever headers it asks for, so a new header can't break it: a header refused there fails the
+browser's preflight, so a device holding a PIN pass never reaches the
+function and every bot turn runs out on the auto-move. History: until 11
+Dec 2026 both listed only authorization, x-client-info, apikey and
+content-type. Decisions:
 the engine is written into the function by tools/cwbot.mjs (by name,
 between the whist engine markers; by hand until V3), which first plays a
 game at each level through the copy and prints each level's slowest
