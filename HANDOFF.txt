@@ -808,7 +808,7 @@ PODIUM_TILT, PODIUM_LABEL, PETROL_TILT, petrolLevel, petrolPour, coneFront, exti
 Online glasses, CUPPA_STRING, cuppaBag, FLIGHT, flightFill, FLIGHT_PADDLE, FIRKIN_STRIP, FIRKIN_BODY, DAILYDOUBLE_MARK, SILVER_TANKARD_LID, SILVER_TANKARD_FRONT, SCREWDRIVER_TOOL, SHERRY_CAP, LONGSHOT, UNICORN_HORN, unicornInner, RUSTYNAIL_NAIL, PUNCH, PUNCH_LADLE, SIXPACK, SAMPLER_TUBES, samplerInner, SKUNK_STRIPE, SLAMMER, slammerFizz,Unlock glasses (§15 Drink Unlocks): 84 drinks added Dec 2026 (49, then 10, then 5 flaming, then the Flowing Tower, then the three drink trees and the Beer Tower, then the 15 Online glasses), appended to
 entryPanel, focusAdvance, scorepad, winnerPanel, wireGame, wireEntry, pace,
 paceAt, PACE_REFUSE_S, PACE_FLAG_S, PACE_FLAG_TOTAL_S, fake games,
-shortNames, first names, last initial
+shortNames, olNames, first names, last initial, seat width
 ════════════════════════════════════════════════════════════
 viewGame stacks the shelf (standings as glasses filling by score), then
 entryPanel while play continues or winnerPanel once done (unless editing),
@@ -1130,9 +1130,14 @@ its unlock and new-suit callouts. Two players at the table who share a first
 name get their last initial ("Georgia C"); if the initials clash too, both
 show in full. Team names ("+") and one-word names stay whole. This is display
 only: storage, g.winner, stats, Setup and the Hall of Fame keep the full name
-(§0). The shelf's name carries the full name as its title. The online table
-shares shelf(), so its glasses shorten too; the rest of the online table
-(§16) and Bridge (§18) still show full names.
+(§0). The shelf's name carries the full name as its title. Every online
+game (§16), Bridge (§18) included, uses the same rule through olNames(v)
+wherever a name is printed: seats, your own box, ledger heads, splashes,
+prompts and results. The lobby list, chat, aria-labels and ledger-head
+titles keep the full name, and nothing matches players on the short form.
+The seat card is 110px wide (100px at five seats, 78px at six or more) so
+a name like Mercedes clears the rank card. History: until Dec 2026 online
+tables showed full names and the seat card was 100px (92px at five).
 (Until Nov 2026 every glass was the same stout pint, pintSVG.
 Nov 2026 shelf expansion: lager moved from a pilsner glass to the tankard,
 IPA and five more drinks were added, and crushed ice was dropped.)
@@ -2095,7 +2100,8 @@ Seat figure (Luck, above) reads the same replays.
   Match history rows add "Bot in their seat N (±d)". Game detail adds a
   Bots row under Total and a Show the bots' game button (data-sbview,
   sb.view = that game's id) that swaps the standings (bots' totals and
-  winner, "Hard bot" in each person's seat, no rating line) and Hand by
+  winner, "Hard bot in their seat" on each person, a line above saying it
+  is the bots' game, no rating line) and Hand by
   hand to the bots' bids, tricks and trumps with their totals and the
   real ones underneath. No card-by-card replay in that view: the bots'
   cards are in cw_game_bench.state, which never reaches the page.
@@ -2659,19 +2665,26 @@ Rules:
 - Every drink but the two starters is earned. Unlocks are worked out from
   finished games, per lower-cased name, and never stored (§0 rule 5).
 - Sources (Dec 2026; real cards only until then): R real cards (Whist
-  and Twist); P online with 2+ people; B online with you alone against
-  bots (Online with bots, Daily deal, Experts, Impossible, drinks deck);
-  O the other games (online Bridge without bots, Black Maria, President,
-  Shithead at 3+, Cribbage, Last Orders; not OTT). Every bot at the table
-  must be Hard or above (BOT_UP) or the game counts for nothing. Never
-  counted: Practice (not saved), duels, draws, abandoned games, a
-  forfeiter's seat, Daily deal second goes and late plays (a game
+  and Twist); P online with 2+ people, bots of any level filling seats;
+  D the Daily deal (one go a day on the deal everyone plays, so it counts
+  like a game with people); B online with you alone against bots
+  otherwise (Online with bots, Experts, Impossible, drinks deck); O the
+  other games with 2+ people, bots of any level (online Bridge without
+  bots, Black Maria, President, Shithead at 3+, Cribbage, Last Orders; not
+  OTT). Never counted: Practice (not saved), duels, draws, abandoned
+  games, a forfeiter's seat, Daily deal second goes and late plays (a game
   finishing after its deal's 6am day is read as late, so a go begun on
   time that runs past 6am is lost too). UNLOCK_SRC gives each row its
-  sources, RPB unless listed: games, wins, nights and calendar are RPBO;
+  sources, RPD unless listed: games, wins, nights and calendar are RPDO;
   drinks about other people (Albanian Raki, Spritz, Beer Tower, Pitcher,
   Fire Extinguisher, Moonshine, Baby's Bottle), Championship and Ratings
-  are RP. An O game feeds games, wins, nights (not night wins or lasts),
+  are RP. B feeds only its own rows (Schooled Sherry, Long Shot, Unicorn,
+  Rusty Nail, Six Pack) and is tallied on a separate record (recS), so
+  grinding bots never adds to games, wins, nights or streaks. Rusty
+  Nail's wins at a table with a Hard or better bot (BOT_UP) are tallied
+  across P, D and B (bw). D is kept out of p.pg, Championship and Elo.
+  (Until Dec 2026 every bot had to be Hard or better or the game counted
+  for nothing, and solo bot games fed every RPB row.) An O game feeds games, wins, nights (not night wins or lasts),
   days and the calendar only; streaks, droughts and table sizes come from
   the Whist family. Today's Daily deal games are hidden until 6am (§3),
   so their unlocks show the next day.
@@ -3012,25 +3025,25 @@ CHAMPIONSHIP (Whist: 3 players, 10 hands)
   the beer garden." Secret. A.
 ONLINE (Dec 2026; glasses drawn the same month, §9 Online glasses)
 - cuppa, Cuppa: your first Daily deal. "Same time tomorrow?" Shown.
-  Source B. Grade A. TODDY_MUG of milky tea, a tea bag on the floor, its
+  Source D. Grade A. TODDY_MUG of milky tea, a tea bag on the floor, its
   string and red tag out over the rim, toddy steam.
 - flight, Beer Flight: the Daily deal on 7 days running, on time. "A
-  taste of every day." Shown. Source B. Grade B. Four tasters on an oak
+  taste of every day." Shown. Source D. Grade B. Four tasters on an oak
   paddle, pale, amber, ruby and stout, filling in turn left to right.
 - firkin, Firkin: the Daily deal on 30 days running. "Nine gallons of
-  habit." Hint "Every day for a month." Source B. Grade B. Upright oak
+  habit." Hint "Every day for a month." Source D. Grade B. Upright oak
   cask, iron hoops, brass tap; the ale shows in a front sight glass.
 - dailydouble, Daily Double: win a Daily deal (1st of 4, ties count).
-  "Today's special." Shown. Source B. Grade A. ROCKS of whisky, two ice
+  "Today's special." Shown. Source D. Grade A. ROCKS of whisky, two ice
   cubes, a gold "2" badge.
 - tankard, Silver Tankard: top person on a Daily deal board once the day
   closes (ties count; a quit go never sets the best). "Top of the board."
   Hint "Best of the day." Source
-  B. Grade B. The Stein's TANKARD of lager with silver rim and base bands,
+  D. Grade B. The Stein's TANKARD of lager with silver rim and base bands,
   a silver handle, an open hinged lid behind and an engraved oval.
 - screwdriver, Screwdriver: finish above the Hard bot's bench run on a
   Daily deal. "Took the bot apart." Hint "Beat the bot at its own deal."
-  Source B. Grade A. HIGHBALL of orange juice with pulp, ice and an orange
+  Source D. Grade A. HIGHBALL of orange juice with pulp, ice and an orange
   wheel, a screwdriver standing in it, red handle up.
 - sherry, Schooled Sherry: win against three Experts. "Schooled the
   professors." Shown. Source B. Grade B. BALLOON of amber sherry, a
@@ -3042,7 +3055,7 @@ ONLINE (Dec 2026; glasses drawn the same month, §9 Online glasses)
   Secret. Source B. Grade B. COLLINS of five rainbow layers (each a fifth
   of the current liquid) with glitter, a gold spiral horn as the stirrer.
 - rustynail, Rusty Nail: 25 wins at tables with Hard or better bots.
-  "Beat the machine." Shown. Sources P B. Grade A. ROCKS of honeyed whisky,
+  "Beat the machine." Shown. Sources P B D. Grade A. ROCKS of honeyed whisky,
   one big cube, an iron nail as the stirrer.
 - punch, Punch Bowl: an online game with 3+ people. "Open house." Shown.
   Source P. Grade B. Footed cut-glass bowl of red punch, orange and lemon

@@ -652,9 +652,9 @@ html[data-frank] .ol-empty{display:none}
 .ol-felt.drop{box-shadow:inset 0 0 0 4px var(--gold),inset 0 0 0 5px rgba(0,0,0,.4),inset 0 14px 40px rgba(0,0,0,.55),0 0 0 1px var(--line),0 0 24px rgba(232,181,44,.5)}
 .ol-felt.drop::before{border:2px dashed rgba(246,214,107,.7)}
 .ol-trick{position:absolute;inset:0;pointer-events:none;container-type:size}
-.ol-seat{position:absolute;z-index:2;transform:translate(-50%,-50%) scale(.9);width:100px;padding:5px 8px 6px;border-radius:13px;
+.ol-seat{position:absolute;z-index:2;transform:translate(-50%,-50%) scale(.9);width:110px;padding:5px 8px 6px;border-radius:13px;
   background:var(--card);color:var(--ink);font-size:12.5px;line-height:1.2;box-shadow:0 0 0 1px var(--line-2),0 10px 20px -10px rgba(0,0,0,.85)}
-.ol-felt.n5 .ol-seat{width:92px}
+.ol-felt.n5 .ol-seat{width:100px}
 .ol-felt.many .ol-seat{width:78px;padding:5px 7px 6px}
 .ol-top{display:flex;align-items:center;gap:6px;min-width:0}
 .ol-top .elo-card.sm{margin:0;vertical-align:0}
@@ -2722,6 +2722,7 @@ function shortNames(ps){
   const clash = (a, i)=> a.some((x,j)=> j!==i && x.toLowerCase()===a[i].toLowerCase());
   return full.map((s,i)=> !clash(first, i) ? first[i] : !clash(init, i) ? init[i] : s);
 }
+function olNames(v){ return shortNames(v.players.map(p=> p.name)); }
 
 /* ---- Difficulty: table size and game length ----
    The hook means at least one contract fails nearly every hand, so small
@@ -7919,7 +7920,7 @@ function playerAwardsHTML(defs, name){
     const win = bots ? row.pts===hi : ld.winners.includes(row.i);
     const rk = ex ? ex.gn[row.i] + 1 : 0;
     const eloTxt = ex && !bots ? `<span class="elo">Rating ${eloMoveHTML(ex, row.i)}${rk<ELO_RANKING_GAMES ? ` · ranking game ${rk} of ${ELO_RANKING_GAMES}` : ''}</span>` : '';
-    return `<li class="${win?'win':''}"><span><span class="pos">${pos+1}</span>${esc(row.nm)}${bots && !gb[row.i] ? ' <small style="color:var(--ash)">Hard bot</small>' : ''}</span><span class="pts">${row.pts}</span>${eloTxt}</li>`;
+    return `<li class="${win?'win':''}"><span><span class="pos">${pos+1}</span>${esc(row.nm)}${bots && !gb[row.i] ? ' <small style="color:var(--ash)">Hard bot in their seat</small>' : ''}</span><span class="pts">${row.pts}</span>${eloTxt}</li>`;
   }).join('');
 
   const head = `<tr><th>Rnd</th>${g.players.map(p=>`<th>${esc(p)}</th>`).join('')}</tr>`;
@@ -7948,6 +7949,7 @@ function playerAwardsHTML(defs, name){
     <div class="sub">${d?d.toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}):''} · ${tableTag(g.players.length, g.rounds.length)} · ${esc(g.players.join(', '))}</div>
     ${ex ? `<div class="sub" style="margin-top:6px">Table average rating ${Math.round(ex.mean)}</div>` : ''}
     ${paceHTML(g)}
+    ${bots ? `<div class="sub" style="margin-top:6px">The bots' game: what the replay scored in each seat. Real totals are under Hand by hand.</div>` : ''}
     <ul class="standings" style="margin-top:14px">${standings}</ul>
     <div class="pad" style="margin-top:14px">
     <h3>Hand by hand${bots ? ' &middot; the bots' : ''}</h3>
@@ -8719,13 +8721,13 @@ function pmSegHTML(){ const s = pmSelHTML(); return s ? `<div class="pl-tools">$
      { key:'skunk', group:'Online', lock:'X', how:'Skunk someone at Cribbage', tag:'Left them stinking.', test:(p,x)=> x.skunk },
      { key:'slammer', group:'Online', lock:'H', how:'Bid and make a slam at Bridge', hint:'Go big at Bridge.', tag:'Slam it down.', test:(p,x)=> x.slam }
    ];
-   // Where each drink counts from (§15): R real cards, P online with 2+ people, B you alone against bots, O the other games. Unlisted rows are RPB.
+   // Where each drink counts from (§15): R real cards, P online with 2+ people, D the Daily deal, B you alone against bots otherwise, O the other games with 2+ people. Unlisted rows are RPD.
    const UNLOCK_SRC = {
-     RPBO:'ale ipa amber lager wheat half dentures rumcoke pilsner maitai whisky brandy blackvelvet limesoda cider hazy candle yard bottle milk petrol pills irishcoffee bloodymary mulled snowglobe bucksfizz skull port',
+     RPDO:'ale ipa amber lager wheat half dentures rumcoke pilsner maitai whisky brandy blackvelvet limesoda cider hazy candle yard bottle milk petrol pills irishcoffee bloodymary mulled snowglobe bucksfizz skull port',
      RP:'absinthe spritz beertower pitcher extinguisher moonshine baby claret cup podium plastic clubsoda diamondfizz rose kirroyale goblet espressotree icebucket spiritlevel fallenangel darkhorse',
-     PB:'rustynail sixpack', P:'punch', B:'cuppa flight firkin dailydouble tankard screwdriver sherry longshot unicorn', O:'sampler skunk slammer'
+     PBD:'rustynail', PB:'sixpack', P:'punch', D:'cuppa flight firkin dailydouble tankard screwdriver', B:'sherry longshot unicorn', O:'sampler skunk slammer'
    };
-   UNLOCKS.forEach(u=>{ u.src = Object.keys(UNLOCK_SRC).find(s=> UNLOCK_SRC[s].split(' ').includes(u.key)) || 'RPB'; });
+   UNLOCKS.forEach(u=>{ u.src = Object.keys(UNLOCK_SRC).find(s=> UNLOCK_SRC[s].split(' ').includes(u.key)) || 'RPD'; });
    const SAMPLER = ['bridge','blackmaria','cribbage','lastorders'], BOT_UP = ['hard','expert','impossible'];
    const ddRun = (p,d)=>{ let k = 0; while(p.dd.has(d-k)) k++; return k; };
    const unlockDay = at=>{ const nd = new Date(at); if(nd.getHours()<6) nd.setDate(nd.getDate()-1); return nd; };
@@ -8751,17 +8753,17 @@ function pmSegHTML(){ const s = pmSelHTML(); return s ? `<div class="pl-tools">$
      const lists = [W, T, src.online, src.onlineBots, src.onlineSix, src.bridge, src.other, src.bench, deviceLinks], sig = W.length + '|' + T.length + '|' + today;
      if(unlockMemo && unlockMemo.sig===sig && unlockMemo.lists.every((l,i)=> l===lists[i])) return unlockMemo;
      const fine = g=> g && g.finishedAt && !isNaN(new Date(g.finishedAt)) && Array.isArray(g.players) && g.players.length>=2 && !isDuel(g) && Array.isArray(g.rounds);
-     const botOk = v=> !v || BOT_UP.includes(v.level || v), dnum = d=> Math.round(Date.parse(d)/864e5);
+     const dnum = d=> Math.round(Date.parse(d)/864e5);
      const E = [...W, ...T].filter(fine).map(g=> ({ s:'R', g, id:g.id, t:Date.parse(g.finishedAt) }));
      [...(src.online || []), ...(src.onlineBots || []), ...(src.onlineSix || []).map(linkGame)].forEach(g=>{
        if(!fine(g)) return;
        const st = g.settings || {}, b = Array.isArray(g.bots) ? g.bots : [], people = g.players.length - b.filter(Boolean).length, dd = st.daily ? dnum(st.daily) : null;
-       if(g.status!=='done' || st.again || !b.every(botOk) || people<1 || (dd!=null && dayNum(unlockDay(g.finishedAt))>dd)) return;
-       E.push({ s:people>=2 ? 'P' : 'B', g, id:g.id, t:Date.parse(g.finishedAt), dd });
+       if(g.status!=='done' || st.again || people<1 || (dd!=null && dayNum(unlockDay(g.finishedAt))>dd)) return;
+       E.push({ s:dd!=null ? 'D' : people>=2 ? 'P' : 'B', g, id:g.id, t:Date.parse(g.finishedAt), dd });
      });
      Object.entries(src.other || {}).forEach(([k, rows])=> (rows || []).forEach(row=>{
        const N = gmNorm(k, row), b = Array.isArray(row.bots) ? row.bots : [], sc = row.scores || [];
-       if(!N || !N.at || (k==='shithead' && N.n===2) || !b.every(botOk) || !N.people.length) return;
+       if(!N || !N.at || (k==='shithead' && N.n===2) || N.people.length<2) return;
        const line = N.o.goal===61 ? 31 : 91;
        E.push({ s:'O', k, id:row.id, t:Date.parse(N.at), names:N.names, people:N.people, place:N.place, fo:row.forfeits || [],
          skunk:j=> k==='cribbage' && N.place[j]===1 && sc.some((y,u)=> u!==N.side[j] && y<line), slam:()=> false });
@@ -8775,7 +8777,7 @@ function pmSegHTML(){ const s = pmSelHTML(); return s ? `<div class="pl-tools">$
          skunk:()=> false, slam:j=> (g.deals || []).some(d=> d.c && d.c.by===j && d.c.level>=6 && d.tricks>=d.c.level+6) });
      });
      const run = E.filter(e=> !isNaN(e.t)).sort((a,c)=> a.t-c.t);
-     const rec = {}, got = {}, byGame = {}, regs = new Set();
+     const rec = {}, recS = {}, bw = {}, got = {}, byGame = {}, regs = new Set();
      const ok = k=> !!k && !k.includes('+');
      const eloOf = gs=> new Map(eloRatings(gs).log.map(e=> [e.g.id, e]));
      const elo = { R:eloOf(W), P:src.online ? eloOf(src.online) : new Map() };
@@ -8786,7 +8788,7 @@ function pmSegHTML(){ const s = pmSelHTML(); return s ? `<div class="pl-tools">$
        const pl = 1 + t.filter(v=> v>t[h]).length, m = ddBest[e.dd];
        if(!m || pl<m.pl || (pl===m.pl && t[h]>m.t)) ddBest[e.dd] = { pl, t:t[h] };
      });
-     const recOf = k=> rec[k] || (rec[k] = { k, games:0, pg:0, wins:0, botWins:0, winRun:0, drought:0, lastRun:0, seconds:0, lasts:0, champWins:0, champLastRun:0, club:0, clean:0, steals:0, makeRun:0, makeBest:0, first:0, nights:{}, days:[], partners:new Set(), beat:new Set(), sizesWon:new Set(), tables:{}, h2h:{}, dows:new Set(), dd:new Set(), og:new Set(), L:{}, eloUp:0, eloDn:0, eloHist:[], cardRun:[] });
+     const recOf = (k, m = rec)=> m[k] || (m[k] = { k, games:0, pg:0, wins:0, botWins:0, winRun:0, drought:0, lastRun:0, seconds:0, lasts:0, champWins:0, champLastRun:0, club:0, clean:0, steals:0, makeRun:0, makeBest:0, first:0, nights:{}, days:[], partners:new Set(), beat:new Set(), sizesWon:new Set(), tables:{}, h2h:{}, dows:new Set(), dd:new Set(), og:new Set(), L:{}, eloUp:0, eloDn:0, eloHist:[], cardRun:[] });
      const when = ms=>{ const nd = unlockDay(ms); return { at:new Date(ms), nd, night:nd.toDateString(), md:(nd.getMonth()+1)*100 + nd.getDate(), day:dayNum(nd) }; };
      const seen = (p, w, won, fam)=>{
        p.games++; if(won) p.wins++;
@@ -8815,12 +8817,12 @@ function pmSegHTML(){ const s = pmSelHTML(); return s ? `<div class="pl-tools">$
        const g = e.g, s = e.s, b = Array.isArray(g.bots) ? g.bots : [], st = g.settings || {};
        const n = g.players.length, ld = leaders(g), t = ld.totals, lo = Math.min(...t), sorted = [...t].sort((a,c)=>c-a);
        const keys = g.players.map(nm=> String(nm||'').trim().toLowerCase()), team = keys.some(k=> k.includes('+'));
-       const ps = keys.map((k,i)=> ok(k) && !b[i] && !(g.forfeits && g.forfeits[i]) ? recOf(k) : null);
+       const ps = keys.map((k,i)=> ok(k) && !b[i] && !(g.forfeits && g.forfeits[i]) ? recOf(k, s==='B' ? recS : rec) : null);
        const rookie = ld.winners.some(j=> ps[j] && !ps[j].pg);
        const runIn = ps.map(p=> p ? p.winRun : 0);
        const twist = g.mode==='twist' || (g.settings && g.settings.missMult!=null);
        const dt = twist ? drinkTotals(g) : null, mk = twist ? (g.settings.makeCount ?? 1) : 0;
-       const champ = s!=='B' && isChampionship(g) && !team, table = keys.filter((_,j)=> !b[j]).sort().join('|');
+       const champ = (s==='R' || s==='P') && isChampionship(g) && !team, table = keys.filter((_,j)=> !b[j]).sort().join('|');
        const z = v=> Array(n).fill(v), cum = z(0), ledAll = z(true), swing = z(0), hot = z(0), cold = z(0), hotMax = z(0), coldMax = z(0), zeros = z(0), recv = z(0);
        const lot = z(false), bigMiss = z(false), nilBust = z(false), hand6 = z(false), sniff = z(false), sole = z(false), storm = z(false), sober = z(true), suits = keys.map(()=> ({})), madeBids = keys.map(()=> new Set());
        let dry = false;
@@ -8878,8 +8880,9 @@ function pmSegHTML(){ const s = pmSelHTML(); return s ? `<div class="pl-tools">$
          const lastP = big && t[i]===lo && !won, club = g.rounds.length===HUNDRED_CLUB_ROUNDS && !team && t[i]>=HUNDRED_CLUB_SCORE;
          const nt = seen(p, w, won, true);
          if(lastP) nt.lasts++;
-         if(s!=='B') p.pg++;
-         if(won){ p.winRun++; p.drought = 0; p.sizesWon.add(n); if(b.some(Boolean)) p.botWins++; } else { p.winRun = 0; p.drought++; }
+         if(s==='R' || s==='P') p.pg++;
+         if(won){ p.winRun++; p.drought = 0; p.sizesWon.add(n); if(b.some(v=> v && BOT_UP.includes(v.level || v))) bw[p.k] = (bw[p.k] || 0) + 1; } else { p.winRun = 0; p.drought++; }
+         p.botWins = bw[p.k] || 0;
          if(big) p.lastRun = lastP ? p.lastRun+1 : 0;
          if(n>=4){ if(place===2) p.seconds++; if(lastP) p.lasts++; }
          if(champ){ if(won) p.champWins++; p.champLastRun = lastP ? p.champLastRun+1 : 0; }
@@ -8888,8 +8891,8 @@ function pmSegHTML(){ const s = pmSelHTML(); return s ? `<div class="pl-tools">$
          let own = 0;
          keys.forEach((o,j)=>{ if(j!==i && ok(o) && !b[j]){ p.partners.add(o); if(t[i]>t[j]) p.beat.add(o); p.h2h[o] = t[i]>t[j] ? (p.h2h[o]||0)+1 : 0; own = Math.max(own, p.h2h[o]); } });
          p.tables[table] = (p.tables[table]||0) + 1;
-         const el = s==='B' ? null : elo[s].get(g.id), ep = el ? el.pre[i] : 0, oth = el ? el.pre.filter((v,j)=> j!==i && v!=null) : [];
-         const L = s==='B' ? null : (p.L[s] || (p.L[s] = { eloUp:0, eloDn:0, eloHist:[], cardRun:[] }));
+         const el = elo[s] ? elo[s].get(g.id) : null, ep = el ? el.pre[i] : 0, oth = el ? el.pre.filter((v,j)=> j!==i && v!=null) : [];
+         const L = elo[s] ? (p.L[s] || (p.L[s] = { eloUp:0, eloDn:0, eloHist:[], cardRun:[] })) : null;
          if(L && el && el.gn[i]>=ELO_RANKING_GAMES){ const dd = el.d[i]; L.eloUp = dd>0 ? L.eloUp+1 : 0; L.eloDn = dd<0 ? L.eloDn+1 : 0; L.eloHist.push(ep+dd); }
          const ec = el && el.gn[i]+1>=ELO_RANKING_GAMES ? Math.round(ep+el.d[i]) : null;
          if(L){ if(ec!==null) L.cardRun.push(ec); Object.assign(p, L); }
@@ -10189,7 +10192,7 @@ function olFun(v, gap){ return olFunEvs(v, gap).filter(e=> e.a>=0 && e.a<OL_FUN_
 // Time left on the fun splashes showing or queued: your bid box and trumps pick, and the bots, wait it out so the next bid can't cut one short.
 function olFunLeft(v){ return v ? olFunEvs(v, false).reduce((m, e)=> Math.max(m, OL_FUN_MS - e.a), 0) : 0; }
 function olFunHTML(v, f, me, flash){
-  const nm = s=> esc(v.players[s].name), c = f.kind==="crash";
+  const nm = s=> esc(olNames(v)[s]), c = f.kind==="crash";
   const [top, sub, you] = c ? (f.by===me ? [`You crashed ${nm(f.of)}`, "", 1] : f.of===me ? ["You've been crashed", `by ${nm(f.by)}`, 1] : [`${nm(f.by)} crashed ${nm(f.of)}`, "", 0])
     : f.s===me ? ["You've been hooked", "can't bid 0", 1] : [`${nm(f.s)} has been hooked`, "can't bid 0", 0];
   if(flash) return `<div class="ol-flash" style="--bd:-${f.a}ms"><b>${top}</b>${sub ? ` · ${sub}` : ""}</div>`;
@@ -11277,7 +11280,7 @@ function olPips(b, w, cls){
 }
 const olOrd = k=> k + ((k%100 > 10 && k%100 < 14) ? "th" : ["th","st","nd","rd"][k%10] || "th");
 function olTableHTML(v, fb){
-  const n = v.players.length, me = v.me ?? 0, names = v.players.map(p=> p.name), rk = olCardsHTML(v), tm = olTM(v);
+  const n = v.players.length, me = v.me ?? 0, names = olNames(v), rk = olCardsHTML(v), tm = olTM(v);
   const hold = ol.hold, lg = olLinger(v), peek = !hold && !lg && ol.peek && v.lastTrick ? v.lastTrick : null, held = hold || lg || peek;
   const centre = held ? held.cards : (v.trick || []), cr = held ? held.r : v.roundIdx;
   const trOf = held && held.r!==v.roundIdx ? ((v.rounds || []).at(-1) || {}).trumps : v.trumps;
@@ -11317,7 +11320,7 @@ function olTableHTML(v, fb){
   const seats = v.players.map((p,s)=>{
     if(s===me) return "";
     const [x,y] = seatAt(s), turn = v.turn===s, bd = bidAge(s);
-    return `<div class="ol-seat${turn ? " turn" : ""}${p.away ? " away" : ""}${ahead(s) ? " lead" : ""}${bd!=null ? " bidnow" : ""}" data-sn="${s}" style="left:${x};top:${y}${bd!=null ? `;--bd:-${bd}ms` : ""}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top">${rk[s]}<span class="nm">${esc(p.name)}</span></span>${bbHTML(s, turn ? (v.phase==="bid" ? "bidding…" : "…") : p.away ? "away" : "to bid")}<span class="ol-pr">${ct(s).h}</span><span class="bw">${totHTML(s)}</span>${turn && timed ? '<i class="ol-tm"></i>' : ""}${bd!=null ? `<span class="ol-say" aria-hidden="true"><small>bids</small><b>${bids[s]}</b></span>` : ""}</div>`;
+    return `<div class="ol-seat${turn ? " turn" : ""}${p.away ? " away" : ""}${ahead(s) ? " lead" : ""}${bd!=null ? " bidnow" : ""}" data-sn="${s}" style="left:${x};top:${y}${bd!=null ? `;--bd:-${bd}ms` : ""}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top">${rk[s]}<span class="nm">${esc(names[s])}</span></span>${bbHTML(s, turn ? (v.phase==="bid" ? "bidding…" : "…") : p.away ? "away" : "to bid")}<span class="ol-pr">${ct(s).h}</span><span class="bw">${totHTML(s)}</span>${turn && timed ? '<i class="ol-tm"></i>' : ""}${bd!=null ? `<span class="ol-say" aria-hidden="true"><small>bids</small><b>${bids[s]}</b></span>` : ""}</div>`;
   }).join("");
   const lead = held || centre.length < 2 ? null : olTop(centre, v.trumps);
   const sw = hold || lg, [wx,wy] = sw ? seatAt(sw.win) : ["50%","50%"], shown = new Map();
@@ -11422,7 +11425,7 @@ function olTableHTML(v, fb){
 // The board (§16 Table mode): only a table. Plates round an oval face their own side; cards land in front of their player and sweep to that
 // player's pile of won tricks. Bids show on the plates while bidding; the trumps call, each hand's scorepad and a tap's scorepad flash up.
 function olBoardHTML(v, fb){
-  const n = v.players.length, names = v.players.map(p=> p.name), g = olGame(v), tot = totals(g), ld = leaders(g), rk = olCardsHTML(v);
+  const n = v.players.length, names = olNames(v), g = olGame(v), tot = totals(g), ld = leaders(g), rk = olCardsHTML(v);
   const hold = ol.hold || olLinger(v), between = !!hold && hold.r!==v.roundIdx, centre = hold ? hold.cards : (v.trick || []), cr = hold ? hold.r : v.roundIdx;
   const last = (v.rounds || []).at(-1) || {}, trOf = between ? last.trumps : v.trumps, won = between ? (last.tricks || []) : (v.tricks || []), bids = v.bids || [];
   const L = OL_BOARD[n] || OL_BOARD[7], at = (s, k)=>{ const [x, y] = L[s]; return [(50 + (x - 50)*k).toFixed(1) + "%", (50 + (y - 50)*k).toFixed(1) + "%"]; };
@@ -11433,7 +11436,7 @@ function olBoardHTML(v, fb){
     const [x, y] = at(s, 1), turn = !between && v.turn===s, b = bids[s], k = Math.max(0, (won[s] || 0) - (hold && hold.win===s ? 1 : 0));
     const age = bidding && b!=null ? Date.now() - (ol.bidAt.t[s] ??= Date.now()) : null, bd = age!=null && age < 1800 ? age : null;
     const say = !bidding ? "" : turn && v.phase==="trumps" ? `<b class="ol-pb">bid ${b} · trumps…</b>` : b!=null ? `<b class="ol-pb">bid ${b}</b>` : turn ? `<b class="ol-pb wait">bidding…</b>` : "";
-    return `<div class="ol-plate${turn ? " turn" : ""}${p.away ? " away" : ""}" data-sn="${s}" style="left:${x};top:${y};--sr:${L[s][2]}deg">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top">${rk[s]}<span class="nm">${esc(p.name)}</span></span>${say}${turn && timed ? '<i class="ol-tm"></i>' : ""}${bd!=null ? `<span class="ol-say" aria-hidden="true" style="--bd:-${bd}ms"><small>bids</small><b>${b}</b></span>` : ""}${k ? `<span class="ol-pile" aria-label="${esc(p.name)}: ${k} trick${k===1 ? "" : "s"}">${"<i></i>".repeat(k)}</span>` : ""}</div>`;
+    return `<div class="ol-plate${turn ? " turn" : ""}${p.away ? " away" : ""}" data-sn="${s}" style="left:${x};top:${y};--sr:${L[s][2]}deg">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top">${rk[s]}<span class="nm">${esc(names[s])}</span></span>${say}${turn && timed ? '<i class="ol-tm"></i>' : ""}${bd!=null ? `<span class="ol-say" aria-hidden="true" style="--bd:-${bd}ms"><small>bids</small><b>${b}</b></span>` : ""}${k ? `<span class="ol-pile" aria-label="${esc(p.name)}: ${k} trick${k===1 ? "" : "s"}">${"<i></i>".repeat(k)}</span>` : ""}</div>`;
   }).join("");
   const sp = bidding ? v.players.map((_, s)=> bids[s]==null ? null : { s, a:Date.now() - (ol.bidAt.t[s] ?? Date.now()) }).filter(x=> x && x.a < 2400).sort((a, b)=> a.a - b.a)[0] : null;
   const fun = between ? null : olFun(v, true);
@@ -11465,7 +11468,7 @@ function olBoardHTML(v, fb){
 function olDoneHTML(v){
   const g = olGame(v), ld = leaders(g), R = g.rounds, order = g.players.map((_,i)=> i).sort((a,b)=> ld.totals[b] - ld.totals[a]);
   const bots = v.players.some(p=> p.bot), people = v.players.filter(p=> !p.bot).length;
-  const w = ld.winners.map(i=> esc(g.players[i])).join(" &amp; ");
+  const w = ld.winners.map(i=> esc(olNames(v)[i])).join(" &amp; ");
   const pos = i=> 1 + ld.totals.filter(x=> x > ld.totals[i]).length, made = i=> R.filter(r=> r.bids[i]===r.tricks[i]).length;
   const you = v.me==null ? "" : v.drawn ? (!olSix && (v.out || []).includes(v.meName) && people>=2 ? "You were timed out, so you still lose Elo." : "") : pos(v.me)===1 ? (ld.winners.length>1 ? "You share the win." : "You win.") : `You finish ${["","1st","2nd","3rd"][pos(v.me)] || pos(v.me) + "th"} on ${ld.totals[v.me]}.`;
   const trg = t=> `<span class="${t==="H" || t==="D" ? "r" : ""}">${t==="N" ? "NT" : OL_SUIT[t] || "–"}</span>`;
@@ -11483,7 +11486,7 @@ function olDoneHTML(v){
       ${v.pz ? `<div class="sub">${v.pz.real ? `The real deal puzzle #${v.pz.no} came from, the same for everyone.` : `One likely deal for puzzle #${v.pz.no}, the same for everyone today.`} Your grade comes from all ${v.pz.k} graded deals, so one deal can go either way.</div>` : ""}
       <div class="suits" aria-hidden="true"><span>&spades;&#xFE0E;</span><span class="r">&hearts;&#xFE0E;</span><span>&clubs;&#xFE0E;</span><span class="r">&diams;&#xFE0E;</span></div>
     </div>
-    <ul class="standings">${order.map(i=>`<li class="${ld.winners.includes(i) ? "win" : ""}${v.me===i ? " is-live" : ""}"><span><span class="pos">${pos(i)}</span>${esc(g.players[i])}</span><span class="pts">${ld.totals[i]}</span><span class="ol-made">made ${made(i)} of ${R.length}</span></li>`).join("")}</ul>
+    <ul class="standings">${order.map(i=>`<li class="${ld.winners.includes(i) ? "win" : ""}${v.me===i ? " is-live" : ""}"><span><span class="pos">${pos(i)}</span>${esc(olNames(v)[i])}</span><span class="pts">${ld.totals[i]}</span><span class="ol-made">made ${made(i)} of ${R.length}</span></li>`).join("")}</ul>
     ${hbh}
     ${olChatLink(v)}
     ${v.tut && ol.tuBridge ? `<button type="button" class="btn" data-brcourse="0" style="margin-top:14px">On to Bridge: part 1</button>` : ""}
@@ -16452,7 +16455,7 @@ function bmPanelHTML(){
 // The pass reveal (§23): trumps, then the three passed and the three received, as President's (§28 .pdsw lite).
 const BM_SWAP_MS = 9000;
 function bmTableHTML(v, fb){
-  const n = v.players.length, me = v.me ?? 0, names = v.players.map(p=> p.name), R = v.rounds || [], last = R.at(-1) || {};
+  const n = v.players.length, me = v.me ?? 0, names = olNames(v), R = v.rounds || [], last = R.at(-1) || {};
   const hold = ol.hold, lg = olLinger(v), peek = !hold && !lg && ol.peek && v.lastTrick ? v.lastTrick : null, held = hold || lg || peek;
   const centre = held ? held.cards : (v.trick || []), cr = held ? held.r : v.roundIdx, between = !!hold && hold.r!==v.roundIdx;
   const suit = held && held.r!==v.roundIdx ? last.trumps : v.suit;
@@ -16478,7 +16481,7 @@ function bmTableHTML(v, fb){
   const seats = v.players.map((p, s)=>{
     if(s===me) return "";
     const [x, y] = seatAt(s), turn = !between && v.turn===s;
-    return `<div class="ol-seat${turn ? " turn" : ""}${ahead(s) ? " lead" : ""}" data-sn="${s}" style="left:${x};top:${y}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top"><span class="nm">${esc(p.name)}</span></span>${passing ? `<span class="ol-ct">${(v.waiting || []).includes(s) ? "passing…" : "passed"}</span>` : ""}${ptsHTML(s)}</div>`;
+    return `<div class="ol-seat${turn ? " turn" : ""}${ahead(s) ? " lead" : ""}" data-sn="${s}" style="left:${x};top:${y}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top"><span class="nm">${esc(names[s])}</span></span>${passing ? `<span class="ol-ct">${(v.waiting || []).includes(s) ? "passing…" : "passed"}</span>` : ""}${ptsHTML(s)}</div>`;
   }).join("");
   const lead = held || centre.length < 2 ? null : olTop(centre, suit);
   const sw = hold || lg, [wx, wy] = sw ? seatAt(sw.win) : ["50%","50%"], shown = new Map();
@@ -16555,7 +16558,7 @@ function bmTableHTML(v, fb){
   return `<div class="tbl" style="--t:1">${bar}${felt}${tray}<div class="ol-hand${myPlay || pick ? " mine" : canPre ? " pre" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div></div>${sheet}`;
 }
 function bmDoneHTML(v){
-  const R = v.rounds || [], names = v.players.map(p=> p.name), n = names.length, me = v.me, tot = names.map((_, s)=> R.reduce((a, r)=> a + r.pts[s], 0));
+  const R = v.rounds || [], names = olNames(v), n = names.length, me = v.me, tot = names.map((_, s)=> R.reduce((a, r)=> a + r.pts[s], 0));
   const low = Math.min(...tot), all = names.map((_, s)=> s), wins = v.drawn ? [] : all.filter(s=> tot[s]===low), order = all.slice().sort((a, b)=> tot[a] - tot[b]);
   const pos = s=> 1 + tot.filter(x=> x < tot[s]).length;
   const you = me==null || v.drawn ? "" : pos(me)===1 ? (wins.length>1 ? "You share the win." : "You win.") : `You finish ${olOrd(pos(me))} on ${tot[me]}.`;
@@ -16925,7 +16928,7 @@ function pdPourHTML(v, swap){
   return `<div class="pd-pour" style="--pm:${PD_POUR_MS}ms" aria-hidden="true">${P.map(([from, to, a, b, c, fa, fb, ta, tb], i)=> `<span class="pd-pr${i < P.length - 1 ? " go" : ""}" style="--pd:${i*PD_POUR_MS - age}ms"><svg class="pd-st" viewBox="0 0 120 100"><path pathLength="100" d="M52,25 C66,21 89,23 95,42"/></svg><span class="pd-gs">${g(from, fa, fb, i*PD_POUR_MS, "from")}${g(to, ta, tb, i*PD_POUR_MS, "to")}</span><span class="pd-cap">${a} → ${b}</span><small>${c===1 ? "Best card" : `Best ${c} cards`} across</small></span>`).join("")}</div>`;
 }
 function pdTableHTML(v, fb){
-  const n = v.players.length, me = v.me ?? 0, names = v.players.map(p=> p.name), R = v.rounds || [], last = R.at(-1) || {}, H = v.nHands;
+  const n = v.players.length, me = v.me ?? 0, names = olNames(v), R = v.rounds || [], last = R.at(-1) || {}, H = v.nHands;
   const hold = ol.hold, lg = olLinger(v), held = hold || lg;
   const centre = held ? held.cards : (v.trick || []), cr = held ? held.r : v.roundIdx, between = !!hold && hold.r!==v.roundIdx;
   const rel = s=> (s - me + n) % n, slots = OL_SEATS[n - 1], pc = ([x, y])=> [x + "%", y + "%"];
@@ -16948,7 +16951,7 @@ function pdTableHTML(v, fb){
   const seats = v.players.map((p, s)=>{
     if(s===me) return "";
     const [x, y] = seatAt(s);
-    return `<div class="ol-seat${play && v.turn===s ? " turn" : ""}${ahead(s) ? " lead" : ""}" data-sn="${s}" style="left:${x};top:${y}"><span class="ol-top"><span class="nm">${esc(p.name)}</span></span>${info(s)}${skAge!=null && skAge < 1800 && v.skip.who===s ? `<span class="ol-say w" aria-hidden="true" style="--bd:-${skAge}ms"><b>Skip!</b></span>` : ""}</div>`;
+    return `<div class="ol-seat${play && v.turn===s ? " turn" : ""}${ahead(s) ? " lead" : ""}" data-sn="${s}" style="left:${x};top:${y}"><span class="ol-top"><span class="nm">${esc(names[s])}</span></span>${info(s)}${skAge!=null && skAge < 1800 && v.skip.who===s ? `<span class="ol-say w" aria-hidden="true" style="--bd:-${skAge}ms"><b>Skip!</b></span>` : ""}</div>`;
   }).join("");
   const topJ = centre.length ? centre[centre.length - 1].j : -1, sw = hold || lg, [wx, wy] = sw ? seatAt(sw.win) : ["50%","50%"], shown = new Map();
   const pile = centre.filter(e=> e.j > topJ - 3).map(e=>{
@@ -17021,7 +17024,7 @@ function pdTableHTML(v, fb){
   return `<div class="tbl" style="--t:1">${bar}${felt}${tray}<div class="ol-hand${tap ? " mine" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:0">${handHTML}</div></div>${sheet}`;
 }
 function pdDoneHTML(v){
-  const R = v.rounds || [], names = v.players.map(p=> p.name), n = names.length, me = v.me, tot = names.map((_, s)=> R.reduce((a, r)=> a + r.pts[s], 0));
+  const R = v.rounds || [], names = olNames(v), n = names.length, me = v.me, tot = names.map((_, s)=> R.reduce((a, r)=> a + r.pts[s], 0));
   const high = Math.max(...tot), all = names.map((_, s)=> s), wins = v.drawn ? [] : all.filter(s=> tot[s]===high), order = all.slice().sort((a, b)=> tot[b] - tot[a]);
   const pos = s=> 1 + tot.filter(x=> x > tot[s]).length;
   const you = me==null || v.drawn ? "" : pos(me)===1 ? (wins.length>1 ? "You share the win." : "You win.") : `You finish ${olOrd(pos(me))} on ${tot[me]}.`;
@@ -17339,7 +17342,7 @@ function shPanelHTML(){
     ${gmActsHTML("shithead", n)}`;
 }
 function shTableHTML(v, fb){
-  const n = v.players.length, me = v.me ?? 0, names = v.players.map(p=> p.name), out = v.out || [];
+  const n = v.players.length, me = v.me ?? 0, names = olNames(v), out = v.out || [];
   const hold = ol.hold, lg = olLinger(v), held = hold || lg, centre = held ? held.cards : (v.trick || []);
   const rel = s=> (s - me + n) % n, slots = OL_SEATS[n - 1], pc = ([x, y])=> [x + "%", y + "%"];
   const seatAt = s=> pc(rel(s) ? slots[rel(s) - 1] : [50, 115]), nameOf = s=> s===me ? "You" : esc(names[s] || "");
@@ -17356,7 +17359,7 @@ function shTableHTML(v, fb){
   const seats = v.players.map((p, s)=>{
     if(s===me) return "";
     const [x, y] = seatAt(s);
-    return `<div class="ol-seat${play && v.turn===s ? " turn" : ""}" data-sn="${s}" style="left:${x};top:${y}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top"><span class="nm">${esc(p.name)}</span></span>${info(s)}</div>`;
+    return `<div class="ol-seat${play && v.turn===s ? " turn" : ""}" data-sn="${s}" style="left:${x};top:${y}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top"><span class="nm">${esc(names[s])}</span></span>${info(s)}</div>`;
   }).join("");
   const topJ = centre.length ? centre[centre.length - 1].j : -1, sw = hold || lg, [wx, wy] = sw ? seatAt(sw.win) : ["50%","50%"], shown = new Map();
   const pile = centre.filter(e=> e.j > topJ - 3).map(e=>{
@@ -17390,7 +17393,7 @@ function shTableHTML(v, fb){
   let say, ctl = "";
   if(v.end) say = "That's the game. The Shithead next…";
   else if(tapSwap){ say = "Swap before play: drag a hand card onto a face-up card, or tap one of each"; ctl = `<h3>Your face-up cards</h3><p>Played once your hand and the deck are gone. Drag a hand card onto one, or tap one of each to swap.</p><div style="display:flex;gap:8px;justify-content:center;margin-top:8px"><button type="button" class="btn sm" id="shReady">Ready</button></div>`; }
-  else if(swap) say = `Ready · waiting for ${v.players.filter((p, s)=> !(v.ready || [])[s]).map(p=> esc(p.name)).join(", ")}`;
+  else if(swap) say = `Ready · waiting for ${v.players.map((p, s)=> s).filter(s=> !(v.ready || [])[s]).map(s=> esc(names[s])).join(", ")}`;
   else if(tapDown){ say = "Your face-down cards: flip one blind"; ctl = `<h3>Flip a card</h3><p>${v.top ? `It has to go on the ${pdRw(v.top)}, or you pick up the pile with it.` : "Anything goes on an empty pile."}</p><button type="button" class="btn sm" id="shFlip"${dSel==null ? " disabled" : ""}>Flip</button>`; }
   else if(mine){
     const no = sel.length ? shCheck(v.top, sel) : "";
@@ -17415,7 +17418,7 @@ function shTableHTML(v, fb){
   return `<div class="tbl" style="--t:1">${bar}${felt}${tray}${rowHTML}<div class="ol-hand${tapSwap || tapPlay || tapDown ? " mine" : ""}" style="--gaps:${Math.max(1, cards.length - 1)};--sg:0">${handHTML}</div></div>${sheet}`;
 }
 function shDoneHTML(v){
-  const names = v.players.map(p=> p.name), n = names.length, me = v.me, o = v.out || [], sh = v.shithead;
+  const names = olNames(v), n = names.length, me = v.me, o = v.out || [], sh = v.shithead;
   const you = me==null || me===sh || v.drawn ? "" : o[0]===me ? "You went out first." : `You went out ${olOrd(o.indexOf(me) + 1)}.`;
   return `<section class="panel ace">
   <span class="idx tl" aria-hidden="true">A<svg class="pip"><use href="#pip"/></svg></span>
@@ -18338,7 +18341,7 @@ function cbResHTML(x, nameOf){
   return [r, ...x.taken.map(t=> t.p ? `${nameOf(t.s)} took ${t.p}` : `${nameOf(t.s)} said ${t.claim}: <span class="r">wrong</span>`)].join(" · ");
 }
 function cbTableHTML(v, fb){
-  const n = v.players.length, me = v.me ?? 0, names = v.players.map(p=> p.name), o = v.o, sides = v.score.length, side = s=> n===4 ? s % 2 : s, cap = k=> Math.min(o.goal, k);
+  const n = v.players.length, me = v.me ?? 0, names = olNames(v), o = v.o, sides = v.score.length, side = s=> n===4 ? s % 2 : s, cap = k=> Math.min(o.goal, k);
   const nameOf = s=> s===me ? "You" : esc(names[s] || ""), sideName = t=> n===4 ? `${nameOf(t)} &amp; ${nameOf(t + 2)}` : nameOf(t);
   const rel = s=> (s - me + n) % n, seatAt = s=>{ const [x, y] = rel(s) ? OL_SEATS[n - 1][rel(s) - 1] : [50, 115]; return [x + "%", y + "%"]; };
   const play = v.status==="play", P = v.peg, x = v.show, ph = v.phase, top = Math.max(...v.score), lead = t=> top > 0 && v.score[t]===top;
@@ -18349,7 +18352,7 @@ function cbTableHTML(v, fb){
   const seats = v.players.map((p, s)=>{
     if(s===me) return "";
     const [sx, sy] = seatAt(s);
-    return `<div class="ol-seat${play && v.turn===s ? " turn" : ""}${lead(side(s)) ? " lead" : ""}" data-sn="${s}" style="left:${sx};top:${sy}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top"><span class="nm">${esc(p.name)}</span>${cribTag(s)}</span>${chip(s)}</div>`;
+    return `<div class="ol-seat${play && v.turn===s ? " turn" : ""}${lead(side(s)) ? " lead" : ""}" data-sn="${s}" style="left:${sx};top:${sy}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top"><span class="nm">${esc(names[s])}</span>${cribTag(s)}</span>${chip(s)}</div>`;
   }).join("");
   let centre = "", panel = "", call = "", box = "";
   if(ph==="peg"){
@@ -18440,7 +18443,7 @@ function cbTableHTML(v, fb){
   return `<div class="tbl cb" style="--t:1">${bar}${board}${felt}${tray}${padFor ? pad : `<div class="ol-hand${pick || myPeg ? " mine" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:0">${handHTML}</div>`}</div>${sheet}`;
 }
 function cbDoneHTML(v){
-  const n = v.players.length, me = v.me, names = v.players.map(p=> p.name), o = v.o, sides = v.score.length, w = v.winner, mine = me==null ? null : n===4 ? me % 2 : me;
+  const n = v.players.length, me = v.me, names = olNames(v), o = v.o, sides = v.score.length, w = v.winner, mine = me==null ? null : n===4 ? me % 2 : me;
   const sideName = t=> n===4 ? `${esc(names[t])} &amp; ${esc(names[t + 2])}` : esc(names[t]), cap = k=> Math.min(o.goal, k);
   const sk = t=> w==null || t===w ? "" : o.goal===121 && v.score[t] < 61 ? "double skunk" : v.score[t] < o.goal - 30 ? "skunk" : "";
   const order = Array.from({length:sides}, (_, t)=> t).sort((a, b)=> v.score[b] - v.score[a]), pos = t=> 1 + v.score.filter(x=> x > v.score[t]).length;
@@ -18562,7 +18565,7 @@ function brLedgerHTML(v){
   return `<div class="pad ol-ledger"><h3>${head}</h3><table><thead><tr><th>#</th><th>Contract</th><th>Result</th><th>N–S</th><th>E–W</th></tr></thead><tbody>${rows || `<tr><td colspan="5" class="rh" style="text-align:center">No deals played yet</td></tr>`}</tbody><tfoot><tr><td colspan="3">Below the line</td><td>${s.below[0]}</td><td>${s.below[1]}</td></tr><tr><td colspan="3">Above the line</td><td>${s.above[0]}</td><td>${s.above[1]}</td></tr><tr><td colspan="3">Total</td><td${lead(0)}>${s.total[0]}</td><td${lead(1)}>${s.total[1]}</td></tr></tfoot></table></div>${fold}`;
 }
 function brTableHTML(v, fb){
-const eye = v.eye, pos = v.pos ?? eye, names = v.players.map(p=> p.name), rel = s=> (s - pos + 4) % 4, pc = ([x, y])=> [x + "%", y + "%"];
+const eye = v.eye, pos = v.pos ?? eye, names = olNames(v), rel = s=> (s - pos + 4) % 4, pc = ([x, y])=> [x + "%", y + "%"];
 const nm = s=> s===v.seat ? "You" : esc(names[s] || BR_NAMES[s]), bmode = bidPref(), dbl = bmode!=="tap";
   const seatAt = s=> pc(rel(s) ? OL_SEATS[3][rel(s) - 1] : [50, 115]);
   const cardAt = s=> pc(rel(s) ? [[37,55.5],[50,43],[63,55.5]][rel(s) - 1] : [50, 68]);
@@ -18701,7 +18704,7 @@ const nm = s=> s===v.seat ? "You" : esc(names[s] || BR_NAMES[s]), bmode = bidPre
 }
 function brDoneHTML(v){
   if(v.course){
-    const i = v.course.i, L = BR_COURSE[i], d = v.deals.at(-1), nx = BR_COURSE[i + 1], names = v.players.map(p=> p.name);
+    const i = v.course.i, L = BR_COURSE[i], d = v.deals.at(-1), nx = BR_COURSE[i + 1], names = olNames(v);
     return `<section class="panel">
     <h2>Part ${i + 1} · ${esc(L.t)}</h2>
     <div class="sub">${d && d.c ? `${brContractHTML(d.c)} by ${esc(names[d.c.by])}${d.plays.length ? ` · ${d.tricks} of the first ${d.plays.length} tricks` : ""}` : "Passed out"}</div>
