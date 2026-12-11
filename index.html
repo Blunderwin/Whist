@@ -11214,7 +11214,7 @@ function olHomeHTML(fb){
   </section>
   <section class="panel">${prFold(`<div class="sub">You against bots on the settings above, dealt on this phone. No clock, never saved.</div>
     <button type="button" class="btn" id="${gmDeal}" style="margin-top:12px">Deal</button>`)}</section>`;
-  if(!netUp) return `<section class="panel">${seg}<div class="sub">Offline. Online play comes back with signal; Practice works on this phone.</div></section>
+  if(!netUp) return `<section class="panel">${seg}<div class="sub">Offline. Online play comes back with signal; Practice works on this phone.</div>${gmRulesHTML(br ? "bridge" : "whist")}</section>
   ${br ? brPanelHTML() : prPanelHTML()}`;
   return `<div id="olMine">${olMineHTML()}</div>
   ${pick}
@@ -11227,7 +11227,7 @@ function olHomeHTML(fb){
     ${f==="host" ? host : f==="join" ? join : f==="bots" ? bots : ""}
     ${fb}
     </section>
-    ${br ? "" : `<section class="panel">${pzPanelHTML()}${ddPanelHTML()}</section>`}
+    <section class="panel">${gmRulesHTML(br ? "bridge" : "whist")}${br ? "" : pzPanelHTML() + ddPanelHTML()}</section>
   ${br ? brPanelHTML() : prPanelHTML()}`;
 }
 // Your own games in play (§16 Games in progress), both games, as Rejoin strips at the top of the home.
@@ -15062,20 +15062,21 @@ function prStart(){
 // Whist tutorial (§17 Tutorial): scripted hands of 3, 2 and 1 cards, you dealing the first. hands and bids are [you, left, right]; plays in table order.
 // you: your moves in order (bid, trumps when you pick, each card), each a tip (say) and a coach line (no) for a legal move off the script. intro: the hand's lesson, on its intro screen. Suits in the text are {S} {H} {D} {C}.
 const WH_TUT = [
-  { t:"Bid 0 and keep out of it", hands:["5D 3C 4H", "AD 9C KS", "7D QC KH"], bids:[0, 1, 1], trumps:"S",
-    plays:["AD","7D","5D", "9C","QC","3C", "KH","4H","KS"],
+  { t:"Bid 0 and keep out of it", hands:["JD 4D 3S", "9D KS 3H", "2C 8C QH"], bids:[0, 1, 1], trumps:"S",
+    plays:["9D","2C","4D", "KS","8C","3S", "3H","QH","JD"],
     intro:["Three cards each. You deal, so you bid last and carry the hook.",
       "No winners? Bid 0 and play low. These bids come out under, so someone takes a spare trick. Don't let it be you.",
       "Cards up: the other hands are listed above the table so you can see why each card wins. A real table hides them.",
       "D marks the dealer. Each seat shows its bid, then its tricks: 1/1 is made. The top bar shows over, under or even, and trumps."],
     you:[
       { say:"The others bid 1 and 1, so the hook bars your 1 (1 + 1 + 1 = 3 cards). No ace, no king: bid 0.",
-        no:"Nothing here wins a trick. Bid 0." },
-      { say:"2 bid of 3: 1 under. Left picks {S}: their 1 came first. Diamonds led: play the 5{D}. It loses, as a 0 wants." },
-      { say:"Clubs led: play the 3{C}. Still on 0." },
-      { say:"Hearts led: play the 4{H}. Left has no hearts but holds the K{S}, a trump. Watch it win." }
+        no:"No ace, no king, and the hook bars 1. Bid 0." },
+      { say:"2 bid of 3: 1 under, so someone takes a spare trick. Left picks {S}: their 1 came first. Left leads the 9{D} and Right has no diamonds, so your J{D} would win. Play the 4{D} and let the 9 take it.",
+        no:"The J{D} beats the 9{D} and wins the trick: that breaks your 0. Play the 4{D}." },
+      { say:"Left won, so Left leads: the K{S}, a trump. Follow suit with the 3{S}. Still on 0." },
+      { say:"Hearts led and you have none, so the J{D} goes. Off-suit, it can't win: Right's Q{H} takes it." }
     ],
-    after:"Left bid 1, took 2: a miss, 2 points. You bid 0, took 0: made, 10. Next hand, one card fewer." },
+    after:"Left bid 1, took 2: a miss, 2 points. Right bid 1, took 1: made, 11. You bid 0, took 0: made, 10. Next hand, one card fewer." },
   { t:"Count your winners, pick trumps", hands:["AH 5H", "KH 9D", "QD 3C"], bids:[2, 1, 0], trumps:"H",
     plays:["QD","5H","9D", "AH","KH","3C"],
     intro:["Two cards each. Left deals, so right bids first, then you.",
@@ -15089,7 +15090,7 @@ const WH_TUT = [
         no:"Play the 5{H}: it wins just as well. Spend the ace and the dealer's K{H} beats your 5 later." },
       { say:"You won, so you lead. The dealer holds the K{H}: lead the A{H} and it falls." }
     ],
-    after:"Bid 2, took 2: made, 12. The dealer, barred from 0, bid 1 and took nothing: 0." },
+    after:"You bid 2, took 2: made, 12. Right bid 0, took 0: made, 10. Left, the dealer, barred from 0, bid 1 and took nothing: 0." },
   { t:"The last hand", hands:["AS", "6D", "8C"], bids:[1, 0, 0], trumps:"S",
     plays:["AS","6D","8C"],
     intro:["One card each. Right deals, so you bid first and lead.",
@@ -15101,7 +15102,7 @@ const WH_TUT = [
         no:"Pick {S}: your own suit as trumps, and the ace can't lose." },
       { say:"Lead your ace." }
     ],
-    after:"That's the game in miniature: exact bids, the hook, trumps, following suit, over and under. A real game starts bigger and drops a card a hand. Next: Practice on Easy, then a real table on the Whist tab." }
+    after:"All three made it: you 11, the others 10 each. That's the game in miniature: exact bids, the hook, trumps, following suit, over and under. A real game starts bigger and drops a card a hand. Next: Practice on Easy, then a real table on the Whist tab." }
 ];
 const WH_TUT_KEY = "cw_wh_tut";
 // Three hands as a deck prDeal deals back out from the dealer's left.
@@ -15128,7 +15129,7 @@ function tuStart(){
 function tuCardHTML(v, done){
   const r = done ?? v.roundIdx, S = WH_TUT[r];
   if(!S) return "";
-  const p = done!=null ? S.after : tuStep(r, v.bids[0], v.trumpsBy, v.cards - v.hand.length).say;
+  const p = done!=null ? S.after : v.phase==="bid" && v.turn!==v.me ? (v.bids[0]==null ? "Bidding starts left of the dealer. Wait for your turn." : "Wait for the rest of the bids.") : tuStep(r, v.bids[0], v.trumpsBy, v.cards - v.hand.length).say;
   return `<div class="br-lesson"><b>Hand ${r + 1} of ${WH_TUT.length} · ${esc(S.t)}</b><p class="br-goal">${brSay(p)}</p>${done==null && v.tut.coach ? `<p class="br-coach">${brSay(v.tut.coach)}</p>` : ""}${done==null && v.tut.up ? cardsUpHTML(v.tut.up) : ""}</div>`;
 }
 // Cards up (§17 Tutorial, §18 Course): the other hands listed in a lesson card. rows are [label, cards].
@@ -18006,9 +18007,31 @@ function loWire(){
     put(c, m, b);
   });
 }
-// Full rules for each of the Other games (§31): a fold under the panel's overview.
+// Full rules for each of the Other games (§31): a fold under the panel's overview. Whist and Bridge (§17, §18) show theirs on the Online home; Bridge's house system is written out by hand from BR_RULES and brSheet.
 function gmRulesHTML(game){
   const S = OL_SUIT4, R = {
+    whist:[
+      ["The deal", ["2–7 players, each for themselves. The first hand is set at the table, at most 13 cards for two, 10 for three to five, 8 for six, 7 for seven.", "Each hand has one card fewer than the last, down to one. The deal moves one to the left each hand.", "Six or seven players can use the Drinks deck: six suits, 78 cards, the first hand 10 cards at most."]],
+      ["Bidding", ["Left of the dealer bids first; the dealer bids last.", "Bid how many tricks you'll take, from 0 to the number of cards: your contract.", "The hook: the dealer can't bid so the bids add up to the number of cards, so someone always misses. The top bar shows over (someone falls short) or under (someone takes one too many).", "On the last hand, one card, the hook is off."]],
+      ["Trumps", ["The highest bidder picks trumps: any suit, or no trumps. A tie goes to the first of them to bid."]],
+      ["Play", ["Left of the dealer leads the first trick.", "Follow suit if you can. If not, play anything, a trump included.", "The highest trump wins, else the highest card of the suit led. The winner leads next."]],
+      ["Scoring", ["Take exactly your bid: 10, plus 1 a trick.", "Over or under: 1 for each trick you took, no bonus.", "Most points after the last hand wins; ties share."]]
+    ],
+    bridge:[
+      ["The deal", ["Four players in two pairs: you sit South with your partner North, against East and West. 13 cards each."]],
+      ["The auction", ["The dealer calls first, then each player clockwise: a bid, No bid, Double (X) of the other side's last bid, or Redouble (XX) of a double.", `A bid is a level and a strain: 2${S.H} means 8 tricks (2 + 6) with hearts trumps. Within a level ${S.C} is lowest, then ${S.D} ${S.H} ${S.S}, and NT highest. Each bid must beat the last.`, "Three No bids after a bid end it: the last bid is the contract. Declarer is whichever of that pair first named its strain.", "Four No bids: nobody plays, and the deal doesn't count."]],
+      ["Play", ["Declarer's left leads. Dummy, declarer's partner, then lays their hand face up and declarer plays both.", "Follow suit if you can. The highest trump wins, else the highest card of the suit led; the winner leads next."]],
+      ["Scoring", [`Make it and each trick over six scores below the line: ${S.C} ${S.D} 20, ${S.H} ${S.S} 30, NT 40 for the first and 30 after. Doubled ×2, redoubled ×4.`, "100 below the line is a game. Overtricks score above it: their trick value, or 100 each doubled (200 vulnerable), twice that redoubled. Making a doubled contract adds 50 (100 redoubled).", "A small slam (12 tricks) adds 500, a grand slam (13) 1000; 750 and 1500 vulnerable.", "Short, and the other side scores 50 a trick (100 vulnerable). Doubled: 100, then 200 each, 300 from the fourth; vulnerable 200, then 300 each. Redoubled: twice that.", "Honours, to whichever side holds them: four of the top five trumps in one hand 100, all five 150; all four aces at NT 150."]],
+      ["Rubber and Chicago", ["Rubber: the first side to two games wins it, adding 700 (two games to none) or 500 (two to one). A side with a game is vulnerable.", "Chicago: four deals. Each game adds 300, or 500 vulnerable; a part score on the fourth deal adds 100. Nobody is vulnerable on deal 1, the dealer's side on deals 2 and 3, both on deal 4.", "Highest total wins."]],
+      ["The house system: points", ["The bots bid by the family's house system; Hint and the call explainer read the same rules.", "High-card points: A 4, K 3, Q 2, J 1. Total points add 1 for each card past four in a suit.", "With a trump fit, support points: high-card points plus 3 for a void, 2 a singleton, 1 a doubleton.", "Longest-suit ties go to the higher suit."]],
+      ["Openings", ["No bid: 11 total points or fewer.", `1${S.C}: 12–16 with no five-card suit, so it may be short in clubs (alerted); or long clubs, 12–22.`, `1${S.D} 1${S.H} 1${S.S}: 12–16 total points, five or more cards, the longest suit.`, "1NT: 17–20 high-card points, no five-card suit.", `2${S.D} 2${S.H} 2${S.S}: a strong two, 17–22 total points, five or more cards, the longest suit. Forcing for one round.`, `2${S.C}: 23+ total points, artificial (alerted), forcing to game.`, "2NT: 21–23 high-card points, 23 only with 4-3-3-3.", `3${S.C} 3${S.D} 3${S.H} 3${S.S}: a pre-empt, 7–11 high-card points, seven or more cards.`]],
+      [`Replies to 1${S.C}`, [`1${S.D}: under 5 points, artificial (alerted).`, `1${S.H} 1${S.S} 2${S.C} 2${S.D}: 5–11, the longest suit, four cards or more.`, "1NT: 9–11, no five-card suit.", `2NT, or a jump to 2${S.H} 2${S.S} 3${S.C} 3${S.D} with five cards: 12+, forcing to game.`, `After 1${S.C} 1${S.D}, opener bids 3${S.C} with 17–22 and five clubs; else a four-card major at the one level, 2${S.C} with five clubs, or 1NT.`, `If the other side bids over 1${S.C}, replies are as to 1${S.D} 1${S.H} 1${S.S}.`]],
+      [`Replies to 1${S.D} 1${S.H} 1${S.S}`, ["Jump raise: 12+ support points and three trumps, forcing to game.", "Jump in a new suit (five cards) or in NT (no five-card suit): 12+, forcing to game.", `4${S.H} or 4${S.S} over a major: 5–11 support points, five trumps and a singleton or void, to play.`, "New suit at the one level: 5–11 with four cards (5–6 only with five), the longest; at the two level, 10–11. Forcing for one round.", "Raise: 5–11 support points and three trumps. With 10–11 a new suit comes first when there is one; with a fit and 9 or fewer, raise.", "1NT: 7–11 (usually 7–9) and two or fewer of opener's suit.", "No bid: 0–6, or 0–11 after an overcall.", "Opener's next bid: raise partner's new suit with four, rebid a six-card suit, or no trumps with neither."]],
+      ["Replies to the other openings", ["1NT: a five-card major at the two level with 5–7, the three level with 8+; else 2NT with 5–7 (an invitation), 3NT with 8+, No bid with 0–4.", "Strong two: one reply is forced. 2NT with 0–5; with 6+, raise on three trumps, a new five-card suit, or 3NT.", `2${S.C}: 2${S.D} under 8, artificial (alerted); with 8+, a five-card suit (2${S.H} 2${S.S} 3${S.C} 3${S.D}) or 2NT.`, "2NT: 3NT with 4+, else No bid.", "Pre-empt: game in its suit with 15+ and three trumps, else No bid."]],
+      ["Overcalls and doubles", ["Overcall: natural, the longest suit, one they haven't bid; 12+ total points (15+ at the three level), four cards at the one level, five at the two, six at the three. Else No bid.", "Penalty double: 10+ high-card points against a natural bid at the two level or higher, expecting it to go two or more down.", "Nobody redoubles."]],
+      ["Later rounds", [`Game with 25+ points together (partner counted at the bottom of their range plus 2), or when forced to game: 4${S.S} 4${S.H} with eight trumps between you, 3NT, or 5${S.D} 5${S.C}.`, "Otherwise: raise partner's four-card suit, rebid a six-card suit, show a new five-card suit, or bid no trumps, each needing more points the higher it goes. No bid unless forced."]],
+      ["Slams: Roman Key Card Blackwood", ["With a trump fit and 33+ points together, 4NT asks for key cards: the four aces and the trump king.", `Replies: 5${S.C} 1 or 4 (or all 5), 5${S.D} 0 or 3, 5${S.H} 2 without the trump queen, 5${S.S} 2 with it.`, `After 5${S.C} or 5${S.D} with none missing, the next step that isn't trumps asks for the queen: the cheapest trump bid says no, 5NT yes.`, "All five and the queen: grand slam. One missing: small slam. Two missing: stop at five."]]
+    ],
     blackmaria:[
       ["The deal", ["3–5 players, 10 cards each, five rounds. Low cards come out so it deals evenly: at 4 players the 2s, 3s and 4s; at 5 the 2" + S.C + " and 2" + S.D + "; at 3 the 2s to 6s and the 7" + S.C + " 7" + S.D + ".", "The first dealer is random; the deal moves one along each round."]],
       ["Passing", ["Before each round everyone passes 3 cards at once: left, right, left, right, left (at 5 players: left, right, 2 left, 2 right, left).", "The cards land together once everyone has passed.", "The Q" + S.S + ", Black Maria herself, can't be passed."]],
