@@ -948,6 +948,15 @@ async function rpc(fn, args){
   return t ? JSON.parse(t) : null;
 }
 const reply = (o, status = 200)=> new Response(JSON.stringify(o), { status, headers:{ ...CORS, "Content-Type":"application/json" } });
+// One bot move per table version per instance (§30), as cw-bot: a repeat kick within 8s answers idle.
+const SEEN = new Map();
+function once(code, v){
+  const now = Date.now(), s = SEEN.get(code);
+  if(s && s.v===v && now - s.at < 8000) return false;
+  if(SEEN.size > 500) for(const [k, x] of SEEN) if(now - x.at >= 8000) SEEN.delete(k);
+  SEEN.set(code, { v, at:now });
+  return true;
+}
 const shuffle = a=>{ const r = new Uint32Array(a.length); crypto.getRandomValues(r); for(let i=a.length-1;i>0;i--){ const j = r[i] % (i+1); [a[i],a[j]] = [a[j],a[i]]; } return a; };
 
 function pack(G, L, M){
@@ -1000,6 +1009,7 @@ Deno.serve(async req=>{
       if(L.status!=="play" || L.paused || !L.cur || !L.cur.m) return { idle:true };
       const M = L.cur.m, timed = [], evs = [];
       if(M.status==="play" && G.bot(M) >= 0){
+        if(!once(code, L.version)) return { idle:true };
         const ph = M.phase;
         let k = 0;
         do{ G.botMove(M); k++; } while(k < 8 && M.status==="play" && G.sim(M) && M.phase===ph && G.bot(M) >= 0);
@@ -1017,6 +1027,7 @@ Deno.serve(async req=>{
     }));
     return reply({ error:"Unknown request" }, 400);
   }catch(e){
+    SEEN.delete(code);
     return reply({ error:String((e && e.message) || e) }, 400);
   }
 });

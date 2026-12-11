@@ -1404,6 +1404,15 @@ async function rpc(fn, args){
   return t ? JSON.parse(t) : null;
 }
 const reply = (o, status = 200)=> new Response(JSON.stringify(o), { status, headers:{ ...CORS, "Content-Type":"application/json" } });
+// One search per table version per instance (§17 Server bots): a repeat for a version being played, or played in the last 8s, answers busy.
+const SEEN = new Map();
+function once(code, v){
+  const now = Date.now(), s = SEEN.get(code);
+  if(s && s.v===v && now - s.at < 8000) return false;
+  if(SEEN.size > 500) for(const [k, x] of SEEN) if(now - x.at >= 8000) SEEN.delete(k);
+  SEEN.set(code, { v, at:now });
+  return true;
+}
 
 Deno.serve(async req=>{
   if(req.method==="OPTIONS") return new Response("ok", { headers:CORS });
@@ -1415,6 +1424,7 @@ Deno.serve(async req=>{
   try{
     const f = await rpc("cw_ol_bot_know", { p_code:code });
     if(!f) return reply({ idle:true, v:BOT_VERSION });
+    if(!once(code, f.version)) return reply({ busy:true, v:BOT_VERSION });
     const br = f.game==="bridge" || f.game==="cribbage", E = f.game==="bridge" ? BRIDGE : f.game==="cribbage" ? CRIB : { think, safe };
     const send = m=> rpc("cw_ol_bot_move", { p_code:code, p_version:f.version, p_seat:f.me, p_move:m, p_bv:br ? null : BOT_VERSION });
     let move;
@@ -1427,8 +1437,10 @@ Deno.serve(async req=>{
       console.warn("Move refused, playing safe:", e);
       moved = await send(s);
     }
+    if(!moved) SEEN.delete(code);
     return reply({ moved, v:BOT_VERSION });
   }catch(e){
+    SEEN.delete(code);
     return reply({ error:String(e && e.message || e) }, 500);
   }
 });

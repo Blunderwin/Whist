@@ -2452,10 +2452,42 @@ function fetchT(url, opts, ms=8000){
   const c = new AbortController(); setTimeout(()=>c.abort(), ms);
   return fetch(url, { ...opts, signal:c.signal }).then(res=>{ netSeen(true); return res; }, e=>{ netSeen(false); throw c.signal.aborted ? new Error("network timeout") : e; });
 }
+// PIN passes (§20): a right PIN gets a token from cw_lock_pass; every request sends this device's live ones as x-cw-pass, and admin mode's code as x-cw-admin (§3 Lockdown).
+const PASS_KEY = "cw_passes";
+let adminCode = "";
+function passAll(){ try{ const m = JSON.parse(LS.get(PASS_KEY) || "{}"); return m && typeof m==="object" && !Array.isArray(m) ? m : {}; }catch{ return {}; } }
+function passFor(nm){ const p = passAll()[String(nm||"").trim().toLowerCase()]; return p && p.x > Date.now() ? p.t : null; }
+function passKeep(nm, t, keep){
+  const m = passAll(), now = Date.now();
+  Object.keys(m).forEach(k=>{ if(!(m[k] && m[k].x > now)) delete m[k]; });
+  m[String(nm||"").trim().toLowerCase()] = { t, x: now + (keep ? 364*864e5 : 11*36e5) };
+  LS.set(PASS_KEY, JSON.stringify(m));
+}
+function passDrop(nm){ const m = passAll(); delete m[String(nm||"").trim().toLowerCase()]; LS.set(PASS_KEY, JSON.stringify(m)); }
+function passForget(nm){ const t = passFor(nm); passDrop(nm); if(t) Online.rpc("cw_pass_drop", { p_token:t }).catch(()=>{}); }
+function pinRefused(msg){
+  const m = /^PIN needed for (.+)$/.exec(String(msg||"")); if(!m) return;
+  const k = m[1].trim().toLowerCase();
+  passDrop(k); nameOk.delete(k); state.unlocked.delete(k);
+}
+// Edit keys (§3 Lockdown): a random key per finished game, kept on the phone that scored it; cw_save_game keeps its hash on the first save and wants it for a re-save.
+const EDIT_KEYS = "cw_edit_keys";
+function editKey(id){
+  let m; try{ m = JSON.parse(LS.get(EDIT_KEYS) || "{}"); }catch{ m = {}; }
+  if(!m || typeof m!=="object" || Array.isArray(m)) m = {};
+  const now = Date.now();
+  Object.keys(m).forEach(k=>{ if(!(m[k] && now - m[k].at < 2*864e5)) delete m[k]; });
+  if(!m[id]){ const a = new Uint8Array(16); crypto.getRandomValues(a); m[id] = { k:[...a].map(b=> b.toString(16).padStart(2, "0")).join(""), at:now }; }
+  LS.set(EDIT_KEYS, JSON.stringify(m));
+  return m[id].k;
+}
 const SupabaseAdapter = {
   _h(){
-    const k = CONFIG.supabase.anonKey;
-    return { apikey:k, Authorization:`Bearer ${k}`, "Content-Type":"application/json" };
+    const k = CONFIG.supabase.anonKey, now = Date.now(), h = { apikey:k, Authorization:`Bearer ${k}`, "Content-Type":"application/json" };
+    const pass = Object.values(passAll()).filter(p=> p && p.x > now && /^[0-9a-f]{32}$/.test(p.t)).map(p=> p.t).slice(-20).join(",");
+    if(pass) h["x-cw-pass"] = pass;
+    if(adminCode) h["x-cw-admin"] = adminCode;
+    return h;
   },
   _url(path){ return CONFIG.supabase.url.replace(/\/$/,"") + "/rest/v1/" + path; },
   // The in-progress game stays on the device (fast + works offline).
@@ -2478,15 +2510,17 @@ const SupabaseAdapter = {
       return games;
     }catch(e){ console.warn(`Supabase getGames(${mode}) failed — using local cache:`, e); return LocalAdapter.getGames(mode); }
   },
+  // cw_save_game (§3 Lockdown): false means edits to this game have closed, so the server's copy stands.
   async _push(mode,g){
     try{
-      const res = await fetchT(this._url(`${tableName(mode)}?on_conflict=id`), {
+      const res = await fetchT(this._url("rpc/cw_save_game"), {
         method:"POST",
-        headers:{ ...this._h(), Prefer:"resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify(gameToRow(g))
+        headers:this._h(),
+        body: JSON.stringify({ p_mode: mode==="twist" || mode==="ott" ? mode : "whist", p_row:{ ...gameToRow(g), edit_key:editKey(g.id) } })
       });
-      if(!res.ok) console.warn("Supabase saveGame HTTP", res.status, await res.text());
-      else LocalAdapter.markSent(mode,g.id);
+      if(!res.ok){ console.warn("Supabase saveGame HTTP", res.status, await res.text()); return; }
+      if(await res.json().catch(()=>true)===false) console.warn(`Supabase saveGame(${mode}): edits are closed, keeping the saved copy`);
+      LocalAdapter.markSent(mode,g.id);
     }catch(e){ console.warn(`Supabase saveGame(${mode}) failed (kept locally, resent on the next read):`, e); }
   },
   async saveGame(mode,g){
@@ -2549,50 +2583,22 @@ const Storage = CONFIG.backend === "supabase" ? SupabaseAdapter : LocalAdapter;
          return (d && typeof d==="object" && !Array.isArray(d)) ? d : {};
        }catch{ return {}; }
      },
-     // Favourite drink: cache first (never lost), then upsert the roster row.
-     async setDrink(name, drink){
+     // Drink, shuffle set {keys, on} and player settings (§21): cache first (never lost), then cw_player_set, which wants a PIN pass for a locked name (§20).
+     async setDrink(name, drink){ return this._set(name, DRINKS_CACHE_KEY, "drink", drink); },
+     async setShuffle(name, keys){ return this._set(name, SHUFFLE_CACHE_KEY, "shuffle", keys); },
+     async setPrefs(name, prefs){ return this._set(name, PREFS_CACHE_KEY, "prefs", prefs); },
+     async _set(name, key, field, value){
        const nm = (name||"").trim(); if(!nm) return;
-       const d = this.cachedDrinks(); d[nm.toLowerCase()] = drink;
-       LS.set(DRINKS_CACHE_KEY, JSON.stringify(d));
+       const d = this._cached(key); d[nm.toLowerCase()] = value;
+       LS.set(key, JSON.stringify(d));
        if(CONFIG.backend !== "supabase") return;
        try{
-         const res = await fetch(SupabaseAdapter._url("cw_players?on_conflict=normalized_name"), {
-           method:"POST",
-           headers:{ ...SupabaseAdapter._h(), Prefer:"resolution=merge-duplicates,return=minimal" },
-           body: JSON.stringify([{ name:nm, drink }])
+         const res = await fetch(SupabaseAdapter._url("rpc/cw_player_set"), {
+           method:"POST", headers:SupabaseAdapter._h(),
+           body: JSON.stringify({ p_name:nm, p_field:field, p_value:value ?? null })
          });
-         if(!res.ok) console.warn("PlayerDirectory.setDrink HTTP", res.status, await res.text());
-       }catch(e){ console.warn("PlayerDirectory.setDrink failed (kept locally):", e); }
-     },
-     // Shuffle set {keys, on} (Setup and Hall of Fame), same path as setDrink.
-     async setShuffle(name, keys){
-       const nm = (name||"").trim(); if(!nm) return;
-       const d = this.cachedShuffles(); d[nm.toLowerCase()] = keys;
-       LS.set(SHUFFLE_CACHE_KEY, JSON.stringify(d));
-       if(CONFIG.backend !== "supabase") return;
-       try{
-         const res = await fetch(SupabaseAdapter._url("cw_players?on_conflict=normalized_name"), {
-           method:"POST",
-           headers:{ ...SupabaseAdapter._h(), Prefer:"resolution=merge-duplicates,return=minimal" },
-           body: JSON.stringify([{ name:nm, shuffle:keys }])
-         });
-         if(!res.ok) console.warn("PlayerDirectory.setShuffle HTTP", res.status, await res.text());
-       }catch(e){ console.warn("PlayerDirectory.setShuffle failed (kept locally):", e); }
-     },
-     // Player settings (§21), same path as setDrink.
-     async setPrefs(name, prefs){
-       const nm = (name||"").trim(); if(!nm) return;
-       const d = this.cachedPrefs(); d[nm.toLowerCase()] = prefs;
-       LS.set(PREFS_CACHE_KEY, JSON.stringify(d));
-       if(CONFIG.backend !== "supabase") return;
-       try{
-         const res = await fetch(SupabaseAdapter._url("cw_players?on_conflict=normalized_name"), {
-           method:"POST",
-           headers:{ ...SupabaseAdapter._h(), Prefer:"resolution=merge-duplicates,return=minimal" },
-           body: JSON.stringify([{ name:nm, prefs }])
-         });
-         if(!res.ok) console.warn("PlayerDirectory.setPrefs HTTP", res.status, await res.text());
-       }catch(e){ console.warn("PlayerDirectory.setPrefs failed (kept locally):", e); }
+         if(!res.ok){ const b = await res.json().catch(()=>null); pinRefused(b && b.message); console.warn(`PlayerDirectory set ${field} HTTP`, res.status, b); }
+       }catch(e){ console.warn(`PlayerDirectory set ${field} failed (kept locally):`, e); }
      },
      // Lower-cased names with a password (§20); the cache keeps the last list for offline.
      async locks(){
@@ -2608,18 +2614,17 @@ const Storage = CONFIG.backend === "supabase" ? SupabaseAdapter : LocalAdapter;
          try{ const c = JSON.parse(LS.get(LOCKS_CACHE_KEY) || "[]"); return Array.isArray(c) ? c : []; }catch{ return []; }
        }
      },
-  // Fire-and-forget upsert; ignores rows that already exist (unique on
-  // normalized_name). Never blocks the UI and never throws upward.
-  async upsert(names){
-    if(CONFIG.backend !== "supabase") return;
-    const rows = [...new Set((names||[]).map(n=>(n||"").trim()).filter(Boolean))].map(n=>({name:n}));
-    if(!rows.length) return;
-    try{
-      const res = await fetch(SupabaseAdapter._url("cw_players?on_conflict=normalized_name"), {
-        method:"POST",
-        headers:{ ...SupabaseAdapter._h(), Prefer:"resolution=ignore-duplicates,return=minimal" },
-        body: JSON.stringify(rows)
-      });
+     // Fire-and-forget add through cw_player_add; names already on the roster
+     // are skipped. Never blocks the UI and never throws upward.
+     async upsert(names){
+       if(CONFIG.backend !== "supabase") return;
+       const list = [...new Set((names||[]).map(n=>(n||"").trim()).filter(Boolean))];
+       if(!list.length) return;
+       try{
+         const res = await fetch(SupabaseAdapter._url("rpc/cw_player_add"), {
+           method:"POST", headers:SupabaseAdapter._h(),
+           body: JSON.stringify({ p_names:list })
+         });
       if(!res.ok) console.warn("PlayerDirectory.upsert HTTP", res.status, await res.text());
     }catch(e){ console.warn("PlayerDirectory.upsert failed:", e); }
   }
@@ -3080,11 +3085,12 @@ function signOut(){
   if(!me){ render(); return; }
   if(!confirm(`Sign ${me} out of this phone? Their PIN will be asked for here again.`)){ paintMe(); return; }
   LS.del(ME_KEY);
+  passForget(me);
   if((LS.get(OL_NAME_KEY) || "").toLowerCase()===me.toLowerCase()) LS.del(OL_NAME_KEY);
   applyPrefs(); render();
 }
 // Sign in (§20): pick a name, then its PIN, or set one when it has none; either way this device then remembers them.
-function signIn(){
+function signIn(stay){
   return new Promise(done=>{
     const d = document.createElement("dialog");
     d.className = "how";
@@ -3109,7 +3115,7 @@ function signIn(){
     if(!netUp){ alert("Signing in needs signal."); return; }
     if(!await askNew([t])) return;
     await lockAction(isLocked(t) ? "me" : "set", t);
-    if(isMe(t)){ applyPrefs(true); openMe("settings"); } else render();
+    if(isMe(t)){ applyPrefs(true); if(stay) render(); else openMe("settings"); } else render();
   });
 }
 // Fields save into the round as they change, so leaving an edit without Record puts the round back.
@@ -3119,14 +3125,36 @@ function endEdit(){
   state.editing = null; state.editSnap = null;
 }
 
-const ADMIN_HASH = "330822d1027ff694f7ade91732ba32a746480af31211557eec0d0413b06ddd34";
-async function sha256Hex(s){
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
-  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
+// A masked password dialog (§14): one field per label; resolves the typed values, or null on Cancel.
+function askSecret(title, labels, fresh){
+  return new Promise(done=>{
+    const d = document.createElement("dialog");
+    d.className = "how";
+    d.innerHTML = `<form class="how-in"><h3>${esc(title)}</h3>${labels.map((l, i)=> `<div class="namebox"><input type="password" data-sec placeholder="${esc(l)}" aria-label="${esc(l)}" autocomplete="${fresh && i ? "new-password" : "current-password"}"></div>`).join("")}<div class="row"><button type="button" class="btn ghost sm" data-lkx>Cancel</button><button type="submit" class="btn sm">OK</button></div></form>`;
+    document.body.appendChild(d);
+    const end = v=>{ if(d.open) d.close(); d.remove(); done(v); };
+    $("[data-lkx]", d).onclick = ()=> end(null);
+    d.addEventListener("cancel", e=>{ e.preventDefault(); end(null); });
+    $("form", d).onsubmit = e=>{ e.preventDefault(); end($$("[data-sec]", d).map(x=> x.value)); };
+    d.showModal(); $("[data-sec]", d).focus();
+  });
+}
+async function adminPassword(){
+  const v = await askSecret("Change admin password", ["Current password", "New password", "New password again"], true);
+  if(!v) return;
+  const [o, a, b] = v.map(s=> s.trim());
+  if(a.length < 12){ alert("The new password needs 12 characters or more."); return; }
+  if(a!==b){ alert("The two new passwords don't match."); return; }
+  let ok = false;
+  try{ ok = await Online.rpc("cw_admin_set", { p_old:o, p_new:a }); }
+  catch(e){ alert((e && e.message) || "Couldn't reach the server."); return; }
+  if(!ok){ alert("Wrong current password."); return; }
+  adminCode = a;
+  alert("Admin password changed.");
 }
 let adminBusy = false;
 async function toggleAdmin(){
-  if(adminBusy) return;
+  if(adminBusy || (!state.admin && !isMe(ADMIN_NAME))) return;
   adminBusy = true;
   try{
     if(state.admin){
@@ -3137,10 +3165,12 @@ async function toggleAdmin(){
       adminCode = "";
       ol.other = otherSaved();
     } else {
-      if(!window.crypto || !crypto.subtle){ alert("Admin mode needs the live site (https)."); return; }
-      const code = prompt("Admin code");
-      if(code===null || !code.trim()) return;
-      if(await sha256Hex(code.trim()) !== ADMIN_HASH){ alert("Wrong code."); return; }
+      const [code] = await askSecret("Admin password", ["Admin password"]) || [];
+      if(!code || !code.trim()) return;
+      let ok = false;
+      try{ ok = await Online.rpc("cw_admin_check", { p_code:code.trim() }); }
+      catch(e){ alert((e && e.message) || "Couldn't reach the server."); return; }
+      if(!ok){ alert("Wrong password, or too many wrong tries: wait an hour."); return; }
       state.admin = true;
       adminCode = code.trim();
       ol.other = otherSaved();
@@ -3151,16 +3181,16 @@ async function toggleAdmin(){
   } finally { adminBusy = false; }
 }
 
-// Player PINs (§20): the cw_lock_* functions; a UI lock, like admin mode. A device can remember one player (ME_KEY), who is then never asked there.
-let adminCode = "";
+// Player PINs (§20): the cw_lock_* functions. A right PIN gets a pass (cw_lock_pass) that the server wants wherever a locked name takes a seat or changes its roster row. A device can remember one player (ME_KEY), never asked there while its pass lives.
 const nameOk = new Set();
 const PIN_LEN = 4;
 const ME_KEY = "cw_me";
-const isMe = nm=> !!nm && (LS.get(ME_KEY) || "").toLowerCase()===String(nm).trim().toLowerCase();
+const ADMIN_NAME = "Toby Unwin";
+const isMe = nm=> !!nm && (LS.get(ME_KEY) || "").toLowerCase()===String(nm).trim().toLowerCase() && (!isLocked(nm) || !!passFor(nm));
 const isLocked = nm=> state.locks.has(String(nm||"").trim().toLowerCase());
 function lockOpen(nm, edit){
   const k = String(nm||"").trim().toLowerCase();
-  return !state.locks.has(k) || state.admin || isMe(k) || (edit ? state.unlocked.has(k) : nameOk.has(k)) || String(deviceLinks[deviceId()]||"").toLowerCase()===k;
+  return !state.locks.has(k) || state.admin || isMe(k) || (edit ? state.unlocked.has(k) : nameOk.has(k));
 }
 // A small modal: PIN rows filled from a keypad (none for a plain yes/no), then check(values, remember) resolves "" to close, a message to show (clearing every row) or [message, row] (clearing that row only); Cancel or Esc resolves false.
 // remember, when given, adds a Remember me on this device box, ticked when true.
@@ -3225,10 +3255,11 @@ async function unlockPlayer(nm, why, offlineOk, edit){
   if(lockOpen(t, edit) || (offlineOk && !netUp)) return true;
   return lockAsk({ title:`${t}'s PIN`, msg:esc(why), fields:["PIN"], ok:"Unlock", remember: !offlineOk && !edit, check: async ([p], rem)=>{
     if(p.length<PIN_LEN) return "Enter all 4 digits.";
-    let ok;
-    try{ ok = await Online.rpc("cw_lock_check", { p_name:t, p_pass:p }); }
+    let tok;
+    try{ tok = await Online.rpc("cw_lock_pass", { p_name:t, p_pass:p, p_keep:!!rem }); }
     catch(x){ if(offlineOk && !netUp) return ""; throw x; }
-    if(!ok) return "Wrong PIN.";
+    if(tok==null) return "Wrong PIN.";
+    if(tok) passKeep(t, tok, !!rem);
     if(edit) state.unlocked.add(k);
     if(rem) LS.set(ME_KEY, t);
     return "";
@@ -3243,21 +3274,22 @@ function lockFoldHTML(nm){
 }
 async function lockAction(kind, nm, msg){
   const t = String(nm||"").trim(), k = t.toLowerCase(); if(!t) return;
-  if(kind==="forget"){ LS.del(ME_KEY); render(); return; }
+  if(kind==="forget"){ LS.del(ME_KEY); passForget(t); render(); return; }
   const rpc = (fn, args)=> Online.rpc(fn, { p_name:t, ...args });
+  const pass = async (p, keep)=>{ const tok = await rpc("cw_lock_pass", { p_pass:p, p_keep:!!keep }); if(tok) passKeep(t, tok, !!keep); return tok!=null; };
   const fresh = (a, b2, i)=> a.length<PIN_LEN ? ["Enter all 4 digits of the new PIN.", i] : a!==b2 ? ["The two PINs don't match.", i+1] : "";
   let rem = kind==="me";
   const forms = {
     set: { title:`Set ${t}'s PIN`, msg: msg || "Changing this page or adding them to a game will ask for it. An admin can reset it.", fields:["New PIN", "New PIN again"], ok:"Set", remember:true,
-      check: async ([a, b2], r)=>{ rem = r; return fresh(a, b2, 0) || ((await rpc("cw_lock_set", { p_old:null, p_new:a })) ? "" : "They already have a PIN."); } },
+      check: async ([a, b2], r)=>{ rem = r; return fresh(a, b2, 0) || ((await rpc("cw_lock_set", { p_old:null, p_new:a })) ? (await pass(a, r), "") : "They already have a PIN."); } },
     change: { title:`Change ${t}'s PIN`, msg:"", fields:["Current PIN", "New PIN", "New PIN again"], ok:"Change", remember:isMe(t),
-      check: async ([o, a, b2], r)=>{ rem = r; return (o.length<PIN_LEN ? ["Enter the current PIN.", 0] : fresh(a, b2, 1)) || ((await rpc("cw_lock_set", { p_old:o, p_new:a })) ? "" : ["Wrong PIN.", 0]); } },
+      check: async ([o, a, b2], r)=>{ rem = r; return (o.length<PIN_LEN ? ["Enter the current PIN.", 0] : fresh(a, b2, 1)) || ((await rpc("cw_lock_set", { p_old:o, p_new:a })) ? (await pass(a, r), "") : ["Wrong PIN.", 0]); } },
     me: { title:`Sign in as ${t}`, msg:"Enter the PIN once and this device won't ask for it again. Forget this device undoes it.", fields:["PIN"], ok:"Sign in",
-      check: async ([p])=> p.length<PIN_LEN ? "Enter all 4 digits." : (await rpc("cw_lock_check", { p_pass:p })) ? "" : "Wrong PIN." },
+      check: async ([p])=> p.length<PIN_LEN ? "Enter all 4 digits." : (await pass(p, true)) ? "" : "Wrong PIN." },
     clear: { title:`Remove ${t}'s PIN`, msg:"Anyone can then change their page and add them to a game.", fields:["Current PIN"], ok:"Remove",
-      check: async ([o])=> o.length<PIN_LEN ? "Enter the current PIN." : (await rpc("cw_lock_clear", { p_old:o })) ? "" : "Wrong PIN." },
+      check: async ([o])=> o.length<PIN_LEN ? "Enter the current PIN." : (await rpc("cw_lock_clear", { p_old:o })) ? (passDrop(t), "") : "Wrong PIN." },
     reset: { title:`Reset ${t}'s PIN`, msg:"Clears it, so they can set a new one.", fields:[], ok:"Reset",
-      check: async ()=>{ await rpc("cw_lock_reset", { p_admin:adminCode }); return ""; } }
+      check: async ()=> (await rpc("cw_lock_reset", { p_admin:adminCode })) ? (passDrop(t), "") : "Wrong admin code." }
   };
   if(!forms[kind] || !await lockAsk(forms[kind])) return;
   if(kind==="set" || kind==="change"){ state.locks.add(k); state.unlocked.add(k); }
@@ -3441,7 +3473,7 @@ function devicesHTML(rows, open, guesses = {}){
     const guess = g ? `<br><span class="devices-guess">Likely ${esc(g.name)} · ${g.n} of ${g.seats} online seat${g.seats===1 ? "" : "s"}</span>${rn ? ` <button type="button" data-guess="${esc(r.id)}" data-name="${esc(rn)}">Link</button>` : ""}` : "";
     return `<li><span><b>${esc(r.label || r.kind || "Unknown")}</b>${r.id===me ? ' <span class="devices-me">this one</span>' : ''}<br><span class="devices-meta">${r.player ? "Player: " + esc(r.player.name) + " · " : ""}${r.label ? esc(r.kind || "Unknown") + " · " : ""}${r.opens} open${r.opens===1 ? "" : "s"} · since ${new Date(r.first_seen).toLocaleDateString(undefined,{day:'numeric', month:'short'})}</span>${guess}</span><span class="devices-seen">${esc(agoText(r.last_seen))}</span><button type="button" data-dev="${esc(r.id)}">Name</button><button type="button" data-link="${esc(r.id)}">Player</button></li>`;
   }).join("");
-  return `${head}<summary>Devices · ${rows.length}</summary>${rows.length ? `<ul>${li}</ul>` : '<p class="devices-note">No devices yet.</p>'}</details>`;
+  return `${head}<summary>Devices · ${rows.length}</summary>${rows.length ? `<ul>${li}</ul>` : '<p class="devices-note">No devices yet.</p>'}<p class="devices-note"><button type="button" data-adminpw>Change admin password</button></p></details>`;
 }
 async function showDevices(){
   const box = $("#adminDevices"), seq = ++devicesSeq;
@@ -3473,6 +3505,8 @@ async function showDevices(){
     deviceLinks = await Devices.links(); relinkGames(); render();
     showDevices();
   });
+  const pw = $("[data-adminpw]", box);
+  if(pw) pw.onclick = adminPassword;
 }
 // Online seats only (§14): a seat played from a linked device counts as that player; any other
 // seat keeps its typed name, marked if a linked seat in the same game already has it.
@@ -10093,7 +10127,7 @@ const Online = {
   async rpc(fn, args){
     const res = await fetchT(SupabaseAdapter._url("rpc/"+fn), { method:"POST", headers:SupabaseAdapter._h(), body:JSON.stringify(args||{}) }, 10000);
     const body = await res.json().catch(()=>null);
-    if(!res.ok) throw new Error((body && body.message) || ("HTTP "+res.status));
+    if(!res.ok){ const m = (body && body.message) || ("HTTP "+res.status); pinRefused(m); throw new Error(m); }
     return body;
   }
 };
@@ -10756,7 +10790,8 @@ function ddWire(){
     catch(e){ ol.dd.err = olMsg(e); ddPaint(); }
     finally{ ol.busy = false; }
   };
-  const go = $("#ddGo"), late = $("#ddLate");
+  const go = $("#ddGo"), late = $("#ddLate"), si = $("#ddSignIn");
+  if(si) si.onclick = ()=> signIn(true);
   if(go) go.onclick = ol.dd.tab!=="daily" ? run(null) : async ()=>{
     if(ol.busy) return;
     if(await lockAsk({ title:"One go only", msg:"This is your one ranked go at today's deal, so play it when you've time to finish all ten hands. You can step away mid-game (Step away · keep my seat) and come back within 6 hours, but if you forfeit you're placed last (4th).", fields:[], ok:"Deal me in", check: async ()=> "" })) run(null)();
@@ -10802,10 +10837,10 @@ function ddPanelHTML(){
   };
   const ul = (rs, day)=> `<ul class="hof">${rs.map((r, i)=> li(r, i, day)).join("")}</ul>`;
   const top = (rs, key, day)=>{
-    const n = DD_TOP[t];
-    if(rs.length <= n) return ul(rs, day);
-    const mi = rs.findIndex(r=> String(r.name).toLowerCase()===lo);
-    return `<ul class="hof">${rs.map((r, i)=> i < n || i===mi ? li(r, i, day) : "").join("")}</ul><button type="button" class="btn ghost sm" data-ddall="${esc(key)}" style="margin-top:8px">Show all ${rs.length}</button>`;
+    const n = DD_TOP[t], ppl = rs.map((r, i)=> r.bot ? -1 : i).filter(i=> i >= 0);
+    if(ppl.length <= n) return ul(rs, day);
+    const mi = rs.findIndex(r=> String(r.name).toLowerCase()===lo), cut = ppl[mi > ppl[n - 1] ? n - 2 : n - 1];
+    return `<ul class="hof">${rs.map((r, i)=> i <= cut || i===mi ? li(r, i, day) : "").join("")}</ul><button type="button" class="btn ghost sm" data-ddall="${esc(key)}" style="margin-top:8px">Show all ${ppl.length}</button>`;
   };
   const wait = `<div class="picker-hint">${netUp ? "Loading…" : "Offline."}</div>`;
   const shut = t==="daily" && !!rows && !(mine && mine.place!=null);
@@ -10824,7 +10859,7 @@ function ddPanelHTML(){
   const lateGo = !me || !netUp || !pr || !pr.length ? "" : pm ? (pm.place==null ? `<div class="picker-hint">Your go at this deal is still in play: Rejoin it above.</div>` : ag(pb, pd))
     : `<button type="button" class="btn ghost" id="ddLate" data-day="${pd}" style="margin-top:8px">Play this deal late</button><div class="picker-hint">Missed it? A late go shows greyed out and unranked, as anyone can replay this deal's hands by now.</div>`;
   const past = !pd ? "" : `<h3 class="sec" style="margin-top:28px">Past deals</h3><div class="gnav" style="margin:0 0 8px">${nb(d.first && pd > d.first ? ddShift(pd, -1) : null, "&lsaquo; Older")}<span>${lbl}</span>${nb(pd < yd ? ddShift(pd, 1) : null, "Newer &rsaquo;")}</div>${!pr ? wait : pr.length ? top(prB, pd, pd) + ddBenchHTML(pb, pd) + ddMixBtn(pd, prB) : `<div class="picker-hint">Nobody played this deal.</div>`}${lateGo}`;
-  const go = !me ? `<div class="picker-hint">Sign in first (Who am I?, top right): the boards need a player with a PIN.</div>`
+  const go = !me ? `<button type="button" class="btn" id="ddSignIn" style="display:flex;width:100%;margin-top:12px">Who am I? Sign in</button><div class="picker-hint">The boards need a player with a PIN.</div>`
     : t==="daily" && mine ? `<div class="picker-hint">${mine.place==null ? "Your go is still in play: Rejoin it above." : `You came ${ddOrd(mine.place)} with ${mine.score}. A new deal at 6am.`}</div>${mine.place!=null && netUp ? ag(d, d.day) : ""}`
     : !netUp ? `<div class="picker-hint">Offline: challenges are dealt and scored online, so they need a connection.</div>`
     : `<button type="button" class="btn" id="ddGo" style="display:flex;width:100%;margin-top:12px">${t==="daily" ? "Play today's deal" : t==="expert" ? "Take on the Experts" : "Take on Impossible"}</button>`;
@@ -10842,13 +10877,22 @@ const PZ = [
 {"day":"2026-12-09","t":"trumps","n":7,"c":2,"d":5,"s":6,"nm":["Amelia","Fiona","Maisie","Dylan","Peggy","Poppy","You"],"h":"QSKC","b":[0,0,0,0,0,1,2],"tr":null,"ld":6,"pl":"","o":[["S",43,54,0],["H",3,7,0],["D",1,4,0],["C",42,54,0],["N",64,78,0]],"hb":"N","mb":"C","k":192,"lv":"hard","x":["3S3H","4DTS","AS7D","JD3C","4HJC","JS8H","QSKC"],"e":"You need both tricks. No trumps makes 64% (7.8 points): nobody can trump your K♣ or Q♠. Make ♣ or ♠ trumps and the other card is open to a trump, so both make 42–43% (5.4 points)."},
 {"day":"2026-12-10","t":"play","n":3,"c":6,"d":0,"s":2,"nm":["Brian","Debbie","You"],"h":"3S9SAHKSTD2H","b":[0,3,4],"tr":"S","ld":1,"pl":"9C3S7CTDJD8D2C4C9S","o":[["KS",15,57,56],["AH",41,79,23],["2H",29,61,2]],"hb":"2H","mb":"2H","k":192,"lv":"hard","x":["2S2CJD7CJSQH","4C9CKHJHTH8D","3S9SAHKSTD2H"],"e":"You have two tricks and need two of the last three. A♥ first makes 41% (7.9 points), with K♠ winning nine times in ten. K♠ first takes all three 56% of the time; the Hard bot's 2♥ first falls short 69% of the time."},
 {"day":"2026-12-11","t":"bid","n":3,"c":10,"d":2,"s":1,"nm":["Heather","You","Phoebe"],"h":"3H5C7S2H3CAHKD2DKC5S","b":[0,null,null],"tr":null,"ld":0,"pl":"","o":[[0,11,38,89],[1,27,52,72],[2,53,79,46],[3,61,91,15],[4,27,56,6],[5,6,33,2],[6,3,32,1],[7,1,30,0],[8,0,32,0],[9,0,34,0],[10,0,38,0]],"hb":3,"mb":4,"k":192,"lv":"hard","x":["4H6H3D2C7H9H8H4S9C3S","3H5C7S2H3CAHKD2DKC5S","5DQHQS6SJH8C7C5HQCJD"],"e":"A♥ K♦ K♣ each win about 80% of the time: bid 3 makes 61% (9.1 points). Bid 2 overshoots 46% of the time (7.9 points), and bid 4 makes only 27%."},
+{"day":"2026-12-12","t":"trumps","n":3,"c":8,"d":2,"s":2,"nm":["Fraser","Sid","You"],"h":"AH6C7S8H9C5S3SKH","b":[2,3,4],"tr":null,"ld":0,"pl":"","o":[["S",38,75,22],["H",55,92,10],["D",8,30,1],["C",24,55,16],["N",24,53,15]],"hb":"S","mb":"S","k":192,"lv":"hard","x":["KC7CJC4H6S5DQC9S","3D2C2D9D8DTS4DJS","AH6C7S8H9C5S3SKH"],"xs":1},
 {"day":"2026-12-13","t":"play","n":3,"c":7,"d":0,"s":2,"nm":["Zara","Kerry","You"],"h":"2HAC9SJS5D2S9C","b":[0,1,4],"tr":"S","ld":1,"pl":"KS2S8HTSJSQH9STH3SAC6CJC","o":[["2H",32,70,18],["5D",36,74,19],["9C",54,94,25]],"hb":"9C","mb":"5D","k":192,"lv":"hard","x":["8HQHTH6C4D8D2C","KSTS3SJC4H3HKD","2HAC9SJS5D2S9C"],"xs":1},
 {"day":"2026-12-15","t":"trumps","n":4,"c":9,"d":2,"s":2,"nm":["Elliot","Nadia","You","Zoe"],"h":"6S3DAC2C9D9C3CKCKD","b":[0,2,3,1],"tr":null,"ld":3,"pl":"","o":[["S",44,68,7],["H",32,55,8],["D",63,95,21],["C",29,76,69],["N",66,97,17]],"hb":"S","mb":"S","k":192,"lv":"hard","x":["4C3S5D4DAD7DTSJC2H","7S7HQSJS8C9S4H6HJH","6S3DAC2C9D9C3CKCKD","5C8D3H2S6DQCJD4SAS"],"xs":1},
 {"day":"2026-12-16","t":"play","n":3,"c":5,"d":1,"s":0,"nm":["You","Doreen","Shane"],"h":"4DJHTH9CTD","b":[0,1,5],"tr":"D","ld":2,"pl":"ADTD7D6D4D9D2SKC","o":[["JH",73,76,27],["TH",73,76,27],["9C",84,86,16]],"hb":"9C","mb":"JH","k":192,"lv":"hard","x":["4DJHTH9CTD","7D9D2S4C6C","AD6DKC2D2C"],"xs":1},
 {"day":"2026-12-17","t":"bid","n":4,"c":4,"d":1,"s":2,"nm":["Nigel","Ivy","You","Jacob"],"h":"9H6HAD5S","b":[null,null,null,null],"tr":null,"ld":2,"pl":"","o":[[0,38,47,62],[1,68,77,12],[2,31,45,12],[3,16,33,7],[4,11,30,0]],"hb":1,"mb":2,"k":192,"lv":"hard","x":["8C9DKC2C","4D9S3C2H","9H6HAD5S","5D7H9CJH"],"xs":1},
 {"day":"2026-12-18","t":"trumps","n":7,"c":6,"d":6,"s":5,"nm":["Neil","Robbie","Dylan","Joan","Lydia","You","Ivy"],"h":"9S9CAH8H4C5S","b":[1,0,0,1,0,2,0],"tr":null,"ld":0,"pl":"","o":[["S",48,63,2],["H",80,98,1],["D",9,17,0],["C",49,64,3],["N",40,53,5]],"hb":"H","mb":"C","k":192,"lv":"hard","x":["8C5C7S9DTD6S","6HJHQCJDTCAD","2C5H7HTHKS5D","2DACQH7C2H8S","2S4DKC7D4H3C","9S9CAH8H4C5S","4SJCJS3DKHTS"],"xs":1},
+{"day":"2026-12-19","t":"play","n":4,"c":7,"d":1,"s":0,"nm":["You","Stanley","Colin","Elliot"],"h":"TCJC8DTS3H6C4H","b":[0,3,2,3],"tr":"D","ld":2,"pl":"2CQCJCKCQSKS9STSASQD","o":[["4H",72,76,28],["3H",72,76,28],["8D",93,94,7],["TC",76,79,24],["6C",65,69,35]],"hb":"8D","mb":"3H","k":192,"lv":"hard","x":["TCJC8DTS3H6C4H","KCQS7C2HTH3DJH","2CKSASKH7S4S9H","QC9SQD7D5DTD4C"],"xs":1},
+{"day":"2026-12-20","t":"bid","n":3,"c":7,"d":0,"s":2,"nm":["Charlie","Shirley","You"],"h":"5HJH4H2C9H3CQH","b":[null,6,null],"tr":null,"ld":1,"pl":"","o":[[0,79,85,21],[1,30,37,12],[2,9,16,6],[3,7,15,2],[4,5,13,1],[5,3,11,0],[6,0,8,0],[7,4,47,0]],"hb":0,"mb":7,"k":192,"lv":"hard","x":["QS2S5DTS9S9CJC","ACTD9DADJS4DQD","5HJH4H2C9H3CQH"],"xs":1},
+{"day":"2026-12-21","t":"trumps","n":3,"c":6,"d":2,"s":0,"nm":["You","Maisie","Glenys"],"h":"AHAC9D6CKH9H","b":[5,0,2],"tr":null,"ld":0,"pl":"","o":[["S",2,27,0],["H",68,115,1],["D",17,51,9],["C",31,73,11],["N",28,71,25]],"hb":"C","mb":"C","k":192,"lv":"hard","x":["AHAC9D6CKH9H","TCJDJH8C7S5S","KDQS2S4S6D7H"],"xs":1},
 {"day":"2026-12-22","t":"play","n":3,"c":5,"d":0,"s":1,"nm":["Rhiannon","You","Ciaran"],"h":"3H7CKC5D9H","b":[1,1,0],"tr":"D","ld":1,"pl":"KC6C9C","o":[["9H",38,57,62],["3H",52,69,48],["5D",65,81,35],["7C",41,59,59]],"hb":"5D","mb":"3H","k":192,"lv":"hard","x":["9C5C9DQC5H","3H7CKC5D9H","6C6STD3DQS"],"xs":1},
-{"day":"2026-12-23","t":"bid","n":6,"c":4,"d":4,"s":5,"nm":["Declan","Jim","Seren","Lachlan","Tamsin","You"],"h":"3H4D6DKC","b":[null,null,null,null,null,null],"tr":null,"ld":5,"pl":"","o":[[0,63,67,38],[1,50,56,3],[2,26,35,2],[3,3,14,0],[4,0,12,0]],"hb":0,"mb":1,"k":192,"lv":"hard","x":["JH6C2D7D","JC7H2H5S","QS8STSKH","8H5C7CQH","TDKD6S8C","3H4D6DKC"],"xs":1}
+{"day":"2026-12-23","t":"bid","n":6,"c":4,"d":4,"s":5,"nm":["Declan","Jim","Seren","Lachlan","Tamsin","You"],"h":"3H4D6DKC","b":[null,null,null,null,null,null],"tr":null,"ld":5,"pl":"","o":[[0,63,67,38],[1,50,56,3],[2,26,35,2],[3,3,14,0],[4,0,12,0]],"hb":0,"mb":1,"k":192,"lv":"hard","x":["JH6C2D7D","JC7H2H5S","QS8STSKH","8H5C7CQH","TDKD6S8C","3H4D6DKC"],"xs":1},
+{"day":"2026-12-25","t":"play","n":4,"c":9,"d":2,"s":3,"nm":["Terry","Kirsty","Tamsin","You"],"h":"3DJS9DTD9S9C3CJC8H","b":[5,1,1,0],"tr":"H","ld":3,"pl":"8HAH7H6H7CQC8CJC4SQSJS5S4H","o":[["9S",93,93,7],["TD",74,77,26],["9D",74,77,26],["3D",48,55,52],["9C",76,78,24],["3C",66,69,34]],"hb":"9S","mb":"9C","k":192,"lv":"hard","x":["AH7C5STCASKH8S5CTH","7HQC4SKS3SAD7S8D6C","6H8CQS4H6DJDQH7D2C","3DJS9DTD9S9C3CJC8H"],"xs":1},
+{"day":"2026-12-26","t":"bid","n":3,"c":5,"d":1,"s":1,"nm":["Doreen","You","Darren"],"h":"5S8SQD6SQS","b":[1,null,1],"tr":null,"ld":2,"pl":"","o":[[0,35,55,65],[1,36,56,50],[2,20,43,43],[4,67,106,14],[5,29,69,0]],"hb":4,"mb":5,"k":192,"lv":"hard","x":["6C7SJH4HKH","5S8SQD6SQS","TD6D9S4S5D"],"xs":1},
+{"day":"2026-12-28","t":"play","n":4,"c":6,"d":2,"s":3,"nm":["Stanley","Jodie","Lesley","You"],"h":"JC9HTD7H5CKD","b":[2,1,1,1],"tr":"C","ld":3,"pl":"JCAC8CTC3HKS2C9HJDTD6C9D4SQSTS","o":[["7H",46,55,21],["KD",40,46,12],["5C",60,75,40]],"hb":"5C","mb":"KD","k":192,"lv":"hard","x":["AC3H6C4SQC7C","8CKS9DQS5D3S","TC2CJDTSKCQD","JC9HTD7H5CKD"],"xs":1},
+{"day":"2026-12-31","t":"play","n":4,"c":6,"d":2,"s":0,"nm":["You","Ianto","Alan","Oliver"],"h":"4H2HTDADKHQC","b":[2,5,1,0],"tr":"S","ld":3,"pl":"9S4HKSAC3DKD4DAD","o":[["KH",39,56,15],["2H",24,38,8],["TD",33,48,10],["QC",50,66,6]],"hb":"QC","mb":"KH","k":192,"lv":"hard","x":["4H2HTDADKHQC","KS3DAS8CJD2S","ACKDTH8H5C9H","9S4DJS7STS2C"],"xs":1},
+{"day":"2027-01-01","t":"bid","n":3,"c":8,"d":2,"s":0,"nm":["You","Ciaran","Dorothy"],"h":"JS2CJD4D2D5D3H6H","b":[null,null,null],"tr":null,"ld":0,"pl":"","o":[[0,48,59,52],[1,58,70,21],[2,20,31,8],[3,11,23,4],[4,9,23,3],[5,4,22,2],[6,2,24,0],[7,1,26,0],[8,0,32,0]],"hb":0,"mb":3,"k":192,"lv":"hard","x":["JS2CJD4D2D5D3H6H","8SQS7S9CTHKCTC3D","QC8CJC6S6C5C2SAD"],"xs":1}
 ];
 // PZ:END
 const PZ_KEY = "cw_pz";
