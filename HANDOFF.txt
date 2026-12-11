@@ -6680,15 +6680,18 @@ OL_EMO_KIT, olEmoArt, ol-emo, ema, emHalo, emDefs, d.face, drink faces,
 Nans, Bunny, Gloria, Kamala, Abuela, Yiayia, outfits, olNanOrder, peek,
 Lefkara, zivania, olNanIdx, olNanOf, olNanName, olEmoLabel, OL_NAN_EMO, OL_NAN_OWN, OL_NAN_EVIL, evil Nans, horns, lit, emote gallery, emoLab, emoLab.evil,
 emoLabHTML, EMO_LAB_NANS, olSR, ol.srSaid, ol.msgSeen, ol.chatFrom, olLife,
-data-oltab, data-olpane, Table talk, other games chat
+data-oltab, data-olpane, Table talk, other games chat, olOther, OL_WHISTY, olBanterGm, olGmWin,
+GM_BANTER, olBanterBm, olBanterPd, olBanterSh, olBanterCb, olBanterLo, olBanterSkunk
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. Emoji were swapped for drawn emotes later the same month.
 Online tables (lobby, play, done) of Whist and, from late Dec 2026, Black
-Maria, President, Shithead, Cribbage and Last Orders; Practice for Whist
-only (olChatOK). Not Bridge or tutorials; the table screen shows bubbles but
+Maria, President, Shithead, Cribbage and Last Orders; Practice too, except
+Last Orders, whose Practice doesn't run through ol.view (olChatOK). Not
+Bridge or tutorials; the table screen shows bubbles but
 can't send, and a plain spectator gets no messages (bot banter still
-shows: it is worked out on the phone). Bots talk only at Whist: olBanter
-and olBotReply skip the other games, so their chat is people only.
+shows: it is worked out on the phone). Bots talk at the other games on
+shared events only (Other games, below). History: people only there, and
+no Practice chat, until Dec 2026.
 Server side: §3 (Chat).
 - Kinds: emote (a key from OL_EMOTES, 12 drawn emotes), quick (a quick
   key, below) and chat (typed, 120 characters).
@@ -6722,7 +6725,7 @@ Server side: §3 (Chat).
   key's OL_QUICK text); olMsgsIn sets m.emo from a tone line, so it draws
   as a paired emote like a bot's. Tone lines are quick messages, so
   Public chat off doesn't hide them; muting the table's chat does.
-  At the other games (v.gm, v.cb) olToneSits stops after a, p and t, and
+  At the other games (olOther) olToneSits stops after a, p and t, and
   {s} never names a leader: both read Whist bids and scores.
 - Old quick keys: OL_QUICK's 18 set lines still draw, so an older page's
   message reads (plus rematch, sent by the Rematch button only, §16 Done);
@@ -7209,6 +7212,55 @@ Server side: §3 (Chat).
   suits a game where nobody can act on a player's confidence. Online it
   needs the server bot to send each seat's odds in the state, as phones
   never see bot hands.
+- Other games (Dec 2026): olBanter hands any olOther view to olBanterGm:
+  greet on the first deal, away and back (not Last Orders, whose seats are
+  turned to put you first), and the game's end from olGmWin (Black Maria
+  fewest points, President most, Shithead out first, Cribbage the winning
+  side, Last Orders the match points; wonShared, lostShared, won or lost,
+  never Close or Big). Shithead's end is about the Shithead instead
+  (shithead, shitheadYou), and a Cribbage skunk (olBanterSkunk: cbSkunk,
+  cbSkunked) goes before the usual end line. hurry (olClock) and replies
+  (olBotReply) work as at Whist. Their bots are Easy to Hard, so only the
+  nice and hard tones. There olBotSay reuses BANTER and the cast's pools,
+  dropping any line with a Whist word (OL_WHISTY), a standing claim
+  (OL_AHEAD: no shared standings) or a {var} the event doesn't pass, and
+  never applies OL_QUIET.
+  Each game's own events (olBanterBm, olBanterPd, olBanterSh, olBanterCb,
+  olBanterLo; one line an event at most) draw on GM_BANTER, appended to
+  BANTER at load. A "You" event is a person's moment, said by a bot:
+  - Black Maria: the Queen of Spades taken (bmQueenYou, said by the bot
+    that played her if any; bmQueenBot), and at a round's end a moon
+    (bmMoon, bmMoonYou), else a person taking 13 or more (bmHeavy, {pts}),
+    else one round in two a person clean (bmClean).
+  - President: at a hand's end a person last (pdBottomYou, from the
+    Landlord bot if any), else a bot first (pdTop), else by hash a person
+    first (pdTopYou) or a bot last (pdBottom); half of burns (pdBurn,
+    pdBurnYou).
+  - Shithead: the first out (shOut, shOutYou); half of burns (shBurn,
+    shBurnYou); a person's failed blind flip (shFlipYou, {card}); a pick-up
+    of 4 or more cards (shPick, shPickBot, {n}).
+  - Cribbage: his heels (cbHeels, cbHeelsYou); a peg of 4 or more or a 31
+    (cbPeg, cbPegYou, {pts}); at each reveal a bot's muggins on a person's
+    miss (cbMuggins), a person's overclaim (cbOverClaim), a count of 16 or
+    more (cbBig, cbBigYou), a person's hand of nothing (cbZeroYou). Read
+    from cbView's fields; online Cribbage's view (cw_cb) is assumed to
+    match.
+  - Last Orders: half of markers claimed (loClaim, loClaimYou) and a round
+    won before the match's end (loRound, loRoundYou).
+  Tone: the other games have no Expert or Impossible, so their hard lines
+  are meaner than Whist's Hard on purpose (gloating, sulking, holding
+  grudges), still never cruel. Floors at launch: 6 lines a pool for nice,
+  10 for hard; top up by appending. A bot's own bad news (bmQueenBot,
+  pdBottom, shPickBot, shithead, cbSkunked) is in OL_SAD, and every
+  bot-side setback is in OL_DOWN. Lines avoid OL_WHISTY's words ("nought"
+  or "nineteen", never "zero") and OL_AHEAD's phrases, or they never play.
+  No hints: every trigger reads public state only (finished tricks, round
+  and hand results, burns, pick-ups, flips, revealed counts, markers),
+  never a pass, a give-back or a swap. No line claims to know hidden cards,
+  hints at a bot's own hand or plans, or says who is ahead without
+  checking (as Whist's Hard, Context above). A pass reaction, if built,
+  may read only your own pass (v.passed, v.got) and must talk about the
+  cards passed, never what they do to the bot.
 
 ════════════════════════════════════════════════════════════
 §24  CHALLENGES
@@ -8566,7 +8618,8 @@ has Online with bots and Host a table (gmActsHTML, gmOnline, gmWire, §31;
 Host a table is public or private by its Table row, ol.pub, and a public
 one is listed under Open tables, §16);
 done screens say whether the game was saved and rated (gmSaved, §31), with
-Deal again only in Practice. olUndoWhat and olBanter stay out.
+Deal again only in Practice. olUndoWhat stays out; olBanter hands these
+games to olBanterGm (§22 Other games).
 Saved: cw_gm__close writes cw_<key>_games (§3) at the end, on a draw vote
 or at the 6-hour sweep. rec: startDealer, totals (by seat; none for
 Shithead), places (1 is best, ties shared), winners (seats; kept only when
