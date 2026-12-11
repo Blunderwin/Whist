@@ -719,6 +719,7 @@ html[data-frank] .ol-empty{display:none}
 .ol-empty .sx{opacity:.3}
 .ol-suits.six{grid-template-columns:repeat(4,minmax(0,1fr))}
 .olc.tr::after{content:"";position:absolute;left:5px;width:40%;bottom:4px;height:3px;border-radius:1.5px;background:var(--gold)}
+.olc.bower::before{content:"";position:absolute;top:5px;right:5px;width:5px;height:5px;border-radius:50%;background:#e8b52c;box-shadow:0 0 0 1px #7a5300;pointer-events:none}
 .ol-trick .olc{position:absolute;transform:translate(-50%,-50%) rotate(var(--rot,0deg))}
 .ol-trick .olc.top{box-shadow:0 0 0 2px rgba(232,181,44,.6),0 4px 8px -3px rgba(0,0,0,.55)}
 .ol-trick .olc.win{z-index:1;box-shadow:0 0 0 2px var(--gold),0 0 16px rgba(232,181,44,.85)}
@@ -11749,7 +11750,7 @@ function olPreSet(b, v, c){
   const h = olPreSeat(v, c), no = h==null ? "" : olPreNo(v, h, c);
   ol.sel = null;
   if(h!=null && !no){
-    const t = v.trick || [], top = t.some(e=> e.s===h) ? olTop(t, v.bridge ? v.contract.strain : v.trumps) : null, p = { c, t:v.trickNo || 0, lead:top ? top.s===h : !!ol.hold && v.turn===h && !t.length };
+    const t = v.trick || [], top = t.some(e=> e.s===h) ? (v.eu ? euTop(t, v.trumps) : olTop(t, v.bridge ? v.contract.strain : v.trumps)) : null, p = { c, t:v.trickNo || 0, lead:top ? top.s===h : !!ol.hold && v.turn===h && !t.length };
     if(v.bridge) (ol.brPre || (ol.brPre = {}))[h] = { ...p, d:v.dealNo };
       else ol.pre = { ...p, r:v.roundIdx };
       olBuzz(8); ol.moved = c;
@@ -11759,7 +11760,7 @@ function olPreSet(b, v, c){
 }
 // The hand c would be queued for, or null: play phase, off that hand's turn or on it while the last trick is still on the felt, never between hands. Bridge: your own hand, and dummy's when you declare; never dummy's owner or during a claim.
 function olPreSeat(v, c){
-  if(v.status!=="play" || v.phase!=="play" || v.paused || v.eu) return null;
+  if(v.status!=="play" || v.phase!=="play" || v.paused) return null;
   if(!v.bridge) return v.me!=null && (v.turn!==v.me || !!ol.hold) && !(ol.hold && ol.hold.r!==v.roundIdx) && (v.hand || []).includes(c) ? v.me : null;
   const seat = v.seat;
   if(seat==null || seat===v.dummy || v.claim || (ol.hold && ol.hold.r!==v.dealNo)) return null;
@@ -11769,8 +11770,9 @@ function olPreSeat(v, c){
 // Why c can't wait for hand h: it doesn't follow the suit led to a trick h hasn't played to. "" when it can.
 function olPreNo(v, h, c){
   const t = v.trick || [], hand = (v.bridge ? (h===v.seat ? v.eyeHand : v.dummyHand) : v.hand) || [];
-  if(!t.length || t.some(e=> e.s===h) || c[1]===t[0].c[1] || !hand.some(x=> x[1]===t[0].c[1])) return "";
-  return `Follow suit: ${v.bridge && h!==v.seat ? "dummy has" : "you have"} ${olSuitTxt(t[0].c[1])}.`;
+  const led = olLed(v), su = x=> v.eu ? euSuit(x, v.trumps) : x[1];
+  if(!t.length || t.some(e=> e.s===h) || su(c)===led || !hand.some(x=> su(x)===led)) return "";
+  return `Follow suit: ${v.bridge && h!==v.seat ? "dummy has" : "you have"} ${olSuitTxt(led)}.`;
 }
 function olRefuse(b, msg){
   if(b){ b.classList.remove("nope"); void b.offsetWidth; b.classList.add("nope"); }
@@ -11816,7 +11818,7 @@ function olPreCheck(v){
   const t = v.trick || [];
   if(p.lead && t.length) return drop("you lost the lead");
   if(!p.lead && !t.length) return drop("you're on lead");
-  if(!olLegal(v).has(p.c)) return drop(`follow suit, you have ${olSuitTxt(t[0].c[1])}`);
+  if(!olLegal(v).has(p.c)) return drop(`follow suit, you have ${olSuitTxt(olLed(v))}`);
   if(ol.hold || Date.now() < (ol.preWait || 0)) return;
   const c = p.c;
   setTimeout(()=>{ if(ol.view===v && !ol.busy){ ol.sent = ol.land = { c, h:v.me, r:v.roundIdx, at:Date.now() }; olPlayCard(null, c); } }, 0);
@@ -17151,7 +17153,7 @@ function bmWire(){
 const EU_RANKS = "9TJQKA";
 const EU_SAME = { C:"S", S:"C", H:"D", D:"H" };
 // Levels (§33, untuned; §32's lab): bid and play samples a decision, rand the share of random moves, ms a play budget once 8 samples are in, bar the expected margin a call needs, same scores every call option on the same deals.
-const EU_LV = { easy:{ bid:10, play:12, rand:.25, ms:0, bar:.2 }, medium:{ bid:30, play:40, rand:0, ms:0, bar:.2 }, hard:{ bid:80, play:120, rand:0, ms:400, bar:.2 } };
+const EU_LV = { easy:{ bid:10, play:12, rand:.25, ms:0, bar:.2 }, medium:{ bid:30, play:40, rand:0, ms:0, bar:.2 }, hard:{ bid:240, play:360, rand:0, ms:400, bar:.2, same:1 } };
 function euSuit(c, tr){ return tr && c[0]==="J" && c[1]===EU_SAME[tr] ? tr : c[1]; }
 function euPow(c, tr, led){
   const r = EU_RANKS.indexOf(c[0]);
@@ -17487,13 +17489,13 @@ function euTableHTML(v, fb){
   const trick = centre.map((e, i)=>{
     const [x, y] = cardAt(e.s), [fx, fy] = seatAt(e.s), k = cr + ":" + e.c, age = olShownAge(shown, k), fresh = !peek && age < OL_IN_MS, land = olLand(e, fresh && !peek);
     const rot = (olRank(e.c)*7 + "SHDC".indexOf(e.c[1])*5) % 13 - 6, win = held && held.win===e.s;
-    return `<span class="olc${olRed(e.c) ? " r" : ""}${tr && euSuit(e.c, tr)===tr ? " tr" : ""}${land ? " land" : fresh ? " in" : ""}${win ? " win" : e===lead ? " top" : ""}" data-c="${e.c}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${olOff(fx,x)};--fy:${olOff(fy,y)};--wx:${olOff(wx,x)};--wy:${olOff(wy,y)}${land}${fresh ? `;--id:-${age}ms` : ""}">${olFace(e.c)}${!held && !i && centre.length>1 ? '<span class="ol-led">led</span>' : ""}</span>`;
+    return `<span class="olc${olRed(e.c) ? " r" : ""}${tr && euSuit(e.c, tr)===tr ? " tr" : ""}${tr && e.c[0]==="J" && euSuit(e.c, tr)===tr ? " bower" : ""}${land ? " land" : fresh ? " in" : ""}${win ? " win" : e===lead ? " top" : ""}" data-c="${e.c}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${olOff(fx,x)};--fy:${olOff(fy,y)};--wx:${olOff(wx,x)};--wy:${olOff(wy,y)}${land}${fresh ? `;--id:-${age}ms` : ""}">${olFace(e.c)}${!held && !i && centre.length>1 ? '<span class="ol-led">led</span>' : ""}</span>`;
   }).join("");
   if(!peek) ol.shown = shown;
   if(ol.land && !peek && centre.some(e=> e.c===ol.land.c)){ ol.landed = { ...ol.land, at:Date.now() }; ol.land = null; }
-  const gc = olLandC(me, v.roundIdx, centre), gu = centre.some(e=> e.s===me);
+  const gc = ol.pre ? ol.pre.c : olLandC(me, v.roundIdx, centre), gu = centre.some(e=> e.s===me);
   if(gc && ol.land && ol.land.c===gc) ol.land.u = gu;
-  const ghost = gc && !between ? olGhostHTML(gc, me, cardAt(me), gu, v.trumps, seatAt(me)) : "";
+  const ghost = gc && !between ? olGhostHTML(gc, me, cardAt(me), gu, v.trumps && euSuit(gc, v.trumps)===v.trumps ? gc[1] : null, seatAt(me)) : "";
   const mine = v.me!=null && live && v.phase==="play" && v.turn===v.me;
   const [sx, sy] = cardAt(me), slot = mine && !held && !ghost ? `<span class="ol-slot" style="left:${sx};top:${sy}">Your card</span>` : "";
   const upHTML = bidding && v.up && !centre.length ? (v.phase==="bid1" ? `<span class="olc${olRed(v.up) ? " r" : ""}" style="left:50%;top:40%;--rot:0deg">${olFace(v.up)}</span>` : `<span class="ol-slot" style="left:50%;top:40%">${olCardName(v.up)} down</span>`) : "";
@@ -17512,7 +17514,7 @@ function euTableHTML(v, fb){
   const handHTML = hand.map((c, i)=>{
     const k = i - mid, es = euSuit(c, v.suit), brk = i>0 && es!==euSuit(hand[i-1], v.suit), on = !myDisc && ol.sel===c, no = myPlay && !legal.has(c);
     if(brk) sg++;
-    return `<button type="button" class="olc${olRed(c) ? " r" : ""}${v.suit && es===v.suit ? " tr" : ""}${brk ? " sg" : ""}${no ? " no" : ""}${on ? " sel" : ""}${ol.back===c ? " back" : ol.moved===c ? " ret" : ""}${deal ? " deal" : ""}" ${myDisc ? `data-eudisc="${c}"` : v.phase==="play" ? `data-olcard="${c}"` : ""} aria-label="${olCardAria(c)}"${no ? ' aria-disabled="true"' : ""} style="--r:${(k*step).toFixed(1)}deg;--y:${(k*k*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}">${olFace(c)}</button>`;
+    return `<button type="button" class="olc${olRed(c) ? " r" : ""}${v.suit && es===v.suit ? " tr" : ""}${v.suit && c[0]==="J" && es===v.suit ? " bower" : ""}${brk ? " sg" : ""}${no ? " no" : ""}${on ? " sel" : ""}${ol.back===c ? " back" : ol.moved===c ? " ret" : ""}${deal ? " deal" : ""}" ${myDisc ? `data-eudisc="${c}"` : v.phase==="play" ? `data-olcard="${c}"` : ""} aria-label="${olCardAria(c)}"${no ? ' aria-disabled="true"' : ""} style="--r:${(k*step).toFixed(1)}deg;--y:${(k*k*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}">${olFace(c)}</button>`;
   }).join("");
   ol.back = ol.moved = null;
   const tk = [v.dealNo, v.phase, v.trickNo, (v.trick || []).length].join("."), act = mine || myBid || myDisc, pulse = act && ol.turnKey!==tk;
@@ -17544,7 +17546,7 @@ function euTableHTML(v, fb){
   else if(discarding) say = `${who} picked up the ${olCardName(v.up)} and is burying one…`;
   else if(out===me) say = `Your partner is going alone: you sit this hand out.${v.turn!=null ? `<br><span class="q">${who} to play…</span>` : ""}`;
   else if(mine) say = `<span id="olHint">${olPlayHint(v)}</span>`;
-  else say = `${who} to play…${ol.sel ? `<br><span class="q">${olPlayHint(v)}</span>` : ""}`;
+  else say = `${who} to play…${ol.sel ? `<br><span class="q">${olPlayHint(v)}</span>` : ol.pre ? `<br><span class="q">${olCardName(ol.pre.c)} queued${ol.pre.lead ? " to lead" : ""} · tap it on the table to take it back</span>` : ""}`;
   const box = ctl ? `<div class="ol-box">${ctl}</div>` : "";
   const peekBtn = hold || lg || ctl ? "" : `<button type="button" class="ol-peek" id="olPeek" aria-pressed="${!!peek}"${v.lastTrick ? "" : " disabled"}>Last</button>`;
   const felt = `<div class="ol-felt">${centre.length || upHTML ? "" : `<div class="ol-empty" aria-hidden="true">${["S","H","C","D"].map(k=>`<span${red(k) ? ' class="r"' : ""}>${OL_SUIT[k]}</span>`).join("")}</div>`}${seats}<div class="ol-trick">${slot}${ghost}${trick}${upHTML}${pk}</div>${call ? `<div class="ol-call">${call}</div>` : ""}${box}${peekBtn}${olChatBtn(v)}${annHTML}</div>`;

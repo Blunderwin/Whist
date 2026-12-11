@@ -3789,7 +3789,8 @@ Page:
   with a red edge (ol.back, back animation) and the reason in the tray:
   you lost the lead (beaten or trumped), you're unexpectedly on lead, or
   it can't follow suit. A new hand, leaving or the card being gone clears
-  it silently. The same olPreSet serves Bridge (§18 Bridge, Pre-move).
+  it silently. The same olPreSet serves Bridge (§18 Bridge, Pre-move) and
+  Euchre (§33 Euchre).
   History: until Dec 2026 one tap queued and the card stayed in the hand
   with a dashed ring; no drag.
 - Bridge ready: seat placement (OL_SEATS, seatAt, cardAt), the chip's lower rows,
@@ -9068,8 +9069,15 @@ so olApply's trumps overlay plays then), alone, out, tricks, scores, disc
 (the dealer's only) and legal (your legal cards on your turn).
 Shared seams (additive; other games untouched): olLegal returns v.legal for
 Euchre; olLed is the suit led (the left bower leads trumps), used by
-olPlayHint and the follow-suit refusal; olPreSeat returns null for Euchre,
-so there is no pre-move.
+olPlayHint, the follow-suit refusal and pre-move. Pre-move works as
+Whist's (§16 Pre-move), reading suits as effective suits: olPreNo and
+olPreCheck go through olLed and euSuit, olPreSet finds the trick's winner
+with euTop, and the queued card wears the trumps bar on the left bower.
+Bidding and the bury never queue (cards are tappable in play only).
+(Dec 2026: olPreSeat returned null for Euchre, so no pre-move at first.)seat out dimmed. Once trumps are made both bowers carry a gold dot at the
+top right (.olc.bower, ::before since ::after is the trumps bar; Last
+Orders' .nw dot), in the hand and on the felt. The up card sits on the
+felt in bid1. The box: Order it up
 Table (euTableHTML): Whist's classes. Bar: Hand, Us, Them, Tricks (who
 called), Trumps (the up card while bidding), Scores, the menu. Seats show
 this deal's call while bidding, else their side's tricks; partner marked; a
@@ -9088,11 +9096,12 @@ strongest, follow low when partner is winning, else the cheapest winner,
 else low. Play: every legal card over the same deals, best mean point
 margin. Calls (euBotBid): each option (order, order alone; each suit, alone)
 over random deals, the dealer burying by euBury, played out; it passes below
-bar unless stuck. With same (lab only so far) every option is scored on the
-same deals, so taking the best of up to six isn't lifted by noise. Bury
-(euBotDisc): each card by rollouts. EU_LV, untuned:
-Easy 10 call / 12 play samples and 25% random moves, Medium 30 / 40, Hard
-80 / 120 with a 400ms play budget; bar 0.2 at every level. euBotMove plays
+bar unless stuck. With same (Hard) every option is scored on the same
+deals, so taking the best of up to six isn't lifted by noise. Bury
+(euBotDisc): each card by rollouts. EU_LV: Easy 10 call / 12 play samples
+and 25% random moves, Medium 30 / 40, Hard 240 / 360 with same and a 400ms
+play budget (a call option stops at 100ms); bar 0.2 at every level. Hard
+was 80 / 120 without same until 11 Dec 2026 (§32's lab). euBotMove plays
 euAuto (pass, or a stuck dealer's first suit; euBury; the first legal card)
 on any error; a cw-games timeout plays euAuto too. euKick paces as bmKick,
 900ms between calls, BOT_GAP between cards.
@@ -9107,15 +9116,18 @@ Check: node tools/eutest.mjs (bowers, legal cards, trick winners, scoring,
 both rounds of calling, the stuck dealer, alone, views, bot-only games at
 every level through JSON round trips).
 Lab (§32): game=euchre, players 4, partners share a variant; unit point
-margin, a win is a positive margin. Variants EUE, EUM, EUH, EUHB (bar 0.4),
-EUHB0 (bar 0), EUHC (same), EUHC0 (same, bar 0), EUHS (240 / 360), EUHCS
-(same, 240 / 360). 11 Dec 2026, goal 10, 1,500 games: against Hard, Medium
--1.0 +/-0.45 and Easy -7.4 +/-0.7 a game, so the levels are well apart.
-Goal 5, 2,000 games: bar 0.4 flat (+0.00 +/-0.21), bar 0 worse (-0.32
-+/-0.22), so bar 0.2 stays. Hard averages under 2ms a move, so its samples,
-not its budget, are the limit.
+margin, a win is a positive margin. Variants on Hard: EUHB (bar 0.4), EUHB0
+(bar 0), EUHC (80 / 120, same), EUHC0 (EUHC, bar 0), EUHS (240 / 360, no
+same), EUHCS (as EUH), EUH0 (the old Hard), EUH6 (480 / 720), EUHPB (old
+call samples), EUHPP (old play samples). Results, 11 Dec 2026, against the
+old Hard: Medium -1.0 +/-0.45 and Easy -7.4 +/-0.7 a game (goal 10), so the
+levels are well apart; bar 0.4 flat, bar 0 worse (-0.32 +/-0.22, goal 5;
+-0.37 +/-0.29 with same, goal 10), so the rollouts flatter the makers and
+bar 0.2 stays. Goal 10, 7,670 games: same alone +0.13 +/-0.28 (not clear),
+3x samples +0.42 +/-0.27, both +0.69 +/-0.32, shipped as Hard. 6ms a move
+on a Mac, slowest 201ms.
 Not built: Euchre bot chol.euGoal, ol.euStick, ol.euAlone, ol.euSel, ol.euK, EUE, EUM, EUH, EUHB,
-EUHC, EUHS, same deals during play, Twist, defend alone, a Real cards
+EUHC, EUHS, EUH0, EUH6, EUHPB, EUHPP, same deals during play, Twist, defend alone, a Real cards
 score card, choosing a partner at the table.
 
 ════════════════════════════════════════════════════════════
