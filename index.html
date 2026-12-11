@@ -3034,7 +3034,7 @@ function crumbs(){
     const a = state.awardDetail, g = state.gameDetail, p = state.playerDetail;
     const to = (mode, nm)=> ()=>{ if(mode) state.statMode = mode; state.compareOn = false; state.gameDetail = null; state.awardDetail = null; state.drinkEdit = null; state.playerDetail = nm || null; state.pdTab = "stats"; };
     const aw = ()=>{ state.compareOn = false; state.gameDetail = null; state.drinkEdit = null; state.playerDetail = null; };
-    const L = [["Hall of Fame", to("whist")], [on ? "Online" : "Real cards", to("whist")], [{ whist:"Whist", twist:"Twist", players:"Players", elo:"Ratings", bridge:OL_GAME_NAME[ol.other] || "Other games" }[sm], to()]];
+    const L = [["Hall of Fame", ()=>{ if(on){ state.hofScope = "table"; state.statFilter = "all"; } to("whist")(); }], [on ? "Online" : "Real cards", to("whist")], [{ whist:"Whist", twist:"Twist", players:"Players", elo:"Ratings", bridge:OL_GAME_NAME[ol.other] || "Other games" }[sm], to()]];
     if(a){ if(a.from) L.push([a.from, to(null, a.from)]); L.push(["Award", aw]); }
     if(g){ if(g.from) L.push([g.from, to(null, g.from)]); L.push("Game"); }
     else if(p) L.push([p, to(null, p)], state.pdTab==="settings" ? "Settings" : "");
@@ -3042,7 +3042,7 @@ function crumbs(){
   }
   if(state.tab==="online"){
     const v = ol.view, gn = !v ? "" : v.bridge ? "Bridge" : OL_GAME_NAME[v.game] || (v.bm ? "Black Maria" : v.cb ? "Cribbage" : v.pd ? "President" : v.sh ? "Shithead" : v.lo ? "Last Orders" : "Whist");
-    const home = "#olBack,#baBack", T = $("#app").querySelector(home) ? ["Online", ()=>{ const b = $("#app").querySelector(home); if(b) b.click(); }] : "Online";
+    const home = "#olBack,#baBack", T = $("#app").querySelector(home) ? ["Online", ()=>{ const b = $("#app").querySelector(home); if(b) b.click(); }] : !ol.code && ol.hostGame!=="whist" ? ["Online", ()=>{ ol.hostGame = "whist"; LS.set(OL_GAME_KEY, "whist"); ol.err = ""; }] : "Online";
     if(CONFIG.backend!=="supabase") return [T];
     if(ol.ba) return [T, (ol.ba.then==="bridge" ? "Bridge" : "Whist") + " basics"];
     if(ol.lo) return [T, "Last Orders", "Practice"];
