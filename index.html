@@ -13980,7 +13980,16 @@ function olKbGet(){
   try{ const s = JSON.parse(localStorage.getItem("cw_ol_kb") || "{}"); if(s[o] > 120) return s[o]; }catch(e){}
   return matchMedia("(pointer:coarse)").matches ? Math.round(innerHeight * (o==="l" ? .5 : .42)) : 0;
 }
-function olChatKb(){ clearTimeout(ol.kbT); ol.kbT = setTimeout(olChatKbSet, 150); }
+function olChatFocus(i){
+  i.style.transform = "translateY(-10000px)";
+  i.focus({ preventScroll:true });
+  requestAnimationFrame(()=> requestAnimationFrame(()=>{ i.style.transform = ""; }));
+}
+function olChatKb(){
+  const vv = window.visualViewport, a = document.activeElement;
+  if(vv && a && a.id==="olChatIn" && (vv.offsetTop > 0 || scrollY > 0)) scrollTo(0, 0);
+  clearTimeout(ol.kbT); ol.kbT = setTimeout(olChatKbSet, 150);
+}
 function olChatKbSet(){
   const vv = window.visualViewport, sh = $("#olChatBox .ol-sheet"), a = document.activeElement;
   if(!vv || !sh || !a || a.id!=="olChatIn") return;
@@ -14025,7 +14034,7 @@ function olChatOpen(){
   if(text) sh.style.setProperty("--kb", olKbGet() + "px");
   if(window.visualViewport){ visualViewport.addEventListener("resize", olChatKb); visualViewport.addEventListener("scroll", olChatKb); }
   const i0 = tab==="type" && $("#olChatIn");
-  (i0 || sh).focus({ preventScroll:true });
+  if(i0) olChatFocus(i0); else sh.focus({ preventScroll:true });
   if(text) setTimeout(()=>{ if(sh.isConnected && !sh.dataset.kbok) sh.style.setProperty("--kb", "0px"); }, 1200);
   box.onkeydown = e=>{ if(e.key==="Escape") olChatClose(); };
   $$("#olChatBox [data-olchatx]").forEach(b=> b.onclick = olChatClose);
@@ -14037,7 +14046,7 @@ function olChatOpen(){
     $$("#olChatBox [data-olpane]").forEach(p=> p.hidden = p.dataset.olpane!==k);
     sh.dataset.olmode = k;
     const l = $("#olChatLog"); if(l) l.scrollTop = l.scrollHeight;
-    const i = $("#olChatIn"); if(i){ if(k==="type") i.focus(); else i.blur(); }
+    const i = $("#olChatIn"); if(i){ if(k==="type") olChatFocus(i); else i.blur(); }
   });
   const f = $("#olChatForm"), inp = $("#olChatIn");
   if(f) f.onsubmit = e=>{ e.preventDefault(); const t = inp.value.trim(); if(!t) return; inp.value = ""; olSay("chat", t).then(ok=>{ if(ok===false && !inp.value) inp.value = t; }); };
