@@ -495,7 +495,7 @@ tables and cw_players took anon insert and update on all rows.
   'chat', body (1–120 chars: an emote or quick key, or the typed text), at.
   RLS on, no policies, table and sequence grants revoked from anon and
   authenticated. cw_ol_say(code, token, kind, body) checks the seat (seated,
-  not left), the table (Whist only, lobby, play or done), the emote list,
+  not left), the table (any game but Bridge; lobby, play or done), the emote list,
   the quick keys (the 18 old keys, or a tone-line key matching
   ^[a-z]{3}[0-9]{1,2}(\.[0-9]{1,2}){0,2}$, §22) or the text
   (control characters squashed, 120 max) and at most 5 messages a seat in
@@ -6667,13 +6667,16 @@ OL_EMO_KIT, olEmoArt, ol-emo, ema, emHalo, emDefs, d.face, drink faces,
 Nans, Bunny, Gloria, Kamala, Abuela, Yiayia, outfits, olNanOrder, peek,
 Lefkara, zivania, olNanIdx, olNanOf, olNanName, olEmoLabel, OL_NAN_EMO, OL_NAN_OWN, OL_NAN_EVIL, evil Nans, horns, lit, emote gallery, emoLab, emoLab.evil,
 emoLabHTML, EMO_LAB_NANS, olSR, ol.srSaid, ol.msgSeen, ol.chatFrom, olLife,
-ol.chatTab, data-oltab, data-olpane, Table talk
+ol.chatTab, data-oltab, data-olpane, Table talk, other games chat
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. Emoji were swapped for drawn emotes later the same month.
-Whist online tables (lobby, play, done)
-and Practice. Not Bridge or tutorials; the table screen shows bubbles but
+Online tables (lobby, play, done) of Whist and, from late Dec 2026, Black
+Maria, President, Shithead, Cribbage and Last Orders; Practice for Whist
+only (olChatOK). Not Bridge or tutorials; the table screen shows bubbles but
 can't send, and a plain spectator gets no messages (bot banter still
-shows: it is worked out on the phone). Server side: §3 (Chat).
+shows: it is worked out on the phone). Bots talk only at Whist: olBanter
+and olBotReply skip the other games, so their chat is people only.
+Server side: §3 (Chat).
 - Kinds: emote (a key from OL_EMOTES, 12 drawn emotes), quick (a quick
   key, below) and chat (typed, 120 characters).
 - Tone lines (Dec 2026): the Chat pane's 12 mood buttons (OL_TONES:
@@ -6706,6 +6709,8 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   key's OL_QUICK text); olMsgsIn sets m.emo from a tone line, so it draws
   as a paired emote like a bot's. Tone lines are quick messages, so
   Public chat off doesn't hide them; muting the table's chat does.
+  At the other games (v.gm, v.cb) olToneSits stops after a, p and t, and
+  {s} never names a leader: both read Whist bids and scores.
 - Old quick keys: OL_QUICK's 18 set lines still draw, so an older page's
   message reads; the sheet no longer offers them. cw_ol_say accepts those
   18 keys or the tone pattern (§3), so new lines need no SQL; the SQL went
@@ -6870,7 +6875,8 @@ shows: it is worked out on the phone). Server side: §3 (Chat).
   and drink names in OL_NAN_OWN; keep both in step with the Nan order in
   OL_EMO_KIT.
 - Chat sheet: the chat button (felt bottom right; the tray at a table-mode
-  game; a Chat and emotes button in the lobby and on the done screen) opens
+  game and at Last Orders, whose bubbles go to the dock as it has no seats;
+  a Chat and emotes button in the lobby and on every done screen) opens
   #olChatBox on body, outside render(), so polls never wipe what you're
   typing. An emote or quick line sends and closes; typed chat stays open.
   The sheet (Table talk) has two tabs: Emotes (the 12, four to a row) and
@@ -8031,7 +8037,8 @@ Rules:
   held; a stalled draw scores each player their markers (loEnd). Highest
   total wins.
 Screen: not the §16 table. ol.lo holds the game and viewOnline draws loHTML
-ahead of every ol.local view; no chat or banter. Columns, one per marker,
+ahead of every ol.local view; no banter, and chat online only (§22).
+Columns, one per marker,
 with the bot's side above and yours below (.lo-col, .lo-sd, .lo-mk; chips
 .lo-c). Bar: markers each, the clock, Round when a
 match, and a close button. Pub theme (Dec 2026): the board is the player's
