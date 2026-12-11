@@ -673,6 +673,8 @@ html[data-frank] .ol-empty{display:none}
 .ol-pr{display:flex;align-items:center;min-height:9px;margin-top:5px}
 .ol-ct{font-family:"Space Mono";font-size:11.5px;color:var(--ash);white-space:nowrap}
 .ol-felt.many .ol-ct{font-size:10.5px}
+.tbl.pd :is(.ol-seat,.ol-me) > .ol-ct{display:block;white-space:normal;overflow-wrap:break-word}
+.tbl.pd .ol-felt.many .ol-seat > .ol-ct{font-size:9px}
 .ol-ct.made{color:var(--blue);font-weight:700}
 .ol-ct.bust{color:var(--red)}
 .ol-pips{--pd:9px;display:grid;grid-template-columns:repeat(var(--pc,5),var(--pd));gap:3px}
@@ -10221,7 +10223,7 @@ function wireStats(){
 const OL_RANKS = "23456789TJQKA";
 const OL_GAME_NAME = { whist:"Whist", bridge:"Bridge", cribbage:"Cribbage", blackmaria:"Black Maria", president:"President", shithead:"Shithead", lastorders:"Last Orders", euchre:"Euchre" };
 const OL_OTHER_KEY = "cw_ol_other", OTHER_GAMES = [["bridge","Bridge"],["blackmaria","Black Maria"],["president","President"],["shithead","Shithead"],["cribbage","Cribbage"],["lastorders","Last Orders"],["euchre","Euchre"]];
-const OTHER_OPEN = ["bridge","blackmaria","cribbage","lastorders"];
+const OTHER_OPEN = ["bridge","blackmaria","president","cribbage","lastorders","euchre"];
 const otherGames = ()=> OTHER_GAMES.filter(([k])=> state.admin || OTHER_OPEN.includes(k));
 const otherSaved = ()=> (k=> otherGames().some(([x])=> x===k) ? k : "bridge")(LS.get(OL_OTHER_KEY));
 const ol = { code:null, token:null, view:null, err:"", busy:false, polling:false, form:"", joinCode:"", seats:4, cards:10, pub:true, suits:4,
@@ -17628,7 +17630,7 @@ function euWire(){
     olAct(()=> olSend("eu_discard", { p_card:s.c }));
   };
 }
-// President (§28, admin only): Practice on the phone, held in ol.local with pd true as Black Maria is (§23). The pile rides in v.trick so holds and sweeps work.
+// President (§28): Practice on the phone, held in ol.local with pd true as Black Maria is (§23). The pile rides in v.trick so holds and sweeps work.
 const PD_RANKS = "3456789TJQKA2";
 const PD_SUITS = "CDHS";
 const pdRank = c=> PD_RANKS.indexOf(c[0]);
@@ -18041,7 +18043,7 @@ function pdTableHTML(v, fb){
   const rows = R.map((r, i)=> `<tr><td class="rh">${i + 1}</td>${seq.map(s=> `<td class="sc"><span class="${r.order[0]===s ? "made" : ""}">${r.pts[s]}</span></td>`).join("")}</tr>`).join("");
   const pad = `<div class="pad ol-ledger"><h3>Hand by hand</h3><table><thead><tr><th>Hand</th>${seq.map(s=> `<th${s===me ? ' class="me"' : ""} title="${esc(names[s])}"><span class="nm">${esc(names[s])}</span></th>`).join("")}</tr></thead><tbody>${rows || `<tr><td colspan="${n+1}" class="rh" style="text-align:center">No hands played yet</td></tr>`}</tbody><tfoot><tr><td>Total</td>${seq.map(s=> `<td${ahead(s) ? ' class="lead"' : ""}>${tot[s]}</td>`).join("")}</tr></tfoot></table></div>`;
   const sheet = ol.sheet ? `<button type="button" class="ol-shade" data-olsheet aria-label="Close scores"></button><div class="ol-sheet" role="dialog" aria-modal="true" aria-label="Scores"><div class="sh-hd"><div><h3>Scores</h3><small>Hand ${Math.min(v.roundIdx + 1, H)} of ${H} · first out ${n - 1}, last 0</small></div><button type="button" class="ol-x" data-olsheet aria-label="Close scores">&times;</button></div>${gameShelf(v)}${pad}</div>` : "";
-  return `<div class="tbl" style="--t:1">${bar}${felt}${tray}<div class="ol-hand${tap ? " mine" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:0">${handHTML}</div></div>${sheet}`;
+  return `<div class="tbl pd" style="--t:1">${bar}${felt}${tray}<div class="ol-hand${tap ? " mine" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:0">${handHTML}</div></div>${sheet}`;
 }
 function pdDoneHTML(v){
   const R = v.rounds || [], names = olNames(v), n = names.length, me = v.me, tot = names.map((_, s)=> R.reduce((a, r)=> a + r.pts[s], 0));
