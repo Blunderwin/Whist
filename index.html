@@ -429,7 +429,9 @@ h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:u
 .ed.dn{color:var(--red)}
 .trend-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
 .trend-row .lbl{font-family:"Cinzel";font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash)}
-.picker-hint{font-size:13px;color:var(--ash);margin:2px 0 10px}
+.picker-hint{font-size:13px;color:var(--ash);margin:2px 0 12px}
+.sub + .btn,.sub + .row{margin-top:12px}
+:is(.btn,.row,.seg) + :is(.sub,.picker-hint){margin-top:10px}
 
 .chip-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
 .picker-search{margin:2px 0 0}
@@ -10908,6 +10910,7 @@ const PZ = [
 {"day":"2027-01-09","t":"play","n":4,"c":10,"d":3,"s":3,"nm":["Raj","Shirley","Ewan","You"],"h":"QS8S8HTC9CKHQC6H4HKS","b":[2,2,0,4],"tr":"S","ld":0,"pl":"AD9D3SQSTC6CJC4CKC2CQCACKD3DJSKS","o":[["8S",50,86,10],["KH",30,66,19],["8H",33,67,14],["6H",31,65,14],["4H",31,65,15],["9C",35,70,14]],"hb":"KH","mb":"6H","k":192,"lv":"hard","x":["AD6CACKDTS2D5H5D5C2S","9DJCKC3DTD6D2H8DAS3C","3S4C2CJS9H5S6S7CQH7S","QS8S8HTC9CKHQC6H4HKS"],"xs":1},
 {"day":"2027-01-11","t":"trumps","n":4,"c":7,"d":2,"s":1,"nm":["Dylan","You","Aisha","Bernard"],"h":"ASKCQHJC3C3D4C","b":[3,4,0,2],"tr":null,"ld":3,"pl":"","o":[["S",8,29,1],["H",9,30,2],["D",5,25,2],["C",68,105,5],["N",36,65,5]],"hb":"C","mb":"N","k":192,"lv":"hard","x":["2H7D9H5HTD4S9S","ASKCQHJC3C3D4C","TS8H6C5C7S9D9C","5S3H4HAC2SADTH"],"xs":1},
 {"day":"2027-01-12","t":"play","n":3,"c":5,"d":2,"s":0,"nm":["You","Rita","Dave"],"h":"QDJD6D2STH","b":[0,3,0],"tr":"C","ld":0,"pl":"2STS7S3D7D6D2C","o":[["TH",79,82,21],["QD",66,70,34],["JD",67,71,33]],"hb":"TH","mb":"JD","k":192,"lv":"hard","x":["QDJD6D2STH","TS3DKCKD8H","7S7D2CQC9H"],"xs":1},
+{"day":"2027-01-13","t":"bid","n":3,"c":9,"d":1,"s":1,"nm":["Doreen","You","Harriet"],"h":"KH7HQH4S2D4CKS6D8S","b":[2,null,6],"tr":null,"ld":2,"pl":"","o":[[0,27,45,73],[2,56,74,15],[3,32,54,6],[4,9,32,1],[5,4,27,0],[6,0,24,0],[7,0,36,0],[8,0,36,0],[9,0,37,0]],"hb":2,"mb":8,"k":192,"lv":"hard","x":["2S5S5C3D5DJDJSTC3C","KH7HQH4S2D4CKS6D8S","8CADJC9SAC5H9CQCKD"],"xs":1},
 {"day":"2027-01-14","t":"trumps","n":4,"c":7,"d":0,"s":3,"nm":["Tamsin","Elliot","Megan","You"],"h":"5S7DJCJS2D8DKS","b":[0,1,2,3],"tr":null,"ld":1,"pl":"","o":[["S",59,89,19],["H",11,25,3],["D",45,73,22],["C",21,37,2],["N",23,45,19]],"hb":"S","mb":"D","k":192,"lv":"hard","x":["4D9D8C4S6DTS4H","2SQH9CADTHKCJD","6HQCQSTCKD6C3C","5S7DJCJS2D8DKS"],"xs":1}
 ];
 // PZ:END
@@ -10984,7 +10987,7 @@ function pzPanelHTML(){
   const today = pzDay(Date.now()), p = PZ.find(x=> x.day===today), mine = pzMine(), streak = pzStreak(mine, today);
   if(!p) return `<details class="fold" id="pzPanel"${ol.pzOpen ? " open" : ""}><summary><span>Daily puzzle</span><span class="sv">none today</span></summary><div class="fold-body"><div class="sub">No puzzle today. Back tomorrow.</div></div></details>`;
   const st = pzState(p), key = mine[p.day];
-  const ask = `<div class="pz-line">${p.n} players, ${p.c} cards each.</div><div class="pz-q">${p.q ? esc(p.q) : p.t==="bid" ? "What do you bid?" : p.t==="trumps" ? "Which trumps?" : "Which card?"}</div><div class="sub">Played at the table: the moves before yours replay, then it's your turn. One go, and it counts.</div><button type="button" class="btn sm" id="pzGo" style="margin-top:8px">Play today's puzzle</button>`;
+  const ask = `<div class="pz-line">${p.n} players, ${p.c} cards each.</div><div class="pz-q">${p.q ? esc(p.q) : p.t==="bid" ? "What do you bid?" : p.t==="trumps" ? "Which trumps?" : "Which card?"}</div><div class="sub">Played at the table: the moves before yours replay, then it's your turn. One go, and it counts.</div><button type="button" class="btn sm" id="pzGo">Play today's puzzle</button>`;
   return `<details class="fold" id="pzPanel" data-day="${p.day}"${ol.pzOpen ? " open" : ""}><summary><span>Daily puzzle</span><span class="sv">#${pzNo(p)} · ${key==null ? "to do" : "done"}${streak ? ` · ${streak} day streak` : ""}</span></summary><div class="fold-body">${PZ_TYPE[p.t] ? `<div class="sub">${PZ_TYPE[p.t]}</div>` : ""}${key==null ? ask : pzSceneHTML(p, st) + pzResultHTML(p, key)}</div></details>`;
 }
 function pzPaint(){
@@ -11584,7 +11587,7 @@ function olDoneHTML(v){
     ${v.tut && ol.tuBridge ? `<button type="button" class="btn" data-brcourse="0" style="margin-top:14px">On to Bridge: part 1</button>` : ""}
     ${ol.local && !v.pz ? `<button type="button" class="btn${v.tut && ol.tuBridge ? " ghost" : ""}" id="${v.tut ? "tuStart" : "prAgain"}" style="margin-top:${v.tut && ol.tuBridge ? 10 : 14}px">${v.tut ? "Play it again" : "Deal again"}</button>` : ""}
     ${v.pz ? pzAgainHTML(v.pz) : ""}
-    ${!ol.local && v.me!=null ? `<button type="button" class="btn" id="olRematch" style="margin-top:14px">${v.rematch ? "Join the rematch" : "Rematch"}</button><div class="picker-hint" style="text-align:center;margin-top:6px">${v.rematch ? "A rematch is open: same seats, the deal moves one along." : "Same players and seats, the deal moves one along. Everyone else gets a Join button."}</div>` : ""}
+    ${!ol.local && v.me!=null ? `<button type="button" class="btn" id="olRematch" style="margin-top:14px">${v.rematch ? "Join the rematch" : "Rematch"}</button><div class="picker-hint" style="text-align:center">${v.rematch ? "A rematch is open: same seats, the deal moves one along." : "Same players and seats, the deal moves one along. Everyone else gets a Join button."}</div>` : ""}
     <button type="button" class="btn${ol.local || v.me!=null ? " ghost" : ""}" id="olBack" style="margin-top:10px">Back to Online</button>
   </section>`;
 }
