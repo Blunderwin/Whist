@@ -1149,7 +1149,7 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .cb-cards .olc{width:44px;height:63px}
 .cb-cards .olc .ix{font-size:13px}
 .cb-cards .olc .pp{font-size:21px}
-.cb-cards .olc.st{margin-left:10px;box-shadow:0 0 0 2px var(--gold),0 4px 8px -3px rgba(0,0,0,.55)}
+.cb-cards .olc.st{box-shadow:0 0 0 2px var(--gold),0 4px 8px -3px rgba(0,0,0,.55)}
 .cb-fs{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
 .cb-f{display:inline-flex;align-items:center;gap:2px;padding:2px 7px 2px 3px;border-radius:9px;background:rgba(255,255,255,.12);font-size:12px}
 .cb-f b{margin-left:4px;font-family:"Space Mono";font-size:13px;color:var(--gold-lite)}
@@ -10912,7 +10912,7 @@ function pzResultHTML(p, key){
   const rows = os.map(x=> `<div class="pz-o${String(x[0])===String(key) ? " me" : ""}${x[2]===best ? " best" : ""}"><span>${pzLabel(p, x[0])}</span><i><b style="--w:${x[1]}%"></b></i><small>${x[1]}%</small><small>${(x[2]/10).toFixed(1)}</small></div>`).join("");
   const hb = p.hb!=null ? ` The Hard bot picked ${pzLabel(p, p.hb)}.` : "";
   const why = p.e ? `<div class="pz-why">${esc(p.e)}</div>` : "";
-  const how = `<details class="explain" style="margin-top:12px"><summary>How the best answer is found</summary><p>${p.sid ? "Your hand and the bids were set by hand" : "This position came from a game the bots played"}, and it was kept because one answer clearly beats the rest${p.mb!=null ? " and isn't the one a Medium bot picks" : ""}.</p><p>You can't see the other hands, so they were dealt again ${p.k} times. Every layout fits what you can see: your cards, the cards played, and any suit a player has shown they're out of. Layouts that suit the bids and play so far turn up more often, so a player who bid 4 usually holds a hand worth about 4.</p><p>On each layout every answer was played to the end of the hand by ${esc(p.lv || "hard")} bots, your later cards included, with the same luck for every answer, so they compare fairly.</p><p>Made bid: how often you made it. Avg pts: your average score for the hand (a missed bid still scores its tricks), which decides the best answer. The real hands are only one way the cards could lie, so they don't set the grade.${p.x ? " Play it out deals you those real hands." : ""}</p></details>`;
+  const how = `<details class="explain" style="margin-top:12px"><summary>How the best answer is found</summary><p>${p.sid ? "Your hand and the bids were set by hand" : "This position came from a game the bots played"}, and it was kept because one answer clearly beats the rest${p.mb!=null ? " and isn't the one a Medium bot picks" : ""}.</p><p>You can't see the other hands, so they were dealt again ${p.k} times. Every layout fits what you can see: your cards, the cards played, and any suit a player has shown they're out of. Layouts that suit the bids and play so far turn up more often, so a player who bid 4 usually holds a hand worth about 4.</p><p>On each layout every answer was played to the end of the hand by ${esc(p.lv || "hard")} bots, your later cards included, with the same luck for every answer, so they compare fairly.</p><p>Made bid: how often you made it. Avg pts: your average score for the hand (a missed bid still scores its tricks), which decides the best answer. The real hands are only one way the cards could lie, so they don't set the grade.${p.xs ? " Play it out deals one of the likely layouts, picked because the best answer makes it there and the others don't." : p.x ? " Play it out deals you those real hands." : ""}</p></details>`;
   return `<div class="pz-q">${PZ_SQ[g ?? 0]} ${g===2 ? "Spot on." : g===1 ? "Close." : "Not this time."}${head}${hb}</div>${why}${th}${rows}${how}<div class="row" style="margin-top:10px"><button type="button" class="btn sm" id="pzShare">Share</button><button type="button" class="btn sm ghost" id="pzPlay">Play it out</button></div><div class="sub" id="pzMsg">${esc(pz.msg)}</div>`;
 }
 function pzShareText(p, mine, today){
@@ -10925,8 +10925,8 @@ function pzPanelHTML(){
   const today = pzDay(Date.now()), p = PZ.find(x=> x.day===today), mine = pzMine(), streak = pzStreak(mine, today);
   if(!p) return `<details class="fold" id="pzPanel"${ol.pzOpen ? " open" : ""}><summary><span>Daily puzzle</span><span class="sv">none today</span></summary><div class="fold-body"><div class="sub">No puzzle today. Back tomorrow.</div></div></details>`;
   const st = pzState(p), key = mine[p.day];
-  const ask = `<div class="pz-q">${p.q ? esc(p.q) : p.t==="bid" ? "What do you bid?" : p.t==="trumps" ? "Which trumps?" : "Which card?"}</div><div class="ol-quick">${p.o.map(x=> `<button type="button" data-pz="${esc(String(x[0]))}">${p.t==="trumps" && x[0]==="N" ? "No trumps" : pzLabel(p, x[0])}</button>`).join("")}</div>`;
-  return `<details class="fold" id="pzPanel" data-day="${p.day}"${ol.pzOpen ? " open" : ""}><summary><span>Daily puzzle</span><span class="sv">#${pzNo(p)} · ${key==null ? "to do" : "done"}${streak ? ` · ${streak} day streak` : ""}</span></summary><div class="fold-body">${PZ_TYPE[p.t] ? `<div class="sub">${PZ_TYPE[p.t]}</div>` : ""}${pzSceneHTML(p, st)}${key==null ? ask : pzResultHTML(p, key)}</div></details>`;
+  const ask = `<div class="pz-line">${p.n} players, ${p.c} cards each.</div><div class="pz-q">${p.q ? esc(p.q) : p.t==="bid" ? "What do you bid?" : p.t==="trumps" ? "Which trumps?" : "Which card?"}</div><div class="sub">Played at the table: the moves before yours replay, then it's your turn. One go, and it counts.</div><button type="button" class="btn sm" id="pzGo" style="margin-top:8px">Play today's puzzle</button>`;
+  return `<details class="fold" id="pzPanel" data-day="${p.day}"${ol.pzOpen ? " open" : ""}><summary><span>Daily puzzle</span><span class="sv">#${pzNo(p)} · ${key==null ? "to do" : "done"}${streak ? ` · ${streak} day streak` : ""}</span></summary><div class="fold-body">${PZ_TYPE[p.t] ? `<div class="sub">${PZ_TYPE[p.t]}</div>` : ""}${key==null ? ask : pzSceneHTML(p, st) + pzResultHTML(p, key)}</div></details>`;
 }
 function pzPaint(){
   const el = $("#pzPanel");
@@ -10937,13 +10937,8 @@ function pzPaint(){
 function pzWire(){
   if(!$("#pzPanel")) return;
   const pzs = $("#pzPanel > summary"); if(pzs) pzs.onclick = ()=>{ ol.pzOpen = !pzs.parentElement.open; };
-  $$("#pzPanel [data-pz]").forEach(b=> b.onclick = ()=>{
-    const p = PZ.find(x=> x.day===pzDay(Date.now())), mine = pzMine(), el = $("#pzPanel");
-    if(!p || mine[p.day]!=null || !el || el.dataset.day!==p.day){ pzPaint(); return; }
-    const o = p.o.find(x=> String(x[0])===b.dataset.pz);
-    if(!o) return;
-    mine[p.day] = o[0]; LS.set(PZ_KEY, JSON.stringify(mine)); pz.msg = ""; pzPaint();
-  });
+  const pg = $("#pzGo");
+  if(pg) pg.onclick = ()=> olAct(async ()=>{ const day = pg.closest("#pzPanel").dataset.day; if(day!==pzDay(Date.now())){ pzPaint(); return; } pzStart(day); });
   const sh = $("#pzShare");
   if(sh) sh.onclick = async ()=>{
     const today = pzDay(Date.now()), p = PZ.find(x=> x.day===today);
@@ -10958,7 +10953,7 @@ function pzWire(){
   const pp = $("#pzPlay");
   if(pp) pp.onclick = ()=> olAct(async ()=> pzStart(pp.closest("#pzPanel").dataset.day));
 }
-// Play it out (§25 Daily Puzzles): your locked answer played to the end of the hand at the Practice table, on one likely deal, the same for everyone that day.
+// At the table (§25 Daily Puzzles): the puzzle staged on the Practice table, the moves before yours replayed, then your answer, the same deal for everyone that day.
 function pzRng(s){
   let a = olHash(s);
   return ()=>{ a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -10988,7 +10983,8 @@ function pzFill(p, st, rnd){
 }
 function pzStart(day, alt){
   const p = PZ.find(x=> x.day===day), mine = pzMine()[day], o = alt==null || !p ? null : p.o.find(x=> String(x[0])===String(alt)), key = o ? o[0] : mine;
-  if(!p || mine==null) throw new Error("Answer the puzzle first.");
+  if(!p) throw new Error("That puzzle isn't here any more.");
+  if(key==null && day!==pzDay(Date.now())) throw new Error("That puzzle has closed. Today's is on the Online home.");
   const n = p.n, st = pzState(p), rnd = pzRng("pz|" + p.day), at = x=> (x - p.s + n) % n, from = s=> (s + p.s) % n;
   const real = Array.isArray(p.x) && p.x.length===n ? p.x.map(h=> h.match(/../g)) : null;
   const fills = real ? [] : Array.from({length:64}, ()=> pzFill(p, st, rnd)).filter(Boolean);
@@ -10998,26 +10994,56 @@ function pzStart(day, alt){
   const deal = f=> Array.from({length:n}, (_, s)=> s ? [...played[from(s)], ...f[from(s)]] : p.h.match(/../g));
   const prof = BOT_PERSONAS.find(x=> x.key==="professor");
   const players = Array.from({length:n}, (_, s)=> ({ name:s ? p.nm[from(s)] : olName() || "You", bot:{ persona:s ? BOT_PERSONAS[Math.floor(rnd()*BOT_PERSONAS.length)] : prof, level:p.lv || "hard", v:BOT_VERSION } }));
-  const first = real ? Array.from({length:n}, (_, s)=> real[from(s)]) : deal(fills[0]);
-  const P = prNew(players, p.c, { dealer:at(p.d), decks:[tuDeck(first.map(h=> h.join(" ")), at(p.d))] });
-  while(P.phase==="bid" && !(p.t==="bid" && P.turn===0)) prBid(P, P.turn, p.b[from(P.turn)]);
-  if(p.t==="play"){ prTrumps(P, P.turn, p.tr); for(const c of (p.pl || "").match(/../g) || []) prPlay(P, P.turn, c); }
+  const mk = f=> prNew(players, p.c, { dealer:at(p.d), decks:[tuDeck(f.map(h=> h.join(" ")), at(p.d))] }), go = [];
+  let first = real ? Array.from({length:n}, (_, s)=> real[from(s)]) : deal(fills[0]);
+  const S = mk(first), mv = (f, s, x)=>{ go.push([f, s, x]); if(f==="b") prBid(S, s, x); else if(f==="t") prTrumps(S, s, x); else prPlay(S, s, x); };
+  while(S.phase==="bid" && !(p.t==="bid" && S.turn===0)) mv("b", S.turn, p.b[from(S.turn)]);
+  if(p.t==="play"){ mv("t", S.turn, p.tr); for(const c of (p.pl || "").match(/../g) || []) mv("p", S.turn, c); }
   if(!real){
-    const K = prKnow(P, 0), w = fills.map(f=> bWeight(K, Array.from({length:n}, (_, s)=> s ? f[from(s)].map(bcInt) : []), bCfg(K).read));
+    const K = prKnow(S, 0), w = fills.map(f=> bWeight(K, Array.from({length:n}, (_, s)=> s ? f[from(s)].map(bcInt) : []), bCfg(K).read));
     let r = rnd() * w.reduce((a, x)=> a + x, 0), i = 0;
     while(i < w.length - 1 && (r -= w[i]) >= 0) i++;
-    for(let s=1;s<n;s++){ P.cur.hands[s] = fills[i][from(s)].slice(); P.cur.dealt[s] = deal(fills[i])[s]; }
+    first = deal(fills[i]);
   }
-  if(p.t==="bid") prBid(P, 0, key); else if(p.t==="trumps") prTrumps(P, 0, key); else prPlay(P, 0, key);
-  P.players[0].bot = null;
-  Object.assign(P, { one:true, seed:"pz|" + p.day, pz:{ day:p.day, no:pzNo(p), k:p.k, key, mine, real:!!real } });
+  if(key!=null) go.push([p.t[0], 0, key]);
+  const P = mk(first);
+  P.players = players.map((x, s)=> s ? x : { ...x, bot:null });
+  Object.assign(P, { one:true, seed:"pz|" + p.day, pzQ:go, pz:{ day:p.day, no:pzNo(p), k:p.k, key, mine, real:!!real, xs:!!(real && p.xs), ask:key==null, rp:go.length } });
   prBegin(P);
+}
+function pzStep(P){
+  const [f, s, x] = P.pzQ.shift();
+  if(f==="b") prBid(P, s, x); else if(f==="t") prTrumps(P, s, x); else prPlay(P, s, x);
+  P.pz.rp = P.pzQ.length;
+}
+function pzSkip(){
+  const P = ol.local;
+  if(!P || !P.pzQ || !P.pzQ.length) return;
+  while(P.pzQ.length) pzStep(P);
+  prBegin(P);
+}
+function pzLock(P, k){
+  const z = P.pz, mine = pzMine();
+  Object.assign(z, { ask:false, key:k });
+  if(mine[z.day]!=null) z.mine = mine[z.day];
+  else if(z.day!==pzDay(Date.now())) z.late = true;
+  else { mine[z.day] = z.mine = k; LS.set(PZ_KEY, JSON.stringify(mine)); }
 }
 function pzAgainHTML(z){
   const p = PZ.find(x=> x.day===z.day);
   if(!p) return "";
-  const lbl = k=> `${p.t==="bid" ? "Bid " : ""}${p.t==="trumps" && k==="N" ? "No trumps" : pzLabel(p, k)}`;
-  return `<div class="pz-q" style="margin-top:14px">This go: ${lbl(z.key)}${String(z.key)===String(z.mine) ? ", your answer" : ""}. Same deal again with:</div><div class="ol-quick">${p.o.map(x=> `<button type="button" data-pzalt="${esc(String(x[0]))}">${lbl(x[0])}${String(x[0])===String(z.mine) ? " · yours" : ""}</button>`).join("")}</div>`;
+  const top = Math.max(...p.o.map(x=> x[2])), lbl = k=> `${p.t==="bid" ? "Bid " : ""}${p.t==="trumps" && k==="N" ? "No trumps" : pzLabel(p, k)}`;
+  return `<div class="pz-q" style="margin-top:14px">This go: ${lbl(z.key)}${String(z.key)===String(z.mine) ? ", your answer" : ""}. Same deal again with:</div><div class="ol-quick">${[...p.o].sort((a, b)=> b[2] - a[2]).map(x=> `<button type="button" data-pzalt="${esc(String(x[0]))}">${lbl(x[0])}${x[2]===top ? " · best" : ""}${String(x[0])===String(z.mine) ? " · yours" : ""}</button>`).join("")}</div>`;
+}
+function pzDoneHTML(v){
+  const z = v.pz, p = PZ.find(x=> x.day===z.day);
+  if(!p) return "";
+  const r = (v.rounds || [])[0], made = !!r && r.bids[0]===r.tricks[0], top = Math.max(...p.o.map(x=> x[2])), tops = p.o.filter(x=> x[2]===top), best = tops.map(x=> pzLabel(p, x[0])).join(" or ");
+  const g = z.mine==null ? null : pzGrade(p, z.mine), onBest = tops.some(x=> String(x[0])===String(z.key));
+  const head = z.late ? "Played after 6am, so it doesn't count. " : g==null ? "" : `${PZ_SQ[g]} ${g===2 ? "Spot on." : g===1 ? "Close." : "Not this time."} `;
+  const deal = !z.xs ? `${z.real ? `The real deal puzzle #${z.no} came from, the same for everyone.` : `One likely deal for puzzle #${z.no}, the same for everyone today.`} Your grade comes from all ${z.k} graded deals, so one deal can go either way.`
+    : `A deal picked to show the answer: ${best} makes it here, and the others miss when played well. ${onBest ? made ? "You made it." : `You missed, so it's there to find: try ${best} again.` : `Try ${best} below.`} Your grade comes from all ${z.k} graded deals.`;
+  return `<div class="sub">${head}${deal}</div>`;
 }
 function olClock(){
   const v = ol.view, tb = $("#app .tbl");
@@ -11374,7 +11400,8 @@ function olTableHTML(v, fb){
   const leadHTML = la >= 2400 ? "" : tm ? `<div class="ol-flash" style="--bd:-${la}ms"><b>Your lead</b></div>` : `<div class="ol-splash me" style="--bd:-${la}ms" aria-hidden="true"><span class="nm">Your lead</span><small>First trick</small></div>`;
   const fun = between ? null : olFun(v, false), funHTML = fun ? olFunHTML(v, fun, v.me, tm) : "";
   let say, ctl = "";
-  if(between) say = "Hand over. Dealing the next…";
+  if(v.pz && v.pz.rp) say = `Puzzle #${v.pz.no} · replaying to your move <button type="button" class="btn sm ghost" id="pzSkip">Skip</button>`;
+  else if(between) say = "Hand over. Dealing the next…";
   else if(v.end) say = "That's the game. Final scores next…";
   else if(v.paused) say = v.pauseReq && v.pauseReq.kind==="undo" ? "Undo asked · play waits for everyone's answer" : "Game paused · nothing moves until everyone carries on";
   else if(v.phase==="bid"){
@@ -11398,6 +11425,7 @@ function olTableHTML(v, fb){
       else ctl = `<h3>Pick trumps</h3><p>You bid highest</p><div class="ol-suits${olSix ? " six" : ""}">${[...(olSix ? [...OL_SIX].map(k=> [k, OL_SUIT[k], olSuitName(k)]) : SUITS.slice(1)), SUITS[0]].map(([k,sym,nm])=>`<button type="button" class="ol-suit${k==="H" || k==="D" ? " r" : ""}${k==="N" ? " nt" : ""}" data-olsuit="${k}" aria-label="${nm}"><b>${sym}</b><small>${k==="N" ? "none" : cnt(k) + " held"}</small></button>`).join("")}</div>`;
     } else say = `${who} is picking trumps…`;
   } else say = mine ? `<span id="olHint">${olPlayHint(v)}</span>` : `${who} to play…${ol.sel ? `<br><span class="q">${olPlayHint(v)}</span>` : ol.pre ? `<br><span class="q">${olCardName(ol.pre.c)} queued${ol.pre.lead ? " to lead" : ""} · tap it ${tm ? "above your hand" : "on the table"} to take it back</span>` : ""}`;
+  if(v.pz && v.pz.ask && mine) say = `<b>Puzzle #${v.pz.no}</b> · ${say}`;
   const bk = ctl ? v.roundIdx + v.phase : null;
   if(bk && (!ol.boxAt || ol.boxAt.k!==bk)) ol.boxAt = { k:bk, t:Date.now() };
   const ba = bk ? Date.now() - ol.boxAt.t : Infinity, box = ctl ? `<div class="ol-box${ba < 520 ? ` pop" style="--bx:-${ba}ms` : ""}">${ctl}</div>` : "";
@@ -11484,7 +11512,7 @@ function olDoneHTML(v){
       ${you ? `<div class="sub">${you}</div>` : ""}
       <div class="sub">${ol.local ? esc(v.code) : `Table ${esc(v.code)}`} · ${tableTag(g.players.length, R.length)}${olSix ? " · drinks deck" : ""}${(v.settings || {}).table ? " · at the table" : ""} · ${ol.local ? "not saved" : olSix ? "saved, not rated: drinks deck" : bots && people<2 ? "saved, not rated: bots played" : v.drawn ? "saved, no Elo lost except by anyone timed out" : bots ? "saved, rated without the bots" : "saved to the online Hall of Fame"}</div>
       ${v.tut ? `<div class="sub">${brSay(WH_TUT.at(-1).after)}</div>` : ""}
-      ${v.pz ? `<div class="sub">${v.pz.real ? `The real deal puzzle #${v.pz.no} came from, the same for everyone.` : `One likely deal for puzzle #${v.pz.no}, the same for everyone today.`} Your grade comes from all ${v.pz.k} graded deals, so one deal can go either way.</div>` : ""}
+      ${v.pz ? pzDoneHTML(v) : ""}
       <div class="suits" aria-hidden="true"><span>&spades;&#xFE0E;</span><span class="r">&hearts;&#xFE0E;</span><span>&clubs;&#xFE0E;</span><span class="r">&diams;&#xFE0E;</span></div>
     </div>
     <ul class="standings">${order.map(i=>`<li class="${ld.winners.includes(i) ? "win" : ""}${v.me===i ? " is-live" : ""}"><span><span class="pos">${pos(i)}</span>${esc(olNames(v)[i])}</span><span class="pts">${ld.totals[i]}</span><span class="ol-made">made ${made(i)} of ${R.length}</span></li>`).join("")}</ul>
@@ -11596,11 +11624,15 @@ function olFlyFrom(b, c, play, sp, vx){
   const slot = to.classList.contains("ol-slot"), tx = q.left + q.width/2, ty = q.top + q.height*(slot ? .5 : .62), tw = 56;
   const D = Math.round(Math.min(360, Math.max(140, 3*Math.hypot(tx - x, ty - y) / Math.max(sp || 0, 0.8)))), fr = Math.max(-28, Math.min(28, (vx || 0)*30));
   Object.assign(ol.fly, { tx, ty, tw, D, fr });
-  const w0 = b.offsetWidth || tw, h = b.offsetHeight || 100, s0 = r.width / w0, fs = tw / w0;
+  olFlyGo(b, ol.fly);
+}
+// A held card flies to (f.tx, f.ty) as a CSS transition and stays there; olFlyIn picks it up mid-flight when the next render lands it.
+function olFlyGo(b, f){
+  const w0 = b.offsetWidth || f.tw, h = b.offsetHeight || 100, s0 = f.w / w0, fs = f.tw / w0;
   const dx = parseFloat(b.style.getPropertyValue("--dx")) || 0, dy = parseFloat(b.style.getPropertyValue("--dy")) || 0;
-  b.style.setProperty("--fd", D + "ms"); b.style.setProperty("--fs", fs.toFixed(3)); b.style.setProperty("--fr", fr.toFixed(1) + "deg");
-  b.classList.add("fling");
-  b.style.setProperty("--dx", (dx + tx - x).toFixed(1) + "px"); b.style.setProperty("--dy", (dy + ty - y - (b.closest(".ol-hand") ? .8*h*(s0 - fs) : 0)).toFixed(1) + "px");
+  b.style.setProperty("--fd", f.D + "ms"); b.style.setProperty("--fs", fs.toFixed(3)); b.style.setProperty("--fr", f.fr.toFixed(1) + "deg");
+  b.classList.add("held", "fling");
+  b.style.setProperty("--dx", (dx + f.tx - f.x).toFixed(1) + "px"); b.style.setProperty("--dy", (dy + f.ty - f.y - (b.closest(".ol-hand") ? .8*h*(s0 - fs) : 0)).toFixed(1) + "px");
 }
 function olFlyIn(){
   const f = ol.fly;
@@ -11699,7 +11731,14 @@ function olFling(e, b, go, drop){
     const t1 = performance.now(), s0 = trail.find(p=> t1 - p[0] <= 90) || trail.at(-1), dt = Math.max(16, t1 - s0[0]), vx = (ev.clientX - s0[1]) / dt, vy = (ev.clientY - s0[2]) / dt, up = ev.clientY - y0;
     const flick = up < -70 || (up < -25 && vy < -0.5), at = ev.type==="pointerup" && b.isConnected ? (drop ? drop(ev) : flick || over(ev)) : null;
     const fly = at && !drop ? olFlySnap(b, Math.hypot(vx, vy), vx) : null;
-    if(at && go(at)){ b.classList.add("going"); if(fly){ ol.fly = fly; olFlyIn(); } return; }
+    if(fly) ol.fly = fly;
+    if(at && go(at)){
+      b.classList.add("going");
+      if(fly && !matchMedia("(prefers-reduced-motion: reduce)").matches) $$("#app .ol-hand .olc.going").forEach(x=>{ const s = fly.snap.get(x.dataset.pdcard || x.dataset.shcard || x.dataset.cbcard || x.dataset.bmpass); if(s){ x.classList.add("drag"); olFlyGo(x, { ...fly, ...s }); } });
+      if(fly) olFlyIn();
+      return;
+    }
+    if(fly && ol.fly===fly) ol.fly = null;
     b.classList.remove("drag"); b.style.removeProperty("--dx"); b.style.removeProperty("--dy");
     if(ol.redraw) render();
   };
@@ -14851,6 +14890,8 @@ function prPlay(P, s, card){
   P.version++;
 }
 function prAct(P, fn, a){
+  if(P.pzQ && P.pzQ.length) throw new Error("Your move comes after the replay. Tap Skip to go straight there.");
+  const pk = P.pz && P.pz.ask && P.status==="play" && P.turn===0 ? (fn==="cw_ol_bid" ? a.p_bid : fn==="cw_ol_trumps" ? a.p_suit : a.p_card) : null;
   if(P.tut && P.status==="play" && P.turn===0){
     const [f, x] = tuNext(P), c = P.cur, got = fn==="cw_ol_bid" ? a.p_bid : fn==="cw_ol_trumps" ? a.p_suit : a.p_card;
     P.coach = null;
@@ -14858,9 +14899,10 @@ function prAct(P, fn, a){
   }
   if(fn==="cw_ol_bid") prBid(P, 0, a.p_bid);
   else if(fn==="cw_ol_trumps") prTrumps(P, 0, a.p_suit);
-  else if(fn==="cw_ol_play") prPlay(P, 0, a.p_card);
-  else throw new Error("Not in practice.");
-}
+    else if(fn==="cw_ol_play") prPlay(P, 0, a.p_card);
+    else throw new Error("Not in practice.");
+    if(pk!=null) pzLock(P, pk);
+  }
 function prGame(P){ return { players:P.players.map(p=> p.name), settings:P.settings, rounds:P.rounds.map(r=> ({ ...r, recorded:true })) }; }
 function prView(P, me){
   const c = P.cur;
@@ -14919,14 +14961,14 @@ function prKick(){
   if(P.moving) return;
   if(P.status!=="play"){ if(P.tut) LS.set(WH_TUT_KEY, "1"); return; }
   if(ol.paused || (P.tut && P.seen < P.roundIdx)) return;
-  if(!P.players[P.turn].bot) return;
+  if(!P.players[P.turn].bot && !(P.pzQ && P.pzQ.length)) return;
   const wait = Math.max(P.lastTrick && P.lastTrick!==P.kicked ? 1400 : 0, ol.ann ? ol.ann.until - Date.now() + 500 : 0, P.phase==="trumps" ? OL_BOX_WAIT - BOT_GAP : 0, olFunLeft(ol.view));
   P.kicked = P.lastTrick;
   P.timer = setTimeout(()=>{
     if(ol.local!==P || ol.paused || ol.ann || (ol.hold && ol.hold.r!==P.roundIdx)) return;
-    const t0 = Date.now();
-    prBotMove(P);
-    P.moving = setTimeout(()=>{ P.moving = null; if(ol.local!==P) return; olApply(prView(P, 0)); prKick(); }, Math.max(0, BOT_GAP - (Date.now() - t0)));
+    const t0 = Date.now(), q = !!(P.pzQ && P.pzQ.length);
+    if(q) pzStep(P); else if(P.players[P.turn].bot) prBotMove(P); else return;
+    P.moving = setTimeout(()=>{ P.moving = null; if(ol.local!==P) return; olApply(prView(P, 0)); prKick(); }, Math.max(0, (q ? 300 : BOT_GAP) - (Date.now() - t0)));
   }, wait);
 }
 function prSeat(name){
@@ -15474,6 +15516,7 @@ function prWire(){
   const d = $("#prDeal"); if(d) d.onclick = ()=> olAct(async ()=> prStart());
   const a = $("#prAgain"); if(a) a.onclick = ()=> olAct(async ()=> prStart());
   $$("#app [data-pzalt]").forEach(b=> b.onclick = ()=> olAct(async ()=>{ const P = ol.local; if(P && P.pz) pzStart(P.pz.day, b.dataset.pzalt); }));
+  const pk = $("#pzSkip"); if(pk) pk.onclick = ()=> olAct(async ()=> pzSkip());
   const tu = $("#tuStart"); if(tu) tu.onclick = ()=> olAct(async ()=> tuStart());
   const tg = $("#tuGo"); if(tg) tg.onclick = ()=>{ const P = ol.local; if(!P || !P.tut) return; P.seen = P.roundIdx; olApply(prView(P, 0)); prKick(); };
   $$("#app [data-ba]").forEach(b=> b.onclick = ()=> baStart(b.dataset.ba));
@@ -18393,13 +18436,13 @@ function cbTableHTML(v, fb){
       const left = Math.max(0, (v.until || 0) - Date.now() - (ol.skew || 0));
       body = `<p>${x.s===me ? "You claim" : `${esc(names[x.s])} claims`} <b>${x.claim}</b>${x.taken.map(t=> ` · ${nameOf(t.s)} ${t.s===me ? "say" : "says"} <b>${t.claim}</b>`).join("")}</p><div class="cb-win"><i style="--d:${CB_CLAIM_MS}ms;--dl:-${CB_CLAIM_MS - left}ms"></i></div>`;
     }
-    const slot = j=> j*48 + (j===4 ? 10 : 0), five = [...x.cards, v.starter];
+    const slot = j=> j*48, five = [...x.cards, v.starter].sort((a, b)=> cbRk(b) - cbRk(a) || "CDHS".indexOf(a[1]) - "CDHS".indexOf(b[1]));
     const fx = !x.parts ? "" : x.parts.map((f, i)=>{
       const kc = /pair/.test(f.k) ? "pair" : f.k, cs = kc==="run" ? f.cards.slice().sort((a, b)=> cbRk(a) - cbRk(b)) : f.cards;
       const gap = kc==="pair" ? 26 : kc==="fifteen" ? 40 : 48, x0 = 123 - ((cs.length - 1)*gap + 44)/2, mid = (cs.length - 1)/2;
       return `<span class="cb-fx k-${kc}" style="--fd:${d(i)}s" aria-hidden="true">${cs.map((c, j)=>{ const tx = x0 + j*gap, dir = j < mid ? 1 : j > mid ? -1 : 0; return `<span class="olc cb-g${olRed(c) ? " r" : ""}" style="left:${tx.toFixed(1)}px;--sx:${(slot(five.indexOf(c)) - tx).toFixed(1)}px;--tap:${dir*7}px;--tr:${dir*6}deg;--fan:${((j - mid)*9).toFixed(1)}deg;--gi:${j}">${olFace(c)}</span>`; }).join("")}<b class="cb-fxp">${cbSay(f)}</b></span>`;
     }).join("");
-    panel = `<div class="cb-show"><h3>${x.s===me ? `Your ${x.kind}` : `${esc(names[x.s])}'s ${x.kind}`}</h3><div class="cb-cards">${x.cards.map(c=> cbCardHTML(c)).join("")}${cbCardHTML(v.starter, "st")}${fx}</div>${body}</div>`;
+    panel = `<div class="cb-show"><h3>${x.s===me ? `Your ${x.kind}` : `${esc(names[x.s])}'s ${x.kind}`}</h3><div class="cb-cards">${five.map(c=> cbCardHTML(c, c===v.starter ? "st" : "")).join("")}${fx}</div>${body}</div>`;
   }
   if(play && (ol.paused || v.paused)) call = ol.local ? "Paused · the bots wait for you" : "Paused";
     else if(ph==="peg" && v.call && v.call.parts.length){

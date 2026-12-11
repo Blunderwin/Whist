@@ -120,7 +120,7 @@ function worker(){
   Object.assign(O, workerData.o);
   const html = readPage(), quiet = { warn:()=>{ errs++; }, error:()=>{ errs++; }, log(){} }, M = Object.create(Math);
   M.random = ()=> rand.fn();
-  E = new Function("crypto", "console", "Math", `${engineSource(html)}\nreturn { BOT_PERSONAS, prNew, prDeck, prBotMove, prBid, prTrumps, prPlay, prBan, prKnow, botBid, botTrumps, botPlay, bcStr, bcInt, bCfg, bWeight };`)(webcrypto, quiet, M);
+  E = new Function("crypto", "console", "Math", `${engineSource(html)}\n${grab(html, "olHash")}\n${grab(html, "pzRng")}\nreturn { BOT_PERSONAS, prNew, prDeck, prBotMove, prBid, prTrumps, prPlay, prBan, prKnow, botBid, botTrumps, botPlay, bcStr, bcInt, bCfg, bWeight, pzRng };`)(webcrypto, quiet, M);
   NAMES = new Function(`${grab(html, "BOT_NAMES")}\nreturn BOT_NAMES;`)();
   parentPort.on("message", job=>{
     const t = Date.now(), e0 = errs;
@@ -139,12 +139,12 @@ function find(job){
   R = seeded(...seed());
   let spec = job.spec, tries = 0;
   if(spec.script){
-    for(let i=0;i<3;i++){ const p = attempt(spec); tries++; if(p) return { p, tries }; }
+    for(let i=0;i<3;i++){ const p = attempt(spec, job.day); tries++; if(p) return { p, tries }; }
     spec = specFor(job.day);
   }
   for(let i=1;i<=O.tries;i++){
     if(i % 50===0) spec = specFor(job.day);
-    const p = attempt(spec); tries++;
+    const p = attempt(spec, job.day); tries++;
     if(p) return { p, tries };
   }
   return null;
@@ -239,7 +239,47 @@ function keep(g, mid, gap){
   return tied.length <= 2 && rest.length > 0 && top - Math.max(...rest.map(x=> x[2])) >= gap && !tied.some(x=> String(x[0])===String(mid));
 }
 
-function attempt(spec){
+// One answer played on one deal as the page stages it (pzStart, §25 Showcase deal): you at seat 0, the day's personas and seeded bot moves,
+// your later cards a lv Professor the others take for a person, as you are at the table.
+function stage(p, day, dealt, key, lv){
+  const n = p.n, at = x=> (x - p.s + n) % n, from = s=> (s + p.s) % n, pr = E.pzRng("pz|" + day), deck = [];
+  const players = Array.from({length:n}, (_, s)=> ({ name:"Seat " + s, bot:s ? { persona:E.BOT_PERSONAS[Math.floor(pr()*E.BOT_PERSONAS.length)], level:p.lv } : { persona:prof(), level:lv, human:true } }));
+  for(let i=0;i<p.c*n;i++) deck.push(dealt[from((at(p.d) + 1 + i) % n)][Math.floor(i / n)]);
+  const P = E.prNew(players, p.c, { dealer:at(p.d), decks:[deck] });
+  P.one = true;
+  while(P.phase==="bid" && !(p.t==="bid" && P.turn===0)) E.prBid(P, P.turn, p.b[from(P.turn)]);
+  if(p.t==="play"){ E.prTrumps(P, P.turn, p.tr); for(const x of (p.pl || "").match(/../g) || []) E.prPlay(P, P.turn, x); }
+  P.seed = "pz|" + day;
+  if(p.t==="bid") E.prBid(P, 0, key); else if(p.t==="trumps") E.prTrumps(P, 0, key); else E.prPlay(P, 0, key);
+  while(P.status==="play") E.prBotMove(P);
+  const r = P.rounds[0], st = P.settings, k = r.tricks[0], ok = r.bids[0]===k;
+  return { ok, over:k > r.bids[0], pts:ok ? st.bonus + (st.addTricks ? k : 0) : st.failTricks ? k : 0 };
+}
+// The deal the table plays (§25 Showcase deal): the best answer makes it with a lv or Medium seat, every answer clear below it misses with a
+// lv, Medium or Easy one. Of the first 12, the one whose misses go the usual way, then whose gap is nearest the published gap.
+function showcase(p, day, g, deals){
+  const top = Math.max(...g.map(x=> x[2])), best = g.find(x=> x[2]===top)[0], rest = g.filter(x=> x[2] < top - 2);
+  const gap = top - Math.max(...rest.map(x=> x[2])), lvs = [...new Set([p.lv, "medium", "easy"])], picks = [];
+  for(const dealt of deals){
+    const b = stage(p, day, dealt, best, p.lv);
+    if(!b.ok || !stage(p, day, dealt, best, "medium").ok) continue;
+    let ok = true, odd = 0, hi = -Infinity;
+    for(const x of rest){
+      for(const lv of lvs){
+        const r = stage(p, day, dealt, x[0], lv);
+        if(r.ok){ ok = false; break; }
+        if(lv===p.lv){ hi = Math.max(hi, r.pts); if(r.over!==(x[3] >= 100 - x[1] - x[3])) odd++; }
+      }
+      if(!ok) break;
+    }
+    if(ok) picks.push({ dealt, odd, d:Math.abs(10 * (b.pts - hi) - gap) });
+    if(picks.length >= 12) break;
+  }
+  picks.sort((a, b)=> a.odd - b.odd || a.d - b.d);
+  return picks.length ? picks[0].dealt : null;
+}
+
+function attempt(spec, day){
   const sc = spec.script, t = spec.t;
   const n = sc ? sc.n : spec.n, cards = sc ? sc.c : spec.c, dealer = sc ? sc.d : rnd(n);
   let you = sc ? sc.s : t==="trumps" ? null : rnd(n);
@@ -272,7 +312,12 @@ function attempt(spec){
   const nm = bShuf(NAMES.slice()).slice(0, n);
   nm[you] = "You";
   const p = { t, n, c:cards, d:c.dealerIndex, s:you, nm, h:c.dealt[you].join(""), b:c.bids.slice(), tr:t==="play" ? c.trumps : null, ld:c.lead,
-    pl:[...c.plays.flatMap(x=> x.cards), ...P.trick].map(e=> e.c).join(""), o:g, hb:hard, mb:mid, k:O.pub, lv:O.level, x:c.dealt.map(h=> h.join("")) };
+    pl:[...c.plays.flatMap(x=> x.cards), ...P.trick].map(e=> e.c).join(""), o:g, hb:hard, mb:mid, k:O.pub, lv:O.level };
+  const played = Array.from({length:n}, ()=> []);
+  for(const e of [...c.plays.flatMap(x=> x.cards), ...P.trick]) played[e.s].push(e.c);
+  const xd = showcase(p, day, g, fresh.map(h=> h.map((r, s)=> s===you ? c.dealt[you] : [...played[s], ...r])));
+  if(!xd) return null;
+  Object.assign(p, { x:xd.map(h=> h.join("")), xs:1 });
   if(sc){ p.sid = sc.sid; if(sc.q) p.q = sc.q; }
   return p;
 }

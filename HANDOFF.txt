@@ -7246,7 +7246,9 @@ tools/puzzlegen.mjs, tools/pznotes.json, explanations, notes, too many,
 SCRIPTS, sid, specFor, fit, bWeight, fresh deals, --pub, --redo, --fit,
 table shape, play it out, pzStart, pzFill, pzRng, pzPlay, pzAgainHTML,
 data-pzalt, P.one, P.pz, P.seed, seeded bot moves, --why, why data,
-tools/pzwhy.json, rebuild, dealOut, how the best answer is found
+tools/pzwhy.json, rebuild, dealOut, how the best answer is found,
+showcase deal, showcase, stage, xs, bot.human, pzGo, pzStep, pzSkip,
+pzLock, pzDoneHTML, P.pzQ, P.pz.ask, late, at the table, replay, Skip
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. The page and a Node tool; no schema, nothing online.
 - One decision a day, the same for everyone: bid (your hand, the bids
@@ -7254,9 +7256,11 @@ Status: Dec 2026. The page and a Node tool; no schema, nothing online.
   bidder) or play (bids, trumps, the tricks so far, your hand). It is a
   fold above Challenges in one panel on the Online home (closed until
   tapped; ol.pzOpen, set in pzWire; its summary reads #N, to do or done,
-  and the streak; an open panel until Dec 2026). Answering needs no
-  server, but only the online home draws it; it hides when PZ is empty or
-  Bridge is picked. Days run 6am to 6am London (pzDay).
+  and the streak; an open panel until Dec 2026). Before you answer it
+  shows the table size, the question and Play today's puzzle (#pzGo);
+  after, the scene, the results and Share. Answering needs no server, but
+  only the online home draws it; it hides when PZ is empty or Bridge is
+  picked. Days run 6am to 6am London (pzDay).
 - The list lives in the page between the PZ:BEGIN and PZ:END lines, one
   puzzle a line, written only by tools/puzzlegen.mjs. A puzzle: day, t,
   n, c (cards), d (dealer), s (your seat), nm (names, yours "You"), h
@@ -7265,9 +7269,10 @@ Status: Dec 2026. The page and a Node tool; no schema, nothing online.
   ([answer, made %, average points ×10, % that took too many tricks]),
   hb and mb (Hard's and Medium's own answers), k and lv (deals and level
   it was graded on), e (the explanation, from tools/pznotes.json), sid
-  and q for scripted ones, and x (the real deal: every seat's hand as
-  dealt, yours included), which only Play it out reads. Lines made
-  before x came back (8 Dec 2026 and earlier) have none.
+  and q for scripted ones, x (every seat's hand as dealt, yours included;
+  only the table reads it) and xs (1 when x is the showcase deal, below;
+  without it x is the real deal the position came from). Lines made
+  before x came back (8 Dec 2026 and earlier) have neither.
 - Tables (specFor): types rotate by day (bid, trumps, play); each day
   draws 3 to 7 players and 2 cards up to the most that table deals (10,
   or 52 over the players), 4 at least for a play puzzle. A day with
@@ -7286,13 +7291,27 @@ Status: Dec 2026. The page and a Node tool; no schema, nothing online.
   checks, then --pub (192) fresh deals must agree. Only the fresh numbers
   are published (k in the puzzle), so the deals that picked a puzzle
   never grade it, and 192 halves the noise 48 had.
+- Showcase deal (showcase, stage): the x a new puzzle is published with.
+  From its --pub deals, one where the best answer makes its bid with your
+  later cards played by a lv and by a Medium Professor, and every answer
+  graded clear below it (more than 0.2 points) misses with a lv, a Medium
+  and an Easy one; an answer tied with the best is neither. stage plays
+  it as pzStart stages it: you at seat 0, personas from pzRng("pz|" +
+  day), P.seed on, your seat a bot the others take for a person
+  (bot.human), so a line copied at the table gets the replies the tool
+  saw. Of the first 12 that pass, the one whose misses go the usual way
+  (over or under, as most of that answer's deals do), then whose gap is
+  nearest the published gap, is kept. None pass: no puzzle. It shows the
+  answer working and never grades it. It rests on the bots playing the
+  same on the page and in Node for the same random numbers: no time
+  limit at hard, medium or easy.
 - Scripted puzzles (SCRIPTS in the tool): your hand and the bids are
   fixed, the other hands random, held to the same test; each goes into
   the first free day once. One with nothing clear in 3 deals gives that
   day to a generated puzzle and waits for the next run.
 - Answers stay on the phone: cw_pz in localStorage, day to answer, one go
-  and no changing it. A tap counts only on the day the panel was drawn
-  for (data-day); one left open past 6am redraws instead. Grade: within
+  and no changing it, locked at the table (Answering at the table, below).
+  Grade: within
   0.5 points of the best green, within 2
   yellow, else red (PZ_SQ). Streak: days answered in a row to today, or to
   yesterday before today's is done. Share: number, square, the last seven
@@ -7304,37 +7323,48 @@ Status: Dec 2026. The page and a Node tool; no schema, nothing online.
   the best answer is found): where the position came from, the likely
   deals, the play-outs and the two columns. The likely deals are the
   answer: every
-  layout that fits what you could see, weighted by the bids. The real
-  hands are one way the cards could lie, so luck: they never set the
-  grade and the results never show them; Play it out deals them.
+  layout that fits what you could see, weighted by the bids. Any one
+  deal is luck, so no deal sets the grade.
   History: the real deal's hands and made % were once shown here and
   read as contradicting the bars, so x was dropped; it came back in Dec
-  2026 for Play it out only.
-- Play it out (pzStart; Play it out under the results, #pzPlay): your
-  locked answer played to the end of the hand on the Practice table
-  (§17), against lv bots, never saved. Seats turn so you sit at 0. The
-  deal: the real one (x), the same for everyone (P.pz.real; the done
-  screen says so). A line without x falls back to 64 fills of the
-  unseen cards that fit the counts and shown voids (pzFill), drawn from
-  a generator seeded by the day (pzRng), one picked in proportion to
-  bWeight as puzzlegen's fit does, the same for everyone until the
-  engine or that day's line changes. The bids, trumps and tricks before the puzzle
-  replay as given (you as a Professor bot, then your seat handed to you),
-  then the answer. P.one ends the game after that hand (prPlay);
-  otherwise it is hand 1 of c, as graded, so the hook, k.left and the
-  scores sheet's "Hand 1 of c" match the grading. The done screen says
-  the grade comes from all k deals.
+  2026 for Play it out, and became the showcase deal later that month.
+- At the table (pzStart): Play today's puzzle and Play it out (#pzPlay)
+  both open the Practice table (§17), against lv bots, never saved.
+  Seats turn so you sit at 0. The deal is x (the showcase deal, or the
+  real one on an older line: P.pz.xs, P.pz.real); a line without x falls
+  back to 64 fills of the unseen cards that fit the counts and shown
+  voids (pzFill), drawn from a generator seeded by the day (pzRng), one
+  picked in proportion to bWeight as puzzlegen's fit does. The moves
+  before yours (bids, trumps, tricks) are staged first, then replayed
+  from P.pzQ by prKick 300ms apart (pzStep; trick holds and the trumps
+  call as usual); Skip (#pzSkip, pzSkip) plays the rest at once, and
+  prAct refuses a move while the queue runs. P.one ends the game after
+  that hand (prPlay); otherwise it is hand 1 of c, as graded, so the
+  hook, k.left and the scores sheet's "Hand 1 of c" match the grading.
+- Answering at the table (P.pz.ask): unanswered, the queue stops at your
+  decision and the tray reads Puzzle #N. Your move is played first, then
+  locked into cw_pz (pzLock), so an illegal tap only errors. Answered on
+  another tab already: that answer stays. Past 6am while at the table:
+  the move plays but isn't saved (late) and the done screen says so. Play
+  today's puzzle checks the day first; a panel left open past 6am
+  repaints. Answered already (Play it out, Any answer), the answer joins
+  the queue and you play on from it.
+- Done screen (pzDoneHTML): the locked grade, then on a showcase deal
+  that the best answer makes it here and the others miss when played
+  well, and whether you made it with the best; on an older line the real
+  or likely deal line. Either way the grade comes from all k deals.
 - Seeded bots (P.seed, prBotMove): each bot move runs with Math.random
   swapped for pzRng keyed on the seed, the hand, the seat and this hand's
   bids, trumps and cards so far, then put back. The same position always
   gets the same reply, on every phone and every go; a different answer or
   card is a different position, so the bots answer it afresh. Hard has
-  no time limit on the page, so nothing cuts a search short. Unset
-  (Practice, lab, puzzlegen), nothing changes. The Daily deal does the
-  same in cw-bot (§24 Seeded bots).
+  no time limit on the page, so nothing cuts a search short. puzzlegen's
+  stage sets it too, so the showcase deal plays as it will on the page.
+  Unset (Practice, lab, puzzlegen's grading), nothing changes. The Daily
+  deal does the same in cw-bot (§24 Seeded bots).
 - Any answer on replay (pzAgainHTML, data-pzalt): the done screen names
-  the answer just played and offers every answer, yours marked, on the
-  same deal. The grade stays the locked answer's.
+  the answer just played and offers every answer, best first and marked,
+  yours marked, on the same deal. The grade stays the locked answer's.
 - Explanations: written by Claude in a session after a run. They live
   in tools/pznotes.json, one JSON object, day to { h, e }; every run
   copies each e into its day's puzzle while that puzzle's hand is still
@@ -7377,7 +7407,7 @@ Status: Dec 2026. The page and a Node tool; no schema, nothing online.
   deals a made % is good to about ±4 and an average to about ±0.4
   points, so treat a gap under about 8% made or 0.5 points as noise and
   build no reason on it. Plain text (the page escapes it), suit symbols
-  ♠♥♦♣, card names like K♠, under 300 characters, nothing from the real
+  ♠♥♦♣, card names like K♠, under 300 characters, nothing from the
   hands in x, and no "the bots" except as the opponents. Say "usually"
   when a thing holds most of the time: Play it out shows one deal,
   which can go either way.
@@ -7516,7 +7546,9 @@ at once (ol.cbGone, keyed by deal, cleared when the send ends; back on error).
 Pegging: drag a card
 onto the felt or flick it up (olFling, §28), or tap a card, tap again to
 play (a mouse plays at once); cards past 31 are dimmed and won't drag. The show:
-a panel with the four and the starter; at the reveal each formation plays
+a panel with the four and the starter in one row, high on the left as the
+hand sorts, the starter in its place with a gold ring (until Dec 2026 the
+four as held, the starter last after a gap); at the reveal each formation plays
 in turn, CB_FX_S apart (timed from ol.cbRev): copies of its cards (.cb-fx,
 over a dimmed backdrop) lift from their places, arrange themselves and
 act it out, by kind: a fifteen taps together, a pair clinks, a run swoops
@@ -7870,7 +7902,11 @@ the target under the finger is lit (.drop) while held. A card played
 this way glides from where it was let go to the pile (olFlySnap, then
 olFlyIn, as Whist's olFlyFrom; aimed at the top pile card, else the
 felt), and every card of the play flies with it from its own place in
-the hand, landing together. History: until Dec 2026 a flicked card shot
+the hand, landing together. The flight starts at once and holds at the
+pile until the reply renders (olFlyGo, shared with olFlyFrom), and ol.fly
+is set before go() so a local game's synchronous render picks it up.
+Until Dec 2026 the card faded at the let-go point and was gone for the
+whole round trip. History: until Dec 2026 a flicked card shot
 off the top of the screen and the play then flew in from the seat, each
 card 90ms after the one before (e.i; bots' plays still do). No
 Play button since Dec 2026. On your turn a box on the
