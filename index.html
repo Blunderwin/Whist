@@ -13984,13 +13984,15 @@ function olChatKb(){ clearTimeout(ol.kbT); ol.kbT = setTimeout(olChatKbSet, 150)
 function olChatKbSet(){
   const vv = window.visualViewport, sh = $("#olChatBox .ol-sheet"), a = document.activeElement;
   if(!vv || !sh || !a || a.id!=="olChatIn") return;
-  const k = Math.round(innerHeight - vv.height - vv.offsetTop), cur = parseInt(sh.style.getPropertyValue("--kb")) || 0;
+  const k = Math.round(innerHeight - vv.height), cur = parseInt(sh.style.getPropertyValue("--kb")) || 0;
   if(k <= 120) return;
   sh.dataset.kbok = "1";
-  if(Math.abs(k - cur) < 4) return;
-  sh.style.setProperty("--kb", k + "px");
-  const o = innerWidth > innerHeight ? "l" : "p";
-  try{ const s = JSON.parse(localStorage.getItem("cw_ol_kb") || "{}"); s[o] = k; localStorage.setItem("cw_ol_kb", JSON.stringify(s)); }catch(e){}
+  if(Math.abs(k - cur) >= 4){
+    sh.style.setProperty("--kb", k + "px");
+    const o = innerWidth > innerHeight ? "l" : "p";
+    try{ const s = JSON.parse(localStorage.getItem("cw_ol_kb") || "{}"); s[o] = k; localStorage.setItem("cw_ol_kb", JSON.stringify(s)); }catch(e){}
+  }
+  if(vv.offsetTop > 0 || scrollY > 0) scrollTo(0, 0);
 }
 function olChatClose(){
   if(window.visualViewport){ visualViewport.removeEventListener("resize", olChatKb); visualViewport.removeEventListener("scroll", olChatKb); }
