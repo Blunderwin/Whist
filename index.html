@@ -1303,9 +1303,15 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-float{position:fixed;inset:0;z-index:47;pointer-events:none}
 .ol-float .ol-bub{position:fixed;translate:-50% -50%;transform-origin:50% 50%}
 .ol-chat .ol-clog{list-style:none;margin:10px 0;padding:0;max-height:34svh;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
-.ol-chat[data-olmode] .ol-clog{max-height:84px}
-.ol-chat[data-olmode="type"] .ol-mute{display:none}
+.ol-chat[data-olmode="chat"] .ol-clog{max-height:96px}
+.ol-chat[data-olmode="type"] .ol-clog,.ol-chat[data-olmode="emo"] .ol-clog,.ol-chat[data-olmode="type"] .ol-mute{display:none}
 .ol-chat [data-olpane="emo"],.ol-chat [data-olpane="chat"]{min-height:calc(var(--kb,0px) - 52px)}
+.ol-chat{transition:padding-bottom .25s ease}
+#olChatBox .ol-shade{animation:olShIn .2s ease both}
+#olChatBox .ol-sheet{animation:olSheetIn .25s cubic-bezier(.2,.8,.3,1) both}
+@keyframes olShIn{from{opacity:0}}
+@keyframes olSheetIn{from{transform:translate(-50%,100%)}}
+@media (prefers-reduced-motion:reduce){ #olChatBox .ol-shade,#olChatBox .ol-sheet{animation:none} }
 .ol-clog li{font-size:15px;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
 .ol-clog li b{margin-right:6px;font-weight:600}
 .ol-clog li.me b{color:var(--blue)}
@@ -13967,7 +13973,7 @@ function olChatKb(){
   const vv = window.visualViewport, sh = $("#olChatBox .ol-sheet");
   if(!vv || !sh) return;
   const k = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
-  sh.style.bottom = k + "px";
+  sh.style.paddingBottom = k > 40 ? (k + 10) + "px" : "";
   if(k > 120){ ol.kbH = k; sh.style.setProperty("--kb", k + "px"); }
 }
 function olChatClose(){
