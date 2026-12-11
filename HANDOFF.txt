@@ -53,8 +53,9 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
 ════════════════════════════════════════════════════════════
 1. One file. All code ships in index.html: no build, no framework, no
    charting library (charts are hand-rolled SVG). A dependency is a decision.
-   The only other served files are the icons (§11 Look & Feel) and sw.js,
-   the offline service worker (§1 Product & Deploy). Other code: the
+   The only other served files are the icons (§11 Look & Feel), the web
+   app manifest, manifest.webmanifest (§11), and sw.js, the offline
+   service worker (§1 Product & Deploy). Other code: the
    cw-bot and cw-games Edge Functions (supabase/functions/cw-bot/index.ts,
    §17; supabase/functions/cw-games/index.ts, §30), which run on Supabase,
    not Pages, and hold no secret; and the tools under
@@ -158,7 +159,8 @@ KEYWORDS: clone, remote, history, whist.html
 ════════════════════════════════════════════════════════════
 Clone at ~/Whist, remote git@github-personal:Blunderwin/Whist.git (§12).
 History is GitHub web uploads of index.html; an earlier whist.html was renamed
-into it. Nothing besides the app, sw.js (§1), the icons (icon.svg, apple-touch-icon.png),
+into it. Nothing besides the app, sw.js (§1), the icons (icon.svg, apple-touch-icon.png,
+icon-192.png, icon-512.png), manifest.webmanifest (§11),
 this file, CLAUDE.md, .gitignore, .claude/settings.json, supabase/functions/
 (the cw-bot Edge Function, §17), tools/ (the local lab, §17) and briefs/ is
 tracked. briefs/ holds session briefs for open work (§15); each brief is
@@ -2116,7 +2118,8 @@ Seat figure (Luck, above) reads the same replays.
 KEYWORDS: theme, The Deck, tokens, paper, card, ink, red, blue, gold, navy,
 card back, court frame, royal flush, hand, pc, court, suits ornament, tabs,
 corner index, idx, pip, ace of spades, aceSpade, fonts, icon, favicon,
-king of hearts, apple-touch-icon, home screen, theme-color, champCup, CHAMP_ICON,
+king of hearts, apple-touch-icon, home screen, manifest, webmanifest, Android,
+install, icon-192, icon-512, theme-color, champCup, CHAMP_ICON,
 kCorner, aCorner, dark mode, prefers-color-scheme, color-scheme, --track,
 felt, card table, olc, th-dark, data-felt, --felt-a, --felt-b, bottom tab
 bar, page bar, nav.crumb, crumbs, paintCrumb, crumbDraw, crumbAll, CRUMB_BACK, crumbHasBack, crumbUp,
@@ -2266,11 +2269,21 @@ the top) with a navy card-back lattice. (Until 30 Nov 2026 the ace's index
 was a lone small spade, the fan 25°, and the background paper.)
 The letters are paths, not text, so they render without
 the web fonts. iOS needs a PNG, so apple-touch-icon.png is rendered from it
-at 180×180 with qlmanage -t -s 180 -o . icon.svg, then renamed; regenerate
-it whenever the SVG changes. apple-mobile-web-app-title is "Whist";
-theme-color is --paper for each scheme (two meta tags with media queries).
-iOS caches home-screen icons: remove and re-add the
+at 180×180 with qlmanage -t -s 180 -o . icon.svg, then renamed; icon-192.png
+and icon-512.png are rendered the same way at those sizes for Android.
+Regenerate all three whenever the SVG changes. apple-mobile-web-app-title is
+"Whist"; theme-color is --paper for each scheme (two meta tags with media
+queries). iOS caches home-screen icons: remove and re-add the
 bookmark to see a change.
+Install (Dec 2026): manifest.webmanifest, linked from the head, makes the
+app installable on Android (Chrome's Install app): name, short_name Whist,
+start_url and scope ./ (the app root sw.js serves offline, §1), standalone,
+background_color #0b0b0d to match the icon, and the two PNGs plus icon.svg,
+purpose any. Not maskable: the fanned cards reach past the adaptive-icon
+safe zone, so Android shows the icon whole on its own backdrop. The
+manifest and both PNGs are in sw.js's CORE, so they must exist before a
+push. (Before this there was no manifest, so Android offered only a
+bookmark shortcut, not an install.)
 
 ════════════════════════════════════════════════════════════
 §12  TOOLING: BOLITHO, GIT, SURFACES
@@ -7107,7 +7120,7 @@ bmTableHTML, bmDoneHTML, bmWire, ol.bmSel, ol.bmSeats, ol.bmLevel, bmShooter,
 bmTot, bmMoonOpts, bmMoonPts, bmBest, bmPick, bmMoonVal, bmEnd, bmChoose,
 bm_moon, data-bmmoon, shoot the moon, moon, reset, double, Q♠ can't be passed,
 data-bmpass, bm_pass, bmswap, BM_SWAP_MS, pass reveal, Other games, flat Monte Carlo, random
-rollouts, olPassSlots, olCardAria, pass slots, .pk
+rollouts, olPassSlots, olCardAria, pass slots, .pk, olPickFling
 ════════════════════════════════════════════════════════════
 Status: phases 2–5 (§31), Dec 2026: Practice with bots,
 online (§30), rated with a Hall of Fame (§31). Open to everyone since
@@ -7176,7 +7189,10 @@ this round's points and the total; the lowest total is marked as the
 leader. While passing, your cards toggle (data-bmpass into ol.bmSel, 3 at
 most): a picked card leaves the fan for one of three slots in the middle
 of the felt (olPassSlots, .olc.pk; empty slots dashed .ol-slot), and a
-tap there takes it back (until Dec 2026 a pick was only raised). The same
+tap there takes it back (until Dec 2026 a pick was only raised). Dragging
+a card onto the felt or flicking it up picks it as a tap does (olPickFling,
+through olFling §28; it glides into its slot by data-c); the button still
+sends. A card in a slot doesn't drag. The same
 slots serve Cribbage's throw (§26 Cribbage) and President's give (§28
 President). History: until Dec 2026 a picked card's label took
 olCardName's HTML, which broke the attribute and dropped the slot's
@@ -7394,7 +7410,7 @@ cbResHTML, cbWire, cbOnline, cw_cb_move, cw_cb_create, cw_cb_start,
 cw_cb__view, cw_cb__know, cw_cb__save, cw_cb__tick, cw_cb__close,
 cw_cb__auto, cw_cb__do, cw_cb__step, cw_cb__pending, cw_cb__botnext,
 cw_cb_games, cbcuts, cbcut, botNext, myDeadline, cb-clock, CRIB, ol.cbSel,
-ol.cbPad, ol.cbO, ol.cbSeats, ol.cbLevel, CB_FX_S, cb-fx, cb-cp, Big hand,
+ol.cbPad, ol.cbO, ol.cbSeats, ol.cbLevel, CB_FX_S, cb-fx, cb-cp, Big hand, olPickFling,
 Mega hand, claim pad pages, data-cbpg, ol.cbRev, ol.cbCall,
 tools/cribbagetest.mjs, tools/cwbot.mjs
 ════════════════════════════════════════════════════════════
@@ -7491,7 +7507,8 @@ call (cbKick; olBotKick online). The hand sorts high on the left, ranks
 drawn large (.tbl.cb). Throwing: as Black Maria's pass (§23 Black Maria), a
 picked card (ol.cbSel) leaves the fan for a slot on the felt (olPassSlots,
 one per card thrown, named by crib at 3-player multi-crib, where Swap still
-swaps them) and a tap there takes it back; a box names the crib. Throw hides the thrown cards
+swaps them) and a tap there takes it back; a drag or flick picks as a tap
+does (olPickFling, into the next free slot); a box names the crib. Throw hides the thrown cards
 at once (ol.cbGone, keyed by deal, cleared when the send ends; back on error).
 Pegging: drag a card
 onto the felt or flick it up (olFling, §28), or tap a card, tap again to
@@ -7770,7 +7787,7 @@ ol.pdLevel, data-pdcard, pd_play, pd_pass, pd_give, pile,
 exchange, swap, Scum, titles, pub ladder, Landlord, Designated Driver, match, skip, cur.skip, burn, Burnt, lastTrick.burn,
 tools/pdtest.mjs, olFling,
 pdGo, shGo, drag, flick, fling, pour, pdPourHTML, pdPourLeft, PD_POUR_MS,
-olFlySnap, olFlyIn, olPassSlots, give slots, .drop
+olFlySnap, olFlyIn, olPassSlots, give slots, .drop, olPickFling, controls
 ════════════════════════════════════════════════════════════
 Status: phases 1–5 (§31), Dec 2026: rules core with a
 check script, Practice with bots, online (§30), rated with a Hall of Fame
@@ -7834,8 +7851,13 @@ Tapping a card picks its rank: all of it on lead, as many as the pile needs
 when following; tap a picked card to drop it, another of the rank to add
 it. Ranks that can't beat the pile dim. Drag a card onto the felt or flick
 it up to play (pdGo): the picked cards if it is one of them, else its rank
-as a tap would pick it. olFling is the drag for the other games' hands
-(President, Shithead, Cribbage pegging; Whist and Black Maria use olDrag,
+as a tap would pick it. Controls, every game (Dec 2026): a one-card play
+is drag, flick, or tap twice (a mouse click plays at once); a pick of
+several cards is tap to pick, tap again to drop, and a drag or flick
+commits: it plays (President, Shithead), or in a pass, throw or give
+(§23, §26, the give here) it picks into a slot (olPickFling) and the
+button sends. olFling is the drag for the other games' hands
+(President, Shithead, Cribbage; Whist and Black Maria play use olDrag,
 §16): past 10px the card follows the finger; let go over the felt, or
 flick up as olDrag, and go() plays it or refuses (olRefuse) and it springs
 back; ol.dragAt drops the click that follows; ol.dragging holds redraws

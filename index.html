@@ -7,6 +7,7 @@
 <meta name="description" content="A pub scorekeeper for Contract Whist — classic scoring, plus an optional drinking Twist mode. Bids in, pints poured, last hand decides it." />
 <link rel="icon" type="image/svg+xml" href="icon.svg" />
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="manifest" href="manifest.webmanifest" />
 <meta name="apple-mobile-web-app-title" content="Whist" />
 <meta name="theme-color" content="#f2f0eb" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#0b0b0d" media="(prefers-color-scheme: dark)" />
@@ -1406,8 +1407,8 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .lo-col.drop{background:rgba(246,214,107,.24);box-shadow:inset 0 0 0 2px var(--gold)}
 @keyframes loIn{from{opacity:0;transform:scale(1.35)}}
 @keyframes loPop{0%{opacity:0;scale:.2;box-shadow:0 0 0 2.5px #f6d66b,0 0 18px 2px rgba(246,214,107,.9)}22%{opacity:1;scale:1.7}40%{scale:.9}55%{scale:1.1}70%{scale:1}75%{box-shadow:0 0 0 2.5px #f6d66b,0 0 18px 2px rgba(246,214,107,.9)}}
-.lo-c.nw::after{content:"";position:absolute;left:4px;bottom:4px;width:6px;height:6px;border-radius:50%;background:#e8b52c;box-shadow:0 0 0 1.5px #7a5300}
-.lo-hand .lo-c.nw::after{left:6px;bottom:6px;width:8px;height:8px}
+.lo-c.nw::after{content:"";position:absolute;left:3px;bottom:3px;width:3px;height:3px;border-radius:50%;background:#e8b52c;box-shadow:0 0 0 1px #7a5300}
+.lo-hand .lo-c.nw::after{left:5px;bottom:5px;width:4px;height:4px}
 .lo-col:has(.lo-c.pop){z-index:2}
 .lo-c.pop{z-index:2}
 .lo-tbl .ol-act .ol-tm{top:6px}
@@ -10116,7 +10117,7 @@ function olPassSlots(cs, labs, attr, tr){
     const c = cs[i], at = `left:${50 + (i - (k - 1)/2)*17}%;top:40%`;
     if(!c) return `<span class="ol-slot" style="${at}">${lab}</span>`;
     const cls = `olc${olRed(c) ? " r" : ""}${c[1]===tr ? " tr" : ""}`;
-    return attr ? `<button type="button" class="${cls} pk" ${attr}="${c}" aria-label="Take back ${olCardAria(c)}" style="${at}">${olFace(c)}</button>` : `<span class="${cls}" style="${at}">${olFace(c)}</span>`;
+    return attr ? `<button type="button" class="${cls} pk" ${attr}="${c}" data-c="${c}" aria-label="Take back ${olCardAria(c)}" style="${at}">${olFace(c)}</button>` : `<span class="${cls}" style="${at}">${olFace(c)}</span>`;
   }).join("");
 }
 function olBuzz(p){ try{ if(navigator.vibrate) navigator.vibrate(p); }catch{} }
@@ -11626,7 +11627,7 @@ function olFlyIn(){
 function olFlySnap(b, sp, vx){
   const to = $("#app .ol-trick .olc.top") || $("#app .ol-felt"), q = to && to.getBoundingClientRect();
   if(!q) return null;
-  const card = x=> x.dataset.pdcard || x.dataset.shcard || x.dataset.cbcard;
+  const card = x=> x.dataset.pdcard || x.dataset.shcard || x.dataset.cbcard || x.dataset.bmpass;
   const snap = new Map($$("#app .ol-hand .olc").filter(card).map(x=>{ const r = x.getBoundingClientRect(); return [card(x), { x:r.left + r.width/2, y:r.top + r.height/2, w:r.width }]; }));
   const r = snap.get(card(b));
   if(!r) return null;
@@ -11705,6 +11706,11 @@ function olFling(e, b, go, drop){
   try{ b.setPointerCapture(e.pointerId); }catch{}
   b.addEventListener("pointermove", move);
   ["pointerup","pointercancel","lostpointercapture"].forEach(t=> b.addEventListener(t, end));
+}
+// A pick (§23 pass, §26 throw, §28 give): a hand card dragged onto the felt or flicked up is picked as a tap picks it and glides into its slot; the button still sends.
+function olPickFling(e, b){
+  if(b.classList.contains("pk")) return;
+  olFling(e, b, ()=>{ const t = ol.dragAt; ol.dragAt = 0; b.onclick({}); ol.dragAt = t; return !b.isConnected; });
 }
 // A redraw while a card is held (§16 drag): the held card and the elements it sits in stay in place, everything else is swapped in from viewOnline.
 function olDragPaint(){
@@ -16585,6 +16591,7 @@ function bmWire(){
   $$("#app [data-bmlevel]").forEach(b=> b.onclick = ()=>{ ol.bmLevel = b.dataset.bmlevel; render(); });
   const d = $("#bmDeal"); if(d) d.onclick = ()=> olAct(async ()=> bmStart());
   const a = $("#bmAgain"); if(a) a.onclick = ()=> olAct(async ()=> bmStart());
+  $$("#app [data-bmpass]").forEach(b=> b.onpointerdown = e=>{ const v = ol.view; if(v && v.bm && v.phase==="pass" && !v.passed && !(ol.bmSel && ol.bmSel.sent)) olPickFling(e, b); });
   $$("#app [data-bmpass]").forEach(b=> b.onclick = ()=>{
     const v = ol.view, c = b.dataset.bmpass;
     if(!v || !v.bm || v.phase!=="pass" || v.passed || ol.busy || (ol.bmSel && ol.bmSel.sent)) return;
@@ -17063,7 +17070,7 @@ function pdWire(){
   $$("#app [data-pdlevel]").forEach(b=> b.onclick = ()=>{ ol.pdLevel = b.dataset.pdlevel; render(); });
   const d = $("#pdDeal"); if(d) d.onclick = ()=> olAct(async ()=> pdStart());
   const a = $("#pdAgain"); if(a) a.onclick = ()=> olAct(async ()=> pdStart());
-  $$("#app [data-pdcard]").forEach(b=> b.onpointerdown = e=>{ const v = ol.view; if(v && v.pd && v.phase==="pd" && v.turn===v.me) olFling(e, b, ()=> pdGo(b, b.dataset.pdcard)); });
+  $$("#app [data-pdcard]").forEach(b=> b.onpointerdown = e=>{ const v = ol.view; if(v && v.pd && v.phase==="pd" && v.turn===v.me) olFling(e, b, ()=> pdGo(b, b.dataset.pdcard)); else if(v && v.pd && v.phase==="swap" && v.give && !(ol.pdSel && ol.pdSel.sent)) olPickFling(e, b); });
   $$("#app [data-pdcard]").forEach(b=> b.onclick = ()=>{
     const v = ol.view, c = b.dataset.pdcard;
     if(!v || !v.pd || ol.busy || Date.now() - (ol.dragAt || 0) < 400) return;
@@ -18495,6 +18502,7 @@ function cbWire(){
   $$("#app [data-cbcard]").forEach(b=> b.onpointerdown = e=>{
     ol.ptr = e.pointerType;
     const v = ol.view, c = b.dataset.cbcard;
+    if(v && v.cb && v.status==="play" && v.phase==="discard" && !v.discarded) return olPickFling(e, b);
     if(!v || !v.cb || v.status!=="play" || v.phase!=="peg" || v.turn!==v.me || v.peg.count + cbVal(c) > 31) return;
     olFling(e, b, ()=>{ ol.cbSel = null; olAct(()=> olSend("cw_cb_move", { p_kind:"play", p_arg:c })); return true; });
   });

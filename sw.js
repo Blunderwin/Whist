@@ -1,6 +1,6 @@
 const SHELL = "cw-shell-v1", FONTS = "cw-fonts-v1";
 const APP = new URL("./", location).pathname;
-const CORE = ["./", "icon.svg", "apple-touch-icon.png"];
+const CORE = ["./", "icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "manifest.webmanifest"];
 const WAIT_MS = 3000;
 
 self.addEventListener("install", e=>{
