@@ -3481,9 +3481,9 @@ function splitOnline(gs){
   state.games.onlineBots = gs.filter(g=> !six(g) && !kept(g));
   state.games.onlineSix = gs.filter(six);
 }
-// Online Recent games lists every finished table with 2+ people, bots or drawn (§17); the stats still read state.games.online only.
+// Online Recent games lists every finished table with 2+ people, bots included, never a draw (§17); the stats still read state.games.online only.
 function olRecentAll(recent, cf){
-  const extra = (state.games.onlineBots || []).filter(g=> g.finishedAt && g.players.length - (Array.isArray(g.bots) ? g.bots.filter(Boolean).length : 0) >= 2 && !g.players.some(p=> (p||"").includes('+'))
+  const extra = (state.games.onlineBots || []).filter(g=> g.finishedAt && g.status!=="drawn" && g.players.length - (Array.isArray(g.bots) ? g.bots.filter(Boolean).length : 0) >= 2 && !g.players.some(p=> (p||"").includes('+'))
     && (cf==="champ" ? isChampionship(g) : cf==="people" ? !hasBots(g) : cf && cf!=="all" ? g.players.length===+cf : !isDuel(g)));
   return [...recent, ...extra].sort((a,b)=> new Date(b.finishedAt) - new Date(a.finishedAt));
 }
@@ -7787,7 +7787,7 @@ function playerAwardsHTML(defs, name){
      const ord = n=> n + (n%100>10 && n%100<14 ? 'th' : ['th','st','nd','rd'][n%10] || 'th');
      const finOf = g=>{
        const t = totals(g), i = g.players.indexOf(pd.name), place = t.filter(v=> v>t[i]).length + 1, tie = t.filter(v=> v===t[i]).length>1;
-       return { t, i, place, tie, res: g.status==='drawn' ? 'Drawn' : place===1 ? (tie ? 'Shared win' : 'Won') : `${tie ? 'Joint ' : ''}${ord(place)} of ${g.players.length}` };
+       return { t, i, place, tie, res: place===1 ? (tie ? 'Shared win' : 'Won') : `${tie ? 'Joint ' : ''}${ord(place)} of ${g.players.length}` };
      };
      const eloG = elo ? new Map(elo.log.map(x=> [x.g.id, x])) : null;
      const hist = mineAll.slice(0, histN).map(g=>{
@@ -9569,7 +9569,7 @@ function viewStatsWhist(modeSeg){
   const recentList = recentAll.slice(0, state.recentShown);
   const recent = recentList.map(g=>{
     const d = new Date(g.finishedAt); const t=totals(g);
-    const champ = g.status==='drawn' ? 'Drawn' : esc(g.winner||''); const top=Math.max(...t), ex = eloByGame.get(g.id);
+    const champ = esc(g.winner||''); const top=Math.max(...t), ex = eloByGame.get(g.id);
     return `<li class="hof-row" data-game="${esc(g.id)}" style="cursor:pointer"><span class="rk">&#9824;&#xFE0E;</span><span><span class="nm">${champ}</span><br><span class="meta">${gameTag(g)}${ex ? ` · avg rating ${Math.round(ex.mean)}` : ''} · ${esc(g.players.join(', '))}${state.admin && (pace(g)||{}).flag ? ' · <span style="color:var(--red)">&#9873; fast</span>' : ''}</span></span><span class="w">${top}</span><span class="meta">${d.toLocaleDateString()} <span class="chev">&rsaquo;</span></span></li>`;
   }).join("");
   const recentLeft = recentAll.length - recentList.length;
