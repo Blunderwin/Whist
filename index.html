@@ -879,6 +879,8 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-suit.nt b{font-family:"Cinzel";font-size:16px;font-weight:700}
 .ol-suit small{font-family:"Space Mono";font-size:10.5px;color:#6b6e78}
 .ol-suit:active{transform:translateY(2px)}
+.ol-suit.sel{background:var(--gold)!important;color:#3d2a00!important;box-shadow:0 0 0 3px rgba(232,181,44,.45)!important}
+.ol-suit.sel small{color:#3d2a00}
 .ol-ann{position:absolute;inset:0;z-index:6;display:grid;place-items:center;padding:12px;border:none;border-radius:inherit;background:rgba(8,20,13,.62);
   cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .ol-ann-in{display:flex;flex-direction:column;align-items:center;gap:3px;width:min(300px,100%);padding:14px 14px 12px;border-radius:18px;
@@ -11515,7 +11517,10 @@ function olTableHTML(v, fb){
       say = "Pick trumps";
       clearTimeout(ol.boxT);
       if(fw > 0) ol.boxT = setTimeout(()=>{ if(state.tab==="online") render(); }, fw);
-      else ctl = `<h3>Pick trumps</h3><p>You bid highest</p><div class="ol-suits${olSix ? " six" : ""}">${[...(olSix ? [...OL_SIX].map(k=> [k, OL_SUIT[k], olSuitName(k)]) : SUITS.slice(1)), SUITS[0]].map(([k,sym,nm])=>`<button type="button" class="ol-suit${k==="H" || k==="D" ? " r" : ""}${k==="N" ? " nt" : ""}" data-olsuit="${k}" aria-label="${nm}"><b>${sym}</b><small>${k==="N" ? "none" : cnt(k) + " held"}</small></button>`).join("")}</div>`;
+        else {
+          const pm = bidPref(), tq = pm!=="tap" && ol.trSel && ol.trSel.code===v.code && ol.trSel.r===v.roundIdx ? ol.trSel.k : null;
+          ctl = `<h3>${tq!=null ? `${tq==="N" ? "No trumps" : olSuitName(tq) + " trumps"}? ${pm==="confirm" ? "Tap ✓" : "Tap it again"}` : "Pick trumps"}</h3><p>You bid highest</p><div class="ol-suits${olSix ? " six" : ""}">${[...(olSix ? [...OL_SIX].map(k=> [k, OL_SUIT[k], olSuitName(k)]) : SUITS.slice(1)), SUITS[0]].map(([k,sym,nm])=>`<button type="button" class="ol-suit${k==="H" || k==="D" ? " r" : ""}${k==="N" ? " nt" : ""}${k===tq ? " sel" : ""}" data-olsuit="${k}" aria-label="${nm}"><b>${sym}</b><small>${k==="N" ? "none" : cnt(k) + " held"}</small></button>`).join("")}</div>${pm==="confirm" ? `<button type="button" class="ol-bok" data-oltok${tq==null ? " disabled" : ""} aria-label="Confirm trumps">✓</button>` : ""}`;
+        }
     } else say = `${who} is picking trumps…`;
   } else say = mine ? `<span id="olHint">${olPlayHint(v)}</span>` : `${who} to play…${ol.sel ? `<br><span class="q">${olPlayHint(v)}</span>` : ol.pre ? `<br><span class="q">${olCardName(ol.pre.c)} queued${ol.pre.lead ? " to lead" : ""} · tap it ${tm ? "above your hand" : "on the table"} to take it back</span>` : ""}`;
   if(v.pz && v.pz.ask && mine) say = `<b>Puzzle #${v.pz.no}</b> · ${say}`;
@@ -11985,7 +11990,15 @@ function wireOnline(){
   };
   $$("#app [data-olbid]").forEach(b=> b.onclick = ()=>{ if(Date.now() - (ol.bidUp || 0) > 600) bidTap(b); });
   const bok = $("#app [data-olbok]"); if(bok) bok.onclick = ()=>{ const v = ol.view || {}, s = ol.bidSel; if(!s || s.code!==v.code || s.r!==v.roundIdx) return; ol.bidSel = null; olAct(()=> olSend("cw_ol_bid", { p_bid:+s.k })); };
-  $$("#app [data-olsuit]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_trumps", { p_suit:b.dataset.olsuit })));
+  const trTap = b=>{
+    const v = ol.view || {}, k = b.dataset.olsuit, s = ol.trSel;
+    if(bidMode==="tap") return olAct(()=> olSend("cw_ol_trumps", { p_suit:k }));
+    if(!(s && s.k===k && s.code===v.code && s.r===v.roundIdx)){ ol.trSel = { k, code:v.code, r:v.roundIdx }; olBuzz(8); return render(); }
+    if(bidMode==="confirm") return;
+    ol.trSel = null; olAct(()=> olSend("cw_ol_trumps", { p_suit:k }));
+  };
+  $$("#app [data-olsuit]").forEach(b=> b.onclick = ()=> trTap(b));
+  const tok = $("#app [data-oltok]"); if(tok) tok.onclick = ()=>{ const v = ol.view || {}, s = ol.trSel; if(!s || s.code!==v.code || s.r!==v.roundIdx) return; ol.trSel = null; olAct(()=> olSend("cw_ol_trumps", { p_suit:s.k })); };
   const annB = $("#olAnn"); if(annB) annB.onclick = olAnnEnd;
   $$("#app [data-olcard]").forEach(b=> b.onpointerdown = e=>{ ol.ptr = e.pointerType; olDrag(e, b); });
   $$("#app [data-olcard]").forEach(b=> b.onclick = e=>{
