@@ -1303,10 +1303,10 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-float{position:fixed;inset:0;z-index:47;pointer-events:none}
 .ol-float .ol-bub{position:fixed;translate:-50% -50%;transform-origin:50% 50%}
 .ol-chat .ol-clog{list-style:none;margin:10px 0;padding:0;max-height:34svh;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
-.ol-chat[data-olmode="chat"] .ol-clog{max-height:96px}
-.ol-chat[data-olmode="type"] .ol-clog,.ol-chat[data-olmode="emo"] .ol-clog,.ol-chat[data-olmode="type"] .ol-mute{display:none}
-.ol-chat [data-olpane="emo"],.ol-chat [data-olpane="chat"]{min-height:calc(var(--kb,0px) - 52px)}
-.ol-chat{transition:padding-bottom .25s ease}
+.ol-chat[data-olmode] .ol-clog{max-height:84px}
+.ol-chat[data-olmode="type"] .ol-mute{display:none}
+.ol-chat[data-olmode="type"]{padding-bottom:max(calc(var(--kb,0px) + 10px),calc(18px + env(safe-area-inset-bottom,0px)))}
+.ol-chat [data-olpane="emo"],.ol-chat [data-olpane="quick"]{min-height:calc(var(--kb,0px) + 4px - env(safe-area-inset-bottom,0px))}
 #olChatBox .ol-shade{animation:olShIn .2s ease both}
 #olChatBox .ol-sheet{animation:olSheetIn .25s cubic-bezier(.2,.8,.3,1) both}
 @keyframes olShIn{from{opacity:0}}
@@ -11940,7 +11940,7 @@ function wireOnline(){
     olAct(()=> olSend("cw_ol_vote", { p_kind:"draw", p_yes:true }));
   };
   const ud = $("#olUndo"); if(ud) ud.onclick = ()=>{ ol.menu = false; ol.sel = null; render(); olAct(()=> olSend("cw_ol_vote", { p_kind:"undo", p_yes:true })); };
-  const rm = $("#olRematch"); if(rm) rm.onclick = ()=> olAct(async ()=>{ const r = await Online.rpc("cw_ol_rematch", { p_code:ol.code, p_token:ol.token }); await olEnter(r); });
+  const rm = $("#olRematch"); if(rm) rm.onclick = ()=> olAct(async ()=>{ const fresh = !(ol.view && ol.view.rematch); const r = await Online.rpc("cw_ol_rematch", { p_code:ol.code, p_token:ol.token }); if(fresh) await olSay("quick", "rematch"); await olEnter(r); });
   $$("#app [data-olpz]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_vote", { p_kind:null, p_yes:b.dataset.olpz==="1" })));
   const leave = $("#olLeave");
   if(leave) leave.onclick = ()=>{
@@ -12489,7 +12489,7 @@ const OL_CAST_FLOOR = {
 for(const more of [OL_CAST_MORE, OL_CAST_DEEP, OL_CAST_WIDE, OL_CAST_FLOOR]) for(const k in more){ const s = k==="baby" ? OL_BABY_SAY : OL_CAST.find(c=> c.names[0]===k)?.say; if(s) for(const e in more[k]) s[e] = [...(s[e] || []), ...more[k][e]]; }
 function olCastByName(name){ const n = String(name || "").trim().toLowerCase(); return OL_CAST.findIndex(c=> c.names.some(x=> x.toLowerCase()===n)); }
 function olCastName(i, k){ return OL_CAST[i][k] || (OL_EMOTES.find(e=> e[0]===k) || ["", ""])[1]; }
-const OL_QUICK = [["hi","Hiya, all!"],["luck","Good luck, all"],["gg","Good game, all"],["wp","Well played"],["nice","Ooh, nice one"],["unl","Unlucky, that"],["oops","Oops, my bad"],["sorry","Sorry about that"],["thx","Cheers!"],["think","Hang on, thinking…"],["hurry","Any time today…"],["brb","Back in a sec"],["bid","Bold bid…"],["mine","That one's mine"],["trump","Who picked these trumps?"],["hook","Hooked again!"],["close","Too close to call"],["rev","Revenge is coming"]];
+const OL_QUICK = [["hi","Hiya, all!"],["luck","Good luck, all"],["gg","Good game, all"],["wp","Well played"],["nice","Ooh, nice one"],["unl","Unlucky, that"],["oops","Oops, my bad"],["sorry","Sorry about that"],["thx","Cheers!"],["think","Hang on, thinking…"],["hurry","Any time today…"],["brb","Back in a sec"],["bid","Bold bid…"],["mine","That one's mine"],["trump","Who picked these trumps?"],["hook","Hooked again!"],["close","Too close to call"],["rev","Revenge is coming"],["rematch","wants a rematch"]];
 const OL_QK = Object.fromEntries(OL_QUICK);
 // Tone lines (§22): the Chat pane's mood buttons. say[situation] lists "text !emote" lines; a key is tone + situation + index, plus ".seat" and ".n" when the line uses {s} or {n}. Append only: an index is a key.
 // Situations: a any, p game start, b bidding, k hooked, m made the last hand, x missed it, o over your bid, l leading, z last, w won, f lost, t someone else's turn.
@@ -13969,12 +13969,21 @@ function hvPaint(){
   const f = (k && sh.querySelector(`[data-hvgo="${k}"]:not([disabled])`)) || sh;
   if(k || !box.contains(document.activeElement)) f.focus({ preventScroll:true });
 }
+function olKbGet(){
+  const o = innerWidth > innerHeight ? "l" : "p";
+  try{ const s = JSON.parse(localStorage.getItem("cw_ol_kb") || "{}"); if(s[o] > 120) return s[o]; }catch(e){}
+  return matchMedia("(pointer:coarse)").matches ? Math.round(innerHeight * (o==="l" ? .5 : .42)) : 0;
+}
 function olChatKb(){
   const vv = window.visualViewport, sh = $("#olChatBox .ol-sheet");
-  if(!vv || !sh) return;
-  const k = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
-  sh.style.paddingBottom = k > 40 ? (k + 10) + "px" : "";
-  if(k > 120){ ol.kbH = k; sh.style.setProperty("--kb", k + "px"); }
+  if(!vv || !sh || !$("#olChatIn")) return;
+  const k = Math.round(innerHeight - vv.height - vv.offsetTop), cur = parseInt(sh.style.getPropertyValue("--kb")) || 0;
+  if(k <= 120) return;
+  sh.dataset.kbok = "1";
+  if(Math.abs(k - cur) < 4) return;
+  sh.style.setProperty("--kb", k + "px");
+  const o = innerWidth > innerHeight ? "l" : "p";
+  try{ const s = JSON.parse(localStorage.getItem("cw_ol_kb") || "{}"); s[o] = k; localStorage.setItem("cw_ol_kb", JSON.stringify(s)); }catch(e){}
 }
 function olChatClose(){
   if(window.visualViewport){ visualViewport.removeEventListener("resize", olChatKb); visualViewport.removeEventListener("scroll", olChatKb); }
@@ -13998,16 +14007,17 @@ function olChatOpen(){
   olChatClose();
   ol.chatFrom = document.activeElement;
   ol.chat = true; ol.unread = 0;
-  const text = !(v.public && myPrefs().pubChat===false), tab = text ? "type" : "chat", box = document.createElement("div");
+  const text = !(v.public && myPrefs().pubChat===false), tab = text ? "type" : "quick", box = document.createElement("div");
   box.id = "olChatBox";
-  box.innerHTML = `<button type="button" class="ol-shade" data-olchatx aria-label="Close chat"></button><div class="ol-sheet ol-chat" data-olmode="${tab}" role="dialog" aria-modal="true" aria-label="Chat and emotes"><div class="sh-hd"><div><h3>Table talk</h3><small id="olChatSub">${ol.local ? "The bots are listening" : v.public ? "Public table" : "Private table"}</small></div><button type="button" class="ol-x" data-olchatx aria-label="Close chat">&times;</button></div><div class="seg sp-mode${text ? " g3" : ""}" role="group" aria-label="Show">${(text ? [["type","Type"],["emo","Emotes"],["chat","Chat"]] : [["emo","Emotes"],["chat","Chat"]]).map(([k, l])=> `<button type="button" class="btn sm ghost segbtn" data-oltab="${k}" aria-pressed="${tab===k}">${l}</button>`).join("")}</div><ul class="ol-clog" id="olChatLog"></ul><div data-olpane="emo"${tab==="emo" ? "" : " hidden"}><div class="ol-emos">${OL_EMOTES.map(([k, l])=> `<button type="button" data-olemo="${k}" aria-label="Send ${l}">${olEmoArt(v.meName, k)}</button>`).join("")}</div></div><div data-olpane="chat"${tab==="chat" ? "" : " hidden"}><div class="ol-quick ol-tones">${Object.entries(OL_TONES).map(([k, t])=> `<button type="button" data-oltone="${k}" aria-label="${t.label} line">${olEmoArt(v.meName, t.emo)}${t.label}</button>`).join("")}</div>${text ? "" : `<div class="picker-hint">Public chat is off in your settings. Emotes and quick chat still work.</div>`}</div>${text ? `<div data-olpane="type"${tab==="type" ? "" : " hidden"}><form class="ol-cin" id="olChatForm"><input id="olChatIn" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Say something" aria-label="Message"><button type="submit" class="btn sm">Send</button></form></div>` : ""}<div class="ol-mute" id="olChatMute"></div></div>`;
+  box.innerHTML = `<button type="button" class="ol-shade" data-olchatx aria-label="Close chat"></button><div class="ol-sheet ol-chat" data-olmode="${tab}" role="dialog" aria-modal="true" aria-label="Chat and emotes"><div class="sh-hd"><div><h3>Table talk</h3><small id="olChatSub">${ol.local ? "The bots are listening" : v.public ? "Public table" : "Private table"}</small></div><button type="button" class="ol-x" data-olchatx aria-label="Close chat">&times;</button></div><div class="seg sp-mode${text ? " g3" : ""}" role="group" aria-label="Show">${(text ? [["type","Type"],["emo","Emotes"],["quick","Quick chat"]] : [["emo","Emotes"],["quick","Quick chat"]]).map(([k, l])=> `<button type="button" class="btn sm ghost segbtn" data-oltab="${k}" aria-pressed="${tab===k}">${l}</button>`).join("")}</div><ul class="ol-clog" id="olChatLog"></ul><div data-olpane="emo"${tab==="emo" ? "" : " hidden"}><div class="ol-emos">${OL_EMOTES.map(([k, l])=> `<button type="button" data-olemo="${k}" aria-label="Send ${l}">${olEmoArt(v.meName, k)}</button>`).join("")}</div></div><div data-olpane="quick"${tab==="quick" ? "" : " hidden"}><div class="ol-quick ol-tones">${Object.entries(OL_TONES).map(([k, t])=> `<button type="button" data-oltone="${k}" aria-label="${t.label} line">${olEmoArt(v.meName, t.emo)}${t.label}</button>`).join("")}</div>${text ? "" : `<div class="picker-hint">Public chat is off in your settings. Emotes and quick chat still work.</div>`}</div>${text ? `<div data-olpane="type"${tab==="type" ? "" : " hidden"}><form class="ol-cin" id="olChatForm"><input id="olChatIn" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Say something" aria-label="Message"><button type="submit" class="btn sm">Send</button></form></div>` : ""}<div class="ol-mute" id="olChatMute"></div></div>`;
   document.body.appendChild(box);
   const sh = box.querySelector(".ol-sheet");
   sh.tabIndex = -1; sh.style.outline = "none";
-  if(ol.kbH) sh.style.setProperty("--kb", ol.kbH + "px");
+  if(text) sh.style.setProperty("--kb", olKbGet() + "px");
   if(window.visualViewport){ visualViewport.addEventListener("resize", olChatKb); visualViewport.addEventListener("scroll", olChatKb); }
   const i0 = tab==="type" && $("#olChatIn");
   (i0 || sh).focus({ preventScroll:true });
+  if(text) setTimeout(()=>{ if(sh.isConnected && !sh.dataset.kbok) sh.style.setProperty("--kb", "0px"); }, 900);
   box.onkeydown = e=>{ if(e.key==="Escape") olChatClose(); };
   $$("#olChatBox [data-olchatx]").forEach(b=> b.onclick = olChatClose);
   $$("#olChatBox [data-olemo]").forEach(b=> b.onclick = ()=>{ olChatClose(); olSay("emote", b.dataset.olemo); });

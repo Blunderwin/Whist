@@ -498,7 +498,7 @@ tables and cw_players took anon insert and update on all rows.
   RLS on, no policies, table and sequence grants revoked from anon and
   authenticated. cw_ol_say(code, token, kind, body) checks the seat (seated,
   not left), the table (any game but Bridge; lobby, play or done), the emote list,
-  the quick keys (the 18 old keys, or a tone-line key matching
+  the quick keys (the 18 old keys, rematch (Dec 2026, §16 Done), or a tone-line key matching
   ^[a-z]{3}[0-9]{1,2}(\.[0-9]{1,2}){0,2}$, §22) or the text
   (control characters squashed, 120 max) and at most 5 messages a seat in
   10s; returns {id, name, kind, body, at}. Granted to anon and
@@ -3803,7 +3803,11 @@ Page:
   button into Join the rematch, which seats them under the same seat
   token. cw_ol_start keeps the ord order and starts the deal at the first
   seat from nextDealer round, so the deal moves one along; newcomers sit
-  last. A watcher follows the rematch by itself (olWatch). Every game
+  last. A watcher follows the rematch by itself (olWatch). Opening one
+  (Dec 2026; not Join) first posts quick key rematch to the old table
+  (olSay, before olEnter), so the others get a "<name> wants a rematch"
+  bubble and the bots' Again replies; Bridge has no chat, so no bubble.
+  Every game
   since late Dec 2026 (olRematchHTML on each done screen; a small button
   beside Back at Last Orders): the others keep players, settings and bots,
   but their own start draws seats and the deal afresh, so the hint says
@@ -6666,7 +6670,7 @@ mute, mute chat, mute emotes, public chat, cw_ol_msgs, cw_ol_say,
 cw_ol__msgs, p_msg, OL_EMOTES, OL_QUICK, OL_QK, OL_TONES, OL_TONES_WIDE, tone floors, tone lines, olToneOf, olQuickText, olToneSits, olTonePick, ol.toneUsed, data-oltone, ol-tones, BANTER, OL_TALK, OL_REACT, OL_QUIET, winEmo, loseEmo, bidEmo, ruff, youTrick,
 olFloat, ol-float, data-fs, ol.greetAt, OL_GREET_MS,
 olTone, olHash, olSalt, olSay, olMsgsIn, olHears, olMuted, olMuteGet,
-olMuteSet, cw_ol_mute, olChatOK, olChatBtn, olChatLink, olChatOpen,
+olMuteSet, cw_ol_mute, cw_ol_kb, olKbGet, olChatKb, olChatOK, olChatBtn, olChatLink, olChatOpen,
 olChatClose, olChatPaint, olChatReset, olFxPaint, olDock, olBotSay,
 olBotReply, olBanter, olFirst, ol.msgs, ol.msgId, ol.unread, ol.chat, ol.botSaidAt, ol.botSaid,
 lead, brag, gap, paired emote, m.emo, bot mood, olMood, P.bo, v.bo, k.odds, takeMadeLast, rest,
@@ -6688,7 +6692,7 @@ and olBotReply skip the other games, so their chat is people only.
 Server side: §3 (Chat).
 - Kinds: emote (a key from OL_EMOTES, 12 drawn emotes), quick (a quick
   key, below) and chat (typed, 120 characters).
-- Tone lines (Dec 2026): the Chat pane's 12 mood buttons (OL_TONES:
+- Tone lines (Dec 2026): the Quick chat tab's 12 mood buttons (OL_TONES:
   Hello, Well played, Happy, Smug, Sad, Excuse, Sorry, Mean, Hurry,
   Revenge, Good game, Thinking; each drawn with its emote as your own
   drink), about 1,140 lines in all. Every list has a floor, so none needs
@@ -6721,7 +6725,8 @@ Server side: §3 (Chat).
   At the other games (v.gm, v.cb) olToneSits stops after a, p and t, and
   {s} never names a leader: both read Whist bids and scores.
 - Old quick keys: OL_QUICK's 18 set lines still draw, so an older page's
-  message reads; the sheet no longer offers them. cw_ol_say accepts those
+  message reads (plus rematch, sent by the Rematch button only, §16 Done);
+  the sheet no longer offers them. cw_ol_say accepts those
   18 keys or the tone pattern (§3), so new lines need no SQL; the SQL went
   in before the page. A page older than tone lines draws a tone key as an
   empty bubble. History: 12 lines until Dec 2026, when they were reworded
@@ -6889,30 +6894,37 @@ Server side: §3 (Chat).
   in the lobby) opens
   #olChatBox on body, outside render(), so polls never wipe what you're
   typing. An emote or quick line sends and closes; typed chat stays open.
-  The sheet (Table talk) has three tabs: Type (the text box alone),
-  Emotes (the 12, four to a row) and Chat (a short scrollable log, about
-  five lines, and the tone lines). The log shows on Chat only; the mute
-  buttons sit under Emotes and Chat. The sheet's data-olmode carries the tab for
-  the CSS. It opens on Type with the box focused, so the keyboard comes
-  up (the focus runs inside the chat button's tap, which iOS needs). The
+  The sheet (Table talk) has three tabs: Type (the text box), Emotes (the
+  12, four to a row) and Quick chat (the tone lines; key quick). A short
+  shared log (about three lines, scrollable) sits above every tab; the
+  mute buttons sit under Emotes and Quick chat. The sheet's data-olmode
+  carries the tab for the CSS. It opens on Type with the box focused, so the keyboard comes up
+  (the focus runs inside the chat button's tap, which iOS needs). The
   shade fades in and the sheet slides up (.25s, none with reduced
-  motion).
-  Keyboard swap: the sheet stays at the foot of the screen; while it is
-  open, olChatKb (on visualViewport resize and scroll) pads its bottom by
-  the keyboard's height, so the white runs down behind the keyboard and
-  no gap shows while it slides; the padding eases (.25s). It remembers
-  the height (ol.kbH, kept between opens, as --kb); Emotes and Chat blur
-  the box and their panes are at least the keyboard's height, so the
-  panel takes the keyboard's place and the sheet's top barely moves.
-  Before a keyboard has been seen they take their own height. With
-  Public chat off at a public table there is no Type tab and it opens on
-  Chat. All panes are built once and switched with hidden, so switching
-  tabs keeps what you've typed. History: one combined panel until Dec
-  2026; then Emotes and Chat (tall log, tone lines, text box), opening on
-  Chat, until late Dec 2026, when the keyboard plus the tall sheet
-  covered the whole screen; briefly a short log on every tab and the
-  sheet lifted onto the keyboard, which showed a gap and took too much
-  room.
+  motion), alongside the keyboard.
+  Keyboard space is booked, not chased: on Type the sheet's bottom
+  padding is the keyboard's height (--kb) from the moment it opens, so
+  the keyboard slides up over blank white and nothing moves after. Emotes
+  and Quick chat blur the box and their panes are sized so the sheet keeps the
+  same height, so switching tabs swaps contents only. --kb comes from
+  olKbGet: the height measured last time, per orientation, in
+  localStorage cw_ol_kb; else a guess (42% of the screen, 50% in
+  landscape) on a touch screen, else 0. While the sheet is open with a
+  text box, olChatKb (visualViewport resize and scroll) measures the real
+  keyboard and corrects --kb and cw_ol_kb, ignoring changes under 4px and
+  anything under 120px (no keyboard), and marks the sheet (data-kbok).
+  If no keyboard is seen within 0.9s of opening (a hardware keyboard, or
+  a browser that shrinks the page for the keyboard instead, as Firefox on
+  Android does) --kb drops to 0 for that open, unsaved. Dismissing the
+  keyboard on Type leaves the white where it was, by design. With Public
+  chat off at a public table there is no Type tab, no --kb, and it opens
+  on Quick chat (until late Dec 2026 the tab was called Chat). All
+  panes are built once and switched with hidden, so switching tabs keeps
+  what you've typed. History: one combined panel until Dec 2026; then
+  Emotes and Chat (tall log, tone lines, text box), opening on Chat,
+  until late Dec 2026, when the keyboard plus the tall sheet covered the
+  whole screen; then briefly the sheet tracked the keyboard live, which
+  moved it twice on every open and felt janky.
   Opening moves focus into the sheet and closing gives it back
   (ol.chatFrom, else the chat button), so Escape works. A typed line that
   fails to send goes back in the box. olChatReset clears it all on
