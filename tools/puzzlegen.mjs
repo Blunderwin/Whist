@@ -63,10 +63,10 @@ function notes(list){
   });
 }
 
-// Types rotate by day. The table is drawn fresh: 3 to 7 players, 2 cards up to the most that table deals, 4 at least for a play puzzle.
+// Types rotate by day. The table is drawn fresh: 3 or 4 players, 4 cards up to the most that table deals, 5 at least for a play puzzle.
 function specFor(day){
-  const t = ["bid", "trumps", "play"][Math.round(Date.parse(day + "T12:00:00Z") / 864e5) % 3], n = 3 + Math.floor(R()*5);
-  const lo = t==="play" ? 4 : 2, hi = Math.min(10, Math.floor(52 / n));
+  const t = ["bid", "trumps", "play"][Math.round(Date.parse(day + "T12:00:00Z") / 864e5) % 3], n = 3 + Math.floor(R()*2);
+  const lo = t==="play" ? 5 : 4, hi = Math.min(10, Math.floor(52 / n));
   return { t, n, c:lo + Math.floor(R()*(hi - lo + 1)) };
 }
 
@@ -255,25 +255,24 @@ function stage(p, day, dealt, key, lv){
   const r = P.rounds[0], st = P.settings, k = r.tricks[0], ok = r.bids[0]===k;
   return { ok, over:k > r.bids[0], pts:ok ? st.bonus + (st.addTricks ? k : 0) : st.failTricks ? k : 0 };
 }
-// The deal the table plays (§25 Showcase deal): the best answer makes it with a lv or Medium seat, every answer clear below it misses with a
-// lv, Medium or Easy one. Of the first 12, the one whose misses go the usual way, then whose gap is nearest the published gap.
+// The deal the table plays (§25 Showcase deal): the best answer makes it with a Medium or lv seat, every answer clear below it misses with an
+// Easy, Medium or lv one, cheap levels tried first. Of the first 4 in 48 deals, the one whose misses go the usual way, then whose gap is
+// nearest the published gap.
 function showcase(p, day, g, deals){
   const top = Math.max(...g.map(x=> x[2])), best = g.find(x=> x[2]===top)[0], rest = g.filter(x=> x[2] < top - 2);
-  const gap = top - Math.max(...rest.map(x=> x[2])), lvs = [...new Set([p.lv, "medium", "easy"])], picks = [];
-  for(const dealt of deals){
+  const gap = top - Math.max(...rest.map(x=> x[2])), picks = [];
+  for(const dealt of deals.slice(0, 48)){
+    if(!stage(p, day, dealt, best, "medium").ok || rest.some(x=> stage(p, day, dealt, x[0], "easy").ok || stage(p, day, dealt, x[0], "medium").ok)) continue;
     const b = stage(p, day, dealt, best, p.lv);
-    if(!b.ok || !stage(p, day, dealt, best, "medium").ok) continue;
+    if(!b.ok) continue;
     let ok = true, odd = 0, hi = -Infinity;
     for(const x of rest){
-      for(const lv of lvs){
-        const r = stage(p, day, dealt, x[0], lv);
-        if(r.ok){ ok = false; break; }
-        if(lv===p.lv){ hi = Math.max(hi, r.pts); if(r.over!==(x[3] >= 100 - x[1] - x[3])) odd++; }
-      }
-      if(!ok) break;
+      const r = stage(p, day, dealt, x[0], p.lv);
+      if(r.ok){ ok = false; break; }
+      hi = Math.max(hi, r.pts); if(r.over!==(x[3] >= 100 - x[1] - x[3])) odd++;
     }
     if(ok) picks.push({ dealt, odd, d:Math.abs(10 * (b.pts - hi) - gap) });
-    if(picks.length >= 12) break;
+    if(picks.length >= 4) break;
   }
   picks.sort((a, b)=> a.odd - b.odd || a.d - b.d);
   return picks.length ? picks[0].dealt : null;
@@ -306,9 +305,11 @@ function attempt(spec, day){
   const mid = sc ? null : pick("medium"), hard = pick(null);
   const deals = fit(P, you, O.k), seeds = deals.map(()=> seed());
   if(!keep(grade(relevel(P, "medium"), you, t, opts, deals.slice(0, 16), seeds), mid, O.gap * 0.6)) return null;
-  if(!keep(grade(P, you, t, opts, deals, seeds), mid, O.gap)) return null;
+  const gk = grade(P, you, t, opts, deals, seeds);
+  if(!keep(gk, mid, O.gap) || gk.find(x=> x[2]===Math.max(...gk.map(y=> y[2])))[1] < 40) return null;
   const fresh = fit(P, you, O.pub), g = grade(P, you, t, opts, fresh, fresh.map(()=> seed()));
   if(!keep(g, mid, O.gap)) return null;
+  if(g.find(x=> x[2]===Math.max(...g.map(y=> y[2])))[1] < 50) return null;
   const nm = bShuf(NAMES.slice()).slice(0, n);
   nm[you] = "You";
   const p = { t, n, c:cards, d:c.dealerIndex, s:you, nm, h:c.dealt[you].join(""), b:c.bids.slice(), tr:t==="play" ? c.trumps : null, ld:c.lead,

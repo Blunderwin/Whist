@@ -114,6 +114,12 @@ G.trick = pile([[1, "5D"]]);
 S.shFlip(G, 0, 0);
 eq("a good flip plays and goes out", [G.status, G.shithead], ["done", 1]);
 
+// Called at 500 plays: the seats still in finish by cards left, and the most is the Shithead.
+const C = table(3, [[["5C", "9C"]], [["6C", "KC", "KD"]], [["4C"], ["QS"]]]);
+C.plays = 499;
+S.shPlay(C, 0, ["5C"]);
+eq("500 plays: called, fewest cards first", [C.status, C.out, C.shithead, C.called], ["done", [0, 2, 1], 1, true]);
+
 // A 7 holds the next play to 7 or lower; each 8 skips a seat.
 const Lo = table(3, [[["7C", "9C"]], [["9D", "KD", "5D"]], [["9H", "KH"]]]);
 S.shPlay(Lo, 0, ["7C"]);

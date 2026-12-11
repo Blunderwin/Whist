@@ -1037,6 +1037,17 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-sheet .mx-hd .chip-row::-webkit-scrollbar{display:none}
 .ol-sheet .mx-hd .chip{flex:none}
 .mx-go{padding:0;border:none;background:none;color:inherit;font:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.mx-x{overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;margin:12px -6px 0;padding:1px 6px 14px}
+.mx-in{--mx-r:40px;min-width:calc(28px + var(--mx-r) + var(--n,1)*64px)}
+.mx-in .shelf{display:grid;grid-template-columns:var(--mx-r) repeat(var(--n,1),minmax(0,1fr));gap:0;overflow:visible;margin:0 0 14px;padding:12px 8px}
+.mx-in .pint{width:auto;padding:0 2px}
+.mx-in .pint:first-child{grid-column:2}
+.mx-in .pad{overflow:visible}
+.mx-in .pad table{table-layout:fixed;border-collapse:separate;border-spacing:0}
+.mx-in .pad th,.mx-in .pad td{padding:7px 2px}
+.mx-in .pad th{overflow-wrap:anywhere}
+.mx-in .pad tr > :first-child{position:sticky;left:0;z-index:1;width:var(--mx-r);background:var(--card);text-align:left}
+.mx-in .pad tfoot td:first-child{font-size:12px}
 .ol-pz{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));z-index:46;width:min(340px,calc(100% - 20px));transform:translateX(-50%)}
 .ol-pz-in{padding:14px 16px 12px;border-radius:18px;background:var(--card);color:var(--ink);text-align:center;box-shadow:0 0 0 1px var(--line-2),0 18px 36px -12px rgba(0,0,0,.7);animation:olMenuIn .2s cubic-bezier(.2,.7,.3,1.25)}
 .ol-pz-in h3{margin:0 0 6px;font-family:"Cinzel";font-size:19px;color:var(--ink)}
@@ -1438,6 +1449,7 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .lo-time{display:block;margin-bottom:4px;font-family:"Cinzel";font-size:17px;font-weight:700;letter-spacing:.06em;color:#f6d66b}
 .lo-tbl .lo-hand{position:relative;padding-top:16px}
 .lo-tbl .lo-hand::before{content:"";position:absolute;left:10px;right:10px;top:3px;height:6px;border-radius:3px;background:linear-gradient(#f3d681,#a8781f 60%,#6e4c12);box-shadow:0 2px 4px rgba(0,0,0,.4)}
+.lo-clk{flex:1.5 1 0}
 .lo-clk b{display:flex;align-items:center;font-size:18px}
 .lo-clock{width:22px;height:22px;margin-right:5px;fill:#f6f1e4;stroke:#2e180a;stroke-width:1.5;stroke-linecap:round;transform-origin:50% 10%}
 .lo-clock path{fill:none;stroke-width:1.4}
@@ -10624,8 +10636,7 @@ function ddHard(rs, b, day){
   let k = 0;
   return out.map(r=> r.bot || r.late ? r : { ...r, rk:++k });
 }
-// Compare bids (§24 Compare bids): up to DD_MIX people's games of one Daily deal side by side, each with their own bids and tricks; today's open only to a phone that has finished its go (cw_dd_mix).
-const DD_MIX = 5;
+// Compare bids (§24 Compare bids): any number of people's games of one Daily deal side by side, each with their own bids and tricks; today's open only to a phone that has finished its go (cw_dd_mix).
 async function ddMixLoad(day){
   const D = ol.dd, X = D.mx ??= {}, x = X[day];
   if(!netUp || !day || (x && Date.now() - x.at < 60000)) return;
@@ -10660,18 +10671,18 @@ function mxGrid(id, ps, nm, tag){
       return `<td class="sc"><button type="button" class="mx-go" data-ddmixh="${esc(g.id)}|${i}" aria-label="Replay ${esc(nm[k])}'s hand ${i + 1}">${s}</button></td>`;
     }).join("")}</tr>`;
   }).join("");
-  return { go, html:gmShelf(id, nm, drinks, t, lead, "ddmix", null, tag(t))
-    + `<div class="pad"><table><thead><tr><th>Rnd</th>${sh.map(n=> `<th>${esc(n)}</th>`).join("")}</tr></thead><tbody>${tb}</tbody><tfoot><tr><td>Total</td>${t.map(v=> `<td>${v}</td>`).join("")}</tr></tfoot></table></div>` };
+  return { go, html:`<div class="mx-x"><div class="mx-in" style="--n:${ps.length}">${gmShelf(id, nm, drinks, t, lead, "ddmix", null, tag(t))}`
+    + `<div class="pad"><table><thead><tr><th>Rnd</th>${sh.map(n=> `<th>${esc(n)}</th>`).join("")}</tr></thead><tbody>${tb}</tbody><tfoot><tr><td>Total</td>${t.map(v=> `<td>${v}</td>`).join("")}</tr></tfoot></table></div></div></div>` };
 }
 function ddMixHTML(day, rows, lbl){
   const M = ol.dd.mix, x = (ol.dd.mx || {})[day], list = x ? x.data : undefined, key = n=> String(n).toLowerCase(), lo = key(LS.get(ME_KEY) || "");
   const by = new Map((Array.isArray(list) ? list : []).map(p=> [key(p.name), p]));
   const names = rows.map(r=> r.name).filter(n=> by.has(key(n))).sort((a, b)=> (key(b)===lo) - (key(a)===lo));
-  const sel = (M.touched ? M.sel : [...names.filter(n=> key(n)===lo), ...names.filter(n=> !by.get(key(n)).bot)]).map(n=> names.find(m=> key(m)===key(n)) ?? n).filter((n, i, a)=> names.includes(n) && a.indexOf(n)===i).slice(0, M.touched ? DD_MIX : 2);
+  const sel = (M.touched ? M.sel : [...names.filter(n=> key(n)===lo), ...names.filter(n=> !by.get(key(n)).bot)]).map(n=> names.find(m=> key(m)===key(n)) ?? n).filter((n, i, a)=> names.includes(n) && a.indexOf(n)===i).slice(0, M.touched ? Infinity : 2);
   if(Array.isArray(list)) M.sel = sel;
-  const chip = n=>{ const on = sel.includes(n); return `<button type="button" class="chip" data-ddmix="${esc(n)}" aria-pressed="${on}" aria-label="${esc(n)}"${!on && sel.length >= DD_MIX ? " disabled" : ""}>${esc(mxShort(n, names))}</button>`; };
+  const chip = n=> `<button type="button" class="chip" data-ddmix="${esc(n)}" aria-pressed="${sel.includes(n)}" aria-label="${esc(n)}">${esc(mxShort(n, names))}</button>`;
   const hint = s=> `<div class="picker-hint">${s}</div>`;
-  const hd = `<div class="mx-hd"><div class="sh-hd"><div><h3>Compare</h3><small>${esc(lbl)}${names.length >= 2 ? ` &middot; pick up to ${DD_MIX}` : ""}</small></div><button type="button" class="ol-x" data-ddmixx aria-label="Close compare">&times;</button></div>${names.length >= 2 ? `<div class="chip-row">${names.map(chip).join("")}</div>` : ""}</div>`;
+  const hd = `<div class="mx-hd"><div class="sh-hd"><div><h3>Compare</h3><small>${esc(lbl)}</small></div><button type="button" class="ol-x" data-ddmixx aria-label="Close compare">&times;</button></div>${names.length >= 2 ? `<div class="chip-row">${names.map(chip).join("")}</div>` : ""}</div>`;
   let body = list===undefined ? hint(netUp ? "Loading…" : "Offline.") : list===null ? hint("Today's games open on the phone you played today's deal on, once your go has finished.") : names.length < 2 ? hint("Nobody else has finished this deal yet.") : !sel.length ? hint("Pick a name above to see their game.") : "";
   if(Array.isArray(list) && sel.length){
     const m = mxGrid(`ddmix|${day}`, sel.map(n=> by.get(key(n))), sel, ()=> sel.map(n=>{ const r = rows.find(y=> key(y.name)===key(n)); return !r || r.place==null ? "" : `${ddOrd(r.place)}${r.late ? " late" : ""}`; }));
@@ -10710,12 +10721,13 @@ function ddMixClose(){
 function ddPaint(){
   const el = $("#ddPanel"), was = $("#ddAll") || $("#ddMix");
   if(!el || state.tab!=="online" || ol.code) return;
-  const y = was ? was.scrollTop : 0, cr = $("#ddMix .chip-row"), x = cr ? cr.scrollLeft : 0;
+  const y = was ? was.scrollTop : 0, cr = $("#ddMix .chip-row"), x = cr ? cr.scrollLeft : 0, mx = $("#ddMix .mx-x"), mxl = mx ? mx.scrollLeft : 0;
   el.outerHTML = ddPanelHTML();
   ddWire();
-  const s = $("#ddAll") || $("#ddMix"), cr2 = $("#ddMix .chip-row");
+  const s = $("#ddAll") || $("#ddMix"), cr2 = $("#ddMix .chip-row"), mx2 = $("#ddMix .mx-x");
   if(s) s.scrollTop = y;
   if(cr2) cr2.scrollLeft = x;
+  if(mx2) mx2.scrollLeft = mxl;
 }
 function ddAllClose(){
   const k = ol.dd.all;
@@ -10746,7 +10758,7 @@ function ddWire(){
   $$("#ddPanel [data-ddday]").forEach(b=> b.onclick = ()=>{ if(!b.dataset.ddday) return; ol.dd.pday = b.dataset.ddday; ddPaint(); });
   $$("#ddPanel [data-ddbench]").forEach(e=> ddBench(e.dataset.ddbench));
   $$("#ddPanel [data-ddmixo]").forEach(b=> b.onclick = ()=>{ const M = ol.dd.mix ??= { day:null, sel:[], touched:false, open:null }, d = b.dataset.ddmixo; Object.assign(M, { day:d, sel:[], touched:false, open:d }); ddPaint(); });
-  $$("#ddPanel [data-ddmix]").forEach(b=> b.onclick = ()=>{ const M = ol.dd.mix, n = b.dataset.ddmix; M.touched = true; M.sel = M.sel.includes(n) ? M.sel.filter(x=> x!==n) : [...M.sel, n].slice(0, DD_MIX); ddPaint(); });
+  $$("#ddPanel [data-ddmix]").forEach(b=> b.onclick = ()=>{ const M = ol.dd.mix, n = b.dataset.ddmix; M.touched = true; M.sel = M.sel.includes(n) ? M.sel.filter(x=> x!==n) : [...M.sel, n]; ddPaint(); });
   $$("#ddPanel [data-ddmixx]").forEach(b=> b.onclick = ddMixClose);
   $$("#ddPanel [data-ddmixh]").forEach(b=> b.onclick = ()=>{ const [id, i] = b.dataset.ddmixh.split("|"), g = hvFind(id); if(g) hvOpen(g, +i); });
   const tap = (b, f)=>{ b.onclick = f; b.onkeydown = e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); f(); } }; };
@@ -10822,34 +10834,12 @@ const PZ = [
 {"day":"2026-12-09","t":"trumps","n":7,"c":2,"d":5,"s":6,"nm":["Amelia","Fiona","Maisie","Dylan","Peggy","Poppy","You"],"h":"QSKC","b":[0,0,0,0,0,1,2],"tr":null,"ld":6,"pl":"","o":[["S",43,54,0],["H",3,7,0],["D",1,4,0],["C",42,54,0],["N",64,78,0]],"hb":"N","mb":"C","k":192,"lv":"hard","x":["3S3H","4DTS","AS7D","JD3C","4HJC","JS8H","QSKC"],"e":"You need both tricks. No trumps makes 64% (7.8 points): nobody can trump your K♣ or Q♠. Make ♣ or ♠ trumps and the other card is open to a trump, so both make 42–43% (5.4 points)."},
 {"day":"2026-12-10","t":"play","n":3,"c":6,"d":0,"s":2,"nm":["Brian","Debbie","You"],"h":"3S9SAHKSTD2H","b":[0,3,4],"tr":"S","ld":1,"pl":"9C3S7CTDJD8D2C4C9S","o":[["KS",15,57,56],["AH",41,79,23],["2H",29,61,2]],"hb":"2H","mb":"2H","k":192,"lv":"hard","x":["2S2CJD7CJSQH","4C9CKHJHTH8D","3S9SAHKSTD2H"],"e":"You have two tricks and need two of the last three. A♥ first makes 41% (7.9 points), with K♠ winning nine times in ten. K♠ first takes all three 56% of the time; the Hard bot's 2♥ first falls short 69% of the time."},
 {"day":"2026-12-11","t":"bid","n":3,"c":10,"d":2,"s":1,"nm":["Heather","You","Phoebe"],"h":"3H5C7S2H3CAHKD2DKC5S","b":[0,null,null],"tr":null,"ld":0,"pl":"","o":[[0,11,38,89],[1,27,52,72],[2,53,79,46],[3,61,91,15],[4,27,56,6],[5,6,33,2],[6,3,32,1],[7,1,30,0],[8,0,32,0],[9,0,34,0],[10,0,38,0]],"hb":3,"mb":4,"k":192,"lv":"hard","x":["4H6H3D2C7H9H8H4S9C3S","3H5C7S2H3CAHKD2DKC5S","5DQHQS6SJH8C7C5HQCJD"],"e":"A♥ K♦ K♣ each win about 80% of the time: bid 3 makes 61% (9.1 points). Bid 2 overshoots 46% of the time (7.9 points), and bid 4 makes only 27%."},
-{"day":"2026-12-12","t":"trumps","n":5,"c":4,"d":0,"s":3,"nm":["Leanne","Sharon","Ken","You","Dylan"],"h":"JCQDKDTC","b":[0,0,0,2,0],"tr":null,"ld":1,"pl":"","o":[["S",16,24,4],["H",19,28,6],["D",52,75,31],["C",36,59,36],["N",15,35,41]],"hb":"S","mb":"C","k":192,"lv":"hard","x":["QC9C8S3H","8C7H5DJD","8DTH2S2D","JCQDKDTC","9H4H6S7D"],"e":"♦ trumps make K♦ almost a sure trick and Q♦ usually a second: 52% made, 7.5 points, the risk being overshooting (31%). ♣ trumps makes 36% (5.9). The Hard bot's ♠, a suit you don't hold, makes 16%."},
-{"day":"2026-12-13","t":"play","n":5,"c":9,"d":2,"s":2,"nm":["Ciaran","Mavis","You","Gareth","Kieran"],"h":"4D2H7CQH2C7HKCKS9H","b":[1,3,0,1,2],"tr":"H","ld":3,"pl":"ASJS7S4SKS9C6CJCACKCTH9H4HJHKH9S8H7HTS6SQC7C5S5C8S5D4D2DQDTD3SJDAD","o":[["QH",0,10,100],["2H",0,14,100],["2C",22,32,78]],"hb":"2C","mb":"2H","k":192,"lv":"hard","x":["JC7SKHTD3HJD9S8S8D","ACAD8H5D3D9D4STHQC","4D2H7CQH2C7HKCKS9H","9C7D4H2DAS5STS6DQS","6SQDJHJSAH6CTC3S5C"],"e":"Hearts are trumps and you hold only Q♥ 2♥ 2♣. Discarding 2♣ saves your nil 22% of the time (3.2 points), though your last two trumps still win a trick 78% of the time. Trumping now with either heart takes this trick every time."},
-{"day":"2026-12-14","t":"bid","n":3,"c":7,"d":0,"s":0,"nm":["You","Hollie","Priya"],"h":"4S5HQHAHACKC3H","b":[null,5,0],"tr":null,"ld":1,"pl":"","o":[[0,14,45,86],[1,42,65,52],[3,29,53,13],[4,14,38,5],[5,6,30,3],[6,64,118,0],[7,17,72,0]],"hb":6,"mb":3,"k":192,"lv":"hard","x":["4S5HQHAHACKC3H","4H9H8HJHKDTHQC","2D3S2HJS3C2CQS"],"e":"Bid 6 tops Hollie's 5, so you pick ♥ trumps: A♥ Q♥ 5♥ 3♥ with A♣ K♣ usually win six. 64% made, 11.8 points. Bid 7 makes 17%, bid 1 makes 42% (6.5), and the hook bars 2."},
-{"day":"2026-12-15","t":"trumps","n":6,"c":4,"d":4,"s":4,"nm":["Graham","Moira","Lorna","Terry","You","Robbie"],"h":"9SAHKC8C","b":[0,0,0,0,2,1],"tr":null,"ld":5,"pl":"","o":[["S",44,59,7],["H",51,68,9],["D",27,38,3],["C",59,78,16],["N",35,56,38]],"hb":"S","mb":"S","k":192,"lv":"hard","x":["5S5C3D5H","QCKS4C2S","TD3S2H7D","TS3C4HJC","9SAHKC8C","9H2C6SAD"],"e":"♣ trumps make K♣ almost a sure trick, with A♥ or 8♣ for the second: 59% made, 7.8 points. ♥ trumps make A♥ sure but K♣ wins under half the time: 51%, 6.8. The Hard bot's ♠ makes 44%."},
-{"day":"2026-12-16","t":"play","n":4,"c":6,"d":3,"s":2,"nm":["Tracey","Nathan","You","Shane"],"h":"JS4H9HTH5C8S","b":[0,3,1,4],"tr":"H","ld":0,"pl":"JH7D9HKH7C3CAC5C6CTHJDJC","o":[["JS",52,68,48],["8S",56,71,44],["4H",71,85,29]],"hb":"4H","mb":"JS","k":192,"lv":"hard","x":["JC3CJH5S2S7S","KSAC2C6C7DAS","JS4H9HTH5C8S","3H8HJD5H7CKH"],"e":"You have your one trick and want no more. Leading your last trump, 4♥, makes 71% (8.5 points): it wins only 9% of the time; then play J♠. Keep it and it wins a later trick 22% of the time: J♠ or 8♠ first makes 52–56%."},
-{"day":"2026-12-17","t":"bid","n":4,"c":10,"d":2,"s":0,"nm":["You","Callum","Wayne","Lily"],"h":"3CKHTHJCKS6CQC4S8SQH","b":[null,null,null,6],"tr":null,"ld":3,"pl":"","o":[[0,25,46,75],[1,40,59,52],[2,53,74,24],[3,31,55,11],[4,13,38,4],[5,5,29,1],[6,3,29,0],[7,10,56,3],[8,5,53,0],[9,2,50,0],[10,0,48,0]],"hb":2,"mb":3,"k":192,"lv":"hard","x":["3CKHTHJCKS6CQC4S8SQH","8C2HJH8H5C4CTD2C3HKD","TC3S9D7S9HTS5S7D2S7H","QD9S8DJSACASKCJD6S5D"],"e":"Lily's 6 means you won't pick trumps, and K♠ K♥ Q♥ each win only about 40% of the time: bid 2 makes 53% (7.4 points). Bid 1 overshoots 52% of the time, and bid 3 makes 31%."},
-{"day":"2026-12-18","t":"trumps","n":7,"c":3,"d":0,"s":3,"nm":["Lucy","Tom","Gail","You","Luke","Hilda","Leanne"],"h":"9CASAC","b":[0,0,1,3,0,0,0],"tr":null,"ld":1,"pl":"","o":[["S",18,37,0],["H",0,7,0],["D",0,6,0],["C",72,99,0],["N",47,68,0]],"hb":"C","mb":"N","k":192,"lv":"hard","x":["5CQD4C","8HTDJH","QSKD4S","9CASAC","2D5DTC","4D5S8S","6H6D2C"],"e":"You need all three. ♣ trumps make A♣ certain and 9♣ a winner 90% of the time: 72% made, 9.9 points. No trumps leaves 9♣ beatable (47% made), and ♠ trumps leave your clubs open to a trump (18%)."},
-{"day":"2026-12-19","t":"play","n":5,"c":7,"d":0,"s":0,"nm":["You","Maureen","Ellie","Iain","Glenys"],"h":"AHKD3D6H2HAC4H","b":[1,3,0,1,4],"tr":"S","ld":1,"pl":"5STS9SQSKDJS3DJC8H8SKH","o":[["AH",66,79,27],["6H",57,66,16],["4H",56,66,17],["2H",54,64,20]],"hb":"AH","mb":"2H","k":192,"lv":"hard","x":["AHKD3D6H2HAC4H","3HJDJC5SQHKCQC","6C8H3C2DTSQD7H","5C9C8S9STH7S9H","QSKHTCKSJS3S5D"],"e":"You need one trick. Taking K♥ with A♥ makes 66% (7.9 points); it holds 72% of the time. Duck with a small heart and A♥ rarely wins later, leaving it to A♣: 54–57% made."},
-{"day":"2026-12-20","t":"bid","n":7,"c":6,"d":4,"s":4,"nm":["Imogen","Georgia","Bill","Rosie","You","Hilda","Jasmine"],"h":"AD8D2H4CQS6H","b":[0,0,3,0,null,0,2],"tr":null,"ld":5,"pl":"","o":[[0,59,65,41],[2,32,44,1],[3,4,15,0],[4,0,17,0],[5,0,17,0],[6,0,17,0]],"hb":0,"mb":2,"k":192,"lv":"hard","x":["9C6D2DQC5HKD","KS3D2STSJH7C","TDJD7H5DQHAS","3S3H3C6S2C8H","AD8D2H4CQS6H","4S7DKHJS6CQD","TC9HAHJC5C4D"],"e":"The hook bars 1, so it's 0 or 2. Bid 0 makes 59% (6.5 points), though A♦ still wins a trick 27% of the time. Bid 2 needs a trick beyond A♦ and makes only 32% (4.4 points)."},
-{"day":"2026-12-21","t":"trumps","n":3,"c":3,"d":0,"s":0,"nm":["You","June","Bill"],"h":"9S7HKS","b":[2,0,0],"tr":null,"ld":1,"pl":"","o":[["S",64,84,18],["H",26,41,29],["D",20,28,3],["C",17,24,5],["N",13,25,26]],"hb":"H","mb":"H","k":192,"lv":"hard","x":["9S7HKS","8D7D2C","2D6S2S"],"e":"K♠ 9♠ make ♠ trumps the clear pick: K♠ always wins and 9♠ 76% of the time, so 64% made, 8.4 points. The Hard bot's ♥, with just 7♥, makes 26%, and no trumps 13%."},
-{"day":"2026-12-22","t":"play","n":4,"c":6,"d":0,"s":2,"nm":["Luke","Tegan","You","Alan"],"h":"6S2S7CQHJDAD","b":[0,1,2,4],"tr":"S","ld":1,"pl":"7S2STS3SASKS9S6S3D4DTDJD","o":[["QH",45,63,14],["AD",60,80,17],["7C",40,57,16]],"hb":"AD","mb":"7C","k":192,"lv":"hard","x":["8C3S2HKSQC4D","9HTCJCTD7S9S","6S2S7CQHJDAD","TS4HAS5S3D4S"],"e":"You have one trick and need one more. Cashing A♦ now makes 60% (8.0 points): it holds 64% of the time; then lead 7♣. Q♥ first makes 45% and 7♣ first 40%, falling short about twice as often."},
-{"day":"2026-12-23","t":"bid","n":5,"c":7,"d":4,"s":0,"nm":["You","Sean","Robbie","Ian","Stuart"],"h":"QH3DTD9C2CKS5D","b":[null,null,null,null,null],"tr":null,"ld":0,"pl":"","o":[[0,44,53,56],[1,60,70,16],[2,23,33,5],[3,15,30,4],[4,13,32,1],[5,5,27,0],[6,1,24,0],[7,0,24,0]],"hb":1,"mb":2,"k":192,"lv":"hard","x":["QH3DTD9C2CKS5D","4D7D7C5C9SJC4C","3H6SAC7S2S6DTS","QC9HKH2H8SJH3C","KCASJSQS9D7HAD"],"e":"Bidding first with K♠ and Q♥ your only high cards, bid 1 makes 60% (7.0 points). Bid 0 takes a trick 56% of the time, and bid 2 makes only 23%."},
-{"day":"2026-12-24","t":"trumps","n":6,"c":2,"d":1,"s":2,"nm":["Maisie","Morag","You","Vera","Neil","Gareth"],"h":"TSKH","b":[0,1,2,0,0,0],"tr":null,"ld":2,"pl":"","o":[["S",33,42,0],["H",43,55,0],["D",2,7,0],["C",2,6,0],["N",58,73,0]],"hb":"N","mb":"S","k":192,"lv":"hard","x":["5H8C","JC2S","TSKH","4D4C","KD9S","JS2C"],"e":"You need both tricks. No trumps makes 58% (7.3 points), as nobody can trump K♥ or 10♠. ♥ trumps leave 10♠ open to a trump (43%), and ♠ trumps do the same to K♥ (33%)."},
-{"day":"2026-12-25","t":"play","n":7,"c":6,"d":2,"s":4,"nm":["Damian","Scarlett","Hamish","Iain","You","Brenda","Maureen"],"h":"3C3D8HAC6H6C","b":[0,0,0,4,0,0,0],"tr":"H","ld":3,"pl":"AS3D9S9H8S2STS4C5C2C7CTHACKC9D3CTC2DQD6DTD5SAD9CQS","o":[["8H",21,29,79],["6H",35,42,65],["6C",51,56,49]],"hb":"6C","mb":"6H","k":192,"lv":"hard","x":["7S7H8S5SQD5C","6D2S8CQCAD2C","7C9CJCTD2HTS","TH6S9DASQSKS","3C3D8HAC6H6C","3HJH3SKCTC9S","4C9H2D5DAH7D"],"e":"Hearts are trumps and your nil needs you to lose every trick. Discarding 6♣ makes 51% (5.6 points), then 8♥ next; the danger is your last trump, 6♥, winning (47%). Trumping now with 6♥ or 8♥ makes 35% or 21%."},
-{"day":"2026-12-26","t":"bid","n":3,"c":5,"d":1,"s":1,"nm":["Ava","You","Sinead"],"h":"6CQS9HJHTS","b":[2,null,1],"tr":null,"ld":2,"pl":"","o":[[0,11,31,89],[1,26,43,59],[3,47,72,9],[4,19,45,1],[5,1,26,0]],"hb":3,"mb":1,"k":192,"lv":"hard","x":["7S7D3CAHAD","6CQS9HJHTS","6D6SJSTD7H"],"e":"The hook bars 2. Bid 3 tops Ava's 2, so you pick trumps, usually ♠ for Q♠ 10♠, with J♥ a likely third: 47% made, 7.2 points. Bid 1 overshoots 59% of the time, and bid 4 makes 19%."},
-{"day":"2026-12-27","t":"trumps","n":5,"c":2,"d":4,"s":0,"nm":["You","Isla","Aled","Ciaran","Ruby"],"h":"TSAH","b":[2,0,0,0,1],"tr":null,"ld":0,"pl":"","o":[["S",44,55,0],["H",56,72,0],["D",5,11,0],["C",5,11,0],["N",74,92,0]],"hb":"N","mb":"H","k":192,"lv":"hard","x":["TSAH","4S7H","TH9C","2C5H","KSQC"],"e":"No trumps makes 74% (9.2 points): A♥ always wins and nobody can trump 10♠, which wins 79%. ♥ trumps leave 10♠ open to a trump (56%), and ♠ trumps do the same to A♥ (44%)."},
-{"day":"2026-12-28","t":"play","n":6,"c":7,"d":3,"s":3,"nm":["Tracey","Seren","Bill","You","Lewis","Beryl"],"h":"5DQHADTSAS8S4C","b":[0,5,0,1,0,3],"tr":"C","ld":4,"pl":"6C3HTCJCKC4CJHQH8H4HKH7C2S7S","o":[["AS",88,99,12],["TS",70,78,7],["8S",59,66,5]],"hb":"AS","mb":"TS","k":192,"lv":"hard","x":["6D8CKHTC3SQD2C","AC2S7CJC9S5C9C","4DKC7S7H2HJSJH","5DQHADTSAS8S4C","8H5S2D6C3DQSKS","3H8DJDTD4S4HKD"],"e":"You need one trick. A♠ takes this one 97% of the time: 88% made, 9.9 points. Duck with 10♠ or 8♠ and you fall short 23% or 36% of the time (7.8 and 6.6 points)."},
-{"day":"2026-12-29","t":"bid","n":5,"c":8,"d":4,"s":0,"nm":["You","Noah","Peggy","Gethin","Reggie"],"h":"8CTSADTHJSKCTD5D","b":[null,null,null,null,null],"tr":null,"ld":0,"pl":"","o":[[0,21,40,79],[1,46,63,46],[2,58,78,21],[3,30,52,11],[4,24,54,12],[5,21,58,13],[6,11,50,4],[7,4,44,2],[8,0,40,0]],"hb":2,"mb":4,"k":192,"lv":"hard","x":["8CTSADTHJSKCTD5D","6DAS8H8D3SAC6SQS","7S2D8S2STCKD4S2H","QC4C3D3C6CJH9C3H","AH5SKSQD9D4DKH5C"],"e":"A♦ and K♣ are your two best cards: bid 2 makes 58% (7.8 points). Bid 1 overshoots 46% of the time (6.3 points), and bid 3 makes 30%."},
-{"day":"2026-12-30","t":"trumps","n":6,"c":6,"d":2,"s":4,"nm":["Margaret","Ian","Maureen","Marcus","You","Kerry"],"h":"7C2H9HAC6HAH","b":[0,0,0,3,4,0],"tr":null,"ld":3,"pl":"","o":[["S",1,13,0],["H",61,96,2],["D",2,14,0],["C",22,53,9],["N",13,36,4]],"hb":"H","mb":"C","k":192,"lv":"hard","x":["8D2C8HJCAS3S","TD6D5CTH7D4H","KH5D3HJHQH4D","QSADKS3DQD6C","7C2H9HAC6HAH","4STS5S2S7SKD"],"e":"A♥ 9♥ 6♥ 2♥ make ♥ the clear pick: 61% made, 9.6 points, and a miss is usually one short. ♣ trumps makes 22% and no trumps 13%."},
-{"day":"2026-12-31","t":"play","n":4,"c":5,"d":0,"s":2,"nm":["Norman","Dennis","You","Martin"],"h":"KHJC2H8C2D","b":[2,0,1,1],"tr":"D","ld":1,"pl":"JD2D6HKD3CTCJC4C","o":[["KH",28,47,72],["2H",83,95,17],["8C",68,82,32]],"hb":"8C","mb":"8C","k":192,"lv":"hard","x":["4S3C2STDKD","3DTCTSJD9D","KHJC2H8C2D","9HQS9C6H4C"],"e":"You have your one trick and want no more. Leading 2♥ makes 83% (9.5 points): it rarely wins, and K♥ seldom wins later. The Hard bot's 8♣ wins the trick 26% of the time, making 68%; K♥ first wins it 70% (28% made)."},
-{"day":"2027-01-01","t":"bid","n":3,"c":5,"d":1,"s":0,"nm":["You","Jack","Doreen"],"h":"TS5SKS3STD","b":[null,null,0],"tr":null,"ld":2,"pl":"","o":[[0,55,69,45],[1,34,52,44],[2,23,39,19],[3,9,25,17],[4,23,47,11],[5,45,87,0]],"hb":1,"mb":4,"k":192,"lv":"hard","x":["TS5SKS3STD","9SJD6C9HJS","2H2C5D5CTH"],"e":"Bid 5 tops Doreen's 0, so you pick ♠ trumps and K♠ 10♠ 5♠ 3♠ almost always win: 45% made, 8.7 points, and a miss is usually one short. Bid 0 makes 55% but scores 6.9; the Hard bot's 1 makes 34%."},
-{"day":"2027-01-02","t":"trumps","n":5,"c":5,"d":0,"s":1,"nm":["Reuben","You","Morag","Robbie","June"],"h":"7C4CQCQHAC","b":[0,4,0,0,0],"tr":null,"ld":1,"pl":"","o":[["S",9,28,0],["H",42,67,4],["D",7,25,0],["C",77,114,1],["N",20,36,2]],"hb":"H","mb":"H","k":192,"lv":"hard","x":["KD6S8STS5C","7C4CQCQHAC","9SQD2HTCKH","TDJH4STH2S","3D8DADJS5S"],"e":"A♣ Q♣ 7♣ 4♣ make ♣ the clear pick: 77% made, 11.4 points, starting with 4♣. The Hard bot's ♥, with just Q♥, makes 42%, and no trumps 20%."},
-{"day":"2027-01-03","t":"play","n":4,"c":5,"d":2,"s":3,"nm":["Stuart","Ciaran","Zara","You"],"h":"3DAH4D7CQS","b":[0,1,0,1],"tr":"C","ld":3,"pl":"7CJC8HQCJHAH5H3H","o":[["QS",31,48,69],["4D",74,87,26],["3D",74,87,26]],"hb":"3D","mb":"QS","k":192,"lv":"hard","x":["TS5S5HJC2D","3HAD8H3S6S","7HQC6HJH2S","3DAH4D7CQS"],"e":"You have your one trick and want no more. Leading 3♦ or 4♦ makes 74% (8.7 points); then play Q♠. Q♠ first wins the trick 71% of the time, making only 31%."},
-{"day":"2027-01-04","t":"bid","n":3,"c":10,"d":2,"s":2,"nm":["Norman","Keith","You"],"h":"3S4HAD2D6D6SQCTHTD3D","b":[2,2,null],"tr":null,"ld":0,"pl":"","o":[[0,19,53,81],[1,44,73,54],[2,41,74,53],[3,53,81,17],[4,16,47,21],[5,55,104,21],[7,18,73,1],[8,3,54,0],[9,0,50,0],[10,0,50,0]],"hb":3,"mb":1,"k":192,"lv":"hard","x":["8H8D7H3C2CAS2H5HKCQS","4D5C4C8SJC9H6C9DAH7D","3S4HAD2D6D6SQCTHTD3D"],"e":"Bid 5 tops the two 2s, so you pick ♦ trumps from A♦ 10♦ 6♦ 3♦ 2♦: 55% made, 10.4 points. The Hard bot's 3 makes 53% but scores only 8.1; the hook bars 6, and 7 makes 18%."},
-{"day":"2027-01-05","t":"trumps","n":4,"c":8,"d":1,"s":3,"nm":["Clive","Florence","Eilidh","You"],"h":"7D7HTHQH7SASADJH","b":[0,0,5,6],"tr":null,"ld":2,"pl":"","o":[["S",7,42,2],["H",34,85,5],["D",8,43,1],["C",0,20,0],["N",13,54,8]],"hb":"H","mb":"N","k":192,"lv":"hard","x":["4C7C6H2S2H9C6C2D","JC8D4D5DKS8CTS9S","3D4SQSQCJSKHKCAH","7D7HTHQH7SASADJH"],"e":"Six is a lot. ♥ trumps from Q♥ J♥ 10♥ 7♥, with A♠ A♦ beside them, is your best shot: 34% made, 8.5 points, most misses one short. No trumps makes 13% (5.4); ♠ and ♦ under 10%."},
-{"day":"2027-01-06","t":"play","n":7,"c":5,"d":5,"s":3,"nm":["Kai","Owen","Shirley","You","Sandra","Hayley","Mavis"],"h":"ACQH7H5D8C","b":[0,0,0,0,1,0,2],"tr":"D","ld":6,"pl":"JDADKDQS5D7D6D4CJHTS8C5CJCKCQD8D3D9H","o":[["QH",78,81,22],["7H",76,78,24],["AC",92,93,8]],"hb":"AC","mb":"QH","k":192,"lv":"hard","x":["4S7S8DAD4C","8SKD3DJHJS","9H6H2HTSQS","ACQH7H5D8C","KH2S5C7DAS","6DKSTHJC4D","JDKCQDTC3S"],"e":"You can't win this trick, so throw the card most likely to win one later. Discarding A♣ makes your nil 92% of the time (9.3 points); then play Q♥. Throwing a heart instead makes 76–78%."},
-{"day":"2027-01-07","t":"bid","n":7,"c":5,"d":3,"s":2,"nm":["Ivy","Vince","You","Jacob","Reggie","Sandra","Isaac"],"h":"TDQH2H2D5S","b":[0,0,null,null,0,3,0],"tr":null,"ld":4,"pl":"","o":[[0,92,93,8],[1,56,62,2],[2,7,13,1],[3,1,9,0],[4,0,12,0],[5,0,12,0]],"hb":0,"mb":1,"k":192,"lv":"hard","x":["QSAS9SQD7H","3S5C8SJHJD","TDQH2H2D5S","5DJS9CKCTS","KH8H5H9D2C","3D6SACQC6C","KDTH9H3H8D"],"e":"Nothing above Q♥ in a seven-player hand, and with Sandra's 3 ahead you won't pick trumps: bid 0 makes 92% (9.3 points). Bid 1 falls short 42% of the time (6.2 points), and 2 makes 7%."},
-{"day":"2027-01-08","t":"trumps","n":5,"c":9,"d":0,"s":0,"nm":["You","Lachlan","Ollie","Logan","Fraser"],"h":"4DKC2S9DAD3DQH4HJD","b":[6,1,0,4,5],"tr":null,"ld":1,"pl":"","o":[["S",0,14,0],["H",0,19,0],["D",11,57,2],["C",0,16,0],["N",9,37,2]],"hb":"D","mb":"N","k":192,"lv":"hard","x":["4DKC2S9DAD3DQH4HJD","KD4C4S9S2HAH9HJC3H","JSQC7S6S5S7D8D9C7H","AC5CKH2CAS3CTCJH5H","6HQDKSQS6C5DTS6DTD"],"e":"Six is a stretch, so this is damage control. ♦ trumps from A♦ J♦ 9♦ 4♦ 3♦ is the only real chance: 11% made but 5.7 points, as a missed bid still scores its tricks. No trumps makes 9% (3.7); any other suit under 2 points."}
+{"day":"2026-12-13","t":"play","n":3,"c":7,"d":0,"s":2,"nm":["Zara","Kerry","You"],"h":"2HAC9SJS5D2S9C","b":[0,1,4],"tr":"S","ld":1,"pl":"KS2S8HTSJSQH9STH3SAC6CJC","o":[["2H",32,70,18],["5D",36,74,19],["9C",54,94,25]],"hb":"9C","mb":"5D","k":192,"lv":"hard","x":["8HQHTH6C4D8D2C","KSTS3SJC4H3HKD","2HAC9SJS5D2S9C"],"xs":1},
+{"day":"2026-12-15","t":"trumps","n":4,"c":9,"d":2,"s":2,"nm":["Elliot","Nadia","You","Zoe"],"h":"6S3DAC2C9D9C3CKCKD","b":[0,2,3,1],"tr":null,"ld":3,"pl":"","o":[["S",44,68,7],["H",32,55,8],["D",63,95,21],["C",29,76,69],["N",66,97,17]],"hb":"S","mb":"S","k":192,"lv":"hard","x":["4C3S5D4DAD7DTSJC2H","7S7HQSJS8C9S4H6HJH","6S3DAC2C9D9C3CKCKD","5C8D3H2S6DQCJD4SAS"],"xs":1},
+{"day":"2026-12-16","t":"play","n":3,"c":5,"d":1,"s":0,"nm":["You","Doreen","Shane"],"h":"4DJHTH9CTD","b":[0,1,5],"tr":"D","ld":2,"pl":"ADTD7D6D4D9D2SKC","o":[["JH",73,76,27],["TH",73,76,27],["9C",84,86,16]],"hb":"9C","mb":"JH","k":192,"lv":"hard","x":["4DJHTH9CTD","7D9D2S4C6C","AD6DKC2D2C"],"xs":1},
+{"day":"2026-12-18","t":"trumps","n":7,"c":6,"d":6,"s":5,"nm":["Neil","Robbie","Dylan","Joan","Lydia","You","Ivy"],"h":"9S9CAH8H4C5S","b":[1,0,0,1,0,2,0],"tr":null,"ld":0,"pl":"","o":[["S",48,63,2],["H",80,98,1],["D",9,17,0],["C",49,64,3],["N",40,53,5]],"hb":"H","mb":"C","k":192,"lv":"hard","x":["8C5C7S9DTD6S","6HJHQCJDTCAD","2C5H7HTHKS5D","2DACQH7C2H8S","2S4DKC7D4H3C","9S9CAH8H4C5S","4SJCJS3DKHTS"],"xs":1},
+{"day":"2026-12-22","t":"play","n":3,"c":5,"d":0,"s":1,"nm":["Rhiannon","You","Ciaran"],"h":"3H7CKC5D9H","b":[1,1,0],"tr":"D","ld":1,"pl":"KC6C9C","o":[["9H",38,57,62],["3H",52,69,48],["5D",65,81,35],["7C",41,59,59]],"hb":"5D","mb":"3H","k":192,"lv":"hard","x":["9C5C9DQC5H","3H7CKC5D9H","6C6STD3DQS"],"xs":1},
+{"day":"2026-12-23","t":"bid","n":6,"c":4,"d":4,"s":5,"nm":["Declan","Jim","Seren","Lachlan","Tamsin","You"],"h":"3H4D6DKC","b":[null,null,null,null,null,null],"tr":null,"ld":5,"pl":"","o":[[0,63,67,38],[1,50,56,3],[2,26,35,2],[3,3,14,0],[4,0,12,0]],"hb":0,"mb":1,"k":192,"lv":"hard","x":["JH6C2D7D","JC7H2H5S","QS8STSKH","8H5C7CQH","TDKD6S8C","3H4D6DKC"],"xs":1}
 ];
 // PZ:END
 const PZ_KEY = "cw_pz";
@@ -11044,6 +11034,10 @@ function pzDoneHTML(v){
   const deal = !z.xs ? `${z.real ? `The real deal puzzle #${z.no} came from, the same for everyone.` : `One likely deal for puzzle #${z.no}, the same for everyone today.`} Your grade comes from all ${z.k} graded deals, so one deal can go either way.`
     : `A deal picked to show the answer: ${best} makes it here, and the others miss when played well. ${onBest ? made ? "You made it." : `You missed, so it's there to find: try ${best} again.` : `Try ${best} below.`} Your grade comes from all ${z.k} graded deals.`;
   return `<div class="sub">${head}${deal}</div>`;
+}
+function pzCardHTML(v){
+  const p = PZ.find(x=> x.day===v.pz.day);
+  return p ? `<details class="fold" id="pzScene"${ol.pzScene ? " open" : ""}><summary><span>Puzzle #${v.pz.no} · the story so far</span></summary><div class="fold-body">${pzSceneHTML(p, pzState(p))}</div></details>` : "";
 }
 function olClock(){
   const v = ol.view, tb = $("#app .tbl");
@@ -11449,7 +11443,7 @@ function olTableHTML(v, fb){
   const fl = tm && !between ? v.players.map((_, s)=> s===me || bids[s]==null ? null : { s, a:Date.now() - (ol.bidAt.t[s] ??= Date.now()) }).filter(x=> x && x.a < 2600).sort((a, b)=> a.a - b.a)[0] : null;
   const sent = ol.sent && ol.sent.r===v.roundIdx ? ol.sent : null, qcard = gc || (sent && Date.now() - sent.at < 450 ? sent.c : null), sending = !ol.pre && !!sent && qcard===sent.c;
   if(tm) return `<div class="tbl tm${ctl ? " ctl" : ""}${tcls}" style="${tsty}">${fun && !(fl && fl.a < fun.a) ? funHTML : fl ? `<div class="ol-flash" style="--bd:-${fl.a}ms"><b>${esc(names[fl.s])}</b> bid ${bids[fl.s]}</div>` : ""}${leadHTML}${tray}${box}${qcard && !between ? `<div class="ol-qrow"><button type="button" class="olc queued${olRed(qcard) ? " r" : ""}${qcard[1]===v.trumps ? " tr" : ""}${sending ? " send" : ""}"${sending ? ` style="animation-delay:-${Date.now() - sent.at}ms"` : ""} data-olpre="${me}" data-c="${qcard}" aria-label="Queued card: tap to take it back">${olFace(qcard)}</button><small>Queued${ol.pre && ol.pre.lead ? " to lead" : ""}</small></div>` : ""}<div class="ol-hand${myPlay ? " mine" : canPre ? " pre" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div></div>`;
-  return `${v.tut ? tuCardHTML(v, between ? hold.r : annR ? ann.r : null) : ""}<div class="tbl${tcls}" style="${tsty}">${bar}${felt}${tray}<div class="ol-hand${myPlay ? " mine" : canPre ? " pre" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div></div>${sheet}`;
+  return `${v.tut ? tuCardHTML(v, between ? hold.r : annR ? ann.r : null) : ""}${v.pz && v.pz.ask ? pzCardHTML(v) : ""}<div class="tbl${tcls}" style="${tsty}">${bar}${felt}${tray}<div class="ol-hand${myPlay ? " mine" : canPre ? " pre" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div></div>${sheet}`;
 }
 // The board (§16 Table mode): only a table. Plates round an oval face their own side; cards land in front of their player and sweep to that
 // player's pile of won tricks. Bids show on the plates while bidding; the trumps call, each hand's scorepad and a tap's scorepad flash up.
@@ -14202,7 +14196,7 @@ own hand and public facts only (prKnow).
 const BOT_LEVELS = [["easy","Easy"],["medium","Medium"],["hard","Hard"]];
 const PR_LEVELS = [...BOT_LEVELS, ["expert","Expert"], ["impossible","Impossible"]];
 const PR_HINT = { expert:"The bots play as a team: each makes its own contract if it can, and all of them work to sink yours.", impossible:"Expert, and they cheat: every bot sees every hand, yours included, and plays the endgame perfectly." };
-const BOT_ELO = { easy:1385, medium:1491, hard:1623, expert:1700, impossible:1850 };
+const BOT_ELO = { easy:1302, medium:1454, hard:1620, expert:1640, impossible:1757 };
 const BOT_VERSION = 4;
 const BOT_CFG = {
   easy:   { eps:0.2, bidNoise:1, samples:0,   bidSamples:0,   voids:false, weigh:false, temp:0 },
@@ -14611,6 +14605,7 @@ function bChoose(U, temp){
 // V4 lab flags (§17, Candidates on V4): spr scales the spread; sum scores a team by its hand points less sum × everyone else's, no win chance; made replaces B_MADE;
 // sumt sets sum to sumt × the team's seats, so sumt 1 scores the team's average less each seat off it at any table size.
 // wild charges a team seat that much for each trick its contract misses by, so a wild bid to grab trumps is no free bust.
+// wide does the same for a seat scored alone, past wfree free tricks, and only for falling short when wshort.
 const B_MADE = 3;
 function bUtil(k, bids, won, at = k.me){
   const X = k.v >= 4 ? bCfg(k) : null, sc = (7*Math.sqrt(k.left) + 2) * (X && X.spr || 1);
@@ -14629,8 +14624,8 @@ function bUtil(k, bids, won, at = k.me){
   const u = roundScore(bids[at], won[at], k.settings), me = k.tot[at] + u;
   let p = 1;
   for(let s=0;s<k.n;s++) if(s!==at) p /= 1 + Math.exp((k.tot[s] + roundScore(bids[s], won[s], k.settings) - me)/sc);
-  const wq = X && X.wq != null ? X.wq : 0.25;
-  return (1 - wq) * p * sc * 2**k.n / (k.n - 1) + wq * u;
+  const wq = X && X.wq != null ? X.wq : 0.25, gap = X && X.wide && bids[at]!=null ? (X.wshort ? bids[at] - won[at] : Math.abs(bids[at] - won[at])) - (X.wfree || 0) : 0;
+  return (1 - wq) * p * sc * 2**k.n / (k.n - 1) + wq * u - (gap > 0 ? X.wide * gap : 0);
 }
 // Deals the pool to seats by capacity (the last slot is the undealt rest), honouring void bitmasks.
 function bDeal(pool, caps, voids){
@@ -15517,6 +15512,7 @@ function prWire(){
   const a = $("#prAgain"); if(a) a.onclick = ()=> olAct(async ()=> prStart());
   $$("#app [data-pzalt]").forEach(b=> b.onclick = ()=> olAct(async ()=>{ const P = ol.local; if(P && P.pz) pzStart(P.pz.day, b.dataset.pzalt); }));
   const pk = $("#pzSkip"); if(pk) pk.onclick = ()=> olAct(async ()=> pzSkip());
+  const ps = $("#pzScene > summary"); if(ps) ps.onclick = ()=>{ ol.pzScene = !ps.parentElement.open; };
   const tu = $("#tuStart"); if(tu) tu.onclick = ()=> olAct(async ()=> tuStart());
   const tg = $("#tuGo"); if(tg) tg.onclick = ()=>{ const P = ol.local; if(!P || !P.tut) return; P.seen = P.roundIdx; olApply(prView(P, 0)); prKick(); };
   $$("#app [data-ba]").forEach(b=> b.onclick = ()=> baStart(b.dataset.ba));
@@ -16272,7 +16268,7 @@ const BM_TR = "CDHSN", BM_K = 3, BM_CARDS = 10;
 const BM_PASS = n=> n===5 ? [1, -1, 2, -2, 1] : [1, -1, 1, -1, 1];
 // Levels (§23, tuned in §32's lab): play / pass samples; smart rollouts (dump the costliest losing card, take a forced trick with the costliest);
 // opass (the other seats' sampled passes are their costliest cards); ms (a time budget a move once 8 play or 2 pass samples are in; 0 none).
-const BM_LV = { easy:{ play:20, pass:6, smart:false, opass:false, ms:0, same:false }, medium:{ play:60, pass:30, smart:false, opass:false, ms:0, same:false }, hard:{ play:120, pass:120, smart:true, opass:false, ms:400, same:false } };
+const BM_LV = { easy:{ play:20, pass:6, smart:false, opass:false, ms:0, same:false }, medium:{ play:60, pass:30, smart:false, opass:false, ms:0, same:false }, hard:{ play:120, pass:120, smart:true, opass:false, ms:400, same:true } };
 const bmPts = c=> c[1]==="H" ? 1 : c==="QS" ? 13 : c==="KS" || c==="AS" ? 10 : 0;
 // Shooting the moon (§23): one seat took every point of the round. The round scores 0 for all, then the shooter resets their own total to 0
 // or doubles everyone else's, kept as that round's pts so totals stay sums. bmPick: reset when your total is above the best other's, else double.
@@ -16810,7 +16806,7 @@ function pdView(M, me = 0){
 const PD_LV = {
   easy:{ single:false, exact:false, twos:false, hold:0, keep2:0, pass:.08, end2:false, give1:false, boss:false, burn:false, mc:0, ms:0 },
   medium:{ single:false, exact:true, twos:false, hold:0, keep2:0, pass:0, end2:false, give1:true, boss:false, burn:true, mc:0, ms:0 },
-  hard:{ single:false, exact:true, twos:true, hold:0, keep2:6, pass:0, end2:false, give1:true, boss:true, burn:true, mc:0, ms:0 }
+  hard:{ single:false, exact:true, twos:true, hold:0, keep2:6, pass:0, end2:false, give1:true, boss:true, burn:true, mc:120, ms:800 }
 };
 function pdBotGive(h, k, lv){
   const cnt = {}; for(const c of h) cnt[c[0]] = (cnt[c[0]] || 0) + 1;
@@ -16947,7 +16943,7 @@ function pdPanelHTML(){
   ${gmRulesHTML("president")}
   ${segGrp("Players", "pdseats", [["3","3"],["4","4"],["5","5"],["6","6"],["7","7"]], String(n), `${n===3 ? "One of you holds 18, the others 17." : n===4 ? "13 cards each." : `${52 % n} of you hold one card more.`} ${Array.from({length:n}, (_, k)=> pdTitle(k, n)).join(" · ")}.`)}
     ${segGrp("Hands", "pdhands", [["3","3"],["5","5"],["10","10"]], String(h), `First out scores ${n - 1}, last 0. Most points after ${h} hands wins.`)}
-    ${segGrp("Bot level", "pdlevel", BOT_LEVELS, ol.pdLevel || "medium", "Rule-based. Easy sheds its lowest cards; Hard keeps sets together and holds its 2s.")}
+    ${segGrp("Bot level", "pdlevel", BOT_LEVELS, ol.pdLevel || "medium", "Easy sheds its lowest cards; Medium keeps sets together; Hard plays the rest of the hand out many times before each move.")}
     ${gmActsHTML("president", n)}`;
 }
 const PD_SWAP_MS = 9000, PD_POUR_MS = 2400;
@@ -17225,6 +17221,16 @@ function shLay(M, s, cs){
   if(burn){ M.lastTrick = { r:0, no:M.trickNo, win:s, cards:t, burn:true }; M.trick = []; M.trickNo++; M.burns++; }
   else if(r==="7") M.fx = { s, k:"low" };
   if(shOut(M, s)) return;
+  // Called at 500 plays (§29): the seats still in finish by cards left, fewest first, ties to the seat sooner to play; the most is the Shithead.
+  if(M.plays >= 500){
+    const held = t=> M.hands[t].length + M.up[t].length + M.down[t].length, far = t=> ((t - s)*(M.dir || 1) % M.n + M.n) % M.n || M.n;
+    const left = M.players.map((_, t)=> t).filter(t=> !M.out.includes(t)).sort((a, b)=> held(a) - held(b) || far(a) - far(b));
+    M.out.push(...left);
+    if(M.trick.length){ M.lastTrick = { r:0, no:M.trickNo, win:s, cards:M.trick }; M.trickNo++; }
+    if(M.lastTrick) M.lastTrick = { ...M.lastTrick, end:true };
+    Object.assign(M, { trick:[], status:"done", phase:null, turn:null, fx:null, shithead:left[left.length - 1], called:true });
+    return;
+  }
   if(burn && !M.out.includes(s)) M.turn = s;
   else { const past = shNext(M, s, !burn && r==="8" ? cs.length : 0); if(past.length) M.fx = { s, k:"skip", who:past }; }
 }
@@ -17284,7 +17290,7 @@ function shView(M, me = 0){
     players:M.players.map((p, i)=> ({ name:p.name, seat:i, host:i===me, drink:p.drink || null, bot:p.bot ? p.bot.level : null, away:false, timeouts:0, live:true, count:M.hands[i].length, up:M.up[i].slice(), down:M.down[i].length })),
     me, meName:M.players[me].name, isHost:true, hand:M.hands[me].slice(), up:M.up[me].slice(), down:M.down[me].length, src:shSrc(M, me), deck:M.deck.length,
     roundIdx:0, rounds:[], dealer:M.dealer, phase:M.phase, turn:live ? M.turn : null, trick:M.trick.slice(), trickNo:M.trickNo, lastTrick:M.lastTrick, trumps:null,
-    top:shTop(M.trick), can:live && M.turn===me ? shCan(M, me) : false, ready:M.ready.slice(), out:M.out.slice(), plays:M.plays, burns:M.burns, flip:M.flip, fx:M.fx || null, dir:M.dir || 1, shithead:M.shithead, gameId:null };
+    top:shTop(M.trick), can:live && M.turn===me ? shCan(M, me) : false, ready:M.ready.slice(), out:M.out.slice(), plays:M.plays, burns:M.burns, flip:M.flip, fx:M.fx || null, dir:M.dir || 1, shithead:M.shithead, called:!!M.called, gameId:null };
 }
 // Bots (§29): rule-based, every level difference in SH_LV (tuned in §32's lab). swap: put the best three of hand and face-up face up; rand: a
 // chance of playing any group that goes; burn: play a 10 on a pile of burn or more (0 never) when the lowest ordinary rank that goes is at or
@@ -17295,7 +17301,7 @@ function shView(M, me = 0){
 const SH_LV = {
   easy:{ swap:false, rand:.5, burn:0, at:"Q", press:"", seven:0, mem:"" },
   medium:{ swap:true, rand:.2, burn:0, at:"Q", press:"", seven:0, mem:"" },
-  hard:{ swap:true, rand:0, burn:0, at:"Q", press:"", seven:1, mem:"" }
+  hard:{ swap:true, rand:0, burn:0, at:"Q", press:"", seven:1, mem:"J" }
 };
 function shBotSwaps(M, s){
   const want = shSort([...M.hands[s], ...M.up[s]]).slice(-SH_K), H = M.hands[s].slice(), U = M.up[s].slice(), out = [];
@@ -17484,7 +17490,7 @@ function shDoneHTML(v){
       <svg class="cup-ace" viewBox="0 0 100 100" aria-hidden="true"><use href="#aceSpade"/></svg>
       <h2>${v.drawn ? "A draw" : `${sh===me ? "You're" : esc(names[sh] || "") + " is"} the Shithead`}</h2>
       ${you ? `<div class="sub">${you}</div>` : ""}
-      <div class="sub">Shithead · ${n} players · ${v.burns} burn${v.burns===1 ? "" : "s"} · ${gmSaved(v)}</div>
+      <div class="sub">Shithead · ${n} players · ${v.burns} burn${v.burns===1 ? "" : "s"} · ${v.called ? "called at 500 plays, by cards left · " : ""}${gmSaved(v)}</div>
       <div class="suits" aria-hidden="true"><span>&spades;&#xFE0E;</span><span class="r">&hearts;&#xFE0E;</span><span>&clubs;&#xFE0E;</span><span class="r">&diams;&#xFE0E;</span></div>
     </div>
     <ul class="standings">${o.map((s, k)=> `<li class="${!k && !v.drawn ? "win" : ""}${me===s ? " is-live" : ""}"><span><span class="pos">${k + 1}</span>${esc(names[s])}</span><span class="pts">${s===sh ? "Shithead" : k ? olOrd(k + 1) + " out" : "first out"}</span></li>`).join("")}</ul>
@@ -17862,7 +17868,7 @@ function loHTML(M, fb){
   const ringing = !M.deck.length && Date.now() - (ol.loBellAt || 0) < 2500;
   if(ringing && !over) notes.push("Last orders! The deck's dry: no more draws");
   const lt = Math.min(1, Math.max(0, 1 - M.deck.length / (LO_ALL.length - 2*LO_HAND))), mn = 40 + 20*lt;
-  const clk = `<div class="ol-bc lo-clk${ringing ? " bell" : ""}"><small>Last orders</small><b><svg class="lo-clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><path d="M12 12V4.5" transform="rotate(${(mn*6).toFixed(1)} 12 12)"/><path class="h" d="M12 12V7.5" transform="rotate(${((10 + mn/60)*30).toFixed(1)} 12 12)"/></svg>${mn >= 59.5 ? "11:00" : "10:" + String(Math.floor(mn)).padStart(2, "0")}</b><em>${M.deck.length ? `${M.deck.length} to draw` : "no more draws"}</em></div>`;
+  const clk = `<div class="ol-bc lo-clk${ringing ? " bell" : ""}"><small>Last orders 11:00</small><b><svg class="lo-clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><path d="M12 12V4.5" transform="rotate(${(mn*6).toFixed(1)} 12 12)"/><path class="h" d="M12 12V7.5" transform="rotate(${((10 + mn/60)*30).toFixed(1)} 12 12)"/></svg>${mn >= 59.5 ? "11:00" : "10:" + String(Math.floor(mn)).padStart(2, "0")}</b><em>${M.deck.length ? `${M.deck.length} to draw` : "no more draws"}</em></div>`;
   let say, ctl = "";
   if(over){
     const r = M.results[M.results.length - 1], w = r.winner, end = M.status==="done", multi = M.rounds > 1;
@@ -17947,7 +17953,7 @@ function gmRulesHTML(game){
       ["The deal", ["2–5 players. Each gets 3 cards face down, 3 face up on top of them, and 3 in hand.", "Before play, swap any hand cards with your face-up ones, then say Ready. Left of the dealer leads."]],
       ["Play", ["Play one or more cards of one rank, the same as or higher than the top card (3 low, A high).", "Draw back to 3 while the deck lasts.", "Nothing goes? Pick up the whole pile, and the next player goes."]],
       ["Special cards", ["2: goes on anything, and anything goes on it.", "10: goes on anything and burns the pile; you go again. Four of a rank on top burns it too.", "7: the next play must be a 7 or lower (or a 2 or a 10).", "8: skips the next player, one for each 8."]],
-      ["The end", ["Hand and deck gone: play your face-up cards, then your face-down ones blind. A blind card that can't go is picked up with the pile.", "Out when all three rows are empty. The last left holding cards is the Shithead."]]
+      ["The end", ["Hand and deck gone: play your face-up cards, then your face-down ones blind. A blind card that can't go is picked up with the pile.", "Out when all three rows are empty. The last left holding cards is the Shithead.", "A game still going after 500 plays is called: the fewest cards left finishes highest, and the most is the Shithead."]]
     ],
     cribbage:[
       ["The deal", ["2 players: six each, throw two to the dealer's crib. 3: five each, throw one, and one from the deck. 4: partners sit opposite, five each, throw one.", "The lowest cut deals first, ace low; the deal moves left. Then a starter is cut: a jack is his heels, 2 to the dealer."]],

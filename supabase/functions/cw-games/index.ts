@@ -18,7 +18,7 @@ function olTop(trick, tr){
 function bShuffle(a){ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
 const BM_TR = "CDHSN", BM_K = 3, BM_CARDS = 10;
 const BM_PASS = n=> n===5 ? [1, -1, 2, -2, 1] : [1, -1, 1, -1, 1];
-const BM_LV = { easy:{ play:20, pass:6, smart:false, opass:false, ms:0, same:false }, medium:{ play:60, pass:30, smart:false, opass:false, ms:0, same:false }, hard:{ play:120, pass:120, smart:true, opass:false, ms:400, same:false } };
+const BM_LV = { easy:{ play:20, pass:6, smart:false, opass:false, ms:0, same:false }, medium:{ play:60, pass:30, smart:false, opass:false, ms:0, same:false }, hard:{ play:120, pass:120, smart:true, opass:false, ms:400, same:true } };
 const bmPts = c=> c[1]==="H" ? 1 : c==="QS" ? 13 : c==="KS" || c==="AS" ? 10 : 0;
 const bmShooter = p=>{ const w = p.filter(x=> x > 0); return w.length===1 ? p.findIndex(x=> x > 0) : -1; };
 const bmTot = M=> M.players.map((_, s)=> M.rounds.reduce((a, r)=> a + r.pts[s], 0));
@@ -340,7 +340,7 @@ function pdView(M, me = 0){
 const PD_LV = {
   easy:{ single:false, exact:false, twos:false, hold:0, keep2:0, pass:.08, end2:false, give1:false, boss:false, burn:false, mc:0, ms:0 },
   medium:{ single:false, exact:true, twos:false, hold:0, keep2:0, pass:0, end2:false, give1:true, boss:false, burn:true, mc:0, ms:0 },
-  hard:{ single:false, exact:true, twos:true, hold:0, keep2:6, pass:0, end2:false, give1:true, boss:true, burn:true, mc:0, ms:0 }
+  hard:{ single:false, exact:true, twos:true, hold:0, keep2:6, pass:0, end2:false, give1:true, boss:true, burn:true, mc:120, ms:800 }
 };
 function pdBotGive(h, k, lv){
   const cnt = {}; for(const c of h) cnt[c[0]] = (cnt[c[0]] || 0) + 1;
@@ -508,6 +508,16 @@ function shLay(M, s, cs){
   if(burn){ M.lastTrick = { r:0, no:M.trickNo, win:s, cards:t, burn:true }; M.trick = []; M.trickNo++; M.burns++; }
   else if(r==="7") M.fx = { s, k:"low" };
   if(shOut(M, s)) return;
+  // Called at 500 plays (§29): the seats still in finish by cards left, fewest first, ties to the seat sooner to play; the most is the Shithead.
+  if(M.plays >= 500){
+    const held = t=> M.hands[t].length + M.up[t].length + M.down[t].length, far = t=> ((t - s)*(M.dir || 1) % M.n + M.n) % M.n || M.n;
+    const left = M.players.map((_, t)=> t).filter(t=> !M.out.includes(t)).sort((a, b)=> held(a) - held(b) || far(a) - far(b));
+    M.out.push(...left);
+    if(M.trick.length){ M.lastTrick = { r:0, no:M.trickNo, win:s, cards:M.trick }; M.trickNo++; }
+    if(M.lastTrick) M.lastTrick = { ...M.lastTrick, end:true };
+    Object.assign(M, { trick:[], status:"done", phase:null, turn:null, fx:null, shithead:left[left.length - 1], called:true });
+    return;
+  }
   if(burn && !M.out.includes(s)) M.turn = s;
   else { const past = shNext(M, s, !burn && r==="8" ? cs.length : 0); if(past.length) M.fx = { s, k:"skip", who:past }; }
 }
@@ -567,12 +577,12 @@ function shView(M, me = 0){
     players:M.players.map((p, i)=> ({ name:p.name, seat:i, host:i===me, drink:p.drink || null, bot:p.bot ? p.bot.level : null, away:false, timeouts:0, live:true, count:M.hands[i].length, up:M.up[i].slice(), down:M.down[i].length })),
     me, meName:M.players[me].name, isHost:true, hand:M.hands[me].slice(), up:M.up[me].slice(), down:M.down[me].length, src:shSrc(M, me), deck:M.deck.length,
     roundIdx:0, rounds:[], dealer:M.dealer, phase:M.phase, turn:live ? M.turn : null, trick:M.trick.slice(), trickNo:M.trickNo, lastTrick:M.lastTrick, trumps:null,
-    top:shTop(M.trick), can:live && M.turn===me ? shCan(M, me) : false, ready:M.ready.slice(), out:M.out.slice(), plays:M.plays, burns:M.burns, flip:M.flip, fx:M.fx || null, dir:M.dir || 1, shithead:M.shithead, gameId:null };
+    top:shTop(M.trick), can:live && M.turn===me ? shCan(M, me) : false, ready:M.ready.slice(), out:M.out.slice(), plays:M.plays, burns:M.burns, flip:M.flip, fx:M.fx || null, dir:M.dir || 1, shithead:M.shithead, called:!!M.called, gameId:null };
 }
 const SH_LV = {
   easy:{ swap:false, rand:.5, burn:0, at:"Q", press:"", seven:0, mem:"" },
   medium:{ swap:true, rand:.2, burn:0, at:"Q", press:"", seven:0, mem:"" },
-  hard:{ swap:true, rand:0, burn:0, at:"Q", press:"", seven:1, mem:"" }
+  hard:{ swap:true, rand:0, burn:0, at:"Q", press:"", seven:1, mem:"J" }
 };
 function shBotSwaps(M, s){
   const want = shSort([...M.hands[s], ...M.up[s]]).slice(-SH_K), H = M.hands[s].slice(), U = M.up[s].slice(), out = [];
@@ -925,7 +935,7 @@ const GAMES = {
     step:M=> [M.round, M.moveNo, M.winner].join("."), round:M=> M.round,
     rec:M=> ({ startDealer:M.first, ...gmRec(M.scores.slice(), false, { expert:M.expert, rounds:M.rounds, results:M.results, hist:M.hist || [] }) }) },
 };
-return { GAMES, BV:"6252f83b" };
+return { GAMES, BV:"d2657acd" };
 })();
 // <<< games engine
 

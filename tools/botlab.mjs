@@ -104,6 +104,12 @@ const VARIANTS = [
   { key:"V4PX8MX", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:1, ftw:0.5, samples:1920, rs:2, hjit:0.15, bidSamples:864 }, what:"V4PX8M with every paid lever: resampled from twice the deals, rivals 15% random, four times the bid samples" },
   { key:"V4PX8M2", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:2, ftw:0.5, samples:1920, bidSamples:864, hjit:0.15 }, what:"Hard as bumped on 9 Dec: V4PX8M with fsd 2, four times the bid samples, rivals 15% random" },
   { key:"V4PX8MBJ", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:1, ftw:0.5, samples:1920, bidSamples:864, hjit:0.15 }, what:"V4PX8M, four times the bid samples, rivals 15% random (V4PX8M2 at fsd 1)" },
+  { key:"V4M2W1", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:2, ftw:0.5, samples:1920, bidSamples:864, hjit:0.15, wide:1 }, what:"Shipped Hard (V4PX8M2), a miss costs 1 a trick it misses by" },
+  { key:"V4M2W2", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:2, ftw:0.5, samples:1920, bidSamples:864, hjit:0.15, wide:2 }, what:"Shipped Hard, a miss costs 2 a trick it misses by" },
+  { key:"V4M2W4", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:2, ftw:0.5, samples:1920, bidSamples:864, hjit:0.15, wide:4 }, what:"Shipped Hard, a miss costs 4 a trick it misses by" },
+  { key:"V4M2F2", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:2, ftw:0.5, samples:1920, bidSamples:864, hjit:0.15, wide:2, wfree:1 }, what:"Shipped Hard, a miss costs 2 a trick past the first" },
+  { key:"V4M2F4", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:2, ftw:0.5, samples:1920, bidSamples:864, hjit:0.15, wide:4, wfree:1 }, what:"Shipped Hard, a miss costs 4 a trick past the first" },
+  { key:"V4M2S2", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:2, ftw:0.5, samples:1920, bidSamples:864, hjit:0.15, wide:2, wshort:true }, what:"Shipped Hard, falling short costs 2 a trick; taking too many is free" },
   { key:"V4PMX", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:1, ftw:0.5, rs:2, hjit:0.15, bidSamples:864 }, what:"V4PM with every paid lever: resampled from twice the deals, rivals 15% random, four times the bid samples" },
   { key:"V4PMW3", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:1, ftw:0.5, wd:3 }, what:"V4PM, bid weighting ±1.2 tricks" },
   { key:"V4PMW6", level:"hard", v:4, cfg:{ plain:true, est2:1, eslot:"r", fsd:1, ftw:0.5, wd:6 }, what:"V4PM, bid weighting ±1.7 tricks" },
@@ -157,6 +163,8 @@ const VARIANTS = [
   { key:"E20LW2ER", level:"expert", v:4, cfg:{ sumt:1, last:2, exact:null, samples:960, bidSamples:864, made:20, wild:2, est2:1, eslot:"r" }, what:"Expert: E20LW2E refitted on est3 bidders (slot r)" },
   { key:"E20LW2EN", level:"expert", v:4, cfg:{ sumt:1, last:2, exact:null, samples:960, bidSamples:864, made:20, wild:2, est2:1, fsd:1 }, what:"Expert: E20LW2E, your bid guessed with noise of the fit's sd" },
   { key:"E20LW2M", level:"expert", v:4, cfg:{ sumt:1, last:2, exact:null, samples:960, bidSamples:864, made:20, wild:2, est2:1, eslot:"r", fsd:1, ftw:0.5 }, what:"Expert: shipped (E20LW2) with Hard's model stack" },
+  { key:"E20LW3M", level:"expert", v:4, cfg:{ sumt:1, last:2, exact:null, samples:960, bidSamples:864, made:20, wild:3, est2:1, eslot:"r", fsd:1, ftw:0.5 }, what:"Expert: shipped (E20LW2M), a team miss costs 3 a trick it misses by" },
+  { key:"E20LW4M", level:"expert", v:4, cfg:{ sumt:1, last:2, exact:null, samples:960, bidSamples:864, made:20, wild:4, est2:1, eslot:"r", fsd:1, ftw:0.5 }, what:"Expert: shipped (E20LW2M), a team miss costs 4 a trick it misses by" },
   { key:"IMP", level:"impossible", v:3, cfg:{}, what:"Impossible: sees every hand" },
   { key:"IMP4", level:"impossible", v:4, cfg:{}, what:"Impossible at v 4, no flags" },
   { key:"IMPS1", level:"impossible", v:4, cfg:{ sum:1 }, what:"Impossible: team points less everyone else's" },
@@ -193,9 +201,9 @@ const mean = a=> a.reduce((x,y)=> x+y, 0) / a.length;
 const sdev = a=>{ const m = mean(a); return Math.sqrt(a.reduce((x,y)=> x + (y-m)**2, 0) / (a.length-1)); };
 // Per-variant counts a worker returns: cost, and in a lone run each team variant's games (g), bots' and lone points (bp, lp), contracts made and held by bots (bm, bh) and the lone seat (lm, lh), lone wins (lw), lone below every bot (ll),
 // and the bots by place from the lone seat, left (l), across (c, every seat between) and right (r): seat-games (sl, sc, sr), points (pl, pc, pr), contracts made and held (ml, mc, mr, al, ac, ar),
-// and bot contracts missed by 3 or more tricks (wb);
-// else each variant's seats (hg), their points (ht), places (hp, 1 is first, ties shared), wins (hw), contracts made and held (hm, hh).
-const COST = ["ms", "moves", "errs", "exact", "dead", "g", "bp", "lp", "bm", "bh", "lm", "lh", "lw", "ll", "sl", "sc", "sr", "pl", "pc", "pr", "ml", "mc", "mr", "al", "ac", "ar", "wb", "hg", "ht", "hp", "hw", "hm", "hh"];
+// and bot contracts missed by 3 or more tricks (wb), those of them that fell short (ws);
+// else each variant's seats (hg), their points (ht), places (hp, 1 is first, ties shared), wins (hw), contracts made and held (hm, hh), and contracts missed by 3 or more (hb), those falling short (hs).
+const COST = ["ms", "moves", "errs", "exact", "dead", "g", "bp", "lp", "bm", "bh", "lm", "lh", "lw", "ll", "sl", "sc", "sr", "pl", "pc", "pr", "ml", "mc", "mr", "al", "ac", "ar", "wb", "ws", "hg", "ht", "hp", "hw", "hm", "hh", "hb", "hs"];
 
 function opts(){
   const o = { games:15000, players:4, first:10, threads:Math.max(1, cpus().length - 1), only:VARIANTS.map(x=> x.key).join(","), vs:"first", look:1000, min:0.5, search:1, crn:1, save:1, out:"", merge:"", lone:"", minutes:0, elo:"" };
@@ -353,13 +361,13 @@ function report({ o, vs, ref, star, ups, res, cost, cards, ms, planned, shards }
     lines.push("", `Bots by place from the lone ${VARIANTS[lone].key}, points and contracts made a game:`);
     const at = (i, p)=> (cost["s"+p] || [])[i] ? `${pad((cost["p"+p][i]/cost["s"+p][i]).toFixed(1), 6)} ${pad(pc(cost["m"+p][i], cost["a"+p][i]), 5)}` : pad("–", 12);
     for(const i of vs) if(cost.g[i]) lines.push(`  ${pad(VARIANTS[i].key, 6)} left ${at(i, "l")} across ${at(i, "c")} right ${at(i, "r")}`);
-    lines.push("", "Wild busts, bot contracts missed by 3 or more tricks, a game:");
-    for(const i of vs) if(cost.g[i] && cost.wb) lines.push(`  ${pad(VARIANTS[i].key, 6)} ${(cost.wb[i]/cost.g[i]).toFixed(2)}`);
+    lines.push("", "Wild busts, bot contracts missed by 3 or more tricks, a game (short: 3 or more under the bid):");
+    for(const i of vs) if(cost.g[i] && cost.wb) lines.push(`  ${pad(VARIANTS[i].key, 6)} ${(cost.wb[i]/cost.g[i]).toFixed(2)}${cost.ws ? ` · short ${(cost.ws[i]/cost.g[i]).toFixed(2)}` : ""}`);
   }
   if(lone < 0){
     lines.push("", "Each variant's own seats, a game (raw: read against the reference in the same run):");
     const pc = (x, y)=> Math.round(100 * x / Math.max(1, y)) + "%";
-    for(const i of vs) if(cost.hg[i]) lines.push(`  ${pad(VARIANTS[i].key, 6)} pts ${pad((cost.ht[i]/cost.hg[i]).toFixed(1), 6)} made ${pad(pc(cost.hm[i], cost.hh[i]), 5)} place ${pad((cost.hp[i]/cost.hg[i]).toFixed(2), 5)} won ${pc(cost.hw[i], cost.hg[i])}`);
+    for(const i of vs) if(cost.hg[i]) lines.push(`  ${pad(VARIANTS[i].key, 6)} pts ${pad((cost.ht[i]/cost.hg[i]).toFixed(1), 6)} made ${pad(pc(cost.hm[i], cost.hh[i]), 5)} place ${pad((cost.hp[i]/cost.hg[i]).toFixed(2), 5)} won ${pad(pc(cost.hw[i], cost.hg[i]), 5)}${cost.hb ? ` wild busts a seat ${(cost.hb[i]/cost.hg[i]).toFixed(2)}, short ${(cost.hs[i]/cost.hg[i]).toFixed(2)}` : ""}`);
   }
   if(!star){
     const st = ups.filter(u=> u.stop);
@@ -537,13 +545,13 @@ function worker(){
         const at = i=> i===(L+1) % n ? "l" : i===(L+n-1) % n ? "r" : "c";
         tot.forEach((x,i)=>{ if(i!==L){ S["s"+at(i)][j]++; S["p"+at(i)][j] += x; } });
         for(const r of P.rounds) r.bids.forEach((x,i)=>{ const m = x===r.tricks[i] ? 1 : 0; if(i===L){ S.lh[j]++; S.lm[j] += m; } else { S.bh[j]++; S.bm[j] += m; S["a"+at(i)][j]++; S["m"+at(i)][j] += m; } });
-        for(const r of P.rounds) r.bids.forEach((x,i)=>{ if(i!==L && Math.abs(x - r.tricks[i]) >= 3) S.wb[j]++; });
+        for(const r of P.rounds) r.bids.forEach((x,i)=>{ if(i!==L && Math.abs(x - r.tricks[i]) >= 3){ S.wb[j]++; if(x - r.tricks[i] >= 3) S.ws[j]++; } });
         continue;
       }
       const side = f=>{ const s = [0, 0], c = [0, 0]; seat.forEach((x,i)=>{ const j = x===a ? 0 : 1; s[j] += f(i); c[j]++; }); return s[0]/c[0] - s[1]/c[1]; };
       d[0] += side(i=> tot[i]) / 2; d[1] += side(i=> tot[i]===top ? 1/nw : 0) / 2;
       seat.forEach((x,i)=>{ const tie = tot.filter(y=> y===tot[i]).length; S.hg[x]++; S.ht[x] += tot[i]; S.hp[x] += 1 + tot.filter(y=> y > tot[i]).length + (tie-1)/2; S.hw[x] += tot[i]===top ? 1/nw : 0; });
-      for(const r of P.rounds) r.bids.forEach((x,i)=>{ S.hh[seat[i]]++; if(x===r.tricks[i]) S.hm[seat[i]]++; });
+      for(const r of P.rounds) r.bids.forEach((x,i)=>{ S.hh[seat[i]]++; if(x===r.tricks[i]) S.hm[seat[i]]++; if(Math.abs(x - r.tricks[i]) >= 3){ S.hb[seat[i]]++; if(x - r.tricks[i] >= 3) S.hs[seat[i]]++; } });
     }
     parentPort.postMessage({ a, b, d, ...S, errs:errs.slice(), cards:dealt });
   });

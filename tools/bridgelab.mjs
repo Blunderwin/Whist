@@ -39,7 +39,12 @@ const VARIANTS = [
   { key:"BRHE1", level:"hard", cfg:{}, bid:{ est:1 }, what:"Hard reading partner as the floor of their range plus 1" },
   { key:"BRHE0", level:"hard", cfg:{}, bid:{ est:0 }, what:"Hard reading partner as the floor of their range" },
   { key:"BRHS", level:"hard", cfg:{}, bid:{ sest:true, nt6:true }, what:"Hard asking for slam on partner's likely points, and bidding 6NT with no fit" },
-  { key:"BRHO10", level:"hard", cfg:{}, bid:{ over:10 }, what:"Hard overcalling on 10+ (13+ at the three level)" }
+  { key:"BRHO10", level:"hard", cfg:{}, bid:{ over:10 }, what:"Hard overcalling on 10+ (13+ at the three level)" },
+  { key:"BRHO11", level:"hard", cfg:{}, bid:{ over:11 }, what:"Hard overcalling on 11+ (14+ at the three level)" },
+  { key:"BRH24", level:"hard", cfg:{}, bid:{ game:24 }, what:"Hard bidding game on 24 points together" },
+  { key:"BRHS0", level:"hard", cfg:{}, bid:{ sest:true }, what:"Hard asking for slam on partner's likely points, no 6NT" },
+  { key:"BRHN6", level:"hard", cfg:{}, bid:{ nt6:true }, what:"Hard bidding 6NT with slam points and no fit, the slam ask as shipped" },
+  { key:"BRHC", level:"hard", cfg:{}, bid:{ est:1, sest:true, nt6:true }, what:"Hard reading partner as floor plus 1, asking for slam on that, and bidding 6NT" }
 ];
 
 const RANKS = "23456789TJQKA", SUITS = "SHDC", STRAINS = "CDHSN", SEATS = ["North", "East", "South", "West"];
