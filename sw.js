@@ -45,3 +45,21 @@ function fresh(e, name){
     return hit || net;
   }));
 }
+
+self.addEventListener("push", e=>{
+  let d = {};
+  try{ d = e.data ? e.data.json() : {}; }catch{}
+  const code = /^[A-Z]{4}$/.test(d.code || "") ? d.code : "";
+  e.waitUntil(self.registration.showNotification(d.title || "Contract Whist", { body:d.body || "", tag:d.tag || "cw", renotify:true, icon:"icon-192.png", data:{ code } }));
+});
+
+self.addEventListener("notificationclick", e=>{
+  e.notification.close();
+  const code = (e.notification.data || {}).code || "";
+  const scope = new URL(self.registration.scope);
+  e.waitUntil(self.clients.matchAll({ type:"window", includeUncontrolled:true }).then(cs=>{
+    const c = cs.find(w=> new URL(w.url).pathname.startsWith(scope.pathname));
+    if(c){ if(code) c.postMessage({ cwJoin:code }); return c.focus(); }
+    return self.clients.openWindow(new URL(code ? "./?t=" + code : "./", scope).href);
+  }));
+});

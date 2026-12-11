@@ -3024,6 +3024,7 @@ function brSheet(deals, form){
   addEventListener("orientationchange", olTurned);
   if(window.visualViewport) visualViewport.addEventListener("resize", olTurned);
   Devices.touch();
+  pushSync();
   render();
   setInterval(olPoll, OL_POLL_MS);
   setInterval(olClock, 250);
@@ -3126,6 +3127,7 @@ function signOut(){
   if(!confirm(`Sign ${me} out of this phone? Their PIN will be asked for here again.`)){ paintMe(); return; }
   LS.del(ME_KEY);
   passForget(me);
+  pushSync();
   if((LS.get(OL_NAME_KEY) || "").toLowerCase()===me.toLowerCase()) LS.del(OL_NAME_KEY);
   applyPrefs(); render();
 }
@@ -3301,7 +3303,7 @@ async function unlockPlayer(nm, why, offlineOk, edit){
     if(tok==null) return "Wrong PIN.";
     if(tok) passKeep(t, tok, !!rem);
     if(edit) state.unlocked.add(k);
-    if(rem) LS.set(ME_KEY, t);
+    if(rem){ LS.set(ME_KEY, t); pushSync(); }
     return "";
   } });
 }
@@ -3314,7 +3316,7 @@ function lockFoldHTML(nm){
 }
 async function lockAction(kind, nm, msg){
   const t = String(nm||"").trim(), k = t.toLowerCase(); if(!t) return;
-  if(kind==="forget"){ LS.del(ME_KEY); passForget(t); render(); return; }
+  if(kind==="forget"){ LS.del(ME_KEY); passForget(t); pushSync(); render(); return; }
   const rpc = (fn, args)=> Online.rpc(fn, { p_name:t, ...args });
   const pass = async (p, keep)=>{ const tok = await rpc("cw_lock_pass", { p_pass:p, p_keep:!!keep }); if(tok) passKeep(t, tok, !!keep); return tok!=null; };
   const fresh = (a, b2, i)=> a.length<PIN_LEN ? ["Enter all 4 digits of the new PIN.", i] : a!==b2 ? ["The two PINs don't match.", i+1] : "";
@@ -3338,7 +3340,56 @@ async function lockAction(kind, nm, msg){
   else if(isMe(t)) LS.del(ME_KEY);
   LS.set(LOCKS_CACHE_KEY, JSON.stringify([...state.locks]));
   applyPrefs();
+  pushSync();
   render();
+}
+
+// Push invites (§33): Web Push for this device's remembered player with a PIN; cw-invite sends them from a lobby and serves the public key.
+const PUSH_KEY = "cw_push";
+const PUSH_FN = ()=> CONFIG.supabase.url.replace(/\/$/,"") + "/functions/v1/cw-invite";
+const pushCan = ()=> "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const pushIOS = ()=> /iPhone|iPad/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints>1);
+const pushApp = ()=> !!(window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone);
+const pushOn = ()=> LS.get(PUSH_KEY) || "";
+const pushB64 = buf=> btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const pushBytes = s=>{ s = String(s).replace(/-/g,"+").replace(/_/g,"/"); s += "===".slice((s.length+3)%4); return Uint8Array.from(atob(s), c=> c.charCodeAt(0)); };
+let pushNames = null, pushBusy = false;
+async function pushSubscribe(nm, ask){
+  if(ask && Notification.permission!=="granted" && await Notification.requestPermission()!=="granted") throw new Error(Notification.permission==="denied" ? "Notifications are blocked for this app. Allow them in the phone's settings, then try again." : "Notifications weren't allowed.");
+  if(Notification.permission!=="granted") return false;
+  const res = await fetchT(PUSH_FN(), { method:"POST", headers:SupabaseAdapter._h(), body:JSON.stringify({ key:true }) }, 10000);
+  const key = ((await res.json().catch(()=> null)) || {}).key;
+  if(!key) throw new Error("Invites aren't set up on the server yet.");
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  const was = sub && sub.options && sub.options.applicationServerKey;
+  if(sub && was && pushB64(was)!==key){ await sub.unsubscribe(); sub = null; }
+  if(!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:pushBytes(key) });
+  await Online.rpc("cw_push_sub", { p_name:nm, p_device:deviceId(), p_endpoint:sub.endpoint, p_p256dh:pushB64(sub.getKey("p256dh")), p_auth:pushB64(sub.getKey("auth")) });
+  LS.set(PUSH_KEY, nm);
+  return true;
+}
+async function pushOff(){
+  LS.del(PUSH_KEY);
+  try{ const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription(); if(sub) await sub.unsubscribe(); }catch(e){ console.warn("Push unsubscribe failed:", e); }
+  try{ await Online.rpc("cw_push_unsub", { p_device:deviceId() }); }catch(e){ console.warn("cw_push_unsub failed:", e); }
+}
+// At boot and whenever the remembered player changes: off if this device no longer remembers them, else refresh (iOS can drop a subscription; a new PIN means a new pass).
+function pushSync(){
+  const nm = pushOn();
+  if(!nm || CONFIG.backend!=="supabase") return;
+  if(!isMe(nm)){ pushOff(); return; }
+  if(pushCan() && netUp) pushSubscribe(nm, false).catch(e=> console.warn("Push refresh failed:", e));
+}
+function pushFoldHTML(nm){
+  if(CONFIG.backend!=="supabase") return "";
+  const t = String(nm).trim(), hint = s=> `<div class="picker-hint">${s}</div>`, fold = (body, note)=> foldHTML("ppush", "Game invites", body, note);
+  if(!isLocked(t)) return fold(hint("Invites from online tables go only to players with a PIN. Set one under PIN, then turn invites on here."), "needs a PIN");
+  if(!isMe(t)) return fold(hint(`Invites go to devices that remember ${esc(t)}. On their phone, tap This is me under PIN, then turn invites on here.`), "");
+  if(pushIOS() && !pushApp()) return fold(hint("On iPhone and iPad, invites need the app on the Home Screen: in Safari tap Share, then Add to Home Screen, and open it from there."), "Home Screen only");
+  if(!pushCan()) return fold(hint("This browser can't show notifications."), "not here");
+  const on = pushOn().toLowerCase()===t.toLowerCase() && Notification.permission==="granted";
+  return fold(hint(on ? `This device gets a notification when someone at an online table invites ${esc(t)}.` : `Get a notification on this device when someone at an online table invites ${esc(t)}. Nothing else is sent.`) + `<div class="row"><button type="button" class="btn sm${on ? " ghost" : ""}" data-push="${on ? 0 : 1}">${on ? "Turn off" : "Turn on"}</button></div>`, on ? "on" : "off");
 }
 
 // The PIN offer (§20): Set PIN for this device's Your name, once per name per device, when it is put in or, for one already kept, on the first Online visit.
@@ -7842,7 +7893,7 @@ function playerAwardsHTML(defs, name){
      const fp = state.prefs[String(nm).trim().toLowerCase()] || {}, feltFold = foldHTML('pfelt', 'Felt', unlockRow('felt') + feltPickHTML(nm), esc((FELTS.find(f=> f[0]===fp.felt) || FELTS[0])[1]));
      const head = `<div class="drill-head"><button class="btn ghost sm" id="closeDetail">&larr; Back</button><h2>${esc(nm)}</h2><button type="button" class="pl-glass pd-glass${shuffleSet(nm).length>=2 ? ' shuf' : ''}" data-jump="pdrink" aria-label="Drink of choice: ${esc(drinkLabel(nm))}">${glassFace(nm, 'pdg')}</button></div>`;
      const sub = sizeSel ? `<div class="pl-tools">${pm || `<div class="sub">${twist ? 'Twist' : 'Whist'}</div>`}${sizeSel}</div>` : `<div class="sub">${twist ? 'Twist' : 'Whist'} · ${esc(scope)}</div>${pm ? `<div class="pl-tools">${pm}</div>` : ''}`;
-     if(side==='settings') return `<section class="panel" id="playerDetail">${head}${pdSeg}${drinkFold}${feltFold}${lockFoldHTML(nm)}${prefsFoldHTML(nm)}</section>`;
+     if(side==='settings') return `<section class="panel" id="playerDetail">${head}${pdSeg}${drinkFold}${feltFold}${lockFoldHTML(nm)}${pushFoldHTML(nm)}${prefsFoldHTML(nm)}</section>`;
      if(!pd) return `<section class="panel" id="playerDetail">${head}${pdSeg}${sub}<div class="empty">No ${twist ? 'Twist' : 'Whist'} games for ${esc(nm)} (${esc(scope)}).</div></section>`;
      const pct = (a,b)=> b ? Math.round(a/b*100) : 0;
      const per = (a,b,dp=1)=> b ? (a/b).toFixed(dp) : '&ndash;';
@@ -10085,6 +10136,14 @@ function wireStats(){
   $$('#app [data-shuf]').forEach(b=> b.onclick = ()=> toggleShuffle(b.closest('[data-for]'), b.dataset.shuf));
   $$('#app [data-shufsave]').forEach(b=> b.onclick = ()=>{ saveShuffle(b.closest('[data-for]')); state.drinkEdit = null; render(); });
   $$('#app [data-lock]').forEach(b=> b.onclick = ()=> lockAction(b.dataset.lock, state.playerDetail));
+  $$('#app [data-push]').forEach(b=> b.onclick = async ()=>{
+    const nm = state.playerDetail;
+    if(!nm || pushBusy) return;
+    pushBusy = true; b.disabled = true;
+    try{ if(b.dataset.push==="1") await pushSubscribe(nm, true); else await pushOff(); }
+    catch(e){ alert(olMsg(e)); }
+    finally{ pushBusy = false; render(); }
+  });
   $$('#app [data-lockedit]').forEach(b=> b.onclick = async ()=>{ const nm = state.playerDetail; if(nm && await unlockPlayer(nm, `${nm} has a PIN. Enter it to change their drink and felt.`, false, true)) render(); });
   $$('#app [data-prefsunlock]').forEach(b=> b.onclick = async ()=>{ const nm = state.playerDetail; if(nm && await unlockPlayer(nm, `${nm} has a PIN. Enter it to change their settings.`, false, true)) render(); });
   [["pftheme","theme"],["pffelt","felt"],["pfdesign","fdesign"],["pfrank","frank"],["pfbot","bot"],["pfsuits","suits"],["pftr","trumpsLeft"],["pfhook","hook"],["pfbid","bidTap"],["pfauto","autoPlay"],["pfchat","pubChat"],["pfemo","emotes"]].forEach(([a, key])=> $$(`#app [data-${a}]`).forEach(b=> b.onclick = ()=>{ const v = b.dataset[a]; setPref(key, v==="on" ? true : v==="off" ? false : v); }));
@@ -10185,10 +10244,14 @@ function olBoot(){
   try{ const s = JSON.parse(LS.get(OL_KEY) || "null"); if(s && s.code && (s.token || s.watch)){ ol.code = s.code; ol.token = s.token || null; ol.watch = !!s.watch; } }catch{}
   const t = new URLSearchParams(location.search).get("t");
   if(t){
-    state.tab = "online";
-    if(!ol.code){ ol.form = "join"; ol.joinCode = t.trim().toUpperCase().slice(0,4); }
+    olLink(t);
     try{ history.replaceState(null, "", location.pathname); }catch{}
   }
+}
+// A table link (?t=, or a tapped invite from sw.js, §33): Online, with the code in Join unless this device is already at a table.
+function olLink(t){
+  state.tab = "online";
+  if(!ol.code){ ol.form = "join"; ol.joinCode = String(t).trim().toUpperCase().slice(0,4); }
 }
 
 const olRank = c=> OL_RANKS.indexOf(c[0]);
@@ -10313,7 +10376,7 @@ function olKept(){ try{ const k = JSON.parse(LS.get("cw_ol_kept") || "{}"); retu
 function olKeep(code, token){ const k = olKept(); delete k[code]; k[code] = token; LS.set("cw_ol_kept", JSON.stringify(Object.fromEntries(Object.entries(k).slice(-20)))); }
 async function olEnter(r){
   nameOk.clear();
-  Object.assign(ol, { code:r.code, token:r.token, watch:!!r.watch, view:null, err:"", form:"", sel:null, hold:null, linger:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, botAt:null, ann:null, pre:null, brPre:null, land:null, back:null, menu:false, endHold:null, leadAt:null, cbSel:null, cbPad:null, local:null, lo:null });
+  Object.assign(ol, { code:r.code, token:r.token, watch:!!r.watch, view:null, err:"", form:"", sel:null, hold:null, linger:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, botAt:null, ann:null, pre:null, brPre:null, land:null, back:null, menu:false, endHold:null, leadAt:null, cbSel:null, cbPad:null, local:null, lo:null, invOpen:false, invited:{} });
   olChatReset();
   LS.set(OL_KEY, JSON.stringify({ code:r.code, token:r.token, watch:!!r.watch }));
   if(r.token) olKeep(r.code, r.token);
@@ -10358,6 +10421,16 @@ async function olJoin(code){
   }
   PlayerDirectory.upsert([name]);
   await olEnter(r);
+}
+// A lobby invite (§33): cw-invite pushes to the player's devices; the row then says what happened.
+async function olInvite(nm){
+  if(!ol.code || !ol.token) return;
+  const res = await fetchT(PUSH_FN(), { method:"POST", headers:SupabaseAdapter._h(), body:JSON.stringify({ code:ol.code, token:ol.token, names:[nm] }) }, 15000);
+  const b = (await res.json().catch(()=> null)) || {};
+  if(!res.ok || b.error) throw new Error(b.error || ("HTTP " + res.status));
+  const why = ((b.skip || [])[0] || {}).why;
+  ol.invited = { ...(ol.invited || {}), [nm]: (b.sent || []).length || why==="recent" ? "Invited" : why==="busy" ? "Asked a lot · try later" : why==="seated" ? "Here" : why==="off" ? "Invites off" : "Couldn't reach them" };
+  render();
 }
 // Watch / be the table (§16 Table mode): a seatless screen for any Whist game, the table at a table-mode one; cw_ol_state with no token returns the view with no hand.
 async function olWatch(code){
@@ -11316,6 +11389,17 @@ function olLiveHTML(){
     : `<div class="picker-hint">${all || key==="whist" ? "No public Whist games being played right now." : "None of yours. Only Whist games can be watched."}</div>`;
   return `<details class="fold ol-live"${ol.liveOpen ? " open" : ""}><summary><span>Games in progress</span><span class="sv">${G.length ? G.length + (mine ? " · yours to rejoin" : "") : "none"}</span></summary><div class="fold-body">${body}</div></details>`;
 }
+// Invite players (§33): anyone seated, while seats are free; the list is players with invites on, less those seated.
+function olInviteHTML(v){
+  if(ol.watch || !ol.token || CONFIG.backend!=="supabase" || v.players.length>=v.maxSeats) return "";
+  const btn = `<button type="button" class="btn ghost" id="olInv" style="margin-top:8px" aria-expanded="${!!ol.invOpen}">Invite players</button>`;
+  if(!ol.invOpen) return btn;
+  const seated = new Set(v.players.map(p=> p.name.toLowerCase())), names = (pushNames || []).filter(n=> !seated.has(n.toLowerCase())), said = ol.invited || {};
+  const list = pushNames==null ? `<div class="picker-hint">Loading…</div>`
+    : !names.length ? `<div class="picker-hint">Nobody else has invites on yet. Players turn them on in Settings on their player page.</div>`
+    : `<ul class="standings ol-seats">${names.map(n=>`<li><span>${esc(n)}</span><span class="pts">${said[n] ? esc(said[n]) : `<button type="button" class="btn sm ghost" data-olinv="${esc(n)}">Invite</button>`}</span></li>`).join("")}</ul>`;
+  return btn + list;
+}
 function olLobbyHTML(v, fb){
   const ps = v.players, full = ps.length>=v.maxSeats, sc = v.settings.startCards, br = v.game==="bridge", cb = !!v.cb, gm = !!v.gm, tm = !br && !cb && !gm && !!v.settings.table;
   const mv = (i, d)=> `<button type="button" class="btn sm ghost" data-olmv="${i}:${d}" aria-label="Move ${esc(ps[i].name)} ${d<0 ? "up" : "down"}"${ps[i + d] ? "" : " disabled"}>${d<0 ? "&uarr;" : "&darr;"}</button>`;
@@ -11323,7 +11407,7 @@ function olLobbyHTML(v, fb){
     <div class="hof-head"><h2>Table</h2><span class="pill">${tm ? "At the table" : v.public ? "Public" : "Private"}</span></div>
     <div class="ol-code">${esc(v.code)}</div>
     <div class="sub" style="text-align:center">${ps.length} of ${v.maxSeats} seated · ${br ? `Bridge · ${v.settings.form==="chicago" ? "Chicago" : "Rubber"}` : gm ? esc(gmLobbySub(v)) : cb ? `Cribbage · first to ${v.o.goal}${v.o.multi ? " · multi-crib" : ""}${v.o.comp ? " · competitive crib" : ""}` : `first hand ${sc} card${sc===1 ? "" : "s"}${v.settings.suits===6 ? " · drinks deck" : ""}`}</div>
-    ${ol.watch ? `<div class="picker-hint" style="text-align:center;margin-top:10px">${tm ? "This screen is the table." : "Watching."} The game shows here once the host deals.</div>` : `<button type="button" class="btn ghost" id="olShare" style="margin-top:12px">Share the link</button>${tm && !v.isHost ? `<button type="button" class="btn ghost" id="olBeTable" style="margin-top:8px">Make this device the table</button>` : ""}`}
+    ${ol.watch ? `<div class="picker-hint" style="text-align:center;margin-top:10px">${tm ? "This screen is the table." : "Watching."} The game shows here once the host deals.</div>` : `<button type="button" class="btn ghost" id="olShare" style="margin-top:12px">Share the link</button>${olInviteHTML(v)}${tm && !v.isHost ? `<button type="button" class="btn ghost" id="olBeTable" style="margin-top:8px">Make this device the table</button>` : ""}`}
     ${v.isHost && !br && !cb && !gm ? `<div class="seg sp-mode" style="margin-top:12px"><button type="button" class="btn sm ghost segbtn" data-oltm="0" aria-pressed="${!tm}">Online</button><button type="button" class="btn sm ghost segbtn" data-oltm="1" aria-pressed="${tm}">At the table</button></div><div class="picker-hint">${tm ? "Everyone in one room, phones as hands. Put an iPad or spare screen in the middle: Online, Join a game, this code, Watch / be the table. 90 seconds a turn." : "Played from anywhere. 30 seconds a turn."}</div>` : ""}
     ${tm ? `<div class="picker-hint" style="text-align:center;margin-top:6px">${v.screen ? "Table screen connected." : "No table screen yet."}</div>` : ""}
     <ul class="standings ol-seats">${ps.map((p,i)=>`<li data-sn="${i}"${p.name===v.meName ? ' class="is-live"' : ""}><span><span class="pos">${i+1}</span><span class="ol-lg" aria-hidden="true">${drinkSVG(DRINKS.some(d=> d.key===p.drink) ? p.drink : drinkFor(p.name), 85, "lg" + i)}</span>${esc(p.name)}</span><span class="pts">${[p.host ? "host" : "", p.bot ? "bot · " + ((PR_LEVELS.find(l=> l[0]===p.bot) || [])[1] || p.bot) : "", p.name===v.meName ? "you" : ""].filter(Boolean).join(" · ")}${v.isHost && tm ? ` ${mv(i, -1)}${mv(i, 1)}` : ""}${v.isHost && p.bot ? ` <button type="button" class="btn sm ghost" data-oldrop="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">&times;</button>` : ""}</span></li>`).join("")}</ul>
@@ -11947,6 +12031,13 @@ function wireOnline(){
       await navigator.clipboard.writeText(url); olFlash("Link copied.", "good");
     }catch(e){ if(!e || e.name!=="AbortError") olFlash(url, "info"); }
   };
+  const inv = $("#olInv");
+  if(inv) inv.onclick = ()=>{
+    ol.invOpen = !ol.invOpen;
+    if(ol.invOpen){ pushNames = null; Online.rpc("cw_push_invitable", {}).then(r=>{ pushNames = Array.isArray(r) ? r : []; }, e=>{ ol.invOpen = false; ol.err = olMsg(e); }).finally(render); }
+    render();
+  };
+  $$("#app [data-olinv]").forEach(b=> b.onclick = ()=>{ b.disabled = true; olAct(()=> olInvite(b.dataset.olinv)).finally(render); });
   const start = $("#olStart"); if(start) start.onclick = ()=> olAct(()=> olSend(ol.view && ol.view.gm ? "gm_start" : ol.view && ol.view.cb ? "cw_cb_start" : "cw_ol_start", {}));
   $$("#app [data-oltm]").forEach(b=> b.onclick = ()=>{ const on = b.dataset.oltm==="1"; if(ol.menu){ ol.menu = false; render(); } olAct(()=> olSend("cw_ol_set_table", { p_on:on })); });
   $$("#app [data-olmv]").forEach(b=> b.onclick = ()=> olAct(()=>{ const [i, d] = b.dataset.olmv.split(":").map(Number), names = ol.view.players.map(p=> p.name); [names[i], names[i + d]] = [names[i + d], names[i]]; return olSend("cw_ol_order", { p_names:names }); }));
@@ -19567,7 +19658,14 @@ function ottWire(){
 }
 
 boot();
-if("serviceWorker" in navigator) addEventListener("load", ()=> navigator.serviceWorker.register("sw.js").catch(e=> console.warn("Service worker not registered:", e)));
+if("serviceWorker" in navigator){
+  addEventListener("load", ()=> navigator.serviceWorker.register("sw.js").catch(e=> console.warn("Service worker not registered:", e)));
+  navigator.serviceWorker.addEventListener("message", e=>{
+    const c = e.data && e.data.cwJoin;
+    if(typeof c!=="string" || !/^[A-Z]{4}$/.test(c)) return;
+    olLink(c); endEdit(); LS.set(TAB_KEY, state.tab); render();
+  });
+}
 </script>
 </body>
 </html>
