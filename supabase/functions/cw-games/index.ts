@@ -912,7 +912,7 @@ function euDeck(){
 const euPts = (tk, maker, alone)=>{ const m = maker % 2, p = [0, 0]; if(tk[m] >= 3) p[m] = tk[m]===5 ? (alone ? 4 : 2) : 1; else p[1 - m] = 2; return p; };
 function euNew(players, o){
   o = o || {};
-  const M = { eu:true, n:4, players, o:{ goal:o.goal===5 ? 5 : 10, stick:o.stick!==false }, startDealer:Math.floor(Math.random()*4), dealNo:0, roundIdx:0, rounds:[], scores:[0, 0],
+  const M = { eu:true, n:4, players, o:{ goal:o.goal===5 ? 5 : 10 }, startDealer:Math.floor(Math.random()*4), dealNo:0, roundIdx:0, rounds:[], scores:[0, 0],
     status:"play", version:1, phase:"bid1", turn:null, trick:[], trickNo:0, lastTrick:null, cur:null, timer:null, moving:null, kicked:null };
   euDeal(M);
   return M;
@@ -934,11 +934,10 @@ function euBid(M, s, k, suit, alone){
   if(M.status!=="play" || (M.phase!=="bid1" && M.phase!=="bid2") || M.turn!==s) throw new Error("Not your call.");
   const c = M.cur, d = c.dealerIndex, up = c.up[1];
   if(k==="pass"){
-    if(M.phase==="bid2" && s===d && M.o.stick) throw new Error("The dealer must name trumps.");
+    if(M.phase==="bid2" && s===d) throw new Error("The dealer must name trumps.");
     c.bids.push({ s, k, t:gmT(M) });
     if(s!==d) M.turn = (s + 1) % 4;
-    else if(M.phase==="bid1"){ c.round = 2; Object.assign(M, { phase:"bid2", turn:(d + 1) % 4 }); }
-    else { M.dealNo++; euDeal(M); }
+    else { c.round = 2; Object.assign(M, { phase:"bid2", turn:(d + 1) % 4 }); }
     M.version++;
     return;
   }
@@ -996,7 +995,7 @@ function euView(M, me = 0){
   const c = M.cur, play = M.phase==="play", live = M.status==="play";
   return { eu:true, code:"Euchre", status:M.status, public:false, maxSeats:4, settings:{}, version:M.version, now:Date.now(), deadline:null,
     players:M.players.map((p, i)=> ({ name:p.name, seat:i, host:i===me, drink:p.drink || null, bot:p.bot ? p.bot.level : null, away:false, timeouts:0, live:true, count:c.hands[i].length })),
-    me, meName:M.players[me].name, isHost:true, hand:c.hands[me].slice(), roundIdx:M.roundIdx, dealNo:M.dealNo, startDealer:M.startDealer, goal:M.o.goal, stick:M.o.stick,
+    me, meName:M.players[me].name, isHost:true, hand:c.hands[me].slice(), roundIdx:M.roundIdx, dealNo:M.dealNo, startDealer:M.startDealer, goal:M.o.goal,
     rounds:M.rounds.map(({ plays, dealt, bids, ...r })=> r), scores:M.scores.slice(), cards:5, dealer:c.dealerIndex, up:c.up, round:c.round,
     bids:c.bids.map(({ t, ...b })=> b), maker:c.maker, suit:c.trumps, trumps:play ? c.trumps : null, alone:c.alone, out:c.out, lead:c.lead,
     phase:M.phase, turn:live ? M.turn : null, trick:M.trick.slice(), trickNo:M.trickNo, lastTrick:M.lastTrick, tricks:c.tricks.slice(),
@@ -1078,7 +1077,7 @@ function euBidSim(M, s, t, alone, order, L){
   return k ? sum / k : 0;
 }
 function euBotBid(M, s, lv){
-  const c = M.cur, L = EU_LV[lv] || EU_LV.medium, up = c.up[1], stuck = M.phase==="bid2" && s===c.dealerIndex && M.o.stick;
+  const c = M.cur, L = EU_LV[lv] || EU_LV.medium, up = c.up[1], stuck = M.phase==="bid2" && s===c.dealerIndex;
   const opts = M.phase==="bid1" ? [[up, false], [up, true]] : "CDHS".split("").filter(t=> t!==up).flatMap(t=> [[t, false], [t, true]]);
   let best = opts[0], bv = -Infinity;
   for(const [t, al] of opts){
@@ -1127,7 +1126,7 @@ function euAuto(M, s){
   const c = M.cur;
   if(M.phase==="discard") euDiscard(M, s, euBury(c.hands[s], c.trumps));
   else if(M.phase==="play") euPlay(M, s, euLegal(c.hands[s], M.trick, c.trumps)[0]);
-  else if(M.phase==="bid2" && s===c.dealerIndex && M.o.stick) euBid(M, s, "call", "CDHS".split("").find(t=> t!==c.up[1]), false);
+  else if(M.phase==="bid2" && s===c.dealerIndex) euBid(M, s, "call", "CDHS".split("").find(t=> t!==c.up[1]), false);
   else euBid(M, s, "pass");
 }
 function euBotMove(M){
@@ -1199,9 +1198,9 @@ const GAMES = {
     auto:(M, s)=> euAuto(M, s),
     sim:M=> false, ms:M=> "playMs",
     step:M=> [M.dealNo, M.phase, M.trickNo, M.trick.length, M.turn].join("."), round:M=> M.roundIdx,
-    rec:M=> ({ startDealer:M.startDealer, ...gmRec(M.players.map((_, s)=> M.scores[s % 2]), false, { goal:M.o.goal, stick:M.o.stick, sides:[[0, 2], [1, 3]], hands:M.rounds }) }) },
+    rec:M=> ({ startDealer:M.startDealer, ...gmRec(M.players.map((_, s)=> M.scores[s % 2]), false, { goal:M.o.goal, sides:[[0, 2], [1, 3]], hands:M.rounds }) }) },
 };
-return { GAMES, BV:"68379708" };
+return { GAMES, BV:"9f7860b2" };
 })();
 // <<< games engine
 

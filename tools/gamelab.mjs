@@ -139,7 +139,11 @@ const VARIANTS = [
   { key:"EUM", game:"euchre", level:"medium", cfg:{}, what:"Euchre Medium as shipped: 30 / 40" },
   { key:"EUH", game:"euchre", level:"hard", cfg:{}, what:"Euchre Hard as shipped: 80 / 120, 400ms budget" },
   { key:"EUHB", game:"euchre", level:"hard", cfg:{ bar:.4 }, what:"Euchre Hard calling only above +0.4 expected" },
-  { key:"EUHB0", game:"euchre", level:"hard", cfg:{ bar:0 }, what:"Euchre Hard calling on any expected gain" }
+  { key:"EUHB0", game:"euchre", level:"hard", cfg:{ bar:0 }, what:"Euchre Hard calling on any expected gain" },
+  { key:"EUHC", game:"euchre", level:"hard", cfg:{ same:1 }, what:"Euchre Hard scoring every call option on the same deals" },
+  { key:"EUHC0", game:"euchre", level:"hard", cfg:{ same:1, bar:0 }, what:"EUHC calling on any expected gain" },
+  { key:"EUHS", game:"euchre", level:"hard", cfg:{ bid:240, play:360 }, what:"Euchre Hard with 3x samples: 240 / 360" },
+  { key:"EUHCS", game:"euchre", level:"hard", cfg:{ same:1, bid:240, play:360 }, what:"EUHC with 3x samples" }
 ];
 
 // Inside the engine: each game's lab adapter. who: the seat to move or -1; timed/step: an automatic step; score: per seat, higher better,

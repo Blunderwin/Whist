@@ -73,9 +73,8 @@ P.euBid(M, 0, "call", "C", false);
 eq("named: play, no bury", [M.phase, M.turn, M.cur.trumps, M.cur.hands[0].length], ["play", 1, "C", 5]);
 
 M = P.euNew(people(), { stick:false });
-const d0 = M.cur.dealerIndex;
-for(let i=0;i<8;i++) P.euBid(M, M.turn, "pass");
-eq("eight passes throw it in", [M.dealNo, M.roundIdx, M.cur.dealerIndex, M.phase], [1, 0, (d0 + 1) % 4, "bid1"]);
+for(let i=0;i<7;i++) P.euBid(M, M.turn, "pass");
+refused("no toggle: the dealer is always stuck", ()=> P.euBid(M, M.turn, "pass"));
 
 M = P.euNew(people(), {});
 fix(M, 2, H, "TD");
@@ -90,7 +89,7 @@ M = P.euNew(people(), {});
 const V = P.euView(M, 0);
 eq("a view shows only your hand", [V.hand.length, "hands" in V, V.legal.length, V.disc], [5, false, 0, null]);
 
-for(const lv of ["easy", "medium", "hard"]) for(const o of [{}, { goal:5 }, { stick:false }]){
+for(const lv of ["easy", "medium", "hard"]) for(const o of [{}, { goal:5 }]){
   for(let g=0; g<(lv==="hard" ? 3 : 10); g++){
     let G = P.euNew([0, 1, 2, 3].map(i=> ({ name:"Bot " + i, bot:{ level:lv } })), o), k = 0;
     while(G.status==="play"){

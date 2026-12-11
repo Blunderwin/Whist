@@ -69,7 +69,7 @@ const GAMES = {
     auto:(M, s)=> euAuto(M, s),
     sim:M=> false, ms:M=> "playMs",
     step:M=> [M.dealNo, M.phase, M.trickNo, M.trick.length, M.turn].join("."), round:M=> M.roundIdx,
-    rec:M=> ({ startDealer:M.startDealer, ...gmRec(M.players.map((_, s)=> M.scores[s % 2]), false, { goal:M.o.goal, stick:M.o.stick, sides:[[0, 2], [1, 3]], hands:M.rounds }) }) },
+    rec:M=> ({ startDealer:M.startDealer, ...gmRec(M.players.map((_, s)=> M.scores[s % 2]), false, { goal:M.o.goal, sides:[[0, 2], [1, 3]], hands:M.rounds }) }) },
 };`;
 
 const html = readPage();
@@ -82,7 +82,7 @@ const con = { ...console, warn:(...a)=>{ warns.push(a.map(String).join(" ")); } 
 const E = new Function("crypto", "console", `${block}\nreturn GM;`)(webcrypto, con);
 const rt = x=> JSON.parse(JSON.stringify(x));
 const PLAN = { blackmaria:[[3, {}], [4, {}], [5, {}]], president:[[3, { hands:3 }], [4, { hands:3 }], [7, { hands:3 }]], shithead:[[2, {}], [3, {}], [5, {}]],
-  lastorders:[[2, { rounds:3 }], [2, { expert:true, rounds:1 }]], euchre:[[4, { goal:5 }], [4, { goal:10, stick:false }]] };
+  lastorders:[[2, { rounds:3 }], [2, { expert:true, rounds:1 }]], euchre:[[4, { goal:5 }], [4, { goal:10 }]] };
 const slow = {};
 let games = 0;
 for(const [g, G] of Object.entries(E.GAMES)){
