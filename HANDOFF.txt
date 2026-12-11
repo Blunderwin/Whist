@@ -176,7 +176,7 @@ netBadge, netSeen, lockdown, cw_save_game, saved_at, cw_player_set,
 cw_player_add, cw_player_passes, cw_lock_pass, cw_pass_drop, cw__name_ok,
 cw_ol_seat_guard, cw_ol_table_guard, cw_admin, cw__admin_ok, cw_throttle,
 x-cw-pass, x-cw-admin, cw_admin_set, cw_game_keys, edit_key, editKey,
-cw__game_bad, cw__game_winner, cw__ott_bad, cw__int, cw_probe
+cw__game_bad, cw__game_winner, cw__ott_bad, cw__int, cw_devices_admin
 ════════════════════════════════════════════════════════════
 CONFIG.backend picks the adapter: "supabase" (live) or "local". Both expose
 getActive / setActive / clearActive / getGames / saveGame / label.
@@ -229,7 +229,13 @@ tables and cw_players took anon insert and update on all rows.
 - cw_devices — id text pk (random per-browser id), kind (short device type),
   label (admin-set name, nullable), first_seen, last_seen, opens int,
   player_id (uuid → cw_players.id, on delete set null: the player this
-  device belongs to, set by admin, §14). Anon RLS: select only. Writes go
+  device belongs to, set by admin, §14). Anon RLS: select only, and anon
+  and authenticated hold select on id and player_id alone (Dec 2026; the
+  page's linked identity needs those); the rest, labels included, is read
+  through cw_devices_admin() (SECURITY DEFINER, granted to anon and
+  authenticated, revoked from public), which raises unless the x-cw-admin
+  header passes cw__admin_hdr. History: until Dec 2026 every column was
+  readable by anyone with the anon key. Writes go
   through three SECURITY DEFINER functions granted to anon:
   cw_touch_device(p_id, p_kind) inserts, or bumps last_seen and opens;
   cw_label_device(p_id, p_label) sets the label, blank clears it;
@@ -644,7 +650,8 @@ tables and cw_players took anon insert and update on all rows.
   many from this connection". Rows over a day old are pruned now and
   then. cw__api() is false for service_role and outside PostgREST (the
   SQL editor): there, and with no IP header, nothing is counted or checked.
-  Whether it counts live is still open (§13 Open Items).
+  History: it recorded nothing before 11 Dec 2026 (cause unknown); confirmed
+  counting tables, seats and devices live that day.
 History: cw_solo_live, cw_solo_games and the cw_solo_* functions held Solo
 (Dec 2026); all were dropped when Solo folded into online play (§17).
 The setup SQL is also in a comment above CONFIG in index.html (§13); it
@@ -2429,8 +2436,9 @@ scale, duplicate names, friends, Steve Smith 2, mandatory PIN
   is the premium format.
 - Twist has no pair awards (§10); its head-to-head shows only in compare
   and on the player page.
-- Device tracking (§14) is readable by anyone with the anon key, labels
-  included. A device is a browser's
+- Device ids and their linked players (§14) are readable by anyone with
+  the anon key; labels and activity are admin only (§3). A device is a
+  browser's
   localStorage: on iOS a Safari tab and the home-screen app count as two,
   and private browsing, cleared site data or Safari's 7-day storage expiry
   for unused sites mints a new device.
@@ -2465,8 +2473,10 @@ scale, duplicate names, friends, Steve Smith 2, mandatory PIN
   mid-game is only saved (as abandoned) when the 6-hour sweep runs, which
   needs someone to open a table. Opening tables is throttled by IP only
   (§3 Lockdown). Online Twist isn't built.
-- Hiding the Bot lab behind admin (§14) is a UI lock: the cw_ol_*
-  functions still answer anyone with the anon key.
+- The Bot lab makes no server calls (§17), so hiding it behind admin
+  (§14) guards nothing server-side, and needn't. Admin-only bot levels
+  are enforced by cw_ol_add_bot's p_admin (§3). The cw_ol_* functions
+  answer anyone with the anon key, limited only by the per-IP throttle.
 - Server bots (§17): bots play at online tables, and Solo has folded into
   online play (Play online). Practice bots think on the phone, on the main
   thread (the Bot lab uses workers); move Practice to a worker if phones
@@ -2529,14 +2539,8 @@ scale, duplicate names, friends, Steve Smith 2, mandatory PIN
   changes (§3 Lockdown) but not for Real cards games: a scorer can save a
   game naming a locked player, because no server sees the cards. Offline,
   Setup skips the prompt. No email reset.
-- Throttling (§3 Lockdown): cw_throttle never had a row before 11 Dec 2026
-  (pg_stat n_tup_ins 0 against 267 tables and 50 devices, all made from
-  the page). That day a probe calling cw__throttle from the page wrote
-  rows (cw__api() true, IP from cf-connecting-ip, role anon), so the
-  functions and PIN checks work; the probe was then dropped. Whether the
-  table, seat and device paths now count is unconfirmed: check cw_throttle
-  has table and seat rows after the next online game. A pub's phones
-  share one IP, so the limits are per pub.
+- Throttling (§3 Lockdown): a pub's phones share one IP, so the limits are
+  per pub.
 - PIN lockout (§20) counts per player, so anyone can type five wrong PINs
   and keep a locked player off new devices; a device with a live pass is
   unaffected. Kept on purpose: counting by IP would let many IPs guess a
@@ -2626,7 +2630,7 @@ Gated features:
 - Devices panel. #adminDevices sits above #app, outside render(), so it
   survives tab changes; showDevices fills it on entering admin mode and
   empties it on leaving. A collapsed details element lists every device
-  (cw_devices, §3), most recent first: label or kind, "this one" for the
+  (cw_devices_admin, §3), most recent first: label or kind, "this one" for the
   current device, the linked player, opens, first seen, last seen
   (agoText), a Name button that prompts for a label and a Player button
   that prompts for a roster name (Devices.link → cw_link_device, §3; blank
@@ -3772,7 +3776,9 @@ Page:
   at a finished online Whist game opens a lobby with the same settings
   (less daily, challenge and again: a rematch is an ordinary table, §24),
   bots and seat order (each seat's ord is its old seat; settings.nextDealer
-  is the old first dealer plus one) and is its host. The view's rematch
+  is the old first dealer plus one). The opener is host until the old
+  game's host joins, who then takes host over, so the rematch keeps its
+  host and the opener can leave without closing it. The view's rematch
   (that lobby's code while it is in lobby or play) turns everyone else's
   button into Join the rematch, which seats them under the same seat
   token. cw_ol_start keeps the ord order and starts the deal at the first
