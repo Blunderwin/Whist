@@ -21,7 +21,7 @@ const NAMES = ["OL_SUIT4", "BR_NAMES", "brIsBid", "brRankOf", "brStrainHTML", "b
 
 // Cribbage's bot functions and what they use; the referee names after them are for the test games here only, never copied into cw-bot.
 const CRIB = ["OL_RANKS", "CB_RK", "CB_SET", "cbRk", "cbVal", "cbShow", "cbPegPts", "CB_LV", "CB_ALL", "cbSide", "bShuffle", "cbBotThrow", "cbBotPeg", "cbBotClaim", "cbBotCounter"];
-const CB_REF = ["CB_CLAIM_MS", "cbOpts", "cbElig", "cbFloor", "cbDeck", "cbNew", "cbDeal", "cbScore", "cbRecord", "cbDiscard", "cbPlay", "cbNext",
+const CB_REF = ["CB_CLAIM_MS", "CB_HOUSE", "cbOpts", "cbElig", "cbFloor", "cbDeck", "cbNew", "cbDeal", "cbScore", "cbRecord", "cbDiscard", "cbPlay", "cbNext",
   "cbShowStart", "cbShowStep", "cbClaim", "cbCounter", "cbReveal", "cbShowNext", "cbAdvance", "cbBotNext"];
 
 // One top-level definition from index.html, by name, as tools/bridgetest.mjs reads it.
@@ -142,7 +142,7 @@ for(const lv of ["easy", "medium", "hard", "expert", "impossible"]){
 // Cribbage: all-bot games through the copy, each move thought from what cw_cb__know sends (cbKnow builds the same) and played as cw_ol_bot_move reads it;
 // every safe move is tried on a copy of the game first.
 const C = new Function("crypto", `${cblock}\nreturn CRIB;`)(webcrypto);
-const R = new Function("crypto", `const ol = {};\n${[...CRIB, ...CB_REF].filter((x, i, a)=> a.indexOf(x)===i).map(x=> grab(html, x)).join("\n")}\nreturn { cbNew, cbDiscard, cbPlay, cbClaim, cbCounter, cbAdvance, cbBotNext };`)(webcrypto);
+const R = new Function("crypto", `const ol = {}, state = {};\n${[...CRIB, ...CB_REF].filter((x, i, a)=> a.indexOf(x)===i).map(x=> grab(html, x)).join("\n")}\nreturn { cbNew, cbDiscard, cbPlay, cbClaim, cbCounter, cbAdvance, cbBotNext };`)(webcrypto);
 function cbKnow(M, s){
   const c = M.cur, x = M.phase==="show" ? c.shows[c.showAt] : null, P = c.peg;
   return JSON.parse(JSON.stringify({ game:"cribbage", version:M.version, me:s, n:M.n, o:M.o, phase:M.phase, stage:c.stage, bot:M.players[s].bot.level,

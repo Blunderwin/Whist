@@ -147,7 +147,9 @@ const VARIANTS = [
   { key:"EUH0", game:"euchre", level:"hard", cfg:{ bid:80, play:120, same:0 }, what:"Euchre Hard until 11 Dec: 80 / 120, each call option on its own deals" },
   { key:"EUH6", game:"euchre", level:"hard", cfg:{ bid:480, play:720 }, what:"Euchre Hard with double the samples: 480 / 720" },
   { key:"EUHPB", game:"euchre", level:"hard", cfg:{ bid:80 }, what:"Euchre Hard with the old 80 call samples" },
-  { key:"EUHPP", game:"euchre", level:"hard", cfg:{ play:120 }, what:"Euchre Hard with the old 120 play samples" }
+  { key:"EUHPP", game:"euchre", level:"hard", cfg:{ play:120 }, what:"Euchre Hard with the old 120 play samples" },
+  { key:"EUHI", game:"euchre", level:"hard", cfg:{ inf:1 }, what:"Euchre Hard reading passes: a passer holds no 4 trumps, nor 3 with a bower" },
+  { key:"EUHI2", game:"euchre", level:"hard", cfg:{ inf:2 }, what:"EUHI reading any 3 trumps as a call" }
 ];
 
 // Inside the engine: each game's lab adapter. who: the seat to move or -1; timed/step: an automatic step; score: per seat, higher better,
@@ -179,7 +181,7 @@ const LAB = {
     score:M=>{ const t = M.players.map((_, s)=> M.scores[s % 2] - M.scores[1 - s % 2]); return { score:t, win:t.map(x=> x > 0 ? 1 : 0), last:t.map(x=> x < 0 ? 1 : 0) }; } }
 };`;
 
-const engine = html=> `const ol = {};\n${[...GM_NAMES, ...CB_NAMES].filter((x, i, a)=> a.indexOf(x)===i).map(x=> grab(html, x)).join("\n")}\n${LAB_SRC}`;
+const engine = html=> `const ol = {}, state = {};\n${[...GM_NAMES, ...CB_NAMES].filter((x, i, a)=> a.indexOf(x)===i).map(x=> grab(html, x)).join("\n")}\n${LAB_SRC}`;
 
 // Math.random draws from rand.fn; crypto (the decks) from deal.fn, so a deal never depends on how the bots played.
 function load(src, con, rand, deal){

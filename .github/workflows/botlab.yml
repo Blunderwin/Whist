@@ -6,6 +6,7 @@ name: Bot lab
 # don't apply there. At Bridge only= takes one key or more, games= is deals a match-up in all, and a KEY.old key plays main's index.html.
 # Shards run 19 at a time: the account runs 20 jobs at once, and one stays free for a Pages deploy. elo= puts a Whist run in Elo mode
 # (tools/botlab.mjs --elo, §17 Local lab): random, or tables of KEY:N, comma separated, tables separated by ;.
+# A shard's lab step stops at 330 minutes and its upload runs however the step ended, so a Bridge shard's last 5-minute save still counts.
 on:
   push:
     branches-ignore: [main]
@@ -35,7 +36,7 @@ jobs:
           for r in $(seq 1 "$n"); do
             f="runs/$r.txt"
             only=$(v only ""); games=$(v games 15000); shards=$(v shards 20); first=$(v first 10); search=$(v search 1); lone=$(v lone ""); minutes=$(v minutes 0); game=$(v game ""); o=$(v o ""); elo=$(v elo "")
-            [[ -z "$game" || "$game" =~ ^(blackmaria|president|shithead|cribbage|lastorders|euchre|bridge)$ ]] || { echo "Run $r: game= takes blackmaria, president, shithead, cribbage, lastorders, euchre or bridge"; exit 1; }
+            [[ -z "$game" || "$game" =~ ^(blackmaria|president|shithead|cribbage|lastorders|bridge)$ ]] || { echo "Run $r: game= takes blackmaria, president, shithead, cribbage, lastorders or bridge"; exit 1; }
             [[ "$o" =~ ^[A-Za-z0-9:,.]*$ ]] || { echo "Run $r: o= takes key:value pairs, comma separated"; exit 1; }
             if [ -n "$game" ]; then players=$(v players 0); else players=$(v players 4); fi
             if [ "$game" = bridge ]; then
@@ -77,7 +78,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - env:
+      - timeout-minutes: 330
+        env:
           ONLY: ${{ matrix.only }}
           GAMES: ${{ matrix.games }}
           PLAYERS: ${{ matrix.players }}
@@ -101,6 +103,7 @@ jobs:
             node tools/botlab.mjs --only "$ONLY" --lone "$LONE" --elo "$ELO" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --first "$FIRST" --search "$SEARCH" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
           fi
       - uses: actions/upload-artifact@v5
+        if: ${{ always() }}
         with:
           name: shard-${{ matrix.r }}-${{ matrix.i }}
           path: shard-${{ matrix.r }}-${{ matrix.i }}.json
@@ -119,7 +122,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - env:
+      - timeout-minutes: 330
+        env:
           ONLY: ${{ matrix.only }}
           GAMES: ${{ matrix.games }}
           PLAYERS: ${{ matrix.players }}
@@ -143,6 +147,7 @@ jobs:
             node tools/botlab.mjs --only "$ONLY" --lone "$LONE" --elo "$ELO" --minutes "$MINUTES" --games "$GAMES" --players "$PLAYERS" --first "$FIRST" --search "$SEARCH" --look 0 --save 0 --threads "$(nproc)" --out "shard-$R-$I.json"
           fi
       - uses: actions/upload-artifact@v5
+        if: ${{ always() }}
         with:
           name: shard-${{ matrix.r }}-${{ matrix.i }}
           path: shard-${{ matrix.r }}-${{ matrix.i }}.json

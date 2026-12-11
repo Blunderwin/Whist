@@ -44,7 +44,10 @@ const VARIANTS = [
   { key:"BRH24", level:"hard", cfg:{}, bid:{ game:24 }, what:"Hard bidding game on 24 points together" },
   { key:"BRHS0", level:"hard", cfg:{}, bid:{ sest:true }, what:"Hard asking for slam on partner's likely points, no 6NT" },
   { key:"BRHN6", level:"hard", cfg:{}, bid:{ nt6:true }, what:"Hard bidding 6NT with slam points and no fit, the slam ask as shipped" },
-  { key:"BRHC", level:"hard", cfg:{}, bid:{ est:1, sest:true, nt6:true }, what:"Hard reading partner as floor plus 1, asking for slam on that, and bidding 6NT" }
+  { key:"BRHC", level:"hard", cfg:{}, bid:{ est:1, sest:true, nt6:true }, what:"Hard reading partner as floor plus 1, asking for slam on that, and bidding 6NT" },
+  { key:"BRHX28", level:"hard", cfg:{ exact:28, nodes:20000 }, what:"Hard exact from 28 cards, 20,000 nodes a sample" },
+  { key:"BRHX32Q", level:"hard", cfg:{ exact:32, nodes:20000 }, what:"Hard exact from 32 cards, 20,000 nodes a sample" },
+  { key:"BRH80X", level:"hard", cfg:{ samples:80, exact:32, nodes:40000 }, what:"Hard at 80 samples, exact from 32 cards, 40,000 nodes" }
 ];
 
 const RANKS = "23456789TJQKA", SUITS = "SHDC", STRAINS = "CDHSN", SEATS = ["North", "East", "South", "West"];
@@ -317,13 +320,14 @@ function main(){
   const ups = vs.length===1 ? [[0, 0]] : vs.slice(1).map((_, j)=> [j + 1, 0]), jobs = [];
   for(let k=0;k<o.deals;k++) for(const [a, b] of ups) jobs.push({ i:o.part * 1000000 + k, a, b });
   const res = [], cost = vs.map(blank), t0 = Date.now();
-  let next = 0, busy = 0, done = false, paintAt = 0, pool = [];
+  let next = 0, busy = 0, done = false, paintAt = 0, outAt = Date.now(), pool = [];
+  const snap = ()=> ({ lab:"bridge", o:{ deals:o.deals, seed:o.seed, vul:o.vul, par:o.par, budget:o.budget, part:o.part, old:o.old },
+    vs:vs.map(({ key, what, cfg, eng })=> ({ key, what, cfg, eng })), res, cost, ms:Date.now() - t0, planned:jobs.length });
   const finish = ()=>{
     if(done) return;
     done = true;
     pool.forEach(w=> w.terminate());
-    const run = { lab:"bridge", o:{ deals:o.deals, seed:o.seed, vul:o.vul, par:o.par, budget:o.budget, part:o.part, old:o.old },
-      vs:vs.map(({ key, what, cfg, eng })=> ({ key, what, cfg, eng })), res, cost, ms:Date.now() - t0, planned:jobs.length };
+    const run = snap();
     if(o.out) writeFileSync(o.out, JSON.stringify(run));
     const text = report(run);
     console.log("\n" + text);
@@ -341,6 +345,8 @@ function main(){
       busy--;
       res.push(rec);
       st.forEach((s, j)=> STATS.forEach(k=>{ cost[j][k] = k==="slow" ? Math.max(cost[j][k], s[k]) : cost[j][k] + s[k]; }));
+      // An Actions shard can be stopped by its timeout: every 5 minutes --out holds what's done, and the upload step sends it anyway.
+      if(o.out && Date.now() - outAt > 300000){ outAt = Date.now(); writeFileSync(o.out, JSON.stringify(snap())); }
       if(Date.now() - paintAt > 5000){ paintAt = Date.now(); process.stdout.write(`\r${res.length} of ${jobs.length} deals · ${(res.length / ((Date.now() - t0) / 60000)).toFixed(1)} a minute   `); }
       send(w);
     });
