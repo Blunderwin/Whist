@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { seeded } from "./labengine.mjs";
 
 const PAGE = new URL("../index.html", import.meta.url);
-const NAMES = ["OL_SUIT", "BR_NAMES", "brIsBid", "brRankOf", "brStrainHTML", "brCallHTML", "brLastBid", "brCalls", "BR_HCP", "brEval", "brSup", "brKeys",
+const NAMES = ["OL_SUIT", "OL_SUIT4", "BR_NAMES", "brIsBid", "brRankOf", "brStrainHTML", "brCallHTML", "brLastBid", "brCalls", "BR_HCP", "brEval", "brSup", "brKeys",
   "brLen", "brUp", "brLegal", "brCheap", "brQStep", "brOpenIs", "brNat1", "brS2", "brPre", "brB1", "brBGen", "brRkEnd", "brNewSuits", "brLongest", "brFitLow",
   "brNewG", "brShown", "brCtx", "brRk", "brMissing", "brDown", "brFits", "brSuitToShow", "BR_RULES", "brWhen", "brCallsOf", "brOwner", "brMemo", "brExplain",
   "brBook", "brShowsHTML", "brWhyHTML", "brTrickPts", "brUnder", "brParts", "brDealScore", "brHonours", "brChicagoVul", "brVul", "brSheet",
@@ -77,7 +77,11 @@ function grab(html, name){
   }
   throw new Error(`Couldn't find the end of ${name}`);
 }
-const engineSrc = html=> NAMES.map(x=> grab(html, x)).filter(Boolean).join("\n");
+// OL_SUIT is a let since six-suit decks (§16), which grab skips; such a page gets OL_SUIT4 under that name, as cwbot.mjs does.
+const engineSrc = html=>{
+  const src = NAMES.map(x=> grab(html, x)).filter(Boolean).join("\n");
+  return /^[ \t]*const OL_SUIT\b/m.test(src) ? src : src + "\nconst OL_SUIT = OL_SUIT4;";
+};
 function load(src, con, rand){
   const M = Object.create(Math);
   M.random = ()=> rand.fn();

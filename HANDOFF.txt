@@ -297,7 +297,10 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   authenticated. cw_dd_bench_load(day, level) and cw_dd_bench_save(day,
   level, version, state, place, score) are SECURITY DEFINER, execute
   granted to service_role only (cw-bot); save writes only on a matching
-  version and never over a done row. cw_dd_board's daily result gains
+  version and never over a done row. cw_dd_bench_hard() (Dec 2026, §15
+  Screwdriver) is SECURITY DEFINER, execute to anon and authenticated:
+  day, place and score of done Hard runs before cw_dd__today(), never
+  state or decks. cw_dd_board's daily result gains
   bench (that day's rows: level, place, score, done, hand).
   cw_game_bench (Dec 2026, §10 Bot in their seat) — game_id uuid pk
   references cw_online_games on delete cascade, version int (0 until the
@@ -802,6 +805,7 @@ NONIC, MUG, mugLens, IPA_TULIP, WEIZEN, TANKARD, steinLens, riseCol, crown,
 crownAlways, bare, scale, tilt, straw, unlock glasses, LAGERPINT, TODDY_MUG, WHISKY_TUMBLER, ROCKS, SANGRIA_JUG, fillAt, sambucaLit, litFlame, flameTongue, flaming drinks,
 cascade, Flowing Tower, cascadeFill, drink trees, treeFill, treeStand, treeArm, treeCollar, treeCup, Martini Tree, Shot Tree, Sunrise Tree, Beer Tower,
 PODIUM_TILT, PODIUM_LABEL, PETROL_TILT, petrolLevel, petrolPour, coneFront, extinguisherJet, cupInner, cupOver, RAKI, Albanian Raki,
+Online glasses, CUPPA_STRING, cuppaBag, FLIGHT, flightFill, FLIGHT_PADDLE, FIRKIN_STRIP, FIRKIN_BODY, DAILYDOUBLE_MARK, SILVER_TANKARD_LID, SILVER_TANKARD_FRONT, SCREWDRIVER_TOOL, SHERRY_CAP, LONGSHOT, UNICORN_HORN, unicornInner, RUSTYNAIL_NAIL, PUNCH, PUNCH_LADLE, SIXPACK, SAMPLER_TUBES, samplerInner, SKUNK_STRIPE, SLAMMER, slammerFizz,Unlock glasses (§15 Drink Unlocks): 84 drinks added Dec 2026 (49, then 10, then 5 flaming, then the Flowing Tower, then the three drink trees and the Beer Tower, then the 15 Online glasses), appended to
 entryPanel, focusAdvance, scorepad, winnerPanel, wireGame, wireEntry, pace,
 paceAt, PACE_REFUSE_S, PACE_FLAG_S, PACE_FLAG_TOTAL_S, fake games,
 shortNames, first names, last initial
@@ -974,7 +978,7 @@ sunrisetreeFront adds an orange wheel to each full glass. (Until Dec 2026
 the stand was a flat grey pole and the cherries showed in empty glasses.) Beer Tower is a
 plain band, not a tree: a tabletop tube of dLager with a lager head, a
 frosted ice core, a chrome cap, a dark plinth and a tap (BEERTOWER_FRONT).
-Unlock glasses (§15 Drink Unlocks): 69 drinks added Dec 2026 (49, then 10, then 5 flaming, then the Flowing Tower, then the three drink trees and the Beer Tower), appended to
+Unlock glasses (§15 Drink Unlocks): 84 drinks added Dec 2026 (49, then 10, then 5 flaming, then the Flowing Tower, then the three drink trees and the Beer Tower, then the 15 Online glasses), appended to
 DRINKS; the picker order comes from §15's groups, not DRINKS order. Shared
 outlines: LAGERPINT (straight lager glass: Lager, Snakebite), TODDY_MUG
 (glass mug: Hot Toddy, Mulled Wine, Cocoa & Spoon), ROCKS (low, wide
@@ -1033,9 +1037,18 @@ crown.) The
 candle's wax drips live in its crown (drawn before the flame, over the
 socket) so the edge drips can overhang the body: five runs lengthen with
 the burn and stop at the socket, where a wax pool grows after 15% burnt.
-Baby's Bottle draws numerals with <text> in
+Baby's Bottle and Daily Double draw numerals with <text> in
 a system font. Every new id and constant is
-prefixed by its drink key. The wine bottles' label sits at y 52 to 66,
+prefixed by its drink key, except Silver Tankard (key tankard), whose
+pieces are SILVER_TANKARD_* because the Stein owns TANKARD.
+Online glasses (§15 Online): Beer Flight fills its four tasters in turn
+like Trebles (flightFill, pct × 4); Firkin's level is a sight glass on the
+cask, like the Petrol Can's strip; Six Pack and Sampler Paddle share one
+band across their bottles or tubes, Sampler colouring each tube in inner
+(three Trebles tints and dSamplerGold); Slammer's crown (slammerFizz) lifts
+bubbles off the surface from 40%. Sticks follow the stick rule: the tea bag
+string, screwdriver, unicorn horn, iron nail and punch ladle leave through
+the rim. The wine bottles' label sits at y 52 to 66,
 clear of the lower liquid; red wine's bottle glass is a lighter green;
 dLime is stronger so Lime & Soda reads at a glance.
 (Until Dec 2026 the wine label covered y 78 to 100 and red wine's glass
@@ -2542,8 +2555,10 @@ unlockedFor, unlockMemo, unlockCalloutHTML, unlockBody, drinkPickedAt,
 locked, hint, secret, tagline, milestone, night, Perfect Pint, harp, Stein,
 Twist route, drink name on shelf, .dname, picker groups, unlocked callout,
 readability grade, table unlock, trump picker, runIn, h2h, dows, Ratings
-drinks, eloBy, eloSuitMin, suit drinks, SUIT_PIP, suitEtch, SUIT_HOLD,
-suitHeld, cardRun, suit hold
+drinks, elo ladders, p.L, eloSuitMin, suit drinks, SUIT_PIP, suitEtch, SUIT_HOLD,
+suitHeld, cardRun, suit hold, sources, UNLOCK_SRC, R P B O, online unlocks,
+Online group, BOT_UP, pg, botWins, ddRun, ddBest, ddBenchHard,
+cw_dd_bench_hard, DD_BENCH_KEY, SAMPLER, unlockDay, dayNum
 ════════════════════════════════════════════════════════════
 Status: wiring built Dec 2026 (Built, below). The glasses are the drawing
 work (§9 Game Screen); a row whose key has no DRINKS entry yet is skipped
@@ -2554,21 +2569,32 @@ Built:
   lock (S Shown, H Hint, X Secret), how (the unlock), tag, hint, tw (the
   Twist route) and test(p, x). Starters set start and have no test. It
   sits with the stats helpers after championshipHTML, away from DRINKS.
-- drinkUnlocks() walks both modes' over-the-table finished games (from
-  state.games.table inside the online scope, §16) once, in finishedAt
-  order. Per lower-cased name it keeps a running record p (games, wins,
-  runs, nights, partners, tables, h2h: games running above each
-  opponent, dows: weekdays played, clean: flawless games, steals: wins
-  from behind going into the last hand) and after each game runs every row's
-  test with x, that game's facts for the player. The first game to pass a
-  test unlocks the drink: got[name][key] holds the game id, byGame[id] the
-  list. Memoised in unlockMemo on the two games counts; finishIfDone
-  clears it when a finished game is re-edited. The Ratings drinks read
-  eloBy, the eloRatings log keyed by game object (§10): x.card is the
-  rounded rating after the game once ranked (p.cardRun keeps each one
-  for the suit drinks), x.fallen and x.darkHorse
-  the 4+ table upsets; p.eloUp, p.eloDn and p.eloHist count only games
-  the player was already ranked going into.
+- drinkUnlocks() walks every source's finished games (Rules: Sources)
+  once, in finish order, reading state.games.table inside the online
+  scope (§16): whist and twist (R), online, onlineBots and onlineSix
+  (relinked through linkGame) as P or B, other through gmNorm and
+  bridge (O), plus bench (ddBenchHard at boot: cw_dd_bench_hard, §3,
+  mirrored to DD_BENCH_KEY). Per lower-cased name it keeps a running
+  record p (games, pg: games with people, wins, botWins, runs, nights,
+  partners, tables, h2h: games running above each opponent, dows: weekdays
+  played, clean: flawless games, steals: wins from behind going into the
+  last hand, dd: Daily deal days played on time, og: other games played)
+  and after each game runs every row whose src holds that game's source,
+  with x, that game's facts for the player. The first game to pass a
+  test unlocks the drink: got[name][key] holds the game id, byGame[id]
+  the list. Memoised in unlockMemo on the identity of every list and
+  deviceLinks, the two real-cards counts and today's 6am day;
+  finishIfDone clears it when a finished game is re-edited. The Ratings
+  drinks read two eloRatings logs by game id (§10): real-cards Whist and
+  online (src.online, which pulls in onlineBots). Each ladder keeps its
+  own run in p.L (eloUp, eloDn, eloHist, cardRun), copied onto p after
+  each game on that ladder, so a test reads the ladder of the game just
+  played: x.card is the rounded rating after the game once ranked,
+  x.fallen and x.darkHorse the upsets with 3+ rated opponents; eloUp,
+  eloDn and eloHist count only games the player was already ranked going
+  into. Daily deal facts: ddBest holds each day's best on-time first go
+  (place, then score); x.ddTop matches it once the day has closed;
+  x.ddBot finishes above that day's Hard bench run (place, then score).
 - unlockedFor(name): the open keys, starters included.
 - drinkPickerHTML: tiles under the group headings. Open drinks and the
   saved pick are buttons showing glass, name, tagline and unlock
@@ -2602,8 +2628,10 @@ resets it. Pill Organiser uses the night's date. Irish Coffee needs a game
 on the previous night (6am to 6am). White and Red Wine count 2nd and last
 places at 4+ tables only. G&T and Martini Tree count flawless games of 7+
 hands. Fruit Cup counts made bids, in either mode. Baby's Bottle skips a
-player in their own first game. The Ratings drinks are Whist only, since
-eloRatings skips Twist, team and missMult games, and have no Twist route.
+player in their own first game with people. The Ratings drinks read two
+ladders, real-cards Whist and online, each judged on its own (p.L);
+eloRatings skips Twist, team and missMult games and bot seats, and they
+have no Twist route.
 Suit drinks open once the rating after a game has been at or above that
 suit (eloSuitMin against ELO_CARDS) for SUIT_HOLD (3) rated games
 running, the game that takes the player in counting as the first
@@ -2629,25 +2657,43 @@ Stein and Wheat Beer were 5, 10 and 20 games until reaching Clubs became
 the reward for the ranking games.)
 Rules:
 - Every drink but the two starters is earned. Unlocks are worked out from
-  finished games in both modes, per lower-cased name, and never stored
-  (§0 rule 5).
+  finished games, per lower-cased name, and never stored (§0 rule 5).
+- Sources (Dec 2026; real cards only until then): R real cards (Whist
+  and Twist); P online with 2+ people; B online with you alone against
+  bots (Online with bots, Daily deal, Experts, Impossible, drinks deck);
+  O the other games (online Bridge without bots, Black Maria, President,
+  Shithead at 3+, Cribbage, Last Orders; not OTT). Every bot at the table
+  must be Hard or above (BOT_UP) or the game counts for nothing. Never
+  counted: Practice (not saved), duels, draws, abandoned games, a
+  forfeiter's seat, Daily deal second goes and late plays (a game
+  finishing after its deal's 6am day is read as late, so a go begun on
+  time that runs past 6am is lost too). UNLOCK_SRC gives each row its
+  sources, RPB unless listed: games, wins, nights and calendar are RPBO;
+  drinks about other people (Albanian Raki, Spritz, Beer Tower, Pitcher,
+  Fire Extinguisher, Moonshine, Baby's Bottle), Championship and Ratings
+  are RP. An O game feeds games, wins, nights (not night wins or lasts),
+  days and the calendar only; streaks, droughts and table sizes come from
+  the Whist family. Today's Daily deal games are hidden until 6am (§3),
+  so their unlocks show the next day.
 - A saved pick is never taken away: the lock applies only in the picker.
   The shelf draws whatever is saved; an unpicked player gets plain Stout.
 - Ties count: every joint winner has won (leaders().winners).
 - A night runs 6am to 6am device time, by finishedAt.
-- A regular has HOF_MIN_GAMES finished games, both modes, counted up to
-  that game in the pass, so Albanian Raki can't be lost when a new regular
-  appears.
+- A regular has HOF_MIN_GAMES finished games with people (p.pg: R and P),
+  counted up to that game in the pass, so Albanian Raki can't be lost when
+  a new regular appears.
 - Championship unlocks use isChampionship (§5). 100 Club ones use
   HUNDRED_CLUB_SCORE and HUNDRED_CLUB_ROUNDS, team games excluded (§10).
 - An unlock comes from something done or a count reached, never from
   holding a record, so it can't be lost when a record changes hands.
 - No unlock may become impossible once missed (a win-your-first-game
   unlock was dropped for that).
-- Twist adds a second route to four drinks (marked T). Every drink can be
-  earned in Whist.
+- Twist adds a second route to four drinks (marked T). Every drink outside
+  the Online group can be earned at real-cards Whist.
 - Non-drink vessels are rare by design; common unlocks get A-grade glasses.
-- Thresholds are set for a group with about 48 games in total.
+- Thresholds were set for about 48 real-cards games and kept when online
+  counted in (Dec 2026: 53 real, 68 online, 65 of them against bots),
+  since the taglines name them; only Sangria moved, to 3 to 7 players.
 Screens: the picker groups drinks under the headings below. An open drink
 shows its tagline and unlock under its name, in the picker, the shuffle set
 tiles, the player page and the winner panel alike. A locked drink shows by
@@ -2819,8 +2865,9 @@ IN THE GAME
   floor to rim (full by 50%); ice, three straws behind, lime shell alight
   from 50%. (Until Dec 2026 it was seen from above and the level barely
   showed.)
-- sangria, Sangria: a win at 3, 4, 5 and 6 players. "The grand tour."
-  Hint "Win at every size of table." B. SANGRIA_JUG with ice and fruit.
+- sangria, Sangria: a win at every size from 3 to 7 players (3 to 6 until
+  Dec 2026). "The grand tour." Hint "Win at every size of table." B.
+  SANGRIA_JUG with ice and fruit.
 - absinthe, Albanian Raki: finish above 10 different regulars. "Giant
   killer." Hint "Beat them all." B. Small tulip raki glass (RAKI), near-clear
   with a straw tint (dRaki), edge shading and a meniscus line. The key stays
@@ -2963,6 +3010,58 @@ CHAMPIONSHIP (Whist: 3 players, 10 hands)
   with a dot-chain spray.)
 - plastic, Plastic Pint: last in 3 Championship games in a row. "Out to
   the beer garden." Secret. A.
+ONLINE (Dec 2026; glasses drawn the same month, §9 Online glasses)
+- cuppa, Cuppa: your first Daily deal. "Same time tomorrow?" Shown.
+  Source B. Grade A. TODDY_MUG of milky tea, a tea bag on the floor, its
+  string and red tag out over the rim, toddy steam.
+- flight, Beer Flight: the Daily deal on 7 days running, on time. "A
+  taste of every day." Shown. Source B. Grade B. Four tasters on an oak
+  paddle, pale, amber, ruby and stout, filling in turn left to right.
+- firkin, Firkin: the Daily deal on 30 days running. "Nine gallons of
+  habit." Hint "Every day for a month." Source B. Grade B. Upright oak
+  cask, iron hoops, brass tap; the ale shows in a front sight glass.
+- dailydouble, Daily Double: win a Daily deal (1st of 4, ties count).
+  "Today's special." Shown. Source B. Grade A. ROCKS of whisky, two ice
+  cubes, a gold "2" badge.
+- tankard, Silver Tankard: top person on a Daily deal board once the day
+  closes (ties count; a quit go never sets the best). "Top of the board."
+  Hint "Best of the day." Source
+  B. Grade B. The Stein's TANKARD of lager with silver rim and base bands,
+  a silver handle, an open hinged lid behind and an engraved oval.
+- screwdriver, Screwdriver: finish above the Hard bot's bench run on a
+  Daily deal. "Took the bot apart." Hint "Beat the bot at its own deal."
+  Source B. Grade A. HIGHBALL of orange juice with pulp, ice and an orange
+  wheel, a screwdriver standing in it, red handle up.
+- sherry, Schooled Sherry: win against three Experts. "Schooled the
+  professors." Shown. Source B. Grade B. BALLOON of amber sherry, a
+  mortarboard etched on the bowl.
+- longshot, Long Shot: finish off the bottom against Impossible. "Against
+  the odds." Hint "Survive the impossible." Source B. Grade A. A tall blue
+  shooter on a heavy base, a gold star near the top.
+- unicorn, Unicorn: win against Impossible. "Didn't think they existed."
+  Secret. Source B. Grade B. COLLINS of five rainbow layers (each a fifth
+  of the current liquid) with glitter, a gold spiral horn as the stirrer.
+- rustynail, Rusty Nail: 25 wins at tables with Hard or better bots.
+  "Beat the machine." Shown. Sources P B. Grade A. ROCKS of honeyed whisky,
+  one big cube, an iron nail as the stirrer.
+- punch, Punch Bowl: an online game with 3+ people. "Open house." Shown.
+  Source P. Grade B. Footed cut-glass bowl of red punch, orange and lemon
+  wheels, cherries, ice, a chrome ladle.
+- sixpack, Six Pack: finish a drinks-deck game. "All six suits." Shown.
+  Sources P B. Grade B. Three brown bottles in a wire carrier, filling
+  together, crown caps.
+- sampler, Sampler Paddle: finish a game of Bridge, Black Maria, Cribbage
+  and Last Orders (a fixed list, so a newly opened game never takes it
+  away). "A bit of each." Hint "Try one of everything." Source O. Grade A.
+  Four test-tube shots (green, red, gold, blue) in a wooden rack, filling
+  together; drawn as tubes, not tasters, to stay apart from Beer Flight.
+- skunk, Skunk: win at Cribbage with another side under 91 (31 at 61).
+  "Left them stinking." Secret. Source O. Grade A. CONICAL pint of black
+  lager under a white head, a white stripe painted down the glass.
+- slammer, Slammer: declare and make a slam at Bridge. "Slam it down."
+  Hint "Go big at Bridge." Source O. Grade B. A heavy shot glass of pale
+  fizz, salt on the rim, a lime wedge on the floor, bubbles lifting off the
+  top from 40%.
 (Dec 2026 drafts also had a Shandy for winning your first game, dropped
 because it could never be earned once missed, a Lava Lamp for coming back
 after 3 months away, dropped because it rewarded playing less, and a
@@ -3708,7 +3807,8 @@ state.games to {whist: the online games, twist: [], table: the real games}
 for that render. Online has its own Elo, awards, records, Championship and
 100 Club, never mixed with games over the table; Other games (§31) holds
 Bridge's and the five new games' own. Twist and the Players
-dataset switch are hidden there. Online games unlock no drinks.
+dataset switch are hidden there. Online games unlock drinks as sources P
+and B (§15 Drink Unlocks; none until Dec 2026).
 Judgement calls: random seating online, the host's order at the table; 7 seats at most; tap twice to play on touch, click once with a mouse;
 deliberately dumb auto-moves; a leaver's seat stays. Lobbies leave the
 public list when the host's page has been gone 60s or the table is idle 2h;
@@ -3801,7 +3901,8 @@ Status: built Dec 2026, page bots and cw-bot at V4 (BOT_VERSION 4, kept open: Bo
 dealt and refereed on the phone and never saved. Online games with bots
 (Server bots, below) are saved; online Elo rates the people at them
 against each other, ignoring bot seats (§10), and nothing else reads
-them: no Elo over the table, stats, awards or unlocks.
+them: no Elo over the table, stats or awards. Drink unlocks do, when every
+bot is Hard or above (§15 Drink Unlocks: Sources).
 Practice: a fold on the Online home (prFold, shared with the Bridge
 panel and the other games, §31; open by default only while offline, netUp; a tap on its summary
 sets ol.prOpen until a reload or until netSeen sees the device go offline) picks players (2–7, you
@@ -5279,9 +5380,16 @@ game at each level through the copy and prints each level's slowest
 move, so every engine or BOT_CFG change re-runs it and redeploys; the
 page triggers moves; online
 games with 2+ people and only Hard bots count in the Hall of Fame without their bot seats; every table with 2+ people rates only its people (§10); splitOnline (boot, olApply) keeps finished games with 2+ people and
-no bot below Hard in state.games.online, and puts drawn, bots-only and
-Easy or Medium bot tables in state.games.onlineBots, which only the rating
-reads (§10): weaker bots would inflate scores, wins and records. Six-suit
+no bot but Hard in state.games.online, and puts drawn, bots-only and
+Easy, Medium, Expert or Impossible bot tables in state.games.onlineBots, which only the rating
+reads (§10): weaker bots would inflate scores, wins and records, stronger
+ones drag them down. That split is for stats and records only: Online ›
+Recent games (olRecentAll) lists every finished table with 2+ people,
+bot and drawn tables included ("Drawn" in place of a winner), filtered by
+the table-size picker, and each opens game detail (findGameById falls back
+to onlineBots). A player page widens the same way: Match history (mineAll,
+from st.recentAll) and every Rating by game dot cover all those games,
+while Score by game and the tiles stay on the stats games. Six-suit
 games go to state.games.onlineSix instead (§16 Six-suit tables). Hard is
 rated 1623 (BOT_ELO), so a Hard table never flatters anyone. Timed-out
 people keep the dumb auto-move; only the host
@@ -5421,7 +5529,9 @@ Scoring (the standard laws):
   partscores nothing. A pass-out isn't one of the four; the same dealer
   redeals (brief). Honours count, as at rubber.
 Check: tools/bridgetest.mjs reads the br* functions out of index.html
-by name, as the local lab (§17) does, and runs hand-checked deals
+by name, as the local lab (§17) does (OL_SUIT is a let since six-suit
+decks, §16, so it, bridgelab and cwbot take OL_SUIT4 under that name;
+until Dec 2026 bridgetest failed on it), and runs hand-checked deals
 (well-known scores such as 470, 690, 760, 1480 and 2220), honours, a
 rubber and a Chicago. It prints each miss and exits 1 on any. Run it
 after every change to a br* scoring function.
@@ -6967,7 +7077,10 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
 - Stats: these are solo bot tables, so splitOnline puts them in
   onlineBots and the Hall of Fame and Elo never count them (§10, §17).
   Finished Experts games count in Bot in their seat and Luck's Seat
-  figure (§10); Impossible, the Daily deal and every quit don't.
+  figure (§10); Impossible, the Daily deal and every quit don't. Drink
+  unlocks count every finished go on time as source B (no second goes or
+  late plays), and the Online group reads the Daily deal, Experts and
+  Impossible (§15 Drink Unlocks).
 
 ════════════════════════════════════════════════════════════
 §23  BLACK MARIA
@@ -8086,8 +8199,10 @@ no version, as Bridge's (cw-bot sends none). gmStats reads a bot's level
 from either shape. The fields only add, so rules_v stays 1; writes are
 ||=-guarded for a game in play at a redeploy. No bot simulates through the
 referees, so its practice copy can't write into the real log.
-Not built: player pages and drill-downs, rating cards, drink unlocks,
-draws rated for forfeiters, figures from the full records (§13), Twist.
+Not built: player pages and drill-downs, rating cards, draws rated for
+forfeiters, figures from the full records (§13), Twist. Drink unlocks read
+these games and online Bridge as source O (§15 Drink Unlocks): games, wins,
+nights and the calendar, plus Sampler, Skunk and Slammer.
 
 ════════════════════════════════════════════════════════════
 §32  GAME LAB

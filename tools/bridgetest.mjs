@@ -94,13 +94,13 @@ eq("Chicago winner", c.winner, 0);
 eq("Chicago rows, pass-out included", c.rows.length, 5);
 
 // Bidding (§18 Bidding): the rule table on set hands, then random deals bid by brBook at all four seats.
-const BID = ["OL_SUIT", "BR_NAMES", "brIsBid", "brRankOf", "brStrainHTML", "brCallHTML", "brLastBid", "brCalls", "BR_HCP", "brEval", "brSup", "brKeys",
+const BID = ["OL_SUIT4", "BR_NAMES", "brIsBid", "brRankOf", "brStrainHTML", "brCallHTML", "brLastBid", "brCalls", "BR_HCP", "brEval", "brSup", "brKeys",
   "brLen", "brUp", "brLegal", "brCheap", "brQStep", "brOpenIs", "brNat1", "brS2", "brPre", "brB1", "brBGen", "brRkEnd", "brNewSuits", "brLongest", "brFitLow",
   "brNewG", "brShown", "brCtx", "brRk", "brMissing", "brDown", "brFits", "brSuitToShow", "BR_RULES", "brWhen", "brCallsOf", "brOwner", "brMemo", "brExplain",
   "brBook", "brShowsHTML", "brWhyHTML", ...NAMES, "OL_RANKS", "olRank", "BS", "prDeck", "prMs", "olTop", "brNew", "brDeal", "brCall", "brPlay", "brEnd",
   "BR_BOT", "brKnow", "brPolicy", "brBotCall", "brBotCard", "BR_DBL", "brSample", "brWeight", "brRoll", "brDD", "brDDAfter", "brSearchGen", "brSearch",
   "bShuffle", "bDeal", "bcStr", "bSuit", "bChoose", "BR_COURSE", "brDeckOf", "brCourseDeal"];
-const R = new Function("crypto", BID.map(x=> grab(html, x)).join("\n") + "\nreturn { brEval, brBook, brExplain, brCalls, brCtx, brFits, brIsBid, brRankOf, brWhyHTML, brNew, brCall, brPlay, brBotCall, brBotCard, BR_COURSE, brDeckOf, brCourseDeal };")(webcrypto);
+const R = new Function("crypto", BID.map(x=> grab(html, x)).join("\n") + "\nconst OL_SUIT = OL_SUIT4;\nreturn { brEval, brBook, brExplain, brCalls, brCtx, brFits, brIsBid, brRankOf, brWhyHTML, brNew, brCall, brPlay, brBotCall, brBotCard, BR_COURSE, brDeckOf, brCourseDeal };")(webcrypto);
 const hand = s=> s.split(" ").flatMap(p=> [...p.slice(2)].map(r=> r + p[0]));
 const auc = (dealer, calls)=> calls.split(" ").filter(Boolean).map((call, i)=> ({ s:(dealer + i) % 4, call }));
 [
