@@ -11710,7 +11710,12 @@ function olFling(e, b, go, drop){
 // A pick (§23 pass, §26 throw, §28 give): a hand card dragged onto the felt or flicked up is picked as a tap picks it and glides into its slot; the button still sends.
 function olPickFling(e, b){
   if(b.classList.contains("pk")) return;
-  olFling(e, b, ()=>{ const t = ol.dragAt; ol.dragAt = 0; b.onclick({}); ol.dragAt = t; return !b.isConnected; });
+  olFling(e, b, ()=>{ const t = ol.dragAt; ol.dragAt = 0; b.onclick({ pick:true }); ol.dragAt = t; return !b.isConnected; });
+}
+// Tap twice to pick (§23): the first touch tap raises a hand card (ol.pickArm), the second picks it; a mouse click, a drag or a tap on a slot card acts at once.
+function olArm(e, b, k){
+  if(e.pick || b.classList.contains("pk") || (ol.ptr || e.pointerType)==="mouse" || ol.pickArm===k){ ol.pickArm = null; return false; }
+  ol.pickArm = k; olBuzz(8); render(); return true;
 }
 // A redraw while a card is held (§16 drag): the held card and the elements it sits in stay in place, everything else is swapped in from viewOnline.
 function olDragPaint(){
@@ -16519,7 +16524,7 @@ function bmTableHTML(v, fb){
   const mid = (hand.length - 1) / 2, step = hand.length>1 ? Math.min(3.2, 26/(hand.length - 1)) : 0;
   let sg = 0;
   const handHTML = hand.map((c, i)=>{
-    const k = i - mid, sn = (SUITS.find(x=> x[0]===c[1]) || [])[2] || "", brk = i>0 && c[1]!==hand[i-1][1], on = pick ? sel.includes(c) : ol.sel===c, no = (myPlay && !legal.has(c)) || (pick && c==="QS");
+    const k = i - mid, sn = (SUITS.find(x=> x[0]===c[1]) || [])[2] || "", brk = i>0 && c[1]!==hand[i-1][1], on = pick ? sel.includes(c) || ol.pickArm===`bm.${v.roundIdx}.${c}` : ol.sel===c, no = (myPlay && !legal.has(c)) || (pick && c==="QS");
     if(brk) sg++;
     return `<button type="button" class="olc${olRed(c) ? " r" : ""}${c[1]===v.suit ? " tr" : ""}${brk ? " sg" : ""}${no ? " no" : ""}${on ? " sel" : ""}${ol.back===c ? " back" : ol.moved===c ? " ret" : ""}${deal ? " deal" : ""}" ${pick ? `data-bmpass="${c}"` : passing ? "" : `data-olcard="${c}"`} aria-label="${({ A:"Ace", K:"King", Q:"Queen", J:"Jack", T:"10" })[c[0]] || c[0]} of ${sn}"${no ? ' aria-disabled="true"' : ""} style="--r:${(k*step).toFixed(1)}deg;--y:${(k*k*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}">${olFace(c)}</button>`;
   }).join("");
@@ -16591,10 +16596,11 @@ function bmWire(){
   $$("#app [data-bmlevel]").forEach(b=> b.onclick = ()=>{ ol.bmLevel = b.dataset.bmlevel; render(); });
   const d = $("#bmDeal"); if(d) d.onclick = ()=> olAct(async ()=> bmStart());
   const a = $("#bmAgain"); if(a) a.onclick = ()=> olAct(async ()=> bmStart());
-  $$("#app [data-bmpass]").forEach(b=> b.onpointerdown = e=>{ const v = ol.view; if(v && v.bm && v.phase==="pass" && !v.passed && !(ol.bmSel && ol.bmSel.sent)) olPickFling(e, b); });
-  $$("#app [data-bmpass]").forEach(b=> b.onclick = ()=>{
+  $$("#app [data-bmpass]").forEach(b=> b.onpointerdown = e=>{ ol.ptr = e.pointerType; const v = ol.view; if(v && v.bm && v.phase==="pass" && !v.passed && !(ol.bmSel && ol.bmSel.sent)) olPickFling(e, b); });
+  $$("#app [data-bmpass]").forEach(b=> b.onclick = e=>{
     const v = ol.view, c = b.dataset.bmpass;
-    if(!v || !v.bm || v.phase!=="pass" || v.passed || ol.busy || (ol.bmSel && ol.bmSel.sent)) return;
+    if(!v || !v.bm || v.phase!=="pass" || v.passed || ol.busy || (ol.bmSel && ol.bmSel.sent) || Date.now() - (ol.dragAt || 0) < 400) return;
+    if(c!=="QS" && olArm(e, b, `bm.${v.roundIdx}.${c}`)) return;
     if(!ol.bmSel || ol.bmSel.r!==v.roundIdx) ol.bmSel = { r:v.roundIdx, cs:[] };
     const cs = ol.bmSel.cs, i = cs.indexOf(c);
     if(i >= 0) cs.splice(i, 1);
@@ -16980,7 +16986,7 @@ function pdTableHTML(v, fb){
   const mid = (hand.length - 1) / 2, step = hand.length>1 ? Math.min(3.2, 26/(hand.length - 1)) : 0;
   const handHTML = hand.map((c, i)=>{
     const k = i - mid, sn = (SUITS.find(x=> x[0]===c[1]) || [])[2] || "", no = !!can && !can.has(c[0]);
-    return `<button type="button" class="olc${olRed(c) ? " r" : ""}${no ? " no" : ""}${sel.includes(c) ? " sel" : ""}${deal ? " deal" : ""}"${tap ? ` data-pdcard="${c}"` : ""} aria-label="${({ A:"Ace", K:"King", Q:"Queen", J:"Jack", T:"10" })[c[0]] || c[0]} of ${sn}"${no ? ' aria-disabled="true"' : ""} style="--r:${(k*step).toFixed(1)}deg;--y:${(k*k*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}">${olFace(c)}</button>`;
+    return `<button type="button" class="olc${olRed(c) ? " r" : ""}${no ? " no" : ""}${sel.includes(c) || give && ol.pickArm===`pd.${v.roundIdx}.${c}` ? " sel" : ""}${deal ? " deal" : ""}"${tap ? ` data-pdcard="${c}"` : ""} aria-label="${({ A:"Ace", K:"King", Q:"Queen", J:"Jack", T:"10" })[c[0]] || c[0]} of ${sn}"${no ? ' aria-disabled="true"' : ""} style="--r:${(k*step).toFixed(1)}deg;--y:${(k*k*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}">${olFace(c)}</button>`;
   }).join("");
   const tk = [v.roundIdx, v.phase, v.trickNo, (v.trick || []).length].join("."), pulse = (mine || !!give) && ol.turnKey!==tk;
   ol.turnKey = mine || give ? tk : null;
@@ -17070,8 +17076,8 @@ function pdWire(){
   $$("#app [data-pdlevel]").forEach(b=> b.onclick = ()=>{ ol.pdLevel = b.dataset.pdlevel; render(); });
   const d = $("#pdDeal"); if(d) d.onclick = ()=> olAct(async ()=> pdStart());
   const a = $("#pdAgain"); if(a) a.onclick = ()=> olAct(async ()=> pdStart());
-  $$("#app [data-pdcard]").forEach(b=> b.onpointerdown = e=>{ const v = ol.view; if(v && v.pd && v.phase==="pd" && v.turn===v.me) olFling(e, b, ()=> pdGo(b, b.dataset.pdcard)); else if(v && v.pd && v.phase==="swap" && v.give && !(ol.pdSel && ol.pdSel.sent)) olPickFling(e, b); });
-  $$("#app [data-pdcard]").forEach(b=> b.onclick = ()=>{
+  $$("#app [data-pdcard]").forEach(b=> b.onpointerdown = e=>{ ol.ptr = e.pointerType; const v = ol.view; if(v && v.pd && v.phase==="pd" && v.turn===v.me) olFling(e, b, ()=> pdGo(b, b.dataset.pdcard)); else if(v && v.pd && v.phase==="swap" && v.give && !(ol.pdSel && ol.pdSel.sent)) olPickFling(e, b); });
+  $$("#app [data-pdcard]").forEach(b=> b.onclick = e=>{
     const v = ol.view, c = b.dataset.pdcard;
     if(!v || !v.pd || ol.busy || Date.now() - (ol.dragAt || 0) < 400) return;
     if(!ol.pdSel || ol.pdSel.r!==v.roundIdx || ol.pdSel.ph!==v.phase) ol.pdSel = { r:v.roundIdx, ph:v.phase, cs:[] };
@@ -17079,6 +17085,7 @@ function pdWire(){
     if(v.phase==="swap"){
       const k = v.give ? v.give.k : 0;
       if(!k || ol.pdSel.sent) return;
+      if(olArm(e, b, `pd.${v.roundIdx}.${c}`)) return;
       if(i >= 0) cs.splice(i, 1);
       else if(cs.length < k) cs.push(c);
       else return olRefuse(b, `Give ${k}: tap a picked card to swap it.`);
@@ -18425,7 +18432,7 @@ function cbTableHTML(v, fb){
   if(ph==="discard") ol.dealt = v.dealNo;
   const mid = (hand.length - 1) / 2, step = hand.length > 1 ? Math.min(3.2, 26/(hand.length - 1)) : 0;
   const handHTML = hand.map((c, i)=>{
-    const k = i - mid, no = myPeg && P.count + cbVal(c) > 31, on = pick ? sel.includes(c) : psel===c;
+    const k = i - mid, no = myPeg && P.count + cbVal(c) > 31, on = pick ? sel.includes(c) || ol.pickArm===`cb.${v.dealNo}.${c}` : psel===c;
     return `<button type="button" class="olc${olRed(c) ? " r" : ""}${no ? " no" : ""}${on ? " sel" : ""}${deal ? " deal" : ""}"${pick || myPeg ? ` data-cbcard="${c}"` : ""} aria-label="${cbAria(c)}"${no ? ' aria-disabled="true"' : ""} style="--r:${(k*step).toFixed(1)}deg;--y:${(k*k*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}">${olFace(c)}</button>`;
   }).join("");
   const st = v.starter, stC = st ? `<span class="tc k${olRed(st) ? " r" : ""}">${st[0]==="T" ? "10" : st[0]}${OL_SUIT[st[1]]}</span>` : '<span class="tc tbd">?</span>';
@@ -18511,6 +18518,7 @@ function cbWire(){
     if(!v || !v.cb || v.status!=="play" || ol.busy || Date.now() - (ol.dragAt || 0) < 400) return;
     if(v.phase==="discard"){
       if(v.discarded) return;
+      if(olArm(e, b, `cb.${v.dealNo}.${c}`)) return;
       if(!ol.cbSel || ol.cbSel.r!==v.dealNo) ol.cbSel = { r:v.dealNo, cs:[] };
       const cs = ol.cbSel.cs, i = cs.indexOf(c);
       if(i >= 0) cs.splice(i, 1);
