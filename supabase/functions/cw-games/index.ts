@@ -1,5 +1,5 @@
 // @ts-nocheck
-// cw-games (HANDOFF §30): the server referee for Black Maria, President, Shithead and Last Orders. Their referees, views and bots are index.html's
+// cw-games (HANDOFF §30): the server referee for Black Maria, President, Shithead, Last Orders and Euchre. Their referees, views and bots are index.html's
 // own, written between the games engine markers by tools/cwgames.mjs: never by hand. Re-run it and redeploy after any change to those functions.
 const SB_URL = Deno.env.get("SUPABASE_URL");
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || (JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default);
@@ -883,6 +883,264 @@ function loView(M, me = 0){
     turn:x(M.turn), moveNo:M.moveNo, winner:x(M.winner), how:M.how, last:M.last ? { ...M.last, s:x(M.last.s) } : null, pass:x(M.pass),
     claimed:M.claimed.map(c=> ({ ...c, s:x(c.s) })), nextAt:M.nextAt || null };
 }
+const EU_RANKS = "9TJQKA";
+const EU_SAME = { C:"S", S:"C", H:"D", D:"H" };
+const EU_LV = { easy:{ bid:10, play:12, rand:.25, ms:0, bar:.2 }, medium:{ bid:30, play:40, rand:0, ms:0, bar:.2 }, hard:{ bid:80, play:120, rand:0, ms:400, bar:.2 } };
+function euSuit(c, tr){ return tr && c[0]==="J" && c[1]===EU_SAME[tr] ? tr : c[1]; }
+function euPow(c, tr, led){
+  const r = EU_RANKS.indexOf(c[0]);
+  if(tr){ if(c==="J" + tr) return 200; if(c==="J" + EU_SAME[tr]) return 199; if(c[1]===tr) return 100 + r; }
+  return euSuit(c, tr)===led ? 10 + r : r - 10;
+}
+function euTop(trick, tr){
+  if(!trick || !trick.length) return null;
+  const led = euSuit(trick[0].c, tr);
+  return trick.reduce((w, e)=> euPow(e.c, tr, led) > euPow(w.c, tr, led) ? e : w);
+}
+function euLegal(h, trick, tr){
+  if(!trick.length) return h.slice();
+  const led = euSuit(trick[0].c, tr), f = h.filter(x=> euSuit(x, tr)===led);
+  return f.length ? f : h.slice();
+}
+function euDeck(){
+  const d = [];
+  for(const r of EU_RANKS) for(const s of "CDHS") d.push(r + s);
+  const rnd = new Uint32Array(d.length); crypto.getRandomValues(rnd);
+  for(let i=d.length-1;i>0;i--){ const j = rnd[i] % (i+1); [d[i],d[j]] = [d[j],d[i]]; }
+  return d;
+}
+const euPts = (tk, maker, alone)=>{ const m = maker % 2, p = [0, 0]; if(tk[m] >= 3) p[m] = tk[m]===5 ? (alone ? 4 : 2) : 1; else p[1 - m] = 2; return p; };
+function euNew(players, o){
+  o = o || {};
+  const M = { eu:true, n:4, players, o:{ goal:o.goal===5 ? 5 : 10, stick:o.stick!==false }, startDealer:Math.floor(Math.random()*4), dealNo:0, roundIdx:0, rounds:[], scores:[0, 0],
+    status:"play", version:1, phase:"bid1", turn:null, trick:[], trickNo:0, lastTrick:null, cur:null, timer:null, moving:null, kicked:null };
+  euDeal(M);
+  return M;
+}
+function euDeal(M){
+  const dealer = (M.startDealer + M.dealNo) % 4, d = euDeck(), hands = [[], [], [], []];
+  for(let i=0;i<20;i++) hands[(dealer + 1 + i) % 4].push(d[i]);
+  M.cur = { dealerIndex:dealer, deck:d, hands, dealt:hands.map(h=> h.slice()), up:d[20], kitty:d.slice(20), bids:[], round:1, maker:null, trumps:null, alone:false, out:null, disc:null,
+    tricks:[0, 0], plays:[], lead:null, t0:Date.now() };
+  Object.assign(M, { phase:"bid1", turn:(dealer + 1) % 4, trick:[], trickNo:0 });
+}
+const euNext = (M, s)=>{ let t = (s + 1) % 4; if(t===M.cur.out) t = (t + 1) % 4; return t; };
+function euGo(M){
+  const c = M.cur;
+  c.lead = euNext(M, c.dealerIndex);
+  Object.assign(M, { phase:"play", turn:c.lead, at:Date.now() });
+}
+function euBid(M, s, k, suit, alone){
+  if(M.status!=="play" || (M.phase!=="bid1" && M.phase!=="bid2") || M.turn!==s) throw new Error("Not your call.");
+  const c = M.cur, d = c.dealerIndex, up = c.up[1];
+  if(k==="pass"){
+    if(M.phase==="bid2" && s===d && M.o.stick) throw new Error("The dealer must name trumps.");
+    c.bids.push({ s, k, t:gmT(M) });
+    if(s!==d) M.turn = (s + 1) % 4;
+    else if(M.phase==="bid1"){ c.round = 2; Object.assign(M, { phase:"bid2", turn:(d + 1) % 4 }); }
+    else { M.dealNo++; euDeal(M); }
+    M.version++;
+    return;
+  }
+  const t = k==="order" ? up : suit;
+  if(k==="order" ? M.phase!=="bid1" : k!=="call" || M.phase!=="bid2" || typeof t!=="string" || t.length!==1 || !"CDHS".includes(t) || t===up)
+    throw new Error(M.phase==="bid1" ? "Order it up or pass." : "Name a suit other than the turned-down one, or pass.");
+  c.bids.push({ s, k, suit:t, alone:!!alone, t:gmT(M) });
+  Object.assign(c, { maker:s, trumps:t, alone:!!alone, out:alone ? (s + 2) % 4 : null });
+  if(k==="order" && c.out!==d){ c.hands[d].push(c.up); Object.assign(M, { phase:"discard", turn:d }); }
+  else euGo(M);
+  M.version++;
+}
+function euDiscard(M, s, card){
+  if(M.status!=="play" || M.phase!=="discard" || M.turn!==s) throw new Error("Not your discard.");
+  const c = M.cur, h = c.hands[s], i = h.indexOf(card);
+  if(i < 0) throw new Error("That card isn't in your hand.");
+  h.splice(i, 1);
+  c.disc = card; c.discT = gmT(M);
+  euGo(M);
+  M.version++;
+}
+function euPlay(M, s, card){
+  if(M.status!=="play" || M.phase!=="play" || M.turn!==s) throw new Error("Not your turn.");
+  const c = M.cur, h = c.hands[s], i = h.indexOf(card);
+  if(i < 0) throw new Error("That card isn't in your hand.");
+  if(!euLegal(h, M.trick, c.trumps).includes(card)) throw new Error("Follow suit.");
+  h.splice(i, 1);
+  M.trick.push({ s, c:card, t:gmT(M) });
+  if(M.trick.length===(c.out==null ? 4 : 3)){
+    const w = euTop(M.trick, c.trumps).s;
+    c.tricks[w % 2]++;
+    c.plays.push({ lead:M.trick[0].s, win:w, cards:M.trick });
+    M.lastTrick = { r:M.roundIdx, no:M.trickNo, win:w, cards:M.trick };
+    M.trick = []; M.trickNo++; M.turn = w;
+    if(M.trickNo===5) euEnd(M);
+  } else M.turn = euNext(M, s);
+  M.version++;
+}
+function euEnd(M){
+  const c = M.cur, pts = euPts(c.tricks, c.maker, c.alone);
+  M.scores = M.scores.map((x, t)=> x + pts[t]);
+  M.rounds.push({ dealerIndex:c.dealerIndex, up:c.up, round:c.round, maker:c.maker, trumps:c.trumps, alone:c.alone, out:c.out, disc:c.disc, tricks:c.tricks.slice(), pts, bids:c.bids, dealt:c.dealt, plays:c.plays });
+  M.roundIdx++; M.dealNo++;
+  if(Math.max(...M.scores) >= M.o.goal){ M.status = "done"; M.phase = null; M.turn = null; }
+  else euDeal(M);
+}
+function euAct(M, fn, a, s = 0){
+  a = a || {};
+  if(fn==="eu_bid") euBid(M, s, a.p_bid, a.p_suit, a.p_alone===true);
+  else if(fn==="eu_discard") euDiscard(M, s, a.p_card);
+  else if(fn==="cw_ol_play") euPlay(M, s, a.p_card);
+  else throw new Error("Not in Euchre.");
+}
+function euView(M, me = 0){
+  const c = M.cur, play = M.phase==="play", live = M.status==="play";
+  return { eu:true, code:"Euchre", status:M.status, public:false, maxSeats:4, settings:{}, version:M.version, now:Date.now(), deadline:null,
+    players:M.players.map((p, i)=> ({ name:p.name, seat:i, host:i===me, drink:p.drink || null, bot:p.bot ? p.bot.level : null, away:false, timeouts:0, live:true, count:c.hands[i].length })),
+    me, meName:M.players[me].name, isHost:true, hand:c.hands[me].slice(), roundIdx:M.roundIdx, dealNo:M.dealNo, startDealer:M.startDealer, goal:M.o.goal, stick:M.o.stick,
+    rounds:M.rounds.map(({ plays, dealt, bids, ...r })=> r), scores:M.scores.slice(), cards:5, dealer:c.dealerIndex, up:c.up, round:c.round,
+    bids:c.bids.map(({ t, ...b })=> b), maker:c.maker, suit:c.trumps, trumps:play ? c.trumps : null, alone:c.alone, out:c.out, lead:c.lead,
+    phase:M.phase, turn:live ? M.turn : null, trick:M.trick.slice(), trickNo:M.trickNo, lastTrick:M.lastTrick, tricks:c.tricks.slice(),
+    legal:live && play && M.turn===me ? euLegal(c.hands[me], M.trick, c.trumps) : [], disc:me===c.dealerIndex ? c.disc : null, gameId:null };
+}
+function euSee(M, s){
+  const c = M.cur, tr = c.trumps, played = new Set(), voids = [0, 1, 2, 3].map(()=> new Set()), fixed = [[], [], [], []];
+  for(const tk of [...c.plays.map(p=> p.cards), M.trick]){
+    if(!tk.length) continue;
+    const L = euSuit(tk[0].c, tr);
+    for(const e of tk){ played.add(e.c); if(euSuit(e.c, tr)!==L) voids[e.s].add(L); }
+  }
+  const gone = new Set(played);
+  if(c.round===2 || c.out===c.dealerIndex) gone.add(c.up);
+  else if(s!==c.dealerIndex && !played.has(c.up)) fixed[c.dealerIndex].push(c.up);
+  if(s===c.dealerIndex && c.disc) gone.add(c.disc);
+  return { gone, voids, fixed };
+}
+function euSample(M, s, see){
+  const c = M.cur, tr = c.trumps, mine = new Set(c.hands[s]), fx = new Set(see.fixed.flat()), pool = [];
+  for(const r of EU_RANKS) for(const q of "CDHS"){ const x = r + q; if(!mine.has(x) && !see.gone.has(x) && !fx.has(x)) pool.push(x); }
+  const need = c.hands.map((h, t)=> t===s || t===c.out ? 0 : h.length - see.fixed[t].length);
+  for(let tries=0; tries<40; tries++){
+    const H = c.hands.map((h, t)=> t===s ? h.slice() : see.fixed[t].slice()), left = need.slice();
+    let spare = pool.length - left.reduce((a, b)=> a + b, 0), ok = spare >= 0;
+    for(const x of ok ? bShuffle(pool.slice()) : []){
+      const v = tries < 30 ? euSuit(x, tr) : null;
+      let tot = spare;
+      for(let t=0;t<4;t++) if(left[t] && !(v && see.voids[t].has(v))) tot += left[t];
+      if(!tot){ ok = false; break; }
+      let r = Math.random()*tot;
+      if(r < spare){ spare--; continue; }
+      r -= spare;
+      for(let t=0;t<4;t++){
+        if(!left[t] || (v && see.voids[t].has(v))) continue;
+        r -= left[t];
+        if(r < 0){ H[t].push(x); left[t]--; break; }
+      }
+    }
+    if(ok && left.every(x=> !x)) return H;
+  }
+  return null;
+}
+function euRoll(H, trick, turn, tr, tk0, out, smart){
+  const tk = tk0.slice(), need = out==null ? 4 : 3;
+  let t = trick.slice();
+  for(;;){
+    if(t.length===need){ const w = euTop(t, tr).s; tk[w % 2]++; t = []; turn = w; }
+    if(tk[0] + tk[1]===5) return tk;
+    const L = euLegal(H[turn], t, tr);
+    let x;
+    if(!smart || L.length===1) x = L[Math.floor(Math.random()*L.length)];
+    else if(!t.length) x = L.reduce((a, y)=> euPow(y, tr, euSuit(y, tr)) > euPow(a, tr, euSuit(a, tr)) ? y : a);
+    else {
+      const led = euSuit(t[0].c, tr), top = euTop(t, tr), pw = y=> euPow(y, tr, led), low = L.reduce((a, y)=> pw(y) < pw(a) ? y : a), win = L.filter(y=> pw(y) > pw(top.c));
+      x = top.s % 2===turn % 2 || !win.length ? low : win.reduce((a, y)=> pw(y) < pw(a) ? y : a);
+    }
+    H[turn].splice(H[turn].indexOf(x), 1); t.push({ s:turn, c:x });
+    let nx = (turn + 1) % 4; if(nx===out) nx = (nx + 1) % 4;
+    turn = nx;
+  }
+}
+function euBury(h, tr){
+  const n = q=> h.filter(x=> euSuit(x, tr)===q).length, off = h.filter(x=> euSuit(x, tr)!==tr), side = off.filter(x=> x[0]!=="A"), pool = side.length ? side : off.length ? off : h;
+  return pool.reduce((a, x)=> (n(euSuit(x, tr)) - n(euSuit(a, tr)) || euPow(x, tr, euSuit(x, tr)) - euPow(a, tr, euSuit(a, tr))) < 0 ? x : a);
+}
+function euBidSim(M, s, t, alone, order, L){
+  const c = M.cur, d = c.dealerIndex, mine = new Set(c.hands[s]), out = alone ? (s + 2) % 4 : null, me = s % 2, pool = [], t0 = Date.now();
+  for(const r of EU_RANKS) for(const q of "CDHS"){ const x = r + q; if(!mine.has(x) && x!==c.up) pool.push(x); }
+  let sum = 0, k = 0;
+  for(; k<L.bid; k++){
+    if(L.ms && k >= 8 && Date.now() - t0 > L.ms / 4) break;
+    const P = bShuffle(pool.slice()), H = [0, 1, 2, 3].map(x=> x===s ? c.hands[s].slice() : P.splice(0, 5));
+    if(order && out!==d){ H[d].push(c.up); H[d].splice(H[d].indexOf(euBury(H[d], t)), 1); }
+    let lead = (d + 1) % 4; if(lead===out) lead = (lead + 1) % 4;
+    const p = euPts(euRoll(H, [], lead, t, [0, 0], out, true), s, alone);
+    sum += p[me] - p[1 - me];
+  }
+  return k ? sum / k : 0;
+}
+function euBotBid(M, s, lv){
+  const c = M.cur, L = EU_LV[lv] || EU_LV.medium, up = c.up[1], stuck = M.phase==="bid2" && s===c.dealerIndex && M.o.stick;
+  const opts = M.phase==="bid1" ? [[up, false], [up, true]] : "CDHS".split("").filter(t=> t!==up).flatMap(t=> [[t, false], [t, true]]);
+  let best = opts[0], bv = -Infinity;
+  for(const [t, al] of opts){
+    const v = euBidSim(M, s, t, al, M.phase==="bid1", L) + (L.rand ? (Math.random() - .5) * L.rand * 4 : 0);
+    if(v > bv){ bv = v; best = [t, al]; }
+  }
+  if(bv < (L.bar ?? .2) && !stuck) return { k:"pass" };
+  return M.phase==="bid1" ? { k:"order", alone:best[1] } : { k:"call", suit:best[0], alone:best[1] };
+}
+function euBotDisc(M, s, lv){
+  const c = M.cur, L = EU_LV[lv] || EU_LV.medium, h = c.hands[s], me = s % 2, mine = new Set(h), pool = [];
+  if(L.rand && Math.random() < L.rand) return euBury(h, c.trumps);
+  for(const r of EU_RANKS) for(const q of "CDHS"){ const x = r + q; if(!mine.has(x)) pool.push(x); }
+  const sum = h.map(()=> 0), n = Math.max(4, Math.round(L.bid / 2));
+  let lead = (c.dealerIndex + 1) % 4; if(lead===c.out) lead = (lead + 1) % 4;
+  for(let k=0;k<n;k++){
+    const P = bShuffle(pool.slice()), D = [0, 1, 2, 3].map(t=> t===s ? null : P.splice(0, 5));
+    h.forEach((x, i)=>{
+      const H = D.map((y, t)=> t===s ? h.filter(z=> z!==x) : y.slice()), p = euPts(euRoll(H, [], lead, c.trumps, [0, 0], c.out, true), c.maker, c.alone);
+      sum[i] += p[me] - p[1 - me];
+    });
+  }
+  let b = 0; sum.forEach((x, i)=>{ if(x > sum[b]) b = i; });
+  return h[b];
+}
+function euBotPlay(M, s, lv){
+  const c = M.cur, L = EU_LV[lv] || EU_LV.medium, legal = euLegal(c.hands[s], M.trick, c.trumps), t0 = Date.now();
+  if(legal.length===1) return legal[0];
+  if(L.rand && Math.random() < L.rand) return legal[Math.floor(Math.random()*legal.length)];
+  const see = euSee(M, s), sum = legal.map(()=> 0), me = s % 2;
+  let nx = (s + 1) % 4; if(nx===c.out) nx = (nx + 1) % 4;
+  for(let k=0;k<L.play;k++){
+    if(L.ms && k >= 8 && Date.now() - t0 > L.ms) break;
+    const D = euSample(M, s, see);
+    if(!D) break;
+    legal.forEach((x, i)=>{
+      const H = D.map(a=> a.slice()); H[s].splice(H[s].indexOf(x), 1);
+      const p = euPts(euRoll(H, [...M.trick, { s, c:x }], nx, c.trumps, c.tricks, c.out, true), c.maker, c.alone);
+      sum[i] += p[me] - p[1 - me];
+    });
+  }
+  let b = 0; sum.forEach((x, i)=>{ if(x > sum[b]) b = i; });
+  return legal[b];
+}
+function euAuto(M, s){
+  const c = M.cur;
+  if(M.phase==="discard") euDiscard(M, s, euBury(c.hands[s], c.trumps));
+  else if(M.phase==="play") euPlay(M, s, euLegal(c.hands[s], M.trick, c.trumps)[0]);
+  else if(M.phase==="bid2" && s===c.dealerIndex && M.o.stick) euBid(M, s, "call", "CDHS".split("").find(t=> t!==c.up[1]), false);
+  else euBid(M, s, "pass");
+}
+function euBotMove(M){
+  const s = M.turn, lv = M.players[s].bot.level;
+  try{
+    if(M.phase==="discard") euDiscard(M, s, euBotDisc(M, s, lv));
+    else if(M.phase==="play") euPlay(M, s, euBotPlay(M, s, lv));
+    else { const b = euBotBid(M, s, lv); euBid(M, s, b.k, b.suit, b.alone); }
+  }catch(e){
+    console.warn("Euchre bot move failed, playing safe:", e);
+    if(M.status==="play" && M.turn===s) euAuto(M, s);
+  }
+}
 
 const gmTot = (R, n)=> Array.from({length:n}, (_, s)=> R.reduce((a, r)=> a + r.pts[s], 0));
 const gmPlaces = (tot, low)=> tot.map(x=> 1 + tot.filter(y=> low ? y < x : y > x).length);
@@ -934,8 +1192,16 @@ const GAMES = {
     sim:M=> false, ms:M=> "playMs",
     step:M=> [M.round, M.moveNo, M.winner].join("."), round:M=> M.round,
     rec:M=> ({ startDealer:M.first, ...gmRec(M.scores.slice(), false, { expert:M.expert, rounds:M.rounds, results:M.results, hist:M.hist || [] }) }) },
+  euchre:{ min:4, max:4,
+    make:(P, o)=> euNew(P, o), act:(M, s, fn, a)=> euAct(M, fn, a, s), view:(M, s)=> euView(M, s),
+    due:M=> M.status==="play" ? [M.turn] : [],
+    bot:M=> M.status==="play" && M.players[M.turn].bot ? M.turn : -1, botMove:M=> euBotMove(M),
+    auto:(M, s)=> euAuto(M, s),
+    sim:M=> false, ms:M=> "playMs",
+    step:M=> [M.dealNo, M.phase, M.trickNo, M.trick.length, M.turn].join("."), round:M=> M.roundIdx,
+    rec:M=> ({ startDealer:M.startDealer, ...gmRec(M.players.map((_, s)=> M.scores[s % 2]), false, { goal:M.o.goal, stick:M.o.stick, sides:[[0, 2], [1, 3]], hands:M.rounds }) }) },
 };
-return { GAMES, BV:"d2657acd" };
+return { GAMES, BV:"68379708" };
 })();
 // <<< games engine
 

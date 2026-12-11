@@ -1,4 +1,4 @@
-// Game lab (§32 Game Lab): same-deals match-ups between bot variants of Black Maria, President, Shithead, Cribbage and Last Orders, played
+// Game lab (§32 Game Lab): same-deals match-ups between bot variants of Black Maria, President, Shithead, Cribbage, Last Orders and Euchre, played
 // with index.html's own referees and bots. Node 18+.
 // node tools/gamelab.mjs --game blackmaria --only BMH,BME,BMM               each against the first
 // node tools/gamelab.mjs --game cribbage --only CBH,CBM --players 4 --o multi:1,goal:61
@@ -16,7 +16,8 @@ const GAMES = {
   president:{ name:"President", min:3, max:7, players:4, unit:"points", raw:"points", sign:1, dp:2 },
   shithead:{ name:"Shithead", min:2, max:5, players:4, unit:"places", raw:"places above last", sign:1, dp:2 },
   cribbage:{ name:"Cribbage", min:2, max:4, players:2, unit:"pegs", raw:"pegs", sign:1, dp:1 },
-  lastorders:{ name:"Last Orders", min:2, max:2, players:2, unit:"match points", raw:"match points", sign:1, dp:2 }
+  lastorders:{ name:"Last Orders", min:2, max:2, players:2, unit:"match points", raw:"match points", sign:1, dp:2 },
+  euchre:{ name:"Euchre", min:4, max:4, players:4, unit:"points of margin", raw:"point margin", sign:1, dp:2 }
 };
 
 // A variant is a bot at its level; cfg overrides that level's row of the game's level table (BM_LV, PD_LV, SH_LV, CB_LV, LO_LV) before each
@@ -133,7 +134,12 @@ const VARIANTS = [
   { key:"LOHT1S", game:"lastorders", level:"hard", cfg:{ noise:0, tie:1, eps:.01 }, what:"Last Orders Hard, no noise: the lowest card among moves within 0.01" },
   { key:"LOHT1T", game:"lastorders", level:"hard", cfg:{ noise:0, tie:1, eps:.003 }, what:"Last Orders Hard, no noise: the lowest card among moves within 0.003" },
   { key:"LOHZ001", game:"lastorders", level:"hard", cfg:{ noise:.001 }, what:"Last Orders Hard with 0.001 noise: breaks exact ties only" },
-  { key:"LOHZ01", game:"lastorders", level:"hard", cfg:{ noise:.01 }, what:"Last Orders Hard with 0.01 noise" }
+  { key:"LOHZ01", game:"lastorders", level:"hard", cfg:{ noise:.01 }, what:"Last Orders Hard with 0.01 noise" },
+  { key:"EUE", game:"euchre", level:"easy", cfg:{}, what:"Euchre Easy as shipped: 10 bid / 12 play samples, 25% random" },
+  { key:"EUM", game:"euchre", level:"medium", cfg:{}, what:"Euchre Medium as shipped: 30 / 40" },
+  { key:"EUH", game:"euchre", level:"hard", cfg:{}, what:"Euchre Hard as shipped: 80 / 120, 400ms budget" },
+  { key:"EUHB", game:"euchre", level:"hard", cfg:{ bar:.4 }, what:"Euchre Hard calling only above +0.4 expected" },
+  { key:"EUHB0", game:"euchre", level:"hard", cfg:{ bar:0 }, what:"Euchre Hard calling on any expected gain" }
 ];
 
 // Inside the engine: each game's lab adapter. who: the seat to move or -1; timed/step: an automatic step; score: per seat, higher better,
@@ -159,7 +165,10 @@ const LAB = {
   lastorders:{ lv:LO_LV, make:(P, o)=> loNew(P, { expert:!!o.expert, rounds:[1, 3, 5].includes(o.rounds) ? o.rounds : 1 }),
     timed:M=> M.status==="play" && M.winner!=null, step:M=> loNextRound(M),
     who:M=> M.status==="play" && M.winner==null ? M.turn : -1, move:(M, s)=> loBotMove(M),
-    score:M=> labOut(M.scores.slice()) }
+    score:M=> labOut(M.scores.slice()) },
+  euchre:{ lv:EU_LV, make:(P, o)=> euNew(P, o), timed:M=> false, step:M=>{},
+    who:M=> M.status!=="play" ? -1 : M.turn, move:(M, s)=> euBotMove(M),
+    score:M=>{ const t = M.players.map((_, s)=> M.scores[s % 2] - M.scores[1 - s % 2]); return { score:t, win:t.map(x=> x > 0 ? 1 : 0), last:t.map(x=> x < 0 ? 1 : 0) }; } }
 };`;
 
 const engine = html=> `const ol = {};\n${[...GM_NAMES, ...CB_NAMES].filter((x, i, a)=> a.indexOf(x)===i).map(x=> grab(html, x)).join("\n")}\n${LAB_SRC}`;

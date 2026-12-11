@@ -1,4 +1,4 @@
-// cw-games' engine (§30 Card game server): copies index.html's Black Maria, President, Shithead and Last Orders referees, views and bots, by name,
+// cw-games' engine (§30 Card game server): copies index.html's Black Maria, President, Shithead, Last Orders and Euchre referees, views and bots, by name,
 // into supabase/functions/cw-games/index.ts between its games engine markers, after playing all-bot games of each through the copy as the server
 // does: a JSON round trip between moves, every seat's view drawn, a timed-out safe move now and then. Writes nothing if a game fails or a bot falls
 // back. Node 18+ on the Mac. Run after any change to those functions, then redeploy cw-games.
@@ -62,6 +62,14 @@ const GAMES = {
     sim:M=> false, ms:M=> "playMs",
     step:M=> [M.round, M.moveNo, M.winner].join("."), round:M=> M.round,
     rec:M=> ({ startDealer:M.first, ...gmRec(M.scores.slice(), false, { expert:M.expert, rounds:M.rounds, results:M.results, hist:M.hist || [] }) }) },
+  euchre:{ min:4, max:4,
+    make:(P, o)=> euNew(P, o), act:(M, s, fn, a)=> euAct(M, fn, a, s), view:(M, s)=> euView(M, s),
+    due:M=> M.status==="play" ? [M.turn] : [],
+    bot:M=> M.status==="play" && M.players[M.turn].bot ? M.turn : -1, botMove:M=> euBotMove(M),
+    auto:(M, s)=> euAuto(M, s),
+    sim:M=> false, ms:M=> "playMs",
+    step:M=> [M.dealNo, M.phase, M.trickNo, M.trick.length, M.turn].join("."), round:M=> M.roundIdx,
+    rec:M=> ({ startDealer:M.startDealer, ...gmRec(M.players.map((_, s)=> M.scores[s % 2]), false, { goal:M.o.goal, stick:M.o.stick, sides:[[0, 2], [1, 3]], hands:M.rounds }) }) },
 };`;
 
 const html = readPage();
@@ -74,7 +82,7 @@ const con = { ...console, warn:(...a)=>{ warns.push(a.map(String).join(" ")); } 
 const E = new Function("crypto", "console", `${block}\nreturn GM;`)(webcrypto, con);
 const rt = x=> JSON.parse(JSON.stringify(x));
 const PLAN = { blackmaria:[[3, {}], [4, {}], [5, {}]], president:[[3, { hands:3 }], [4, { hands:3 }], [7, { hands:3 }]], shithead:[[2, {}], [3, {}], [5, {}]],
-  lastorders:[[2, { rounds:3 }], [2, { expert:true, rounds:1 }]] };
+  lastorders:[[2, { rounds:3 }], [2, { expert:true, rounds:1 }]], euchre:[[4, { goal:5 }], [4, { goal:10, stick:false }]] };
 const slow = {};
 let games = 0;
 for(const [g, G] of Object.entries(E.GAMES)){

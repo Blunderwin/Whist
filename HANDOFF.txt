@@ -45,6 +45,7 @@ SECTION INDEX
 §30  Card Game Server (cw-games)
 §31  Other Games — Switch, Hall of Fame & Elo
 §32  Game Lab
+§33  Euchre
 
 
 ════════════════════════════════════════════════════════════
@@ -70,8 +71,9 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
    (§30),
    tools/puzzlegen.mjs (§25 Daily Puzzles), tools/benchtest.mjs (the
    Daily deal and game bench check, §24 Bench, §10 Bot in their seat), tools/pdtest.mjs (the
-   President check, §28), tools/shtest.mjs (the Shithead check, §29) and
-   tools/lotest.mjs (the Last Orders check, §27).
+   President check, §28), tools/shtest.mjs (the Shithead check, §29),
+   tools/lotest.mjs (the Last Orders check, §27) and tools/eutest.mjs (the
+   Euchre check, §33).
    .github/workflows/botlab.yml runs the labs (Whist, the other games,
    Bridge) on GitHub's runners;
    lab/run.txt is its request and lab/reports holds every lab report.
@@ -526,16 +528,18 @@ tables and cw_players took anon insert and update on all rows.
   Anon RLS: select only ("anon read";
   table grants revoked, select granted); written by cw_cb__close, never
   the page. Rated in the Hall of Fame (§31).
-- cw_bm_games, cw_pd_games, cw_sh_games, cw_lo_games — closed online Black
-  Maria, President, Shithead and Last Orders games (§30), Dec 2026: id uuid
+- cw_bm_games, cw_pd_games, cw_sh_games, cw_lo_games, cw_eu_games — closed
+  online Black Maria, President, Shithead, Last Orders and Euchre games
+  (§30; Euchre §33, Dec 2026), Dec 2026: id uuid
   pk, created_at, started_at, finished_at, code, n, players, drinks, bots,
   devices, timeouts, forfeits, settings (all as cw_cb_games), start_dealer,
   record, totals, places, winners, status 'done' | 'abandoned' | 'drawn',
   rules_v. RLS and grants as cw_cb_games; written by cw_gm__close, never
   the page. cw_ol_tables' game check allows 'blackmaria', 'president',
-  'shithead' and 'lastorders'. cw_gm_create granted to anon and
-  authenticated; it clamps seats to Black Maria 3–5, President 3–7 (4–7
-  until Dec 2026), Shithead 2–5, Last Orders 2. cw_gm__load and
+  'shithead', 'lastorders' and 'euchre' (cw_gm__key eu). cw_gm_create
+  granted to anon and authenticated; it clamps seats to Black Maria 3–5,
+  President 3–7 (4–7 until Dec 2026), Shithead 2–5, Last Orders 2, Euchre 4,
+  and keeps Euchre's goal (5 or 10) and stick in settings.o. cw_gm__load and
   cw_gm__save to service_role only;
   cw_gm__key, cw_gm__view and cw_gm__close to no API role. cw_ol_state,
   cw_ol__draw and cw_ol__sweep route these games to them. Rated in the
@@ -2446,6 +2450,8 @@ scale, duplicate names, friends, Steve Smith 2, mandatory PIN
 - The schema comment above CONFIG in index.html duplicates §3; candidate for
   deletion so this file is the only record.
 - Bolitho's Windows peer has no project map (§12).
+- Euchre (§33) is admin only: play it online with people, run the lab
+  (EUE, EUM, EUH, EUHB, EUHB0) to tune EU_LV, then add it to OTHER_OPEN.
 - Bot mood online (§22 Bot mood): cw-bot would have to send each bot seat's
   lowest and highest odds a hand, and cw_ol_state return them as bo; the
   page already reads v.bo. Top the four mood pools up to 30 first.
@@ -8601,14 +8607,14 @@ cw_gm__close, cw_gm__key, cw_bm_games, cw_pd_games, cw_sh_games,
 cw_lo_games, GM, GAMES, tools/cwgames.mjs, olGm, olGmKick, gmOnline,
 gmWire, gmActsHTML, gmSaved, gmEndHTML, loAct, loView, OL_GAME_NAME
 ════════════════════════════════════════════════════════════
-Black Maria (§23), President (§28), Shithead (§29) and Last Orders (§27)
-online, Dec 2026 (admin only until they opened, §31). One referee for all four instead of four
+Black Maria (§23), President (§28), Shithead (§29), Last Orders (§27) and
+Euchre (§33) online, Dec 2026 (admin only until they opened, §31). One referee for all five instead of five
 plpgsql ports: the cw-games Edge Function runs the page's own referee, view
 and bot functions, copied in by tools/cwgames.mjs between its games engine
 markers. The online rules are therefore Practice's, and the bots come
 with them (brief phases 3 and 4 together).
 Table: a cw_ol_tables row, game 'blackmaria' | 'president' | 'shithead' |
-'lastorders' (key bm, pd, sh, lo by cw_gm__key). cur = { m (the whole game
+'lastorders' | 'euchre' (key bm, pd, sh, lo, eu by cw_gm__key). cur = { m (the whole game
 as Practice holds it), v (each seat's view, by seat), due (seats owing a
 move), bot (the bot seat to move, or null), step (changes when the clock
 should restart), ms (the move clock), until (an automatic step's time:
@@ -8616,7 +8622,7 @@ Last Orders' next round, 9s after a round ends), rec (what is saved),
 round }. cw_ol__view reads only top-level keys, so it never sees m.
 Settings: o (President hands; Last Orders rounds, and expert on tables opened before Dec 2026), min, playMs 30s,
 swapMs 60s (passes, give-backs, Shithead's swap), awayMs 8s, botMs 10s.
-Seats: Black Maria 3–5, President 3–7, Shithead 2–5, Last Orders 2.
+Seats: Black Maria 3–5, President 3–7, Shithead 2–5, Last Orders 2, Euchre 4.
 Flow: cw_gm_create (anon) opens a lobby. Seats, bots, votes, leave and
 rejoin are §16's cw_ol_* functions; olSend calls them, ignores the view
 they return and polls. Deal, moves and kicks go to cw-games as { op:
@@ -8687,13 +8693,14 @@ Hall of Fame. Black Maria, Cribbage and Last Orders are open to everyone;
 President and Shithead are admin only while they are tested (see Admin
 gate below). History: all five opened to everyone in Dec 2026, then went
 back behind admin mode (no online game of them had been saved); Last
-Orders reopened alone, then Black Maria and Cribbage, Dec 2026.
+Orders reopened alone, then Black Maria and Cribbage, Dec 2026. Euchre
+(§33) was built Dec 2026 and is admin only while tested.
 Switch (brief shared decisions 4 and 6): the Online home reads Whist |
 Other games, for everyone. The keys stay ol.hostGame "bridge" and
 cw_ol_game, so old saved picks still work. Other games adds a grid of
 otherGames() (otherPickHTML; .seg.sp-mode.g3 when more than two, except
 four, which sit 2×2): in admin mode all of OTHER_GAMES, Bridge, Black
-Maria, President, Shithead, Cribbage, Last Orders; out of it Bridge, Black
+Maria, President, Shithead, Cribbage, Last Orders, Euchre; out of it Bridge, Black
 Maria, Cribbage and Last Orders. The grid wears .gpick: pill buttons in
 plain type on a light fill, the picked one ringed and lettered in gold, so
 it reads as a second level under the Whist | Other games switch (solid ink,
@@ -8731,8 +8738,8 @@ Opening another game is adding its key to OTHER_OPEN.
   with no winner, win marker or Shithead (Black Maria, President and
   Shithead done screens); Last Orders shows gmEndHTML whenever v.drawn,
   and its match end carries the gmSaved line.
-Data: gmHofGames reads cw_bm_games, cw_pd_games, cw_sh_games, cw_cb_games
-and cw_lo_games (§3), status done, oldest first, at boot and when an
+Data: gmHofGames reads cw_bm_games, cw_pd_games, cw_sh_games, cw_cb_games,
+cw_lo_games and cw_eu_games (§3), status done, oldest first, at boot and when an
 online gm or Cribbage game finishes (olApply), into state.games.other
 {game: rows}; withOnlineGames carries it. Mirrored to localStorage
 cw_games_other; a failed read uses that game's mirror.
@@ -8754,7 +8761,8 @@ side you finish above, ½ a tie, 0 below; change = k × (actual −
 expected), from ratings going in; partners aren't compared. k = GM_ELO_K
 (32) ÷ √m × len, m the most cross-side opponents anyone at the table has,
 so a game is zero-sum. len: Cribbage √(goal ÷ 121), 61 about 0.71;
-President √(hands ÷ 10); Last Orders √(rounds ÷ 5); else 1. Start 1500;
+President √(hands ÷ 10); Last Orders √(rounds ÷ 5); Euchre √(goal ÷ 10);
+else 1. Start 1500;
 ranked after GM_HOF_MIN (3) rated games; peak counts once ranked. Bots are
 never rated, nor is one person with bots. Draws and abandoned games aren't
 loaded, so aren't rated (as Bridge; Whist rates a draw's forfeiters).
@@ -8771,6 +8779,9 @@ Figures (the other folds): games of 2+ people with every bot at Hard
   crib; partners share their side's), skunks given and taken (under 91,
   or 31 at 61); Records: Best deal, Biggest win.
 - Last Orders: Rounds (won, markers held a round, wins by five markers).
+- Euchre: Calling (made share of hands called, alone made of called,
+  marches, euchres taken as defenders); Records: Biggest win. Partners are
+  a side (seat % 2), as 4-player Cribbage.
 viewStatsGm: the heading pill (Cribbage adds · 2 or · 3–4), Cribbage's
 Table switch, a one-line note, then folds: Ratings (with gmHowHTML),
 Results, the game's own, Records where it has any, Recent games (last 10,
@@ -8934,7 +8945,7 @@ move at the biggest table; Black Maria BMH against BMM and BME (7);
 Shithead SHH against SHM and SHE at 2, 3 and 5 players (1 each, 10
 minutes). Re-space Easy and Medium to the Easy target, below.
 What: tools/gamelab.mjs, the local lab (§17) for Black Maria (§23),
-President (§28), Shithead (§29), Cribbage (§26) and Last Orders (§27). Node
+President (§28), Shithead (§29), Cribbage (§26), Last Orders (§27) and Euchre (§33). Node
 18+ on the Mac, or sharded on GitHub's runners through botlab.yml. It
 reads the referees and bots out of index.html by name (labengine.mjs's
 GM_NAMES, shared with cwgames.mjs, and CB_NAMES), so it plays exactly what
@@ -9006,6 +9017,97 @@ guide, not a reference. Black Maria's pass was always trump-aware: its
 rollouts use the round's trumps.
 Not built: Cribbage throwing for the goal (end covers pegging only); a page
 lab fold; lone-seat runs.
+
+════════════════════════════════════════════════════════════
+§33  EUCHRE
+KEYWORDS: euchre, eu, EU_RANKS, EU_SAME, EU_LV, euSuit, euPow, euTop, euLegal,
+euDeck, euPts, euTot, euNew, euDeal, euNext, euGo, euBid, euDiscard, euPlay,
+euEnd, euAct, euView, euSee, euSample, euRoll, euBury, euBidSim, euBotBid,
+euBotDisc, euBotPlay, euBotMove, euAuto, euKick, euBegin, euStart, euSort,
+euPanelHTML, euTableHTML, euDoneHTML, euWire, olLed, bowers, left bower,
+right bower, order up, go alone, stick the dealer, march, euchred, bury,
+cw_eu_games, tools/eutest.mjs, data-eubid, data-eudisc, ol.euLevel,
+ol.euGoal, ol.euStick, ol.euAlone, ol.euSel, ol.euK, EUE, EUM, EUH, EUHB
+════════════════════════════════════════════════════════════
+Status: built Dec 2026 in one pass (§31's phases 1–5 together): Practice
+with bots, online through cw-games (§30), rated with a Hall of Fame (§31).
+Admin only (in OTHER_GAMES, not OTHER_OPEN) until tested (§13).
+Rules (house default):
+- 4 players, partners opposite (side = seat % 2). 24 cards, 9 to A; five
+  each from the dealer's left, the 21st turned up (cur.up), the other three
+  out of play.
+- Trumps rank the J of trumps (right bower), the J of the same colour (left
+  bower, EU_SAME), then A K Q T 9; other suits A K Q J T 9. euSuit is a
+  card's effective suit: the left bower is a trump for following and
+  winning. euPow ranks a card in a trick (trumps 100+, the suit led 10+,
+  else below 0); euTop takes the highest.
+- bid1: from the dealer's left, order up or pass. Ordered up, its suit is
+  trumps and the dealer takes the up card and buries one (phase discard),
+  unless the dealer is sitting out: then nobody picks it up.
+- bid2 (four passes): the up card is turned down; name any other suit or
+  pass. Stick the dealer (o.stick, default on): the dealer can't pass. Off:
+  an eighth pass throws the hand in (dealNo moves on, roundIdx doesn't).
+- Whoever makes trumps may go alone: the partner sits out (cur.out), tricks
+  are three cards, euNext skips the seat.
+- Play: the dealer's left leads, skipping a seat out; follow the effective
+  suit; the winner leads.
+- euPts: makers 3–4 tricks 1, all 5 2 (alone 4); short, the defenders 2.
+  First side to o.goal (10, or 5) wins; only one side scores a hand.
+Model: M { eu, players, o {goal, stick}, startDealer, dealNo (every deal,
+throw-ins included; the dealer is startDealer + dealNo), roundIdx (scored
+hands, so lastTrick.r and the hand overlay index rounds), rounds, scores (by
+side), phase bid1 | bid2 | discard | play, turn, trick, cur }. A round:
+{dealerIndex, up, round (1 or 2), maker, trumps, alone, out, disc, tricks
+(by side), pts (by side), bids, dealt, plays}. Moves (euAct): eu_bid {p_bid
+pass | order | call, p_suit, p_alone}, eu_discard {p_card}, cw_ol_play
+{p_card}.
+View (euView): Whist-shaped as bmView, plus dealNo, goal, stick, up, round,
+bids (this deal), maker, suit (trumps once made), trumps (null until play,
+so olApply's trumps overlay plays then), alone, out, tricks, scores, disc
+(the dealer's only) and legal (your legal cards on your turn).
+Shared seams (additive; other games untouched): olLegal returns v.legal for
+Euchre; olLed is the suit led (the left bower leads trumps), used by
+olPlayHint and the follow-suit refusal; olPreSeat returns null for Euchre,
+so there is no pre-move.
+Table (euTableHTML): Whist's classes. Bar: Hand, Us, Them, Tricks (who
+called), Trumps (the up card while bidding), Scores, the menu. Seats show
+this deal's call while bidding, else their side's tricks; partner marked; a
+seat out dimmed. The up card sits on the felt in bid1. The box: Order it up
+or Pick it up and Pass, or a button per suit and Pass (none for a stuck
+dealer), with Go alone? (ol.euAlone, reset each deal by ol.euK). The
+dealer's bury: tap a card into one pass slot (data-eudisc, ol.euSel), then
+Bury. Overlays: trumps (who made it and how, alone, who leads) and the hand
+(made, a march or euchred; tricks, points, totals). Done (euDoneHTML): the
+ace panel by side, hand by hand, Deal again in Practice.
+Bots: flat Monte Carlo as Black Maria (§23). euSee: cards played, voids by
+effective suit, the picked-up card in the dealer's hand, the dealer's own
+bury. euSample deals the unseen cards to fit counts and voids (the buried
+cards take the spare). euRoll plays out by a fixed policy: lead the
+strongest, follow low when partner is winning, else the cheapest winner,
+else low. Play: every legal card over the same deals, best mean point
+margin. Calls (euBotBid): each option (order, order alone; each suit, alone)
+over random deals, the dealer burying by euBury, played out; it passes below
+bar unless stuck. Bury (euBotDisc): each card by rollouts. EU_LV, untuned:
+Easy 10 call / 12 play samples and 25% random moves, Medium 30 / 40, Hard
+80 / 120 with a 400ms play budget; bar 0.2 at every level. euBotMove plays
+euAuto (pass, or a stuck dealer's first suit; euBury; the first legal card)
+on any error; a cw-games timeout plays euAuto too. euKick paces as bmKick,
+900ms between calls, BOT_GAP between cards.
+Online: cw-games adapter euchre (min = max 4; seats are shuffled at the
+deal, so partners are random); rec totals by seat mirror the side's score,
+so partners share place 1; record {goal, stick, sides, hands}. cw_gm_create
+clamps seats to 4 and keeps goal and stick in settings.o (§3). Bot chat:
+greetings, away and back, and the end lines (olGmWin); nothing during play.
+Hall of Fame (§31): GM_HOF euchre; gmNorm side = seat % 2; len √(goal ÷ 10);
+Calling fold and Biggest win. gmSaved counts sides as Cribbage at four.
+Check: node tools/eutest.mjs (bowers, legal cards, trick winners, scoring,
+both rounds of calling, stick on and off, alone, views, bot-only games at
+every level through JSON round trips).
+Lab (§32): game=euchre, players 4, partners share a variant; unit point
+margin, a win is a positive margin. Variants EUE, EUM, EUH, EUHB (bar 0.4),
+EUHB0 (bar 0). No run yet.
+Not built: Euchre bot chat during play, Twist, defend alone, a Real cards
+score card, choosing a partner at the table.
 
 ════════════════════════════════════════════════════════════
 §33  PUSH INVITES

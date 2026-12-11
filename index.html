@@ -3078,7 +3078,7 @@ function crumbs(){
     return L;
   }
   if(state.tab==="online"){
-    const v = ol.view, gn = !v ? "" : v.bridge ? "Bridge" : OL_GAME_NAME[v.game] || (v.bm ? "Black Maria" : v.cb ? "Cribbage" : v.pd ? "President" : v.sh ? "Shithead" : v.lo ? "Last Orders" : "Whist");
+    const v = ol.view, gn = !v ? "" : v.bridge ? "Bridge" : OL_GAME_NAME[v.game] || (v.bm ? "Black Maria" : v.eu ? "Euchre" : v.cb ? "Cribbage" : v.pd ? "President" : v.sh ? "Shithead" : v.lo ? "Last Orders" : "Whist");
     const home = "#olBack,#baBack", T = $("#app").querySelector(home) ? ["Online", ()=>{ const b = $("#app").querySelector(home); if(b) b.click(); }] : !ol.code && ol.hostGame!=="whist" ? ["Online", ()=>{ ol.hostGame = "whist"; LS.set(OL_GAME_KEY, "whist"); ol.err = ""; }] : "Online";
     if(CONFIG.backend!=="supabase") return [T];
     if(ol.ba) return [T, (ol.ba.then==="bridge" ? "Bridge" : "Whist") + " basics"];
@@ -3422,7 +3422,7 @@ function applyPrefs(bots){
   if(p.fdesign && p.fdesign!=="hatch") root.dataset.fdesign = p.fdesign; else delete root.dataset.fdesign;
   if(p.frank && p.frank!=="none") root.dataset.frank = p.frank; else delete root.dataset.frank;
   $$('meta[name="theme-color"]').forEach(m=> m.content = (t==="system" ? /dark/.test(m.media) : dark) ? "#0b0b0d" : "#f2f0eb");
-  if(bots && BOT_LEVELS.some(([k])=> k===p.bot)) ol.botLevel = ol.prLevel = ol.brLevel = ol.bmLevel = ol.pdLevel = ol.shLevel = ol.loLevel = ol.cbLevel = p.bot;
+  if(bots && BOT_LEVELS.some(([k])=> k===p.bot)) ol.botLevel = ol.prLevel = ol.brLevel = ol.bmLevel = ol.pdLevel = ol.shLevel = ol.loLevel = ol.cbLevel = ol.euLevel = p.bot;
 }
 function setPref(key, val){
   const nm = state.playerDetail;
@@ -6237,6 +6237,7 @@ function gameShelf(v){
   const go = (t, lead, h, lv)=> gmShelf(id, P.map(p=> p.name), P.map(p=> p.drink), t, lead, h, lv);
   const top = (t, f)=> all.filter(s=> t[s]===f(...t)), sum = ()=> all.map(s=> R.reduce((a, r)=> a + r.pts[s], 0));
   if(v.bm){ const t = sum().map((x, s)=> x + (v.status==="play" && !v.end && v.phase!=="moon" ? (v.pts || [])[s] || 0 : 0)), hi = Math.max(13, ...t); return go(t, R.length ? top(t, Math.min) : [], "bm", t.map(x=> 100 - 100*x/hi)); }
+  if(v.eu){ const T = euTot(R), t = all.map(s=> T[s % 2]); return go(t, Math.max(...t) > 0 ? top(t, Math.max) : [], "eu", t.map(x=> 100*x/(v.goal || 10))); }
   if(v.pd){ const t = sum(); return go(t, R.length ? top(t, Math.max) : [], "pd"); }
   if(v.sh){ const t = P.map(p=> (p.count || 0) + (p.up || []).length + (p.down || 0)), hi = Math.max(9, ...t); return go(t, (v.out || []).slice(0, 1), "sh", t.map(x=> 100*x/hi)); }
   if(v.cb){ const t = all.map(s=> Math.min(v.o.goal, v.score[n===4 ? s % 2 : s])); return go(t, Math.max(...t) > 0 ? top(t, Math.max) : [], "cb", t.map(x=> 100*x/v.o.goal)); }
@@ -10210,8 +10211,8 @@ function wireStats(){
    const olSuitName = k=> olSix ? (OL_DRINK_SUITS[k] || [""])[0] : (SUITS.find(x=> x[0]===k) || [])[2] || "";
    const olSuitTxt = k=> olSix ? olSuitName(k) : OL_SUIT[k];
 const OL_RANKS = "23456789TJQKA";
-const OL_GAME_NAME = { whist:"Whist", bridge:"Bridge", cribbage:"Cribbage", blackmaria:"Black Maria", president:"President", shithead:"Shithead", lastorders:"Last Orders" };
-const OL_OTHER_KEY = "cw_ol_other", OTHER_GAMES = [["bridge","Bridge"],["blackmaria","Black Maria"],["president","President"],["shithead","Shithead"],["cribbage","Cribbage"],["lastorders","Last Orders"]];
+const OL_GAME_NAME = { whist:"Whist", bridge:"Bridge", cribbage:"Cribbage", blackmaria:"Black Maria", president:"President", shithead:"Shithead", lastorders:"Last Orders", euchre:"Euchre" };
+const OL_OTHER_KEY = "cw_ol_other", OTHER_GAMES = [["bridge","Bridge"],["blackmaria","Black Maria"],["president","President"],["shithead","Shithead"],["cribbage","Cribbage"],["lastorders","Last Orders"],["euchre","Euchre"]];
 const OTHER_OPEN = ["bridge","blackmaria","cribbage","lastorders"];
 const otherGames = ()=> OTHER_GAMES.filter(([k])=> state.admin || OTHER_OPEN.includes(k));
 const otherSaved = ()=> (k=> otherGames().some(([x])=> x===k) ? k : "bridge")(LS.get(OL_OTHER_KEY));
@@ -10219,7 +10220,7 @@ const ol = { code:null, token:null, view:null, err:"", busy:false, polling:false
   lobbies:null, lobbyTick:0, live:null, liveOpen:null, skew:0, sel:null, hold:null, holdT:null, seenTrick:null, shown:new Set(), dealt:null, peek:false, turnKey:null, bidAt:null, warned:null,
   local:null, prSeats:4, prCards:10, prLevel:"hard", prMore:false, prSuits:4, botLevel:"hard", botT:null, botAt:null, sheet:false, sheetY:0, brForm:"rubber", brLv:null,
   hostGame:LS.get(OL_GAME_KEY)==="bridge" ? "bridge" : "whist", other:otherSaved(), cbHof:"2", brPartner:"", brWhy:null, brHint:false, brMode:"bots", brLevel:"hard", brBest:true, brAlways:true, ann:null, annT:null, pre:null, brPre:null, watch:false,
-  bmLevel:"hard", pdLevel:"hard", shLevel:"hard", loLevel:"hard", cbLevel:"hard",
+  bmLevel:"hard", pdLevel:"hard", shLevel:"hard", loLevel:"hard", cbLevel:"hard", euLevel:"hard",
   linger:null, boxAt:null, boxT:null, prOpen:null, ddOpen:true, msgs:[], msgId:null, unread:0, chat:false, mute:null, botSaidAt:0 };
 
 const Online = {
@@ -10287,8 +10288,10 @@ function olTurnLeft(v){
 function olPlayHint(v){
   if(ol.sel) return `Tap ${olCardName(ol.sel)} again, or ${olTM(v) ? "flick it up" : "drag it"} to the table${olPreSeat(v, ol.sel)==null ? "" : " to queue it"}`;
   const t = v.trick || [];
-  return t.length ? `Your turn · <span class="${olRed(t[0].c) ? "r" : ""}">${OL_SUIT[t[0].c[1]]}</span> led` : "Your lead";
+  return t.length ? `Your turn · <span class="${olRed(t[0].c) ? "r" : ""}">${OL_SUIT[olLed(v)]}</span> led` : "Your lead";
 }
+// The suit led to the trick in play: Euchre's left bower leads trumps (§33).
+const olLed = v=>{ const t = v.trick || []; return !t.length ? null : v.eu ? euSuit(t[0].c, v.trumps) : t[0].c[1]; };
 // Suit order (§21): the player's base order; with trumps on the left, trumps lead and an alternating order still alternates red and black.
 const SUIT_ORDERS = ["DCHS","SHCD","HSDC","CDSH","SHDC"];
 function olSuitSeq(tr){
@@ -10307,6 +10310,7 @@ function olSortHand(hand, tr){
 function olLegal(v){
   const hand = v.hand || [];
   if(v.status!=="play" || v.phase!=="play" || v.me==null || v.turn!==v.me || v.paused) return new Set();
+  if(v.eu) return new Set(v.legal || []);
   const t = v.trick || []; if(!t.length) return new Set(hand);
   const f = hand.filter(c=> c[1]===t[0].c[1]);
   return new Set(f.length ? f : hand);
@@ -10455,6 +10459,7 @@ async function olSend(fn, args){
   if(ol.local && ol.local.pd){ pdAct(ol.local, fn, args); olApply(pdView(ol.local)); pdKick(); return; }
   if(ol.local && ol.local.cb){ cbAct(ol.local, fn, args); cbApply(ol.local); cbKick(); return; }
   if(ol.local && ol.local.bm){ bmAct(ol.local, fn, args); olApply(bmView(ol.local)); bmKick(); return; }
+  if(ol.local && ol.local.eu){ euAct(ol.local, fn, args); olApply(euView(ol.local)); euKick(); return; }
   if(ol.local && ol.local.bridge){ brAct(ol.local, fn, args); ol.brLv = null; olApply(brView(ol.local)); brKick(); return; }
   if(ol.local){ prAct(ol.local, fn, args); olApply(prView(ol.local, 0)); prKick(); return; }
   olApply(await Online.rpc(fn, { p_code:ol.code, p_token:ol.token, ...args }));
@@ -11257,6 +11262,7 @@ function viewOnline(){
   const gmOn = !!v && !!v.gm && !ol.local && (v.status==="play" || v.status==="done"), gmVote = gmOn ? olVoteHTML(v) : "";
   if(gmOn && v.lo) return v.status==="done" && (v.drawn || v.winner==null) ? gmEndHTML(v) : loHTML(v, fb) + gmVote;
   if(v && v.bm && (ol.local || gmOn)) return v.status==="done" ? (ol.endHold ? bmTableHTML(ol.endHold, fb) : gameShelf(v) + bmDoneHTML(v)) : bmTableHTML(v, fb) + gmVote;
+  if(v && v.eu && (ol.local || gmOn)) return v.status==="done" ? (ol.endHold ? euTableHTML(ol.endHold, fb) : gameShelf(v) + euDoneHTML(v)) : euTableHTML(v, fb) + gmVote;
   if(v && v.cb && (ol.local || v.status==="play" || v.status==="done")) return v.status==="done" && !ol.endHold ? gameShelf(v) + cbDoneHTML(v) : cbTableHTML(v, fb) + (ol.local ? "" : olVoteHTML(v));
   if(v && v.pd && (ol.local || gmOn)) return v.status==="done" ? (ol.endHold ? pdTableHTML(ol.endHold, fb) : gameShelf(v) + pdDoneHTML(v)) : pdTableHTML(v, fb) + gmVote;
   if(v && v.sh && (ol.local || gmOn)) return v.status==="done" ? (ol.endHold ? shTableHTML(ol.endHold, fb) : gameShelf(v) + shDoneHTML(v)) : shTableHTML(v, fb) + gmVote;
@@ -11317,8 +11323,8 @@ function olHomeHTML(fb){
       <div class="suggest" id="olSug" hidden></div>
     </div>`;
   const seg = `<div class="seg sp-mode">${[["whist","Whist"],["bridge","Other games"]].map(([k,l])=>`<button type="button" class="btn sm ghost segbtn" data-olgame="${k}" aria-pressed="${ol.hostGame===k}">${l}</button>`).join("")}</div>${br ? otherPickHTML() : ""}`;
-  const gm = br ? { blackmaria:bmPanelHTML, president:pdPanelHTML, shithead:shPanelHTML, cribbage:cbPanelHTML, lastorders:loPanelHTML }[ol.other] : null;
-  const gmDeal = { blackmaria:"bmDeal", president:"pdDeal", shithead:"shDeal", cribbage:"cbDeal", lastorders:"loDeal" }[ol.other];
+  const gm = br ? { blackmaria:bmPanelHTML, president:pdPanelHTML, shithead:shPanelHTML, cribbage:cbPanelHTML, lastorders:loPanelHTML, euchre:euPanelHTML }[ol.other] : null;
+  const gmDeal = { blackmaria:"bmDeal", president:"pdDeal", shithead:"shDeal", cribbage:"cbDeal", lastorders:"loDeal", euchre:"euDeal" }[ol.other];
   const pick = `<section class="panel ol-pick">${seg}</section>`;
   if(gm) return `${netUp ? `<div id="olMine">${olMineHTML()}</div>` : ""}
   ${pick}
@@ -11748,7 +11754,7 @@ function olPreSet(b, v, c){
 }
 // The hand c would be queued for, or null: play phase, off that hand's turn or on it while the last trick is still on the felt, never between hands. Bridge: your own hand, and dummy's when you declare; never dummy's owner or during a claim.
 function olPreSeat(v, c){
-  if(v.status!=="play" || v.phase!=="play" || v.paused) return null;
+  if(v.status!=="play" || v.phase!=="play" || v.paused || v.eu) return null;
   if(!v.bridge) return v.me!=null && (v.turn!==v.me || !!ol.hold) && !(ol.hold && ol.hold.r!==v.roundIdx) && (v.hand || []).includes(c) ? v.me : null;
   const seat = v.seat;
   if(seat==null || seat===v.dummy || v.claim || (ol.hold && ol.hold.r!==v.dealNo)) return null;
@@ -12112,7 +12118,7 @@ function wireOnline(){
     const v = ol.view, c = b.dataset.olcard;
     if(!v || ol.busy || Date.now() - (ol.dragAt || 0) < 400) return;
     const h = olPreSeat(v, c), legal = olLegal(v);
-    const no = h!=null ? olPreNo(v, h, c) : legal.has(c) || !legal.size || !(v.hand || []).includes(c) ? "" : `Follow suit: you have ${olSuitTxt(v.trick[0].c[1])}.`;
+    const no = h!=null ? olPreNo(v, h, c) : legal.has(c) || !legal.size || !(v.hand || []).includes(c) ? "" : `Follow suit: you have ${olSuitTxt(olLed(v))}.`;
     if(no) return olRefuse(b, no);
     if(h==null && !legal.has(c)) return;
     if(ol.sel!==c && (ol.ptr || e.pointerType)!=="mouse"){
@@ -12146,6 +12152,7 @@ function wireOnline(){
   prWire();
   brWire();
   bmWire();
+  euWire();
   cbWire();
   loWire();
   pdWire();
@@ -14062,7 +14069,7 @@ function olMsgHTML(m, bare){
   return m.kind==="emote" ? em(m.body) : esc(m.kind==="quick" ? olQuickText(m) : m.body) + (m.emo && !bare && !olMuted("emo") ? " " + em(m.emo) : "");
 }
 // The other games (§31); their online views also carry gm.
-function olOther(v){ return !!v && !!(v.gm || v.bm || v.pd || v.sh || v.cb || v.lo); }
+function olOther(v){ return !!v && !!(v.gm || v.bm || v.pd || v.sh || v.cb || v.lo || v.eu); }
 const OL_WHISTY = /\b(whist|bids?|bidding|bidder|underbid|overbid|tricks?|trumps?|trumped|trumping|ruff\w*|hook\w*|nil|zero|contract)\b/i;
 function olChatOK(v){ return !!v && !v.bridge && !v.tut && !ol.watch && ["lobby","play","done"].includes(v.status) && (!!ol.local || !!(ol.token && v.meName)); }
 function olChatBtn(v, cls){ return olChatOK(v) ? `<button type="button" class="ol-chatb${cls ? " " + cls : ""}" id="olChat" aria-label="Chat and emotes">${OL_CHAT_SVG}<i class="dot"${ol.unread ? "" : " hidden"}></i></button>` : ""; }
@@ -14539,6 +14546,7 @@ function olGmWin(v){
   if(v.sh) return (v.out || []).length ? [v.out[0]] : [];
   if(v.cb) return v.winner==null ? [] : v.players.length===4 ? [v.winner, v.winner + 2] : [v.winner];
   if(v.lo){ const t = v.scores || []; return t.length < 2 ? [] : t[0]===t[1] ? [0, 1] : [t[0] > t[1] ? 0 : 1]; }
+  if(v.eu){ const t = euTot(R); return t[0]===t[1] ? [] : all.filter(s=> s % 2===(t[0] > t[1] ? 0 : 1)); }
   return [];
 }
 function olBanterGm(prev, v){
@@ -14571,7 +14579,7 @@ function olBanterGm(prev, v){
     const aw = hum.find(s=> prev.players[s] && !!prev.players[s].away!==!!v.players[s].away);
     if(aw!=null){ const off = !!v.players[aw].away, ak = "a" + aw + "." + v.version + (off ? "x" : "o"); olBotSay(v, ak, off ? "away" : "back", any(ak), { me:nm(aw) }); }
   }
-  if(v.status==="play") (v.bm ? olBanterBm : v.pd ? olBanterPd : v.sh ? olBanterSh : v.cb ? olBanterCb : olBanterLo)(prev, v, T);
+  if(v.status==="play" && !v.eu) (v.bm ? olBanterBm : v.pd ? olBanterPd : v.sh ? olBanterSh : v.cb ? olBanterCb : olBanterLo)(prev, v, T);
 }
 function olBanterSkunk(v, T){
   const { nm, bot } = T, n = v.players.length, w = v.winner, g = (v.o || {}).goal || 121, side = t=> n===4 ? [t, t + 2] : [t];
@@ -16950,7 +16958,7 @@ function bmKick(){
     M.moving = setTimeout(()=>{ M.moving = null; if(ol.local!==M) return; olApply(bmView(M)); bmKick(); }, Math.max(0, gap - (Date.now() - t0)));
   }, wait);
 }
-function olKickLocal(){ if(ol.local) (ol.local.sh ? shKick : ol.local.pd ? pdKick : ol.local.cb ? cbKick : ol.local.bm ? bmKick : ol.local.bridge ? brKick : prKick)(); }
+function olKickLocal(){ if(ol.local) (ol.local.sh ? shKick : ol.local.pd ? pdKick : ol.local.cb ? cbKick : ol.local.bm ? bmKick : ol.local.eu ? euKick : ol.local.bridge ? brKick : prKick)(); }
 function bmBegin(M){
   if(ol.local) clearTimeout(ol.local.timer);
   clearTimeout(ol.holdT); clearTimeout(ol.annT);
@@ -17133,6 +17141,462 @@ function bmWire(){
     if(!v || !v.bm || v.phase!=="moon" || v.me==null || v.shoot!==v.me || ol.busy) return;
     olAct(()=> olSend("bm_moon", { p_choice:b.dataset.bmmoon }));
   });
+}
+// Euchre (§33): Practice on the phone, held in ol.local with eu true as Black Maria is (§23); the same functions referee cw-games' tables (§30).
+const EU_RANKS = "9TJQKA";
+const EU_SAME = { C:"S", S:"C", H:"D", D:"H" };
+// Levels (§33, untuned; §32's lab): bid and play samples a decision, rand the share of random moves, ms a play budget once 8 samples are in, bar the expected margin a call needs.
+const EU_LV = { easy:{ bid:10, play:12, rand:.25, ms:0, bar:.2 }, medium:{ bid:30, play:40, rand:0, ms:0, bar:.2 }, hard:{ bid:80, play:120, rand:0, ms:400, bar:.2 } };
+function euSuit(c, tr){ return tr && c[0]==="J" && c[1]===EU_SAME[tr] ? tr : c[1]; }
+function euPow(c, tr, led){
+  const r = EU_RANKS.indexOf(c[0]);
+  if(tr){ if(c==="J" + tr) return 200; if(c==="J" + EU_SAME[tr]) return 199; if(c[1]===tr) return 100 + r; }
+  return euSuit(c, tr)===led ? 10 + r : r - 10;
+}
+function euTop(trick, tr){
+  if(!trick || !trick.length) return null;
+  const led = euSuit(trick[0].c, tr);
+  return trick.reduce((w, e)=> euPow(e.c, tr, led) > euPow(w.c, tr, led) ? e : w);
+}
+function euLegal(h, trick, tr){
+  if(!trick.length) return h.slice();
+  const led = euSuit(trick[0].c, tr), f = h.filter(x=> euSuit(x, tr)===led);
+  return f.length ? f : h.slice();
+}
+function euDeck(){
+  const d = [];
+  for(const r of EU_RANKS) for(const s of "CDHS") d.push(r + s);
+  const rnd = new Uint32Array(d.length); crypto.getRandomValues(rnd);
+  for(let i=d.length-1;i>0;i--){ const j = rnd[i] % (i+1); [d[i],d[j]] = [d[j],d[i]]; }
+  return d;
+}
+const euPts = (tk, maker, alone)=>{ const m = maker % 2, p = [0, 0]; if(tk[m] >= 3) p[m] = tk[m]===5 ? (alone ? 4 : 2) : 1; else p[1 - m] = 2; return p; };
+const euTot = R=> [0, 1].map(t=> R.reduce((a, r)=> a + ((r.pts || [])[t] || 0), 0));
+function euNew(players, o){
+  o = o || {};
+  const M = { eu:true, n:4, players, o:{ goal:o.goal===5 ? 5 : 10, stick:o.stick!==false }, startDealer:Math.floor(Math.random()*4), dealNo:0, roundIdx:0, rounds:[], scores:[0, 0],
+    status:"play", version:1, phase:"bid1", turn:null, trick:[], trickNo:0, lastTrick:null, cur:null, timer:null, moving:null, kicked:null };
+  euDeal(M);
+  return M;
+}
+function euDeal(M){
+  const dealer = (M.startDealer + M.dealNo) % 4, d = euDeck(), hands = [[], [], [], []];
+  for(let i=0;i<20;i++) hands[(dealer + 1 + i) % 4].push(d[i]);
+  M.cur = { dealerIndex:dealer, deck:d, hands, dealt:hands.map(h=> h.slice()), up:d[20], kitty:d.slice(20), bids:[], round:1, maker:null, trumps:null, alone:false, out:null, disc:null,
+    tricks:[0, 0], plays:[], lead:null, t0:Date.now() };
+  Object.assign(M, { phase:"bid1", turn:(dealer + 1) % 4, trick:[], trickNo:0 });
+}
+const euNext = (M, s)=>{ let t = (s + 1) % 4; if(t===M.cur.out) t = (t + 1) % 4; return t; };
+function euGo(M){
+  const c = M.cur;
+  c.lead = euNext(M, c.dealerIndex);
+  Object.assign(M, { phase:"play", turn:c.lead, at:Date.now() });
+}
+function euBid(M, s, k, suit, alone){
+  if(M.status!=="play" || (M.phase!=="bid1" && M.phase!=="bid2") || M.turn!==s) throw new Error("Not your call.");
+  const c = M.cur, d = c.dealerIndex, up = c.up[1];
+  if(k==="pass"){
+    if(M.phase==="bid2" && s===d && M.o.stick) throw new Error("The dealer must name trumps.");
+    c.bids.push({ s, k, t:gmT(M) });
+    if(s!==d) M.turn = (s + 1) % 4;
+    else if(M.phase==="bid1"){ c.round = 2; Object.assign(M, { phase:"bid2", turn:(d + 1) % 4 }); }
+    else { M.dealNo++; euDeal(M); }
+    M.version++;
+    return;
+  }
+  const t = k==="order" ? up : suit;
+  if(k==="order" ? M.phase!=="bid1" : k!=="call" || M.phase!=="bid2" || typeof t!=="string" || t.length!==1 || !"CDHS".includes(t) || t===up)
+    throw new Error(M.phase==="bid1" ? "Order it up or pass." : "Name a suit other than the turned-down one, or pass.");
+  c.bids.push({ s, k, suit:t, alone:!!alone, t:gmT(M) });
+  Object.assign(c, { maker:s, trumps:t, alone:!!alone, out:alone ? (s + 2) % 4 : null });
+  if(k==="order" && c.out!==d){ c.hands[d].push(c.up); Object.assign(M, { phase:"discard", turn:d }); }
+  else euGo(M);
+  M.version++;
+}
+function euDiscard(M, s, card){
+  if(M.status!=="play" || M.phase!=="discard" || M.turn!==s) throw new Error("Not your discard.");
+  const c = M.cur, h = c.hands[s], i = h.indexOf(card);
+  if(i < 0) throw new Error("That card isn't in your hand.");
+  h.splice(i, 1);
+  c.disc = card; c.discT = gmT(M);
+  euGo(M);
+  M.version++;
+}
+function euPlay(M, s, card){
+  if(M.status!=="play" || M.phase!=="play" || M.turn!==s) throw new Error("Not your turn.");
+  const c = M.cur, h = c.hands[s], i = h.indexOf(card);
+  if(i < 0) throw new Error("That card isn't in your hand.");
+  if(!euLegal(h, M.trick, c.trumps).includes(card)) throw new Error("Follow suit.");
+  h.splice(i, 1);
+  M.trick.push({ s, c:card, t:gmT(M) });
+  if(M.trick.length===(c.out==null ? 4 : 3)){
+    const w = euTop(M.trick, c.trumps).s;
+    c.tricks[w % 2]++;
+    c.plays.push({ lead:M.trick[0].s, win:w, cards:M.trick });
+    M.lastTrick = { r:M.roundIdx, no:M.trickNo, win:w, cards:M.trick };
+    M.trick = []; M.trickNo++; M.turn = w;
+    if(M.trickNo===5) euEnd(M);
+  } else M.turn = euNext(M, s);
+  M.version++;
+}
+function euEnd(M){
+  const c = M.cur, pts = euPts(c.tricks, c.maker, c.alone);
+  M.scores = M.scores.map((x, t)=> x + pts[t]);
+  M.rounds.push({ dealerIndex:c.dealerIndex, up:c.up, round:c.round, maker:c.maker, trumps:c.trumps, alone:c.alone, out:c.out, disc:c.disc, tricks:c.tricks.slice(), pts, bids:c.bids, dealt:c.dealt, plays:c.plays });
+  M.roundIdx++; M.dealNo++;
+  if(Math.max(...M.scores) >= M.o.goal){ M.status = "done"; M.phase = null; M.turn = null; }
+  else euDeal(M);
+}
+function euAct(M, fn, a, s = 0){
+  a = a || {};
+  if(fn==="eu_bid") euBid(M, s, a.p_bid, a.p_suit, a.p_alone===true);
+  else if(fn==="eu_discard") euDiscard(M, s, a.p_card);
+  else if(fn==="cw_ol_play") euPlay(M, s, a.p_card);
+  else throw new Error("Not in Euchre.");
+}
+function euView(M, me = 0){
+  const c = M.cur, play = M.phase==="play", live = M.status==="play";
+  return { eu:true, code:"Euchre", status:M.status, public:false, maxSeats:4, settings:{}, version:M.version, now:Date.now(), deadline:null,
+    players:M.players.map((p, i)=> ({ name:p.name, seat:i, host:i===me, drink:p.drink || null, bot:p.bot ? p.bot.level : null, away:false, timeouts:0, live:true, count:c.hands[i].length })),
+    me, meName:M.players[me].name, isHost:true, hand:c.hands[me].slice(), roundIdx:M.roundIdx, dealNo:M.dealNo, startDealer:M.startDealer, goal:M.o.goal, stick:M.o.stick,
+    rounds:M.rounds.map(({ plays, dealt, bids, ...r })=> r), scores:M.scores.slice(), cards:5, dealer:c.dealerIndex, up:c.up, round:c.round,
+    bids:c.bids.map(({ t, ...b })=> b), maker:c.maker, suit:c.trumps, trumps:play ? c.trumps : null, alone:c.alone, out:c.out, lead:c.lead,
+    phase:M.phase, turn:live ? M.turn : null, trick:M.trick.slice(), trickNo:M.trickNo, lastTrick:M.lastTrick, tricks:c.tricks.slice(),
+    legal:live && play && M.turn===me ? euLegal(c.hands[me], M.trick, c.trumps) : [], disc:me===c.dealerIndex ? c.disc : null, gameId:null };
+}
+// What seat s may know in play: cards played, voids by effective suit, the picked-up card in the dealer's hand, its own bury if dealer.
+function euSee(M, s){
+  const c = M.cur, tr = c.trumps, played = new Set(), voids = [0, 1, 2, 3].map(()=> new Set()), fixed = [[], [], [], []];
+  for(const tk of [...c.plays.map(p=> p.cards), M.trick]){
+    if(!tk.length) continue;
+    const L = euSuit(tk[0].c, tr);
+    for(const e of tk){ played.add(e.c); if(euSuit(e.c, tr)!==L) voids[e.s].add(L); }
+  }
+  const gone = new Set(played);
+  if(c.round===2 || c.out===c.dealerIndex) gone.add(c.up);
+  else if(s!==c.dealerIndex && !played.has(c.up)) fixed[c.dealerIndex].push(c.up);
+  if(s===c.dealerIndex && c.disc) gone.add(c.disc);
+  return { gone, voids, fixed };
+}
+// Deals the unseen cards to fit hand sizes and voids; the buried cards take the spare. Voids drop after 30 failed tries.
+function euSample(M, s, see){
+  const c = M.cur, tr = c.trumps, mine = new Set(c.hands[s]), fx = new Set(see.fixed.flat()), pool = [];
+  for(const r of EU_RANKS) for(const q of "CDHS"){ const x = r + q; if(!mine.has(x) && !see.gone.has(x) && !fx.has(x)) pool.push(x); }
+  const need = c.hands.map((h, t)=> t===s || t===c.out ? 0 : h.length - see.fixed[t].length);
+  for(let tries=0; tries<40; tries++){
+    const H = c.hands.map((h, t)=> t===s ? h.slice() : see.fixed[t].slice()), left = need.slice();
+    let spare = pool.length - left.reduce((a, b)=> a + b, 0), ok = spare >= 0;
+    for(const x of ok ? bShuffle(pool.slice()) : []){
+      const v = tries < 30 ? euSuit(x, tr) : null;
+      let tot = spare;
+      for(let t=0;t<4;t++) if(left[t] && !(v && see.voids[t].has(v))) tot += left[t];
+      if(!tot){ ok = false; break; }
+      let r = Math.random()*tot;
+      if(r < spare){ spare--; continue; }
+      r -= spare;
+      for(let t=0;t<4;t++){
+        if(!left[t] || (v && see.voids[t].has(v))) continue;
+        r -= left[t];
+        if(r < 0){ H[t].push(x); left[t]--; break; }
+      }
+    }
+    if(ok && left.every(x=> !x)) return H;
+  }
+  return null;
+}
+// Plays the hand out: lead the strongest, follow low when partner is winning, else the cheapest winner, else low. Returns tricks by side.
+function euRoll(H, trick, turn, tr, tk0, out, smart){
+  const tk = tk0.slice(), need = out==null ? 4 : 3;
+  let t = trick.slice();
+  for(;;){
+    if(t.length===need){ const w = euTop(t, tr).s; tk[w % 2]++; t = []; turn = w; }
+    if(tk[0] + tk[1]===5) return tk;
+    const L = euLegal(H[turn], t, tr);
+    let x;
+    if(!smart || L.length===1) x = L[Math.floor(Math.random()*L.length)];
+    else if(!t.length) x = L.reduce((a, y)=> euPow(y, tr, euSuit(y, tr)) > euPow(a, tr, euSuit(a, tr)) ? y : a);
+    else {
+      const led = euSuit(t[0].c, tr), top = euTop(t, tr), pw = y=> euPow(y, tr, led), low = L.reduce((a, y)=> pw(y) < pw(a) ? y : a), win = L.filter(y=> pw(y) > pw(top.c));
+      x = top.s % 2===turn % 2 || !win.length ? low : win.reduce((a, y)=> pw(y) < pw(a) ? y : a);
+    }
+    H[turn].splice(H[turn].indexOf(x), 1); t.push({ s:turn, c:x });
+    let nx = (turn + 1) % 4; if(nx===out) nx = (nx + 1) % 4;
+    turn = nx;
+  }
+}
+// The card to bury by rule: the lowest off-trump card, from the shortest suit, keeping aces.
+function euBury(h, tr){
+  const n = q=> h.filter(x=> euSuit(x, tr)===q).length, off = h.filter(x=> euSuit(x, tr)!==tr), side = off.filter(x=> x[0]!=="A"), pool = side.length ? side : off.length ? off : h;
+  return pool.reduce((a, x)=> (n(euSuit(x, tr)) - n(euSuit(a, tr)) || euPow(x, tr, euSuit(x, tr)) - euPow(a, tr, euSuit(a, tr))) < 0 ? x : a);
+}
+// A call's worth to seat s: the other hands dealt at random, the dealer burying by rule, played out; the mean point margin.
+function euBidSim(M, s, t, alone, order, L){
+  const c = M.cur, d = c.dealerIndex, mine = new Set(c.hands[s]), out = alone ? (s + 2) % 4 : null, me = s % 2, pool = [], t0 = Date.now();
+  for(const r of EU_RANKS) for(const q of "CDHS"){ const x = r + q; if(!mine.has(x) && x!==c.up) pool.push(x); }
+  let sum = 0, k = 0;
+  for(; k<L.bid; k++){
+    if(L.ms && k >= 8 && Date.now() - t0 > L.ms / 4) break;
+    const P = bShuffle(pool.slice()), H = [0, 1, 2, 3].map(x=> x===s ? c.hands[s].slice() : P.splice(0, 5));
+    if(order && out!==d){ H[d].push(c.up); H[d].splice(H[d].indexOf(euBury(H[d], t)), 1); }
+    let lead = (d + 1) % 4; if(lead===out) lead = (lead + 1) % 4;
+    const p = euPts(euRoll(H, [], lead, t, [0, 0], out, true), s, alone);
+    sum += p[me] - p[1 - me];
+  }
+  return k ? sum / k : 0;
+}
+function euBotBid(M, s, lv){
+  const c = M.cur, L = EU_LV[lv] || EU_LV.medium, up = c.up[1], stuck = M.phase==="bid2" && s===c.dealerIndex && M.o.stick;
+  const opts = M.phase==="bid1" ? [[up, false], [up, true]] : "CDHS".split("").filter(t=> t!==up).flatMap(t=> [[t, false], [t, true]]);
+  let best = opts[0], bv = -Infinity;
+  for(const [t, al] of opts){
+    const v = euBidSim(M, s, t, al, M.phase==="bid1", L) + (L.rand ? (Math.random() - .5) * L.rand * 4 : 0);
+    if(v > bv){ bv = v; best = [t, al]; }
+  }
+  if(bv < (L.bar ?? .2) && !stuck) return { k:"pass" };
+  return M.phase==="bid1" ? { k:"order", alone:best[1] } : { k:"call", suit:best[0], alone:best[1] };
+}
+function euBotDisc(M, s, lv){
+  const c = M.cur, L = EU_LV[lv] || EU_LV.medium, h = c.hands[s], me = s % 2, mine = new Set(h), pool = [];
+  if(L.rand && Math.random() < L.rand) return euBury(h, c.trumps);
+  for(const r of EU_RANKS) for(const q of "CDHS"){ const x = r + q; if(!mine.has(x)) pool.push(x); }
+  const sum = h.map(()=> 0), n = Math.max(4, Math.round(L.bid / 2));
+  let lead = (c.dealerIndex + 1) % 4; if(lead===c.out) lead = (lead + 1) % 4;
+  for(let k=0;k<n;k++){
+    const P = bShuffle(pool.slice()), D = [0, 1, 2, 3].map(t=> t===s ? null : P.splice(0, 5));
+    h.forEach((x, i)=>{
+      const H = D.map((y, t)=> t===s ? h.filter(z=> z!==x) : y.slice()), p = euPts(euRoll(H, [], lead, c.trumps, [0, 0], c.out, true), c.maker, c.alone);
+      sum[i] += p[me] - p[1 - me];
+    });
+  }
+  let b = 0; sum.forEach((x, i)=>{ if(x > sum[b]) b = i; });
+  return h[b];
+}
+function euBotPlay(M, s, lv){
+  const c = M.cur, L = EU_LV[lv] || EU_LV.medium, legal = euLegal(c.hands[s], M.trick, c.trumps), t0 = Date.now();
+  if(legal.length===1) return legal[0];
+  if(L.rand && Math.random() < L.rand) return legal[Math.floor(Math.random()*legal.length)];
+  const see = euSee(M, s), sum = legal.map(()=> 0), me = s % 2;
+  let nx = (s + 1) % 4; if(nx===c.out) nx = (nx + 1) % 4;
+  for(let k=0;k<L.play;k++){
+    if(L.ms && k >= 8 && Date.now() - t0 > L.ms) break;
+    const D = euSample(M, s, see);
+    if(!D) break;
+    legal.forEach((x, i)=>{
+      const H = D.map(a=> a.slice()); H[s].splice(H[s].indexOf(x), 1);
+      const p = euPts(euRoll(H, [...M.trick, { s, c:x }], nx, c.trumps, c.tricks, c.out, true), c.maker, c.alone);
+      sum[i] += p[me] - p[1 - me];
+    });
+  }
+  let b = 0; sum.forEach((x, i)=>{ if(x > sum[b]) b = i; });
+  return legal[b];
+}
+// The safe move: pass (a stuck dealer names the first suit it may), bury by rule, the first legal card. cw-games' timeout plays it too.
+function euAuto(M, s){
+  const c = M.cur;
+  if(M.phase==="discard") euDiscard(M, s, euBury(c.hands[s], c.trumps));
+  else if(M.phase==="play") euPlay(M, s, euLegal(c.hands[s], M.trick, c.trumps)[0]);
+  else if(M.phase==="bid2" && s===c.dealerIndex && M.o.stick) euBid(M, s, "call", "CDHS".split("").find(t=> t!==c.up[1]), false);
+  else euBid(M, s, "pass");
+}
+function euBotMove(M){
+  const s = M.turn, lv = M.players[s].bot.level;
+  try{
+    if(M.phase==="discard") euDiscard(M, s, euBotDisc(M, s, lv));
+    else if(M.phase==="play") euPlay(M, s, euBotPlay(M, s, lv));
+    else { const b = euBotBid(M, s, lv); euBid(M, s, b.k, b.suit, b.alone); }
+  }catch(e){
+    console.warn("Euchre bot move failed, playing safe:", e);
+    if(M.status==="play" && M.turn===s) euAuto(M, s);
+  }
+}
+function euKick(){
+  const M = ol.local;
+  if(!M || !M.eu) return;
+  clearTimeout(M.timer);
+  if(M.moving || M.status!=="play" || ol.paused || !M.players[M.turn].bot) return;
+  const wait = Math.max(M.lastTrick && M.lastTrick!==M.kicked ? 1400 : 0, ol.ann ? ol.ann.until - Date.now() + 500 : 0);
+  M.kicked = M.lastTrick;
+  M.timer = setTimeout(()=>{
+    if(ol.local!==M || ol.paused) return;
+    if(ol.hold || ol.ann || (ol.dragging && Date.now() - ol.dragging < 15000)){ M.timer = setTimeout(euKick, 120); return; }
+    const t0 = Date.now(), gap = M.phase==="play" ? BOT_GAP : 900;
+    euBotMove(M);
+    M.moving = setTimeout(()=>{ M.moving = null; if(ol.local!==M) return; olApply(euView(M)); euKick(); }, Math.max(0, gap - (Date.now() - t0)));
+  }, wait);
+}
+function euBegin(M){
+  if(ol.local) clearTimeout(ol.local.timer);
+  clearTimeout(ol.holdT); clearTimeout(ol.annT);
+  Object.assign(ol, { local:M, view:null, err:"", sel:null, hold:null, linger:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, sheet:false, ann:null, pre:null, ba:null, menu:false, paused:false, endHold:null, leadAt:null, euSel:null, euAlone:false, euK:null });
+  olChatReset();
+  olApply(euView(M));
+  euKick();
+}
+function euStart(){
+  const lv = ol.euLevel || "medium", me = olName() || "You", names = botNames(3, [me], lv), per = bShuffle(BOT_PERSONAS.slice());
+  const drinks = bShuffle(UNLOCKS.filter(u=> u.lock==='S' && DRINKS.some(d=> d.key===u.key)).map(u=> u.key));
+  rollShuffles([me]);
+  euBegin(euNew([{ name:me, bot:null }, ...names.map((name, i)=> ({ name, bot:{ level:lv, persona:per[i % per.length].key }, drink:drinks[i % drinks.length] || null }))], { goal:ol.euGoal || 10, stick:ol.euStick!==false }));
+}
+function euSort(h, tr){
+  const q = olSuitSeq(tr), p = c=> euPow(c, tr, euSuit(c, tr));
+  return (h || []).slice().sort((a, b)=> q.indexOf(euSuit(a, tr)) - q.indexOf(euSuit(b, tr)) || p(b) - p(a));
+}
+function euPanelHTML(){
+  const g = ol.euGoal || 10;
+  return `<div class="sub">Four players, partners sitting opposite. 24 cards, 9 to A, five each. Trumps rank the J of trumps, the other J of the same colour, then A K Q 10 9. Order up the turned card or pass; if all pass, name another suit. Make 3 tricks for 1 point, all 5 for 2, 5 alone for 4; fall short and the other side scores 2. First side to ${g} wins.</div>
+  ${gmRulesHTML("euchre")}
+  ${segGrp("Game to", "eugoal", [["10","10"],["5","5"]], String(g), "")}
+  ${segGrp("Stick the dealer", "eustick", [["1","On"],["0","Off"]], ol.euStick===false ? "0" : "1", ol.euStick===false ? "Eight passes throw the hand in." : "If it comes round twice, the dealer must name trumps.")}
+  ${segGrp("Bot level", "eulevel", BOT_LEVELS, ol.euLevel || "medium", "The bots know only the rules: every call and card is played out at random many times over, more at Hard.")}
+  ${gmActsHTML("euchre", 4)}`;
+}
+function euTableHTML(v, fb){
+  const n = 4, me = v.me ?? 0, us = me % 2, names = olNames(v), R = v.rounds || [], last = R.at(-1) || {}, tot = euTot(R), goal = v.goal || 10;
+  const hold = ol.hold, lg = olLinger(v), peek = !hold && !lg && ol.peek && v.lastTrick ? v.lastTrick : null, held = hold || lg || peek;
+  const centre = held ? held.cards : (v.trick || []), cr = held ? held.r : v.roundIdx, between = !!hold && hold.r!==v.roundIdx;
+  const tr = held && held.r!==v.roundIdx ? last.trumps : v.suit, out = between ? null : v.out;
+  const rel = s=> (s - me + n) % n, slots = OL_SEATS[n - 1], pc = ([x, y])=> [x + "%", y + "%"];
+  const seatAt = s=> pc(rel(s) ? slots[rel(s) - 1] : [50, 115]);
+  const cardAt = s=> rel(s) ? pc([[37,55.5],[50,43],[63,55.5]][rel(s) - 1]) : pc([50, 68]);
+  const nameOf = s=> s===me ? "You" : esc(names[s] || ""), pair = t=> t===us ? `You &amp; ${esc(names[(me + 2) % n] || "")}` : `${esc(names[t] || "")} &amp; ${esc(names[t + 2] || "")}`;
+  const red = t=> t==="H" || t==="D", tc = t=> `<span class="tc${red(t) ? " r" : ""}">${OL_SUIT[t]}</span>`, trTag = t=> ` <span class="${red(t) ? "r" : ""}">${OL_SUIT[t]}</span>`;
+  const sName = t=> (SUITS.find(x=> x[0]===t) || [])[2] || "", trW = t=> sName(t) + " are trumps";
+  const live = !between && !v.end && v.status==="play", bidding = live && (v.phase==="bid1" || v.phase==="bid2"), myBid = bidding && v.me!=null && v.turn===v.me;
+  const discarding = live && v.phase==="discard", myDisc = discarding && v.me!=null && v.turn===v.me, upS = v.up ? v.up[1] : null;
+  if(ol.euK!==v.dealNo){ ol.euK = v.dealNo; ol.euAlone = false; ol.euSel = null; }
+  const said = s=>{ const b = (v.bids || []).filter(x=> x.s===s).at(-1); return !b ? "" : b.k==="pass" ? "pass" : (b.k==="order" ? (s===v.dealer ? "picks it up" : "orders it up") : `names ${OL_SUIT[b.suit]}`) + (b.alone ? ", alone" : ""); };
+  const tks = between ? last.tricks || [0, 0] : v.tricks || [0, 0];
+  const seats = v.players.map((p, s)=>{
+    if(s===me) return "";
+    const [x, y] = seatAt(s), turn = !between && v.turn===s, b = bidding || discarding ? said(s) : "";
+    const ct = out===s ? "sitting out" : b || `${tks[s % 2]} tricks`;
+    return `<div class="ol-seat${turn ? " turn" : ""}" data-sn="${s}" style="left:${x};top:${y}${out===s ? ";opacity:.5" : ""}">${v.dealer===s ? '<span class="dl" title="Dealer">D</span>' : ""}<span class="ol-top"><span class="nm">${esc(names[s])}</span></span><span class="ol-ct">${s % 2===us ? "partner · " : ""}${ct}</span></div>`;
+  }).join("");
+  const lead = held || centre.length < 2 ? null : euTop(centre, tr);
+  const sw = hold || lg, [wx, wy] = sw ? seatAt(sw.win) : ["50%","50%"], shown = new Map();
+  const trick = centre.map((e, i)=>{
+    const [x, y] = cardAt(e.s), [fx, fy] = seatAt(e.s), k = cr + ":" + e.c, age = olShownAge(shown, k), fresh = !peek && age < OL_IN_MS, land = olLand(e, fresh && !peek);
+    const rot = (olRank(e.c)*7 + "SHDC".indexOf(e.c[1])*5) % 13 - 6, win = held && held.win===e.s;
+    return `<span class="olc${olRed(e.c) ? " r" : ""}${tr && euSuit(e.c, tr)===tr ? " tr" : ""}${land ? " land" : fresh ? " in" : ""}${win ? " win" : e===lead ? " top" : ""}" data-c="${e.c}" style="left:${x};top:${y};--rot:${rot}deg;--fx:${olOff(fx,x)};--fy:${olOff(fy,y)};--wx:${olOff(wx,x)};--wy:${olOff(wy,y)}${land}${fresh ? `;--id:-${age}ms` : ""}">${olFace(e.c)}${!held && !i && centre.length>1 ? '<span class="ol-led">led</span>' : ""}</span>`;
+  }).join("");
+  if(!peek) ol.shown = shown;
+  if(ol.land && !peek && centre.some(e=> e.c===ol.land.c)){ ol.landed = { ...ol.land, at:Date.now() }; ol.land = null; }
+  const gc = olLandC(me, v.roundIdx, centre), gu = centre.some(e=> e.s===me);
+  if(gc && ol.land && ol.land.c===gc) ol.land.u = gu;
+  const ghost = gc && !between ? olGhostHTML(gc, me, cardAt(me), gu, v.trumps, seatAt(me)) : "";
+  const mine = v.me!=null && live && v.phase==="play" && v.turn===v.me;
+  const [sx, sy] = cardAt(me), slot = mine && !held && !ghost ? `<span class="ol-slot" style="left:${sx};top:${sy}">Your card</span>` : "";
+  const upHTML = bidding && v.up && !centre.length ? (v.phase==="bid1" ? `<span class="olc${olRed(v.up) ? " r" : ""}" style="left:50%;top:40%;--rot:0deg">${olFace(v.up)}</span>` : `<span class="ol-slot" style="left:50%;top:40%">${olCardName(v.up)} down</span>`) : "";
+  let call = "";
+  if(hold) call = `<b>${nameOf(hold.win)}</b> ${hold.win===me ? "take" : "takes"} the trick`;
+    else if(peek) call = `Last trick · <b>${nameOf(peek.win)}</b> took it`;
+    else if(v.status==="play" && ol.paused) call = "Paused · the bots wait for you";
+  const sel = myDisc && ol.euSel && ol.euSel.k===v.dealNo ? ol.euSel.c : null, away = sel ? [sel] : [];
+  const pk = myDisc ? olPassSlots(away, ["Bury"], "data-eudisc", v.suit) : "";
+  const legal = olLegal(v), myPlay = legal.size > 0;
+  const hand = between || out===me ? [] : euSort(v.hand, v.suit).filter(c=> c!==gc && !away.includes(c));
+  const deal = !between && ol.dealt!==v.dealNo;
+  if(!between) ol.dealt = v.dealNo;
+  const mid = (hand.length - 1) / 2, step = hand.length>1 ? Math.min(3.2, 26/(hand.length - 1)) : 0;
+  let sg = 0;
+  const handHTML = hand.map((c, i)=>{
+    const k = i - mid, es = euSuit(c, v.suit), brk = i>0 && es!==euSuit(hand[i-1], v.suit), on = !myDisc && ol.sel===c, no = myPlay && !legal.has(c);
+    if(brk) sg++;
+    return `<button type="button" class="olc${olRed(c) ? " r" : ""}${v.suit && es===v.suit ? " tr" : ""}${brk ? " sg" : ""}${no ? " no" : ""}${on ? " sel" : ""}${ol.back===c ? " back" : ol.moved===c ? " ret" : ""}${deal ? " deal" : ""}" ${myDisc ? `data-eudisc="${c}"` : v.phase==="play" ? `data-olcard="${c}"` : ""} aria-label="${olCardAria(c)}"${no ? ' aria-disabled="true"' : ""} style="--r:${(k*step).toFixed(1)}deg;--y:${(k*k*.55).toFixed(1)}px${deal ? `;animation-delay:${i*45}ms` : ""}">${olFace(c)}</button>`;
+  }).join("");
+  ol.back = ol.moved = null;
+  const tk = [v.dealNo, v.phase, v.trickNo, (v.trick || []).length].join("."), act = mine || myBid || myDisc, pulse = act && ol.turnKey!==tk;
+  ol.turnKey = act ? tk : null;
+  const ann = !between && ol.ann ? ol.ann : null, annR = ann && ann.kind==="hand" ? R[ann.r] : null;
+  let annHTML = "";
+  if(ann && ann.kind==="trumps" && ann.r===v.roundIdx && v.trumps!=null) annHTML = `<button type="button" class="ol-ann${ann.fresh ? " in" : ""}" id="olAnn"><span class="ol-ann-in">${tc(v.trumps)}<span class="h">${trW(v.trumps)}</span><span class="by"><b>${nameOf(v.maker)}</b> ${v.round===1 ? (v.maker===v.dealer ? "picked it up" : "ordered it up") : "named it"}${v.alone ? ", alone" : ""} · <b>${nameOf(v.lead)}</b> ${v.lead===me ? "lead" : "leads"}</span></span></button>`;
+    else if(annR){
+      const m = annR.maker % 2, k = annR.tricks[m], how = k===5 ? (annR.alone ? "alone, all five" : "a march") : k >= 3 ? "made it" : "euchred";
+      annHTML = `<button type="button" class="ol-ann${ann.fresh ? " in" : ""}" id="olAnn"><span class="ol-ann-in wide"><span class="h">Hand ${ann.r + 1} · ${how}</span><span class="by">${pair(m)} called${trTag(annR.trumps)}${annR.alone ? " alone" : ""} and took ${k}</span>${gameShelf(v)}<span class="ol-ann-res"><span class="hd"><i></i><em>Tricks</em><b>Pts</b><small>Total</small></span>${[us, 1 - us].map(t=> `<span class="${annR.pts[t] ? "made" : "miss"}${t===us ? " me" : ""}"><i>${t===us ? "Us" : "Them"}</i><em>${annR.tricks[t]}</em><b>${annR.pts[t]}</b><small>${tot[t]}</small></span>`).join("")}</span></span></button>`;
+    }
+  if(annHTML) ann.fresh = false;
+  const who = esc(names[v.turn] || ""), al = `<button type="button" class="btn sm ghost" id="euAlone" aria-pressed="${!!ol.euAlone}">${ol.euAlone ? "Going alone" : "Go alone?"}</button>`;
+  let say, ctl = "";
+  if(between) say = "Hand over. Dealing the next…";
+  else if(v.end || v.status!=="play") say = "That's the game. Final scores next…";
+  else if(myBid && v.phase==="bid1"){
+    const dm = v.dealer===me;
+    say = "Your call";
+    ctl = `<h3>${dm ? "Pick it up?" : `Order up the ${olCardName(v.up)}?`}</h3><p>${trW(upS)} if you do; ${dm ? "you take it and bury one" : `${v.dealer===(me + 2) % n ? "your partner" : esc(names[v.dealer])} takes it`}.</p><button type="button" class="btn sm" data-eubid="order">${dm ? "Pick it up" : "Order it up"}</button> <button type="button" class="btn sm ghost" data-eubid="pass">Pass</button> ${al}`;
+  }
+  else if(myBid){
+    const stuck = v.dealer===me && v.stick;
+    say = stuck ? "You're stuck: name trumps" : "Your call";
+    ctl = `<h3>Name trumps?</h3><p>The ${olCardName(v.up)} was turned down: any other suit.${stuck ? " As dealer you must name one." : ""}</p>${"SHDC".split("").filter(t=> t!==upS).map(t=> `<button type="button" class="btn sm" data-eubid="${t}" aria-label="${sName(t)}"><span class="${red(t) ? "r" : ""}">${OL_SUIT[t]}</span></button>`).join(" ")}${stuck ? "" : ` <button type="button" class="btn sm ghost" data-eubid="pass">Pass</button>`} ${al}`;
+  }
+  else if(myDisc){ say = "Bury one card"; ctl = `<h3>Bury one</h3><p>${trW(v.suit)}. Tap a card to bury, then Bury.</p><button type="button" class="btn sm" id="euDiscGo"${sel ? "" : " disabled"}>Bury</button>`; }
+  else if(bidding) say = `${who} to call · the ${olCardName(v.up)} ${v.phase==="bid1" ? "is up" : "was turned down"}`;
+  else if(discarding) say = `${who} picked up the ${olCardName(v.up)} and is burying one…`;
+  else if(out===me) say = `Your partner is going alone: you sit this hand out.${v.turn!=null ? `<br><span class="q">${who} to play…</span>` : ""}`;
+  else if(mine) say = `<span id="olHint">${olPlayHint(v)}</span>`;
+  else say = `${who} to play…${ol.sel ? `<br><span class="q">${olPlayHint(v)}</span>` : ""}`;
+  const box = ctl ? `<div class="ol-box">${ctl}</div>` : "";
+  const peekBtn = hold || lg || ctl ? "" : `<button type="button" class="ol-peek" id="olPeek" aria-pressed="${!!peek}"${v.lastTrick ? "" : " disabled"}>Last</button>`;
+  const felt = `<div class="ol-felt">${centre.length || upHTML ? "" : `<div class="ol-empty" aria-hidden="true">${["S","H","C","D"].map(k=>`<span${red(k) ? ' class="r"' : ""}>${OL_SUIT[k]}</span>`).join("")}</div>`}${seats}<div class="ol-trick">${slot}${ghost}${trick}${upHTML}${pk}</div>${call ? `<div class="ol-call">${call}</div>` : ""}${box}${peekBtn}${olChatBtn(v)}${annHTML}</div>`;
+  const meCol = `<div class="ol-me" data-sn="${me}"><span class="ol-top"><span class="nm">${esc(names[me] || "")}</span>${v.dealer===me ? '<span class="dl" title="Dealer">D</span>' : ""}</span><span class="ol-ct">${out===me ? "sitting out" : bidding || discarding ? said(me) : `${tks[us]} tricks`}</span></div>`;
+  const tray = `<div class="ol-act${act ? " mine" : ""}${pulse ? " pulse" : ""}">${meCol}<div class="say">${say}${fb}</div></div>`;
+  const bc = (lab, val, sub, cls)=> `<div class="ol-bc${cls ? " " + cls : ""}"><small>${lab}</small><b>${val}</b><em>${sub}</em></div>`;
+  const mk = between ? last.maker : v.maker, trumpBox = tr ? `${tc(tr)}<em>${(between ? last.alone : v.alone) ? "alone" : "this hand"}</em>` : bidding && upS ? `${tc(upS)}<em>${v.phase==="bid1" ? "up card" : "turned down"}</em>` : `<b>–</b><em>&nbsp;</em>`;
+  const bar = `<div class="ol-bar wh">${bc("Hand", v.end ? R.length : v.roundIdx + 1, `to ${goal}`, "")}${bc("Us", tot[us], "points", "")}${bc("Them", tot[1 - us], "points", "")}${bc("Tricks", `${tks[us]}–${tks[1 - us]}`, mk==null ? "this hand" : mk % 2===us ? "we called" : "they called", "")}<div class="ol-tr ol-bc"><small>Trumps</small>${trumpBox}</div><button type="button" class="ol-scores" id="olScores" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 10h17M9.5 4.5v15M15 4.5v15"/></svg><span class="lb">Scores</span></button>${olMenuHTML(v)}</div>`;
+  const rows = R.map((r, i)=> `<tr><td class="rh">${i + 1}${trTag(r.trumps)}</td><td>${esc(names[r.maker] || "")}${r.alone ? " · alone" : ""}</td><td class="sc">${r.tricks[us]}–${r.tricks[1 - us]}</td><td class="sc"><span class="${r.pts[us] ? "made" : ""}">${r.pts[us]}</span></td><td class="sc">${r.pts[1 - us]}</td></tr>`).join("");
+  const pad = `<div class="pad ol-ledger"><h3>Hand by hand</h3><table><thead><tr><th>Hand</th><th>Called</th><th>Tricks</th><th class="me">Us</th><th>Them</th></tr></thead><tbody>${rows || `<tr><td colspan="5" class="rh" style="text-align:center">No hands played yet</td></tr>`}</tbody><tfoot><tr><td>Total</td><td></td><td></td><td>${tot[us]}</td><td>${tot[1 - us]}</td></tr></tfoot></table></div>`;
+  const sheet = ol.sheet ? `<button type="button" class="ol-shade" data-olsheet aria-label="Close scores"></button><div class="ol-sheet" role="dialog" aria-modal="true" aria-label="Scores"><div class="sh-hd"><div><h3>Scores</h3><small>${pair(us)} v ${pair(1 - us)} · first to ${goal}</small></div><button type="button" class="ol-x" data-olsheet aria-label="Close scores">&times;</button></div>${gameShelf(v)}${pad}</div>` : "";
+  return `<div class="tbl" style="--t:1">${bar}${felt}${tray}<div class="ol-hand${myPlay || myDisc ? " mine" : ""}" style="--gaps:${Math.max(1, hand.length - 1)};--sg:${sg}">${handHTML}</div></div>${sheet}`;
+}
+function euDoneHTML(v){
+  const R = v.rounds || [], names = olNames(v), me = v.me, us = (me ?? 0) % 2, tot = euTot(R), goal = v.goal || 10;
+  const w = v.drawn || tot[0]===tot[1] ? -1 : tot[0] > tot[1] ? 0 : 1, pair = t=> `${esc(names[t] || "")} &amp; ${esc(names[t + 2] || "")}`;
+  const you = me==null || w < 0 ? "" : w===us ? "You and your partner win." : `You lose ${tot[us]}–${tot[1 - us]}.`;
+  const trg = t=> `<span class="${t==="H" || t==="D" ? "r" : ""}">${OL_SUIT[t]}</span>`, order = w===1 ? [1, 0] : [0, 1];
+  const rbr = `<details class="fold"><summary><span>Hand by hand</span></summary><div class="fold-body"><div class="pad"><table class="ol-hbh"><thead><tr><th></th><th>Called</th><th>Tricks</th><th>${pair(0)}</th><th>${pair(1)}</th></tr></thead><tbody>${R.map((r, i)=> `<tr><td class="rh">${i + 1} ${trg(r.trumps)}</td><td>${esc(names[r.maker] || "")}${r.alone ? " · alone" : ""}</td><td>${r.tricks[0]}–${r.tricks[1]}</td><td><span class="${r.pts[0] ? "made" : ""}">${r.pts[0]}</span></td><td><span class="${r.pts[1] ? "made" : ""}">${r.pts[1]}</span></td></tr>`).join("")}</tbody></table></div></div></details>`;
+  return `<section class="panel ace">
+  <span class="idx tl" aria-hidden="true">A<svg class="pip"><use href="#pip"/></svg></span>
+  <span class="idx br" aria-hidden="true">A<svg class="pip"><use href="#pip"/></svg></span>
+    <div class="winner">
+      <svg class="cup-ace" viewBox="0 0 100 100" aria-hidden="true"><use href="#aceSpade"/></svg>
+      <h2>${w < 0 ? "A draw" : `${pair(w)} win`}</h2>
+      ${you ? `<div class="sub">${you}</div>` : ""}
+      <div class="sub">Euchre · game to ${goal} · ${gmSaved(v)}</div>
+      <div class="suits" aria-hidden="true"><span>&spades;&#xFE0E;</span><span class="r">&hearts;&#xFE0E;</span><span>&clubs;&#xFE0E;</span><span class="r">&diams;&#xFE0E;</span></div>
+    </div>
+    <ul class="standings">${order.map((t, i)=> `<li class="${t===w ? "win" : ""}${me!=null && t===us ? " is-live" : ""}"><span><span class="pos">${w < 0 ? 1 : i + 1}</span>${pair(t)}</span><span class="pts">${tot[t]}</span></li>`).join("")}</ul>
+    ${rbr}
+    ${olChatBtn(v, "done")}
+    ${ol.local ? `<button type="button" class="btn" id="euAgain" style="margin-top:14px">Deal again</button>` : ""}
+    ${olRematchHTML(v)}
+    <button type="button" class="btn ghost" id="olBack" style="margin-top:10px">Back to Online</button>
+  </section>`;
+}
+function euWire(){
+  $$("#app [data-eugoal]").forEach(b=> b.onclick = ()=>{ ol.euGoal = +b.dataset.eugoal; render(); });
+  $$("#app [data-eustick]").forEach(b=> b.onclick = ()=>{ ol.euStick = b.dataset.eustick==="1"; render(); });
+  $$("#app [data-eulevel]").forEach(b=> b.onclick = ()=>{ ol.euLevel = b.dataset.eulevel; render(); });
+  const d = $("#euDeal"); if(d) d.onclick = ()=> olAct(async ()=> euStart());
+  const a = $("#euAgain"); if(a) a.onclick = ()=> olAct(async ()=> euStart());
+  const al = $("#euAlone"); if(al) al.onclick = ()=>{ ol.euAlone = !ol.euAlone; olBuzz(8); render(); };
+  $$("#app [data-eubid]").forEach(b=> b.onclick = ()=>{
+    const v = ol.view, k = b.dataset.eubid;
+    if(!v || !v.eu || (v.phase!=="bid1" && v.phase!=="bid2") || v.me==null || v.turn!==v.me || ol.busy) return;
+    const p = k==="pass" ? { p_bid:"pass" } : k==="order" ? { p_bid:"order", p_alone:!!ol.euAlone } : { p_bid:"call", p_suit:k, p_alone:!!ol.euAlone };
+    olAct(()=> olSend("eu_bid", p));
+  });
+  $$("#app [data-eudisc]").forEach(b=> b.onclick = ()=>{
+    const v = ol.view, c = b.dataset.eudisc;
+    if(!v || !v.eu || v.phase!=="discard" || v.me==null || v.turn!==v.me || ol.busy) return;
+    ol.euSel = ol.euSel && ol.euSel.k===v.dealNo && ol.euSel.c===c ? null : { k:v.dealNo, c };
+    olBuzz(8); render();
+  });
+  const dg = $("#euDiscGo"); if(dg) dg.onclick = ()=>{
+    const v = ol.view, s = ol.euSel;
+    if(!v || !v.eu || v.phase!=="discard" || !s || s.k!==v.dealNo || ol.busy) return;
+    olAct(()=> olSend("eu_discard", { p_card:s.c }));
+  };
 }
 // President (§28, admin only): Practice on the phone, held in ol.local with pd true as Black Maria is (§23). The pile rides in v.trick so holds and sweeps work.
 const PD_RANKS = "3456789TJQKA2";
@@ -18468,6 +18932,13 @@ function gmRulesHTML(game){
       ["Threes, best to worst", loOrderHTML()],
       ["Claims", ["A marker is yours when your three beats theirs, or nothing they could still make from cards not on the table can beat it.", "Claims are made for you right after your card."]],
       ["Winning", ["Three markers side by side, or any five, wins the round. If neither of you can play, more markers wins.", "A match: the round's winner scores 5, the loser 1 for each marker held. Highest total wins."]]
+    ],
+    euchre:[
+      ["The deal", ["Four players, partners sitting opposite. 24 cards, 9 up to A in each suit. Five each; the next card is turned up, the other three stay hidden.", "The first dealer is random; the deal moves one along each hand."]],
+      ["Trumps", ["From the dealer's left, each player orders the turned card up or passes. Ordered up, its suit is trumps and the dealer takes it and buries one.", "If all four pass, it is turned down and each, from the dealer's left, may name any other suit or pass.", "Stick the dealer (on by default): if it comes round to the dealer again, they must name one. Off: four more passes throw the hand in.", "Whoever makes trumps may go alone: their partner sits the hand out. If that partner is the dealer, nobody picks up the turned card."]],
+      ["Ranks", [`Trumps, high to low: the J of trumps (the right bower), the other J of the same colour (the left bower), then A K Q 10 9. With ${S.H} trumps the J${S.D} is a heart.`, "Other suits: A K Q J 10 9."]],
+      ["Play", ["Left of the dealer leads, skipping anyone sitting out. Follow the suit led if you can; the left bower counts as a trump.", "The highest trump wins, else the highest card of the suit led. The winner leads next."]],
+      ["Scoring", ["The side that made trumps: 3 or 4 tricks 1 point, all 5 (a march) 2; alone, all 5 scores 4.", "Fewer than 3 and they're euchred: the other side scores 2.", "First side to 10 (or 5 in the short game) wins."]]
     ]
   }[game];
   return R ? `<details class="fold"><summary><span>Full rules</span></summary><div class="fold-body gm-rules">${R.map(([h, xs])=> `<h4>${h}</h4>${Array.isArray(xs) ? `<ul>${xs.map(x=> `<li>${x}</li>`).join("")}</ul>` : xs}`).join("")}</div></details>` : "";
@@ -18485,18 +18956,19 @@ function gmSaved(v){
   const P = v.players || [], n = P.length;
   if(ol.local || !(v.gm || v.cb)) return "not saved";
   if(v.drawn) return "drawn by vote · saved, not rated";
-  const sides = v.cb && n===4 ? new Set(P.map((p, s)=> p.bot ? -1 : s % 2).filter(x=> x >= 0)).size : P.filter(p=> !p.bot).length;
+  const sides = (v.cb || v.eu) && n===4 ? new Set(P.map((p, s)=> p.bot ? -1 : s % 2).filter(x=> x >= 0)).size : P.filter(p=> !p.bot).length;
   return sides < 2 || (v.sh && n===2) ? "saved, not rated" : "saved · rated in the Hall of Fame";
 }
 function gmLobbySub(v){
   const o = v.o || {}, min = v.settings.min || 2;
-  return [OL_GAME_NAME[v.game], o.hands ? `${o.hands} hands` : "", o.rounds > 1 ? `${o.rounds} rounds` : "", o.expert ? "Expert claims" : "", min===v.maxSeats ? "" : `${min} to ${v.maxSeats} players`].filter(Boolean).join(" · ");
+  return [OL_GAME_NAME[v.game], o.hands ? `${o.hands} hands` : "", o.rounds > 1 ? `${o.rounds} rounds` : "", o.expert ? "Expert claims" : "", o.goal ? `game to ${o.goal}` : "", o.stick===false ? "no stick the dealer" : "", min===v.maxSeats ? "" : `${min} to ${v.maxSeats} players`].filter(Boolean).join(" · ");
 }
 function gmEndHTML(v){
   return `<section class="panel" style="position:relative"><h2>${esc(OL_GAME_NAME[v.game] || "Game")} · <span class="mono">${esc(v.code)}</span></h2><div class="sub">${v.drawn ? "Ended in a draw by vote. Saved, not rated." : "This game has ended."}</div>${olChatBtn(v, "done")}${olRematchHTML(v)}<button type="button" class="btn ghost" id="olBack" style="margin-top:10px">Back to Online</button></section>`;
 }
 function gmForm(game){
   if(game==="blackmaria") return { n:ol.bmSeats || 4, lv:ol.bmLevel || "medium", o:{} };
+  if(game==="euchre") return { n:4, lv:ol.euLevel || "medium", o:{ goal:ol.euGoal || 10, stick:ol.euStick!==false } };
   if(game==="president") return { n:ol.pdSeats || 4, lv:ol.pdLevel || "medium", o:{ hands:ol.pdHands || 5 } };
   if(game==="shithead") return { n:ol.shSeats || 4, lv:ol.shLevel || "medium", o:{} };
   return { n:2, lv:ol.loLevel || "medium", o:{ rounds:ol.loRounds || 1 } };
@@ -19380,7 +19852,7 @@ function viewStatsBridge(modeSeg){
   </section>`;
 }
 // Other games' Hall of Fame (§31): Black Maria, President, Shithead, Cribbage and Last Orders from their own tables, done games only, each with its own Elo. Cribbage at 2 is its own ladder (§0 invariant 9); 2-player Shithead stays out.
-const GM_HOF = { blackmaria:"cw_bm_games", president:"cw_pd_games", shithead:"cw_sh_games", cribbage:"cw_cb_games", lastorders:"cw_lo_games" };
+const GM_HOF = { blackmaria:"cw_bm_games", president:"cw_pd_games", shithead:"cw_sh_games", cribbage:"cw_cb_games", lastorders:"cw_lo_games", euchre:"cw_eu_games" };
 const GM_HOF_MIN = 3, GM_ELO_K = 32, GM_GAMES_KEY = "cw_games_other";
 async function gmHofGames(){
   if(CONFIG.backend!=="supabase") return {};
@@ -19408,8 +19880,9 @@ function gmNorm(k, g){
     side = names.map((_, s)=> Math.max(0, sd.findIndex(x=> x.includes(s))));
     place = side.map(t=> 1 + sc.filter(y=> y > (sc[t] || 0)).length);
   } else place = names.map((_, s)=> (g.places || [])[s] || n);
+  if(k==="euchre") side = names.map((_, s)=> s % 2);
   place = place.map((p, s)=> fo[s] ? n + 1 : p);
-  const len = k==="cribbage" ? Math.sqrt((o.goal || 121) / 121) : k==="president" ? Math.sqrt((o.hands || 5) / 10) : k==="lastorders" ? Math.sqrt((o.rounds || 1) / 5) : 1;
+  const len = k==="cribbage" ? Math.sqrt((o.goal || 121) / 121) : k==="president" ? Math.sqrt((o.hands || 5) / 10) : k==="lastorders" ? Math.sqrt((o.rounds || 1) / 5) : k==="euchre" ? Math.sqrt((o.goal || 10) / 10) : 1;
   return { g, k, n, o, names, people, side, place, len, at:g.finished_at };
 }
 const gmPc = (a, b)=> b ? Math.round(a / b * 100) + "%" : "–";
@@ -19463,6 +19936,24 @@ const GM_X = {
     add:(N, s, x)=>{ const R = (N.g.record || {}).results || []; x.r = (x.r || 0) + R.length; x.won = (x.won || 0) + R.filter(r=> r.winner===s).length; x.held = (x.held || 0) + R.reduce((a, r)=> a + ((r.held || [])[s] || 0), 0); x.five = (x.five || 0) + R.filter(r=> r.winner===s && r.how==="five").length; },
     fold:["Rounds", ps=> ps.filter(p=> p.x.r).sort((a, b)=> b.x.won / b.x.r - a.x.won / a.x.r || b.x.held / b.x.r - a.x.held / a.x.r).map(p=> [p.name, `won ${p.x.won} of ${p.x.r} · ${gmAvg(p.x.held, p.x.r)} markers a round · ${p.x.five} by five markers`])],
     recs:()=> []
+  },
+  euchre:{
+    add:(N, s, x)=>{
+      const R = (N.g.record || {}).hands || [], t = s % 2;
+      x.h = (x.h || 0) + R.length;
+      R.forEach(r=>{
+        const m = r.maker % 2, ok = r.tricks[m] >= 3;
+        if(r.maker===s){ x.call = (x.call || 0) + 1; x.made = (x.made || 0) + (ok ? 1 : 0); if(r.alone){ x.al = (x.al || 0) + 1; x.alm = (x.alm || 0) + (ok ? 1 : 0); } }
+        if(m===t && r.tricks[m]===5) x.mar = (x.mar || 0) + 1;
+        if(m!==t && !ok) x.eu = (x.eu || 0) + 1;
+      });
+    },
+    fold:["Calling", ps=> ps.filter(p=> p.x.call).sort((a, b)=> b.x.made / b.x.call - a.x.made / a.x.call || b.x.call - a.x.call).map(p=> [p.name, `made ${gmPc(p.x.made, p.x.call)} of ${p.x.call} called · alone ${p.x.alm || 0} of ${p.x.al || 0} · ${p.x.mar || 0} marches · ${p.x.eu || 0} euchres`])],
+    recs:st=>{
+      const w = [];
+      st.games.forEach(N=>{ const t = N.g.totals || [], s = N.people.find(u=> N.place[u]===1); if(s!=null && t.length===4) w.push({ N, s, v:t[s] - t[(s + 1) % 4] }); });
+      return w.sort((a, b)=> b.v - a.v).slice(0, 3).map(x=> ["Biggest win", `${x.v} · ${esc(gmWho(x.N, x.s))} · ${gmDay(x.N.at)}`]);
+    }
   }
 };
 // Elo from every game with people on two sides (pairwise, zero-sum: K ÷ √ the most cross-side opponents at the table, × the length weight); the other figures from games of 2+ people with Hard bots at most, as Whist's splitOnline.
@@ -19489,7 +19980,7 @@ function gmStats(k, gs, two){
   return { players:Object.values(P), elo, games };
 }
 function gmHowHTML(k){
-  const len = k==="cribbage" ? " A game to 61 counts about 0.7 of one to 121." : k==="president" ? " A game counts √(hands ÷ 10): 5 hands about 0.7." : k==="lastorders" ? " A match counts √(rounds ÷ 5): one round about 0.45." : "";
+  const len = k==="cribbage" ? " A game to 61 counts about 0.7 of one to 121." : k==="president" ? " A game counts √(hands ÷ 10): 5 hands about 0.7." : k==="lastorders" ? " A match counts √(rounds ÷ 5): one round about 0.45." : k==="euchre" ? " A game to 5 counts about 0.7 of one to 10." : "";
   return `<div class="picker-hint">Everyone starts at 1500. A game scores 1 against each person on another side you finish above, ½ for a tie, and moves you by ${GM_ELO_K} ÷ √(opponents) × (that score less what the ratings expected).${len} Bots aren't rated; anyone who leaves finishes last.</div>`;
 }
 function viewStatsGm(k, modeSeg){
