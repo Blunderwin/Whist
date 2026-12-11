@@ -264,14 +264,16 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   Every row carries game (the table's game_id); Experts and Impossible
   give a row per finished go with attempt, quits left off (Dec 2026,
   §24 Board), and hard: {place, score} of that game's done
-  cw_game_bench replay (seat 0's scores against the rest), else null.
+  cw_game_bench replay (seat 0's scores against the rest), else null;
+  Experts rows only, Impossible always null (Dec 2026).
   cw_dd_mix(day, seats) (Dec 2026, §24 Compare bids) is SECURITY
   DEFINER, granted to anon and authenticated, revoked from public: a
   day's finished first goes (name, game id, late, settings, seat 0's
   drink, rounds as [cards, bid, won] for seat 0, by start time), then the
-  day's Hard bench bot once done (name 'Hard bot', bot true, no id or
-  drink, the day's first run's settings less again, rounds from
-  cw_dd_bench.state; Dec 2026); for
+  day's bench bots once done, Hard, Medium, Easy (name 'Hard bot',
+  'Medium bot' or 'Easy bot', bot true, no id or drink, the day's first
+  run's settings less again, rounds from cw_dd_bench.state; Dec 2026,
+  Hard only at first); for
   today only when seats ([{c: code, t: token}], the page's kept seat
   tokens, first 20) holds a token matching a seat at today's finished
   first go, else null. Gated on the seat token, not the device id,
@@ -318,6 +320,8 @@ cw_players (cw_players gained update in Nov 2026, for the drink picker).
   a finished replay (done, not six-suit or daily, no "+" name, no
   Impossible bot, 1+ people, every hand dealt on record; 2+ people, then
   no challenge games, until Dec 2026), and takes or renews a 20s lease.
+  The Impossible-bot filter went missing in a Dec 2026 rewrite of next
+  and was restored; the 3 Impossible replays it let through were deleted.
   It returns the game's bots
   with its players, settings and rounds (Dec 2026), so cw-bot keeps each
   bot seat's level. Every row was cleared in Dec 2026 to be redone that
@@ -6993,7 +6997,7 @@ mx-x, mx-in, compare scroll,
 One go only, lockAsk, DD_TOP, show all, data-ddall, data-ddallx,
 ddAll, ddAllClose, ol.dd.all, rematch settings, data-ddpick, data-ddgame,
 data-ddlbl, cw_dd_game, ddGameLoad, ddGameHTML, ol.dd.gm, ol.dd.gx, mxGrid,
-mxShort, ddHard, Hard bot row, who has played
+mxShort, ddBots, bot rows, hof-row.bot, tied ranks, who has played
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. Schema and grants: §3 (Challenges).
 - Hand viewer: a sheet (hvBox) that replays a finished online hand card by
@@ -7219,11 +7223,15 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   hand viewer at that hand. Bids needn't add up and the hook doesn't
   apply; trumps aren't shown, as called trumps can differ by game. ×,
   the shade or Esc close it (ddMixClose), focus back to its button.
-  The Hard bot (Dec 2026): once the day's Hard bench run is done
-  (§24 Bench), ddHard puts a "Hard bot" row on that day's board and Show
-  all, where its place and score fall, with a dash for a rank so people
-  keep theirs ("in your seat, unranked"), and cw_dd_mix gives its bids,
-  so it is a chip like anyone. The bench line under the board still lists it.
+  Bench bots (Dec 2026): as each of the day's bench runs finishes
+  (§24 Bench), ddBots puts an "Easy bot", "Medium bot" or "Hard bot" row
+  on that day's board and Show all, where its place and score fall
+  (after people level with it; level bots Hard, Medium, Easy), greyed
+  (hof-row.bot) with a dash for a rank so people keep theirs, and
+  cw_dd_mix gives their bids, so each is a chip like anyone. People tied
+  on place and score share a rank (1, 1, 3). The bench line under the
+  board still lists them. History: Hard only until Dec 2026, labelled
+  "in your seat, unranked", and ties took consecutive ranks.
   Board rows (Dec 2026): tapping a finished Daily deal row opens this
   sheet on you and that player (just you on your own row), closing Show
   all. An Experts or Impossible row opens the same sheet (ddGameHTML,

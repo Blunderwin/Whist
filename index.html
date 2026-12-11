@@ -372,6 +372,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 .hof-row:hover{background:rgba(29,70,160,.05)}
 .hof-row .chev{color:var(--blue);font-size:13px}
 .hof-row.late{opacity:.55}
+.hof-row.bot{opacity:.7}
 .empty{color:var(--ash);text-align:center;font-style:italic;padding:24px 0}
 h3.sec{font-family:"Cinzel";font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ash);margin:14px 0 6px}
 .champ-tag{display:inline-block;font-family:"Cinzel";font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;
@@ -10626,15 +10627,22 @@ function ddBenchHTML(b, day){
   const h = left.length ? Math.min(...left.map(l=> (x[l] && x[l].hand) || 1)) : 10;
   return `<div class="picker-hint"${left.length ? ` data-ddbench="${esc(day)}"` : ""}>Bots in your seat on this deal: ${got}${left.length ? `${got ? "; " : ""}${netUp ? `the rest are playing (hand ${h} of 10)…` : "not played yet."}` : ""}</div>`;
 }
-// The day's Hard bench bot as a board row once done: ranked among people by place then score, unnumbered, so people keep their ranks.
-function ddHard(rs, b, day){
-  const x = { ...Object.fromEntries(((b && b.bench) || []).map(e=> [e.level, e])), ...((ol.dd.bn || {})[day] || {}) }.hard;
-  if(!x || !x.done) return rs;
-  const h = { name:"Hard bot", place:x.place, score:x.score, status:"done", hands:10, bot:true };
-  const i = rs.findIndex(r=> r.late || r.place==null || r.place > h.place || (r.place===h.place && r.score < h.score)), out = [...rs];
-  out.splice(i < 0 ? out.length : i, 0, h);
-  let k = 0;
-  return out.map(r=> r.bot || r.late ? r : { ...r, rk:++k });
+// The day's finished bench bots as board rows: placed among people by place then score, unnumbered; people tied on place and score share a rank.
+function ddBots(rs, b, day){
+  const x = { ...Object.fromEntries(((b && b.bench) || []).map(e=> [e.level, e])), ...((ol.dd.bn || {})[day] || {}) }, out = [...rs];
+  for(const l of DD_BENCH){
+    const e = x[l];
+    if(!e || !e.done) continue;
+    const h = { name:`${DD_BENCH_NM[l]} bot`, place:e.place, score:e.score, status:"done", hands:10, bot:true };
+    const i = out.findIndex(r=> r.late || r.place==null || r.place > h.place || (r.place===h.place && r.score < h.score));
+    out.splice(i < 0 ? out.length : i, 0, h);
+  }
+  let k = 0, p = null;
+  return out.map(r=>{
+    if(r.bot || r.late) return r;
+    k++;
+    return p = { ...r, rk:p && r.place!=null && p.place===r.place && p.score===r.score ? p.rk : k };
+  });
 }
 // Compare bids (§24 Compare bids): any number of people's games of one Daily deal side by side, each with their own bids and tricks; today's open only to a phone that has finished its go (cw_dd_mix).
 async function ddMixLoad(day){
@@ -10784,13 +10792,13 @@ function ddWire(){
 }
 function ddPanelHTML(){
   const D = ol.dd ??= { tab:"daily", data:{}, at:{}, err:"", past:{}, pat:{}, pday:null }, t = D.tab, d = D.data[t], me = LS.get(ME_KEY), lo = String(me || "").toLowerCase();
-  const rows = d && Array.isArray(d.rows) ? d.rows : null, mine = rows && me ? rows.find(r=> String(r.name).toLowerCase()===lo) : null, rowsB = t==="daily" && rows ? ddHard(rows, d, d.day) : rows;
+  const rows = d && Array.isArray(d.rows) ? d.rows : null, mine = rows && me ? rows.find(r=> String(r.name).toLowerCase()===lo) : null, rowsB = t==="daily" && rows ? ddBots(rows, d, d.day) : rows;
   const tabs = `<div class="seg sp-mode g3" role="group" aria-label="Challenge" style="margin-top:12px">${DD_MODES.map(([k, l])=> `<button type="button" class="btn sm ghost segbtn" data-ddtab="${k}" aria-pressed="${t===k}">${l}</button>`).join("")}</div>`;
   const fig = r=> t==="impossible" ? `${r.score}` : r.place==null ? "playing…" : `${ddOrd(r.place)} &middot; ${r.score}`;
-  const meta = r=> t==="daily" ? [r.bot ? "in your seat, unranked" : "", r.late ? "late, unranked" : "", r.place==null ? `${r.hands} of 10 hands` : r.status!=="done" ? `quit in hand ${Math.min(r.hands + 1, 10)}` : ""].filter(Boolean).join(" &middot; ") : [r.attempt ? `${ddOrd(r.attempt)} attempt` : "", t==="impossible" && r.place!=null ? ddOrd(r.place) : "", r.status && r.status!=="done" ? `quit in hand ${Math.min(r.hands + 1, 10)}` : "", r.hard ? `Hard: ${ddOrd(r.hard.place)}, ${r.hard.score} pts` : ""].filter(Boolean).join(" &middot; ");
+  const meta = r=> t==="daily" ? [r.late ? "late, unranked" : "", r.place==null ? `${r.hands} of 10 hands` : r.status!=="done" ? `quit in hand ${Math.min(r.hands + 1, 10)}` : ""].filter(Boolean).join(" &middot; ") : [r.attempt ? `${ddOrd(r.attempt)} attempt` : "", t==="impossible" && r.place!=null ? ddOrd(r.place) : "", r.status && r.status!=="done" ? `quit in hand ${Math.min(r.hands + 1, 10)}` : "", r.hard ? `Hard: ${ddOrd(r.hard.place)}, ${r.hard.score} pts` : ""].filter(Boolean).join(" &middot; ");
   const li = (r, i, day)=>{
     const go = r.place==null ? "" : t==="daily" ? ` data-ddpick="${esc(day)}|${esc(r.name)}"` : r.game ? ` data-ddgame="${esc(r.game)}" data-ddlbl="${esc(`${r.name}${r.attempt ? ` · ${ddOrd(r.attempt)} attempt` : ""}`)}"` : "";
-    return `<li class="hof-row${String(r.name).toLowerCase()===lo ? " me" : ""}${r.late ? " late" : ""}"${go ? `${go} role="button" tabindex="0" style="cursor:pointer"` : ""}><span class="rk">${r.late || r.bot ? "&ndash;" : r.rk ?? i + 1}</span><span><span class="nm">${esc(r.name)}</span>${meta(r) ? `<br><span class="meta">${meta(r)}</span>` : ""}</span><span class="w">${fig(r)}</span><span class="meta">${go ? '<span class="chev">&rsaquo;</span>' : ""}</span></li>`;
+    return `<li class="hof-row${String(r.name).toLowerCase()===lo ? " me" : ""}${r.late ? " late" : ""}${r.bot ? " bot" : ""}"${go ? `${go} role="button" tabindex="0" style="cursor:pointer"` : ""}><span class="rk">${r.late || r.bot ? "&ndash;" : r.rk ?? i + 1}</span><span><span class="nm">${esc(r.name)}</span>${meta(r) ? `<br><span class="meta">${meta(r)}</span>` : ""}</span><span class="w">${fig(r)}</span><span class="meta">${go ? '<span class="chev">&rsaquo;</span>' : ""}</span></li>`;
   };
   const ul = (rs, day)=> `<ul class="hof">${rs.map((r, i)=> li(r, i, day)).join("")}</ul>`;
   const top = (rs, key, day)=>{
@@ -10807,7 +10815,7 @@ function ddPanelHTML(){
   const pd = t==="daily" ? ddPastDay(d) : null, pb = pd ? D.past[pd] : null, yd = pd ? ddShift(d.day, -1) : null;
   const nb = (day, l)=> `<button type="button" class="btn ghost sm" data-ddday="${day || ""}"${day ? "" : " disabled"}>${l}</button>`;
   const lbl = pd===yd ? "Yesterday" : pd ? new Date(pd + "T12:00:00Z").toLocaleDateString(undefined, { weekday:"short", day:"numeric", month:"short", timeZone:"UTC" }) : "";
-  const pr = pb && Array.isArray(pb.rows) ? pb.rows : null, pm = pr && me ? pr.find(r=> String(r.name).toLowerCase()===lo) : null, prB = pr ? ddHard(pr, pb, pd) : null;
+  const pr = pb && Array.isArray(pb.rows) ? pb.rows : null, pm = pr && me ? pr.find(r=> String(r.name).toLowerCase()===lo) : null, prB = pr ? ddBots(pr, pb, pd) : null;
   const ag = (b, day)=>{
     const a = b && Array.isArray(b.again) && me ? b.again.find(r=> String(r.name).toLowerCase()===lo) : null;
     if(a && a.playing) return `<div class="picker-hint">Your second go is still in play: Rejoin it above.</div>`;
@@ -10837,6 +10845,7 @@ const PZ = [
 {"day":"2026-12-13","t":"play","n":3,"c":7,"d":0,"s":2,"nm":["Zara","Kerry","You"],"h":"2HAC9SJS5D2S9C","b":[0,1,4],"tr":"S","ld":1,"pl":"KS2S8HTSJSQH9STH3SAC6CJC","o":[["2H",32,70,18],["5D",36,74,19],["9C",54,94,25]],"hb":"9C","mb":"5D","k":192,"lv":"hard","x":["8HQHTH6C4D8D2C","KSTS3SJC4H3HKD","2HAC9SJS5D2S9C"],"xs":1},
 {"day":"2026-12-15","t":"trumps","n":4,"c":9,"d":2,"s":2,"nm":["Elliot","Nadia","You","Zoe"],"h":"6S3DAC2C9D9C3CKCKD","b":[0,2,3,1],"tr":null,"ld":3,"pl":"","o":[["S",44,68,7],["H",32,55,8],["D",63,95,21],["C",29,76,69],["N",66,97,17]],"hb":"S","mb":"S","k":192,"lv":"hard","x":["4C3S5D4DAD7DTSJC2H","7S7HQSJS8C9S4H6HJH","6S3DAC2C9D9C3CKCKD","5C8D3H2S6DQCJD4SAS"],"xs":1},
 {"day":"2026-12-16","t":"play","n":3,"c":5,"d":1,"s":0,"nm":["You","Doreen","Shane"],"h":"4DJHTH9CTD","b":[0,1,5],"tr":"D","ld":2,"pl":"ADTD7D6D4D9D2SKC","o":[["JH",73,76,27],["TH",73,76,27],["9C",84,86,16]],"hb":"9C","mb":"JH","k":192,"lv":"hard","x":["4DJHTH9CTD","7D9D2S4C6C","AD6DKC2D2C"],"xs":1},
+{"day":"2026-12-17","t":"bid","n":4,"c":4,"d":1,"s":2,"nm":["Nigel","Ivy","You","Jacob"],"h":"9H6HAD5S","b":[null,null,null,null],"tr":null,"ld":2,"pl":"","o":[[0,38,47,62],[1,68,77,12],[2,31,45,12],[3,16,33,7],[4,11,30,0]],"hb":1,"mb":2,"k":192,"lv":"hard","x":["8C9DKC2C","4D9S3C2H","9H6HAD5S","5D7H9CJH"],"xs":1},
 {"day":"2026-12-18","t":"trumps","n":7,"c":6,"d":6,"s":5,"nm":["Neil","Robbie","Dylan","Joan","Lydia","You","Ivy"],"h":"9S9CAH8H4C5S","b":[1,0,0,1,0,2,0],"tr":null,"ld":0,"pl":"","o":[["S",48,63,2],["H",80,98,1],["D",9,17,0],["C",49,64,3],["N",40,53,5]],"hb":"H","mb":"C","k":192,"lv":"hard","x":["8C5C7S9DTD6S","6HJHQCJDTCAD","2C5H7HTHKS5D","2DACQH7C2H8S","2S4DKC7D4H3C","9S9CAH8H4C5S","4SJCJS3DKHTS"],"xs":1},
 {"day":"2026-12-22","t":"play","n":3,"c":5,"d":0,"s":1,"nm":["Rhiannon","You","Ciaran"],"h":"3H7CKC5D9H","b":[1,1,0],"tr":"D","ld":1,"pl":"KC6C9C","o":[["9H",38,57,62],["3H",52,69,48],["5D",65,81,35],["7C",41,59,59]],"hb":"5D","mb":"3H","k":192,"lv":"hard","x":["9C5C9DQC5H","3H7CKC5D9H","6C6STD3DQS"],"xs":1},
 {"day":"2026-12-23","t":"bid","n":6,"c":4,"d":4,"s":5,"nm":["Declan","Jim","Seren","Lachlan","Tamsin","You"],"h":"3H4D6DKC","b":[null,null,null,null,null,null],"tr":null,"ld":5,"pl":"","o":[[0,63,67,38],[1,50,56,3],[2,26,35,2],[3,3,14,0],[4,0,12,0]],"hb":0,"mb":1,"k":192,"lv":"hard","x":["JH6C2D7D","JC7H2H5S","QS8STSKH","8H5C7CQH","TDKD6S8C","3H4D6DKC"],"xs":1}
