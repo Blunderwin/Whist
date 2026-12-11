@@ -10727,8 +10727,13 @@ function ddMixHTML(day, rows, lbl){
   const hd = `<div class="mx-hd"><div class="sh-hd"><div><h3>Compare</h3><small>${esc(lbl)}</small></div><button type="button" class="ol-x" data-ddmixx aria-label="Close compare">&times;</button></div>${names.length >= 2 ? `<div class="chip-row">${names.map(chip).join("")}</div>` : ""}</div>`;
   let body = list===undefined ? hint(netUp ? "Loading…" : "Offline.") : list===null ? hint("Today's games open on the phone you played today's deal on, once your go has finished.") : names.length < 2 ? hint("Nobody else has finished this deal yet.") : !sel.length ? hint("Pick a name above to see their game.") : "";
   if(Array.isArray(list) && sel.length){
-    const m = mxGrid(`ddmix|${day}`, sel.map(n=> by.get(key(n))), sel, ()=> sel.map(n=>{ const r = rows.find(y=> key(y.name)===key(n)); return !r || r.place==null ? "" : `${ddOrd(r.place)}${r.late ? " late" : ""}`; }));
-    body += hint(`${sel.length > 1 ? "Each keeps their own bids, so they won't add up to the hand, and the hook doesn't apply. " : ""}Under each glass: where they finished on the day.${m.go ? " Tap an underlined score to replay that hand." : ""}`) + m.html;
+    const p1 = sel.length===1 ? by.get(key(sel[0])) : null, opp = p1 && Array.isArray(p1.opp) && p1.opp.length ? p1.opp : null;
+    const r1 = opp ? rows.find(y=> key(y.name)===key(sel[0])) : null;
+    const m = opp
+      ? mxGrid(`ddmix|${day}`, [p1, ...opp.map(o=> ({ ...o, id:p1.id, settings:p1.settings }))], [sel[0], ...opp.map(o=> o.name)], t=> t.map((v, k)=> `${ddOrd(1 + t.filter(w=> w > v).length)}${!k && r1 && r1.late ? " late" : ""}`))
+      : mxGrid(`ddmix|${day}`, sel.map(n=> by.get(key(n))), sel, ()=> sel.map(n=>{ const r = rows.find(y=> key(y.name)===key(n)); return !r || r.place==null ? "" : `${ddOrd(r.place)}${r.late ? " late" : ""}`; }));
+    body += hint(opp ? `${esc(sel[0])}'s table, hand by hand, with the bots they played. Under each glass: where each finished at that table. Pick a second name to compare players.${m.go ? " Tap an underlined score to replay that hand." : ""}`
+      : `${sel.length > 1 ? "Each keeps their own bids, so they won't add up to the hand, and the hook doesn't apply. " : ""}Under each glass: where they finished on the day.${m.go ? " Tap an underlined score to replay that hand." : ""}`) + m.html;
   }
   return `<button type="button" class="ol-shade" data-ddmixx aria-label="Close compare"></button><div class="ol-sheet" id="ddMix" role="dialog" aria-modal="true" aria-label="Compare with other players" tabindex="-1" style="outline:none">${hd}${body}</div>`;
 }
