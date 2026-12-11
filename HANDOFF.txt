@@ -6895,9 +6895,13 @@ Server side: §3 (Chat).
   #olChatBox on body, outside render(), so polls never wipe what you're
   typing. An emote or quick line sends and closes; typed chat stays open.
   The sheet (Table talk) has three tabs: Type (the text box), Emotes (the
-  12, four to a row) and Quick chat (the tone lines; key quick). A short
-  shared log (about three lines, scrollable) sits above every tab; the
-  mute buttons sit under Emotes and Quick chat. The tab row is uneven
+  12, four to a row) and Quick chat (the tone lines; key quick). A log of
+  fixed height (84px, about three lines, scrollable) sits above Type and
+  Emotes, not Quick chat; the mute buttons sit under Emotes and Quick
+  chat. The panes' min-heights (Emotes: --kb less 6px; Quick chat: --kb
+  plus 92px, making up the hidden log; both less the safe area) keep the
+  sheet the same height on all three tabs, checked to the pixel at two
+  keyboard heights. The tab row is uneven
   (.8/.9/1.3) and tight-padded so "Quick chat" stays on one line on a
   320px phone. The sheet's data-olmode
   carries the tab for the CSS. It opens on Type with the box focused, so the keyboard comes up
@@ -6912,10 +6916,16 @@ Server side: §3 (Chat).
   olKbGet: the height measured last time, per orientation, in
   localStorage cw_ol_kb; else a guess (42% of the screen, 50% in
   landscape) on a touch screen, else 0. While the sheet is open with a
-  text box, olChatKb (visualViewport resize and scroll) measures the real
-  keyboard and corrects --kb and cw_ol_kb, ignoring changes under 4px and
-  anything under 120px (no keyboard), and marks the sheet (data-kbok).
-  If no keyboard is seen within 0.9s of opening (a hardware keyboard, or
+  text box, olChatKb (visualViewport resize and scroll) waits for the
+  viewport to settle (150ms, ol.kbT), then olChatKbSet measures the real
+  keyboard, only while the text box has focus, and corrects --kb and
+  cw_ol_kb, ignoring changes under 4px and anything under 120px (no
+  keyboard), and marks the sheet (data-kbok). Until late Dec 2026 it
+  measured on every event, so a keyboard sliding shut (leaving Type)
+  saved its half-closed heights and the white grew back on return.
+  The header's × sits level with the title (top-aligned), with a gap
+  before the tabs.
+  If no keyboard is seen within 1.2s of opening (a hardware keyboard, or
   a browser that shrinks the page for the keyboard instead, as Firefox on
   Android does) --kb drops to 0 for that open, unsaved. Dismissing the
   keyboard on Type leaves the white where it was, by design. With Public

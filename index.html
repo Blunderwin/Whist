@@ -1303,10 +1303,11 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-float{position:fixed;inset:0;z-index:47;pointer-events:none}
 .ol-float .ol-bub{position:fixed;translate:-50% -50%;transform-origin:50% 50%}
 .ol-chat .ol-clog{list-style:none;margin:10px 0;padding:0;max-height:34svh;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
-.ol-chat[data-olmode] .ol-clog{max-height:84px}
-.ol-chat[data-olmode="type"] .ol-mute{display:none}
+.ol-chat[data-olmode] .ol-clog{height:84px;max-height:none}
+.ol-chat[data-olmode="quick"] .ol-clog,.ol-chat[data-olmode="type"] .ol-mute{display:none}
 .ol-chat[data-olmode="type"]{padding-bottom:max(calc(var(--kb,0px) + 10px),calc(18px + env(safe-area-inset-bottom,0px)))}
-.ol-chat [data-olpane="emo"],.ol-chat [data-olpane="quick"]{min-height:calc(var(--kb,0px) + 4px - env(safe-area-inset-bottom,0px))}
+.ol-chat [data-olpane="emo"]{min-height:calc(var(--kb,0px) - 6px - env(safe-area-inset-bottom,0px))}
+.ol-chat [data-olpane="quick"]{min-height:calc(var(--kb,0px) + 92px - env(safe-area-inset-bottom,0px))}
 #olChatBox .ol-shade{animation:olShIn .2s ease both}
 #olChatBox .ol-sheet{animation:olSheetIn .25s cubic-bezier(.2,.8,.3,1) both}
 @keyframes olShIn{from{opacity:0}}
@@ -1314,6 +1315,9 @@ body:has(.tbl.tm) .wrap{max-width:none}
 @media (prefers-reduced-motion:reduce){ #olChatBox .ol-shade,#olChatBox .ol-sheet{animation:none} }
 .ol-chat .seg.sp-mode.g3{grid-template-columns:.8fr .9fr 1.3fr}
 .ol-chat .seg.sp-mode .segbtn{padding-left:4px;padding-right:4px;white-space:nowrap}
+.ol-chat .sh-hd{align-items:flex-start}
+.ol-chat .sh-hd .ol-x{margin-top:-2px}
+.ol-chat .seg.sp-mode{margin-top:12px}
 .ol-clog li{font-size:15px;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
 .ol-clog li b{margin-right:6px;font-weight:600}
 .ol-clog li.me b{color:var(--blue)}
@@ -13976,9 +13980,10 @@ function olKbGet(){
   try{ const s = JSON.parse(localStorage.getItem("cw_ol_kb") || "{}"); if(s[o] > 120) return s[o]; }catch(e){}
   return matchMedia("(pointer:coarse)").matches ? Math.round(innerHeight * (o==="l" ? .5 : .42)) : 0;
 }
-function olChatKb(){
-  const vv = window.visualViewport, sh = $("#olChatBox .ol-sheet");
-  if(!vv || !sh || !$("#olChatIn")) return;
+function olChatKb(){ clearTimeout(ol.kbT); ol.kbT = setTimeout(olChatKbSet, 150); }
+function olChatKbSet(){
+  const vv = window.visualViewport, sh = $("#olChatBox .ol-sheet"), a = document.activeElement;
+  if(!vv || !sh || !a || a.id!=="olChatIn") return;
   const k = Math.round(innerHeight - vv.height - vv.offsetTop), cur = parseInt(sh.style.getPropertyValue("--kb")) || 0;
   if(k <= 120) return;
   sh.dataset.kbok = "1";
@@ -14019,7 +14024,7 @@ function olChatOpen(){
   if(window.visualViewport){ visualViewport.addEventListener("resize", olChatKb); visualViewport.addEventListener("scroll", olChatKb); }
   const i0 = tab==="type" && $("#olChatIn");
   (i0 || sh).focus({ preventScroll:true });
-  if(text) setTimeout(()=>{ if(sh.isConnected && !sh.dataset.kbok) sh.style.setProperty("--kb", "0px"); }, 900);
+  if(text) setTimeout(()=>{ if(sh.isConnected && !sh.dataset.kbok) sh.style.setProperty("--kb", "0px"); }, 1200);
   box.onkeydown = e=>{ if(e.key==="Escape") olChatClose(); };
   $$("#olChatBox [data-olchatx]").forEach(b=> b.onclick = olChatClose);
   $$("#olChatBox [data-olemo]").forEach(b=> b.onclick = ()=>{ olChatClose(); olSay("emote", b.dataset.olemo); });
