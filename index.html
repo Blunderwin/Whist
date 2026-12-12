@@ -11463,7 +11463,7 @@ function olTableSub(t, all, live){
 function olOpenHTML(){
   const all = !!ol.lobAll;
   return `<section class="panel ol-open">
-    <div class="hof-head"><h2>Open tables</h2><button type="button" class="btn sm ghost" id="olRefresh">Refresh</button></div>
+    <div class="hof-head"><h2>Open tables</h2><span style="display:flex;gap:6px"><button type="button" class="btn sm" id="olToHost">Host a game</button><button type="button" class="btn sm ghost" id="olRefresh">Refresh</button></span></div>
     <div class="seg sp-mode" role="group" aria-label="Which tables"><button type="button" class="btn sm ghost segbtn" data-ollob="0" aria-pressed="${!all}">${esc(OL_GAME_NAME[olGameKey()] || "This game")}</button><button type="button" class="btn sm ghost segbtn" data-ollob="1" aria-pressed="${all}">All games</button></div>
     <div id="olLobbies">${olLobbiesHTML()}</div>
   </section>`;
@@ -12185,7 +12185,12 @@ function wireOnline(){
     const join = $("#olJoin"); if(join) join.onclick = ()=> olAct(()=> olJoin(ol.joinCode));
     const watch = $("#olWatch"); if(watch) watch.onclick = ()=> olAct(()=> olWatch(ol.joinCode));
     const beTable = $("#olBeTable"); if(beTable) beTable.onclick = ()=> olAct(async ()=>{ const c = ol.code; await Online.rpc("cw_ol_leave", { p_code:c, p_token:ol.token }); olForget(); await olWatch(c); });
-  const refresh = $("#olRefresh"); if(refresh) refresh.onclick = ()=>{ if(refresh.disabled) return; refresh.disabled = true; olLoadLobbies().finally(()=>{ refresh.disabled = false; }); };
+    const refresh = $("#olRefresh"); if(refresh) refresh.onclick = ()=>{ if(refresh.disabled) return; refresh.disabled = true; olLoadLobbies().finally(()=>{ refresh.disabled = false; }); };
+    const toHost = $("#olToHost"); if(toHost) toHost.onclick = ()=>{
+      const spot = ()=> $("#olCreate") || $("#cbOnHost") || $('#app [data-gmon$=":0"]');
+      if(!spot()){ ol.form = "host"; ol.err = ""; render(); }
+      const t = spot(); if(t) t.scrollIntoView({behavior:"smooth", block:"center"});
+    };
   olWireJoins($("#app"));
   const share = $("#olShare");
   if(share) share.onclick = async ()=>{
