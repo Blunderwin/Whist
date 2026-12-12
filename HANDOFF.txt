@@ -9409,7 +9409,7 @@ olInviteHTML, olInvite, olInvitable, olInvQ, ol.invQ, ol.invOpen, ol.invited, pu
 olInvList, olInvGo, data-olinv, ol.invPick, ol.invAdd, Send invites, invRecent,
 invRemember, INV_RECENT_KEY, cw_inv_recent, recent invitees,
 Game invites, ppush, pushFoldHTML, data-push, pushSubscribe, pushOff,
-pushSync, PUSH_KEY, cw_push, PUSH_FN, pushCan, pushIOS, pushApp, pushOn,
+pushSync, PUSH_KEY, cw_push, PUSH_FN, pushCan, pushIOS, pushApp, pushPhone, pushOn,
 pushB64, pushBytes, cw-invite, VAPID, CW_VAPID_JWK, aes128gcm,
 cw_push_subs, cw_push_invites, cw_push_sub, cw_push_unsub,
 cw_push_invitable, cw_push__invite, cw_push__gone, olLink, cwJoin,
@@ -9436,9 +9436,16 @@ Platforms: Chrome, Edge and Firefox (Android and desktop) and Mac Safari
 in the browser. iPhone and iPad only from the Home Screen app (iOS 16.4+);
 in Safari the fold says how to add it. The permission prompt comes only
 from a Turn on tap (the fold's or the offer's); once refused, only the
-phone's settings allow it. Invites can't be on by default: browsers show
-the prompt only from a tap, and only a device that remembers a player
-with a PIN can receive them.
+browser's or phone's settings allow it. Invites can't be on by default:
+browsers show the prompt only from a tap, and only a device that
+remembers a player with a PIN can receive them.
+Shared origin: the page is served from blunderwin.github.io, as is the
+predictions app (/pl-predictions/), and a browser keeps one notification
+permission per origin, so allowing or blocking in either does both.
+Service workers and subscriptions are per path, so each app's pushes stay
+its own; iOS Home Screen apps keep a permission each. The blocked message
+says "this site" for that reason. A custom domain per app would separate
+them; not done, as a new origin starts with empty localStorage.
 Page:
 - Turn on (pushSubscribe): asks permission, fetches the public key from
   cw-invite ({key:true}), subscribes (again if the key changed), sends the
@@ -9451,8 +9458,10 @@ Page:
   remembering a player (Set PIN, Change, Sign in; so straight after the
   PIN offer, §20 Player PINs) and on the first Online visit for a player
   already remembered. Skipped when this device already has invites on,
-  notifications are blocked, or the fold would only explain (no PIN,
-  Safari on iPhone, no push). Not after unlockPlayer's Remember me: that
+  notifications are blocked, it isn't a phone (pushPhone: iPhone, iPad or
+  Android; desktop keeps the fold's Turn on, Dec 2026), or the fold would
+  only explain (no PIN, Safari on iPhone, no push). Not after
+  unlockPlayer's Remember me: that
   is mid-join. Allow is the tap that starts the system prompt; No is
   final for that name on this device, but the fold still offers Turn on.
 - pushSync, at boot and whenever the remembered player changes (signOut,

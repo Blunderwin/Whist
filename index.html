@@ -3370,12 +3370,13 @@ const PUSH_FN = ()=> CONFIG.supabase.url.replace(/\/$/,"") + "/functions/v1/cw-i
 const pushCan = ()=> "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const pushIOS = ()=> /iPhone|iPad/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints>1);
 const pushApp = ()=> !!(window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone);
+const pushPhone = ()=> pushIOS() || /Android/.test(navigator.userAgent || "");
 const pushOn = ()=> LS.get(PUSH_KEY) || "";
 const pushB64 = buf=> btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const pushBytes = s=>{ s = String(s).replace(/-/g,"+").replace(/_/g,"/"); s += "===".slice((s.length+3)%4); return Uint8Array.from(atob(s), c=> c.charCodeAt(0)); };
 let pushNames = null, pushBusy = false;
 async function pushSubscribe(nm, ask){
-  if(ask && Notification.permission!=="granted" && await Notification.requestPermission()!=="granted") throw new Error(Notification.permission==="denied" ? "Notifications are blocked for this app. Allow them in the phone's settings, then try again." : "Notifications weren't allowed.");
+  if(ask && Notification.permission!=="granted" && await Notification.requestPermission()!=="granted") throw new Error(Notification.permission==="denied" ? "Notifications are blocked for this site (a block set in another app here counts too). Allow them in the browser's or phone's settings, then try again." : "Notifications weren't allowed.");
   if(Notification.permission!=="granted") return false;
   const res = await fetchT(PUSH_FN(), { method:"POST", headers:SupabaseAdapter._h(), body:JSON.stringify({ key:true }) }, 10000);
   const key = ((await res.json().catch(()=> null)) || {}).key;
@@ -3412,11 +3413,11 @@ function pushFoldHTML(nm){
   return fold(hint(on ? `This device gets a notification when someone at an online table invites ${esc(t)}.` : `Get a notification on this device when someone at an online table invites ${esc(t)}. Nothing else is sent.`) + `<div class="row"><button type="button" class="btn sm${on ? " ghost" : ""}" data-push="${on ? 0 : 1}">${on ? "Turn off" : "Turn on"}</button></div>`, on ? "on" : "off");
 }
 
-// The invites offer (§34): once per name per device, when this device starts remembering a player with a PIN, or on the first Online visit for one it already remembers. Turn on is the tap the permission prompt needs.
+// The invites offer (§34): phones only, once per name per device, when this device starts remembering a player with a PIN, or on the first Online visit for one it already remembers. Turn on is the tap the permission prompt needs.
 const PUSH_OFFER_KEY = "cw_push_offered";
 async function offerPush(nm){
   const t = String(nm||"").trim(), k = t.toLowerCase();
-  if(!t || !netUp || CONFIG.backend!=="supabase" || !isLocked(t) || !isMe(t) || !pushCan() || (pushIOS() && !pushApp()) || Notification.permission==="denied" || pushOn()) return;
+  if(!t || !netUp || CONFIG.backend!=="supabase" || !isLocked(t) || !isMe(t) || !pushCan() || !pushPhone() || (pushIOS() && !pushApp()) || Notification.permission==="denied" || pushOn()) return;
   let seen; try{ seen = JSON.parse(LS.get(PUSH_OFFER_KEY) || "[]"); }catch{ seen = []; }
   if(!Array.isArray(seen)) seen = [];
   if(seen.includes(k)) return;
