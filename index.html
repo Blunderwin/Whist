@@ -3457,7 +3457,7 @@ function nickWatch(){
   nickOn = on;
   if(nickObs){ nickObs.disconnect(); nickObs = null; }
   if(!on) return;
-  const ATTRS = ["title","aria-label","placeholder","alt"], rx = new RegExp(`(?<![\\p{L}\\p{N}])${real.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "gu"), swap = s=> s.replace(rx, nick);
+  const ATTRS = ["title","aria-label","placeholder","alt"], rx = new RegExp(`(^|[^\\p{L}\\p{N}])${real.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "gu"), swap = s=> s.replace(rx, (m, pre)=> pre + nick);
   const one = n=>{
     if(n.nodeType===3){ if(n.data.includes(real) && !/^(TEXTAREA|SCRIPT|STYLE)$/.test(n.parentNode ? n.parentNode.nodeName : "")) n.data = swap(n.data); }
     else if(n.nodeType===1) ATTRS.forEach(a=>{ const v = n.getAttribute(a); if(v && v.includes(real)) n.setAttribute(a, swap(v)); });
