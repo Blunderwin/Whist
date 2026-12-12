@@ -3817,6 +3817,15 @@ Page:
   tag online only, not with bots; Practice by v.code, "not saved"),
   standings with places (ties share) and contracts
   made, and a Hand by hand fold (tricks/bid per hand, trumps under each hand).
+  Like the real-cards winner panel (§9, §10 Cards) it carries the Unlocked
+  and New suit callouts and a rating line under each rated seat (eloLineHTML,
+  shared with winnerPanel), read from the saved game: the row in
+  state.games.online, onlineBots or onlineSix whose id is v.gameId (the
+  table's game_id) and its entry in eloRatings(state.games.online).log.
+  olApply reloads the online games when a table finishes, then renders, so
+  they appear once that row is in. Draws, Practice, bots-only and six-suit
+  tables have no log entry, so no rating line (six-suit still shows unlocks).
+  History: until Dec 2026 the online done screen showed none of them.
   (Until Dec 2026 a panel with an elliptical felt and your seat on it, a
   thin timer bar above, recap chips and a separate scores pad.)
   The done screen waits (Dec 2026): when a Whist game finishes, olApply
@@ -8796,6 +8805,26 @@ Opening another game is adding its key to OTHER_OPEN.
   with no winner, win marker or Shithead (Black Maria, President and
   Shithead done screens); Last Orders shows gmEndHTML whenever v.drawn,
   and its match end carries the gmSaved line.
+  Under the gmSaved line every done screen, Bridge's included, carries the
+  Unlocked callout (gmUnlockHTML → unlockCalloutHTML, §15): the row in
+  state.games.other or state.games.bridge whose id is v.gameId (the table's
+  game_id), with gmNorm's names (Bridge: the row's players). olApply reloads
+  those lists when a table finishes, then renders, so it shows once the row
+  is in. Nothing at Practice, draws or Bridge with a bot (not loaded, so no
+  unlocks). Then the New suit callout (gmSuitHTML) and, under the standings,
+  a Rating list (gmEloHTML, .standings.gm-elo): one row per person with
+  eloLineHTML's going in → coming out (change) and card (Cards, below). A
+  list, not a line per row, because Euchre, Bridge and 4-player Cribbage
+  stand by side. Last Orders puts both in its match-end text.
+  History: until Dec 2026 these screens showed no unlocks or ratings.
+Cards (Dec 2026): every other game and Bridge (§18) uses the Whist card
+ladder (ELO_CARDS, §10 Cards) on its own ratings, face down until ranked
+(GM_HOF_MIN, BR_HOF_MIN: 3 rated games), so the rating line reads "ranking
+game n of 3" (eloLineHTML's ec.need). The thresholds were set on the Whist
+field; these ladders are too thin to key their own yet. Cards here gate no
+drinks (Ratings drinks read Whist only, §15). gmStats and brStats return
+log {game id: {pre, d, gn} by seat}; gmElo reads it for the done screens,
+and each Ratings fold shows the card beside each ranked player's rating.
 Data: gmHofGames reads cw_bm_games, cw_pd_games, cw_sh_games, cw_cb_games,
 cw_lo_games and cw_eu_games (§3), status done, oldest first, at boot and when an
 online gm or Cribbage game finishes (olApply), into state.games.other
@@ -8865,7 +8894,7 @@ no version, as Bridge's (cw-bot sends none). gmStats reads a bot's level
 from either shape. The fields only add, so rules_v stays 1; writes are
 ||=-guarded for a game in play at a redeploy. No bot simulates through the
 referees, so its practice copy can't write into the real log.
-Not built: player pages and drill-downs, rating cards, draws rated for
+Not built: player pages and drill-downs, draws rated for
 forfeiters, figures from the full records (§13), Twist. Drink unlocks read
 these games and online Bridge as source O (§15 Drink Unlocks): games, wins,
 nights and the calendar, plus Sampler, Skunk and Slammer.
