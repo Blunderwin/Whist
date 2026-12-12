@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
 
 const NAMES = ["gmT", "PD_RANKS", "PD_SUITS", "pdRank", "pdRw", "pdCards", "pdSort", "pdBest", "pdTitle", "pdName", "pdDeck", "pdGroups", "pdCheck", "pdNew", "pdDeal",
-  "pdGive", "pdPlay", "pdPass", "pdNext", "pdClear", "pdEnd", "pdView", "PD_LV", "pdBotGive", "bShuffle", "pdRoll", "pdBotMC", "pdBotPlay", "pdDue", "pdBotMove"];
+  "pdGive", "pdPlay", "pdPass", "pdCanGo", "pdNext", "pdClear", "pdEnd", "pdView", "PD_LV", "pdBotGive", "bShuffle", "pdRoll", "pdBotMC", "pdBotPlay", "pdDue", "pdBotMove"];
 
 // One top-level definition from index.html, by name, as tools/bridgetest.mjs reads it.
 function grab(html, name){
@@ -63,26 +63,21 @@ eq("titles at 4", [0, 1, 2, 3].map(k=> P.pdTitle(k, 4)), ["Landlord", "Regular",
 eq("titles at 6", [0, 1, 2, 3, 4, 5].map(k=> P.pdTitle(k, 6)), ["Landlord", "Regular", "Local", "Punter", "Lightweight", "Designated Driver"]);
 eq("titles at 7", [0, 1, 2, 3, 4, 5, 6].map(k=> P.pdTitle(k, 7)), ["Landlord", "Regular", "Local", "Punter", "Half Pint", "Lightweight", "Designated Driver"]);
 
-// A scripted 4-player hand: passes hold, the pile clears to the last to play, out seats are skipped, then the swap.
+// A scripted 4-player hand: seats that can't beat the pile pass themselves, the pile clears to the last to play, out seats are skipped, then the swap.
 const M = P.pdNew(bots(4, "medium"), 2);
 M.cur.hands = [["3C", "3D", "KC"], ["5C", "AC"], ["4C", "4D", "9C"], ["6C", "2C"]];
 M.turn = 0;
 P.pdPlay(M, 0, ["3C", "3D"]);
-eq("after a play, the next seat", M.turn, 1);
-refused("a single on a pair", ()=> P.pdPlay(M, 1, ["5C"]));
-refused("out of turn", ()=> P.pdPlay(M, 2, ["4C", "4D"]));
-P.pdPass(M, 1);
+eq("a seat with nothing that beats the pile passes itself, logged auto", [M.turn, M.cur.passed[1], M.cur.ap[1], M.cur.log[1].auto], [2, true, true, true]);
+refused("a single on a pair", ()=> P.pdPlay(M, 2, ["9C"]));
+refused("out of turn", ()=> P.pdPlay(M, 3, ["6C"]));
 P.pdPlay(M, 2, ["4C", "4D"]);
-P.pdPass(M, 3);
-P.pdPass(M, 0);
 eq("all passed: the pile clears and the last to play leads", [M.trick.length, M.turn, M.trickNo], [0, 2, 1]);
 eq("the cleared pile is held for the table", [M.lastTrick.win, M.lastTrick.cards.length], [2, 4]);
 refused("passing on lead", ()=> P.pdPass(M, 2));
 P.pdPlay(M, 2, ["9C"]);
 eq("first out", M.cur.out, [2]);
 P.pdPlay(M, 3, ["2C"]);
-P.pdPass(M, 0);
-P.pdPass(M, 1);
 eq("a seat that went out is skipped; the 2 leads", [M.turn, M.trickNo], [3, 2]);
 P.pdPlay(M, 3, ["6C"]);
 eq("second out, the next seat with cards plays", [M.cur.out, M.turn], [[2, 3], 0]);
@@ -110,7 +105,6 @@ const Q = P.pdNew(bots(4, "medium"), 1);
 Q.cur.hands = [["AC"], ["3C", "4C"], ["5C", "6C"], ["7C", "8C"]];
 Q.turn = 0;
 P.pdPlay(Q, 0, ["AC"]);
-P.pdPass(Q, 1); P.pdPass(Q, 2); P.pdPass(Q, 3);
 eq("lead after going out on the pile", [Q.cur.out, Q.turn], [[0], 1]);
 
 // A match skips the next seat.
@@ -126,16 +120,27 @@ Md.turn = 0;
 P.pdPlay(Md, 0, ["4C", "4D"]);
 P.pdPlay(Md, 1, ["4H", "4S"]);
 eq("four of a rank burns the pile; the burner leads", [Md.cur.pile.length, Md.turn, Md.lastTrick.burn, Md.cur.skip], [0, 1, true, null]);
-// With two left in, a skip doesn't put the skipped seat out: the matcher goes again, and a pass hands it back.
+// No skip when the seat it would hit is the only other one still in: the rest passed, or only two hold cards.
 const M2 = P.pdNew(bots(3, "medium"), 1);
 M2.cur.hands = [["5C", "9C"], ["8D", "9D"], ["5D", "KC"]];
 M2.turn = 0;
 P.pdPlay(M2, 0, ["5C"]);
 P.pdPass(M2, 1);
 P.pdPlay(M2, 2, ["5D"]);
-eq("a skip with two left: the matcher goes again", [M2.turn, M2.cur.skip, M2.cur.pile.length], [2, { s:2, who:0 }, 2]);
-P.pdPass(M2, 2);
-eq("the matcher passes: the skipped seat is still in", [M2.turn, M2.cur.pile.length], [0, 2]);
+eq("a match with one other seat in doesn't skip it", [M2.turn, M2.cur.skip], [0, null]);
+const Mt = P.pdNew(bots(3, "medium"), 1);
+Mt.cur.hands = [[], ["5C", "9C"], ["5D", "KC"]];
+Mt.cur.out = [0];
+Mt.turn = 1;
+P.pdPlay(Mt, 1, ["5C"]);
+P.pdPlay(Mt, 2, ["5D"]);
+eq("two left holding cards: a match doesn't skip", [Mt.turn, Mt.cur.skip], [1, null]);
+const Ms = P.pdNew(bots(4, "medium"), 1);
+Ms.cur.hands = [["5C", "9C"], ["5D", "9D"], ["6C", "9H"], ["3C", "4C"]];
+Ms.turn = 0;
+P.pdPlay(Ms, 0, ["5C"]);
+P.pdPlay(Ms, 1, ["5D"]);
+eq("after a skip, a seat that can't beat passes itself", [Ms.turn, Ms.cur.skip, Ms.cur.passed[2], Ms.cur.passed[3]], [0, { s:1, who:2 }, false, true]);
 
 // At 3, only Scum and the President swap.
 const M3 = P.pdNew(bots(3, "medium"), 2);
@@ -144,7 +149,6 @@ M3.turn = 0;
 P.pdPlay(M3, 0, ["3C"]);
 P.pdPlay(M3, 1, ["4C"]);
 P.pdPlay(M3, 2, ["6C"]);
-P.pdPass(M3, 1);
 P.pdPlay(M3, 2, ["7C"]);
 eq("3 players: finishing order", M3.rounds[0].order, [0, 2, 1]);
 eq("3 players: one swap, Scum to the President", [M3.phase, M3.cur.swaps.map(w=> [w.from, w.to, w.k])], ["swap", [[1, 0, 2], [0, 1, 2]]]);

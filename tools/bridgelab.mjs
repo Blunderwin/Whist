@@ -47,7 +47,12 @@ const VARIANTS = [
   { key:"BRHC", level:"hard", cfg:{}, bid:{ est:1, sest:true, nt6:true }, what:"Hard reading partner as floor plus 1, asking for slam on that, and bidding 6NT" },
   { key:"BRHX28", level:"hard", cfg:{ exact:28, nodes:20000 }, what:"Hard exact from 28 cards, 20,000 nodes a sample" },
   { key:"BRHX32Q", level:"hard", cfg:{ exact:32, nodes:20000 }, what:"Hard exact from 32 cards, 20,000 nodes a sample" },
-  { key:"BRH80X", level:"hard", cfg:{ samples:80, exact:32, nodes:40000 }, what:"Hard at 80 samples, exact from 32 cards, 40,000 nodes" }
+  { key:"BRH80X", level:"hard", cfg:{ samples:80, exact:32, nodes:40000 }, what:"Hard at 80 samples, exact from 32 cards, 40,000 nodes" },
+  { key:"BRHT5", level:"hard", cfg:{ exact:32, nodes:40000, total:480000 }, what:"Hard exact from 32 cards, 40,000 nodes a sample, 480,000 a move (shipped Hard's most)" },
+  { key:"BRHT8", level:"hard", cfg:{ exact:32, nodes:40000, total:800000 }, what:"Hard exact from 32 cards, 40,000 nodes a sample, 800,000 a move" },
+  { key:"BRH80T5", level:"hard", cfg:{ samples:80, exact:32, nodes:40000, total:480000 }, what:"Hard at 80 samples, exact from 32 cards, 40,000 nodes a sample, 480,000 a move" },
+  { key:"BRH80T8", level:"hard", cfg:{ samples:80, exact:32, nodes:40000, total:800000 }, what:"Hard at 80 samples, exact from 32 cards, 40,000 nodes a sample, 800,000 a move" },
+  { key:"BRHB0", level:"hard", cfg:{}, bid:{ sest:false, nt6:false }, what:"Hard bidding as before 11 Dec: slam ask on partner's floor, no 6NT" }
 ];
 
 const RANKS = "23456789TJQKA", SUITS = "SHDC", STRAINS = "CDHSN", SEATS = ["North", "East", "South", "West"];

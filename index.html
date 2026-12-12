@@ -817,6 +817,8 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .ol-call{position:absolute;left:50%;bottom:5%;z-index:3;transform:translateX(-50%);max-width:calc(100% - 150px);padding:5px 14px;border-radius:14px;
   background:rgba(11,11,13,.74);color:#fff;font-size:13px;line-height:1.35;text-align:center;box-shadow:0 0 0 1px rgba(246,214,107,.45);pointer-events:none}
 .ol-call b{font-family:"Cinzel";color:var(--gold-lite);letter-spacing:.03em}
+.ol-call.sk{background:var(--gold);color:#3d2a00;font-size:14px;font-weight:600;box-shadow:0 0 0 2px rgba(255,255,255,.75),0 8px 18px -6px rgba(0,0,0,.75)}
+.ol-call.sk b{color:#3d2a00;font-size:17px}
 .ol-act{position:relative;display:flex;align-items:center;gap:12px;min-height:76px;padding:9px 14px;border-radius:16px;background:var(--card);box-shadow:0 0 0 1px var(--line),var(--shadow)}
 .ol-act.mine{box-shadow:0 0 0 2.5px var(--gold),0 0 24px -6px rgba(232,181,44,.9),var(--shadow)}
 .ol-act .ol-tm{left:14px;top:0;bottom:auto;width:calc(100% - 28px)}
@@ -1079,6 +1081,7 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .pad .rh .r{color:var(--red)}
 .standings li .ol-made{flex-basis:100%;text-align:right;font-family:"Space Mono";font-size:12px;color:var(--ash)}
 .standings.ol-seats{max-width:none}
+.ol-invck{display:flex;align-items:center;gap:8px;flex:1;cursor:pointer}
 .ol-hbh th,.ol-hbh td{padding:6px 5px;font-family:"Space Mono";font-size:12.5px;white-space:nowrap}
 .ol-hbh th .r{color:var(--red)}
 .br-dummy{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:14px;background:var(--card);box-shadow:0 0 0 1px var(--line),var(--shadow)}
@@ -1599,7 +1602,9 @@ body:has(.tbl.tm) .wrap{max-width:none}
   .ol-box.pop{animation:olBoxIn .5s cubic-bezier(.2,.75,.3,1.3) var(--bx,0s) both}
   .ol-say{animation:olSay 1.8s ease-out var(--bd,0s) both}
   .ol-seat.bidnow .ol-pr,.ol-seat.bidnow .ol-bb b{animation:olBidPop .45s cubic-bezier(.2,.7,.3,1.5) var(--bd,0s) both}
+  .ol-call.sk{animation:olSkip 2.6s ease-out var(--bd,0s) both}
 }
+@keyframes olSkip{0%{opacity:0;transform:translateX(-50%) scale(.5)}8%{opacity:1;transform:translateX(-50%) scale(1.12)}14%{transform:translateX(-50%) scale(1)}82%{opacity:1}100%{opacity:0}}
 @keyframes olIn{from{translate:calc(var(--fx,0) * 1cqw) calc(var(--fy,0) * 1cqh);opacity:.2;transform:translate(-50%,-50%) scale(.6) rotate(calc(var(--rot,0deg) - 18deg))}}
 @keyframes olDeal{from{opacity:0;transform:translateY(-180px) rotate(-14deg) scale(.8)}}
 @keyframes olNope{25%{translate:-6px 0}75%{translate:6px 0}}
@@ -10454,7 +10459,7 @@ function olKept(){ try{ const k = JSON.parse(LS.get("cw_ol_kept") || "{}"); retu
 function olKeep(code, token){ const k = olKept(); delete k[code]; k[code] = token; LS.set("cw_ol_kept", JSON.stringify(Object.fromEntries(Object.entries(k).slice(-20)))); }
 async function olEnter(r){
   nameOk.clear();
-  Object.assign(ol, { code:r.code, token:r.token, watch:!!r.watch, view:null, err:"", form:"", sel:null, hold:null, linger:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, botAt:null, ann:null, pre:null, brPre:null, land:null, back:null, menu:false, endHold:null, leadAt:null, cbSel:null, cbPad:null, local:null, lo:null, invOpen:false, invited:{}, invQ:"", drinkPick:false, gameNew:null });
+  Object.assign(ol, { code:r.code, token:r.token, watch:!!r.watch, view:null, err:"", form:"", sel:null, hold:null, linger:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, botAt:null, ann:null, pre:null, brPre:null, land:null, back:null, menu:false, endHold:null, leadAt:null, cbSel:null, cbPad:null, local:null, lo:null, invOpen:false, invited:{}, invQ:"", invPick:[], invAdd:[], drinkPick:false, gameNew:null });
   olChatReset();
   LS.set(OL_KEY, JSON.stringify({ code:r.code, token:r.token, watch:!!r.watch }));
   if(r.token) olKeep(r.code, r.token);
@@ -10500,14 +10505,23 @@ async function olJoin(code, as){
   PlayerDirectory.upsert([name]);
   await olEnter(r);
 }
-// A lobby invite (§34): cw-invite pushes to the player's devices; the row then says what happened.
-async function olInvite(nm){
-  if(!ol.code || !ol.token) return;
-  const res = await fetchT(PUSH_FN(), { method:"POST", headers:SupabaseAdapter._h(), body:JSON.stringify({ code:ol.code, token:ol.token, names:[nm] }) }, 15000);
-  const b = (await res.json().catch(()=> null)) || {};
-  if(!res.ok || b.error) throw new Error(b.error || ("HTTP " + res.status));
-  const why = ((b.skip || [])[0] || {}).why;
-  ol.invited = { ...(ol.invited || {}), [nm]: (b.sent || []).length || why==="recent" ? "Invited" : why==="busy" ? "Asked a lot · try later" : why==="seated" ? "Here" : why==="off" ? "Invites off" : "Couldn't reach them" };
+// A lobby invite (§34): cw-invite pushes to each ticked player's devices, 8 names a call; each row then says what happened.
+async function olInvite(names){
+  if(!ol.code || !ol.token || !names.length) return;
+  for(let i = 0; i < names.length; i += 8){
+    const part = names.slice(i, i + 8);
+    const res = await fetchT(PUSH_FN(), { method:"POST", headers:SupabaseAdapter._h(), body:JSON.stringify({ code:ol.code, token:ol.token, names:part }) }, 15000);
+    const b = (await res.json().catch(()=> null)) || {};
+    if(!res.ok || b.error) throw new Error(b.error || ("HTTP " + res.status));
+    const sent = new Set((b.sent || []).map(n=> String(n).toLowerCase())), skip = new Map((b.skip || []).map(s=> [String(s.name).toLowerCase(), s.why])), said = {};
+    for(const nm of part){
+      const lo = nm.toLowerCase(), why = skip.get(lo);
+      said[nm] = sent.has(lo) ? "Invited" : why==="recent" ? "Already invited" : why==="busy" ? "Asked a lot · try later" : why==="seated" ? "Here" : why==="off" ? "Invites off" : "Couldn't reach them";
+    }
+    ol.invited = { ...(ol.invited || {}), ...said };
+    ol.invPick = (ol.invPick || []).filter(n=> !said[n]);
+    invRemember(part);
+  }
   render();
 }
 // Watch / be the table (§16 Table mode): a seatless screen for any Whist game, the table at a table-mode one; cw_ol_state with no token returns the view with no hand.
@@ -11477,17 +11491,33 @@ function olInvitable(v){
   const seated = new Set(v.players.map(p=> p.name.toLowerCase())), said = ol.invited || {};
   return (pushNames || []).filter(n=> !seated.has(n.toLowerCase()) && !said[n]);
 }
-// Invite players (§34): anyone seated, while seats are free; a search over olInvitable (wireSuggest), then a row per player asked.
+// Recent invitees (§34): the last 5 names this device sent invites to, newest first, offered unticked in the invite list.
+const INV_RECENT_KEY = "cw_inv_recent";
+function invRecent(){
+  try{ const a = JSON.parse(LS.get(INV_RECENT_KEY) || "[]"); return Array.isArray(a) ? a.filter(n=> typeof n==="string") : []; }catch(_){ return []; }
+}
+function invRemember(names){
+  const lo = new Set(names.map(n=> n.toLowerCase()));
+  LS.set(INV_RECENT_KEY, JSON.stringify([...names, ...invRecent().filter(n=> !lo.has(n.toLowerCase()))].slice(0, 5)));
+}
+// The invite list: names added from the search, then recent invitees, each still in olInvitable.
+function olInvList(v){
+  const by = new Map(olInvitable(v).map(n=> [n.toLowerCase(), n])), out = [];
+  for(const n of [...(ol.invAdd || []), ...invRecent()]){ const m = by.get(String(n).toLowerCase()); if(m && !out.includes(m)) out.push(m); }
+  return out;
+}
+// Invite players (§34): anyone seated, while seats are free; a search over olInvitable (wireSuggest) adds ticked rows, Send invites sends the ticked ones, then a row per player asked.
 function olInviteHTML(v){
   if(ol.watch || !ol.token || CONFIG.backend!=="supabase" || v.players.length>=v.maxSeats) return "";
   const btn = `<button type="button" class="btn ghost" id="olInv" style="margin-top:8px" aria-expanded="${!!ol.invOpen}">Invite players</button>`;
   if(!ol.invOpen) return btn;
-  const said = ol.invited || {}, asked = Object.keys(said), left = olInvitable(v);
+  const said = ol.invited || {}, asked = Object.keys(said), left = olInvitable(v), list = pushNames==null ? [] : olInvList(v), pick = (ol.invPick || []).filter(n=> list.includes(n)), added = ol.invAdd || [];
+  const ticks = list.length ? `<ul class="standings ol-seats">${list.map(n=>`<li><label class="ol-invck"><input type="checkbox" data-olinv="${esc(n)}"${pick.includes(n) ? " checked" : ""}> ${esc(n)}</label>${added.includes(n) ? "" : `<span class="pts">recent</span>`}</li>`).join("")}</ul><button type="button" class="btn sm" id="olInvGo" style="margin-top:8px"${pick.length ? "" : " disabled"}>${pick.length ? `Send invite${pick.length>1 ? "s" : ""} (${pick.length})` : "Tick players to invite"}</button>` : "";
   const find = pushNames==null ? `<div class="picker-hint">Loading…</div>`
     : left.length ? `<div class="namebox" style="margin-top:8px"><input type="text" id="olInvQ" maxlength="24" autocomplete="off" placeholder="Search players…" aria-label="Search players to invite" value="${esc(ol.invQ || "")}" /><div class="suggest" id="olInvSug" hidden></div></div><div class="picker-hint">Only players who turned invites on in Settings on their player page.</div>`
     : `<div class="picker-hint">${asked.length ? "Everyone else with invites on has been asked." : "Nobody else has invites on yet. Players turn them on in Settings on their player page."}</div>`;
   const rows = asked.length ? `<ul class="standings ol-seats">${asked.map(n=>`<li><span>${esc(n)}</span><span class="pts">${esc(said[n])}</span></li>`).join("")}</ul>` : "";
-  return btn + find + rows;
+  return btn + find + ticks + rows;
 }
 // The seats a host can set in the lobby (§16 Lobby size): [lowest, highest], or null where the size is fixed. cw_ol_resize checks the same.
 const OL_GM_MAX = { blackmaria:5, president:7, shithead:5, euchre:4, lastorders:2 };
@@ -12166,17 +12196,21 @@ function wireOnline(){
   };
   const inv = $("#olInv");
   if(inv) inv.onclick = ()=>{
-    ol.invOpen = !ol.invOpen; ol.invQ = "";
+    ol.invOpen = !ol.invOpen; ol.invQ = ""; ol.invPick = []; ol.invAdd = [];
     if(ol.invOpen){ pushNames = null; Online.rpc("cw_push_invitable", {}).then(r=>{ pushNames = Array.isArray(r) ? r : []; }, e=>{ ol.invOpen = false; ol.err = olMsg(e); }).finally(render); }
     render();
   };
   const invQ = $("#olInvQ"), invSug = $("#olInvSug");
   if(invQ && invSug && ol.view){
-    const left = olInvitable(ol.view), ask = n=>{ ol.invQ = ""; olAct(()=> olInvite(n)).finally(render); };
+    const left = olInvitable(ol.view), listed = olInvList(ol.view).map(n=> n.toLowerCase());
+    const add = n=>{ ol.invQ = ""; ol.invAdd = [n, ...(ol.invAdd || []).filter(x=> x!==n)]; ol.invPick = [...(ol.invPick || []).filter(x=> x!==n), n]; render(); };
     invQ.oninput = ()=>{ ol.invQ = invQ.value; };
-    invQ.onkeydown = e=>{ if(e.key!=="Enter") return; e.preventDefault(); const t = invQ.value.trim().toLowerCase(), n = left.find(x=> x.toLowerCase()===t); if(n) ask(n); };
-    wireSuggest(invQ, invSug, left, ()=> [], ask);
+    invQ.onkeydown = e=>{ if(e.key!=="Enter") return; e.preventDefault(); const t = invQ.value.trim().toLowerCase(), n = left.find(x=> x.toLowerCase()===t); if(n) add(n); };
+    wireSuggest(invQ, invSug, left, ()=> listed, add);
   }
+  $$("#app [data-olinv]").forEach(c=> c.onchange = ()=>{ const n = c.dataset.olinv, rest = (ol.invPick || []).filter(x=> x!==n); ol.invPick = c.checked ? [...rest, n] : rest; render(); });
+  const invGo = $("#olInvGo");
+  if(invGo) invGo.onclick = ()=>{ if(!ol.view) return; const p = ol.invPick || [], names = olInvList(ol.view).filter(n=> p.includes(n)); if(names.length) olAct(()=> olInvite(names)).finally(render); };
   const start = $("#olStart"); if(start) start.onclick = ()=> olAct(()=> olSend(ol.view && ol.view.gm ? "gm_start" : ol.view && ol.view.cb ? "cw_cb_start" : "cw_ol_start", {}));
   $$("#app [data-oltm]").forEach(b=> b.onclick = ()=>{ const on = b.dataset.oltm==="1"; if(ol.menu){ ol.menu = false; render(); } olAct(()=> olSend("cw_ol_set_table", { p_on:on })); });
   $$("#app [data-olmv]").forEach(b=> b.onclick = ()=> olAct(()=>{ const [i, d] = b.dataset.olmv.split(":").map(Number), names = ol.view.players.map(p=> p.name); [names[i], names[i + d]] = [names[i + d], names[i]]; return olSend("cw_ol_order", { p_names:names }); }));
@@ -16488,16 +16522,17 @@ function* brSearchGen(B, s, cfg){
   const deep = !!cfg.exact && k.counts.reduce((a, n)=> a + n, 0) <= cfg.exact, pool = [];
   for(let i = 0; i < cfg.samples * (cfg.draw || 1); i++){ const hs = brSample(k); pool.push({ hs, w:cfg.weigh ? brWeight(k, hs, cfg.miss) : 1 }); }
   if(cfg.draw) pool.sort((p, q)=> q.w - p.w);
-  let W = 0;
+  let W = 0, T = cfg.total || Infinity;
   for(const { hs, w } of pool.slice(0, cfg.samples)){
     const x = { hs, trick:k.trick, turn:s, k:k.k, declarer:k.declarer, dummy:k.dummy, auction:k.auction, played:k.played, won:k.won };
-    const N = deep ? { n:cfg.nodes, memo:new Map(), dead:false } : null, R = [];
+    const n0 = Math.min(cfg.nodes || Infinity, T), N = deep && n0 > 0 ? { n:n0, memo:new Map(), dead:false } : null, R = [];
     W += w;
     for(let j = 0; j < legal.length; j++){
       if(!N) R[j] = brRoll(x, legal[j])[side];
       else if(!N.dead){ try{ R[j] = brDDAfter(x, legal[j], N); }catch(e){ if(e!==N) throw e; N.dead = true; } }
       yield;
     }
+    if(N && cfg.total) T -= n0 - Math.max(N.n, 0);
     if(N && N.dead) for(let j = 0; j < legal.length; j++) R[j] = brRoll(x, legal[j])[side];
     for(let j = 0; j < legal.length; j++) U[j] += w * sign * brDealScore(k.k, R[j], k.vul);
   }
@@ -17786,6 +17821,8 @@ function pdCheck(top, cs){
   if(cs.length!==top.cs.length) return `Play ${top.cs.length===1 ? "a single card" : top.cs.length + " cards"}, or pass.`;
   return pdRank(cs[0]) >= pdRank(top.cs[0]) ? "" : "Play the same or a higher rank, or pass.";
 }
+// Whether hand h holds anything that may go on top.
+function pdCanGo(top, h){ return pdGroups(h).some(g=> g.length >= top.cs.length && !pdCheck(top, g.slice(0, top.cs.length))); }
 function pdNew(players, nHands){
   const M = { pd:true, n:players.length, players, nHands, startDealer:Math.floor(Math.random()*players.length), roundIdx:0, rounds:[], status:"play", version:1,
     phase:"pd", turn:null, trick:[], trickNo:0, lastTrick:null, cur:null, timer:null, moving:null, kicked:null };
@@ -17806,7 +17843,7 @@ function pdDeal(M){
     }
   }
   const lead = prev ? prev.order[n - 1] : (dealer + 1) % n;
-  M.cur = { dealerIndex:dealer, hands, dealt, swaps, out:[], passed:Array(n).fill(false), pile:[], lastBy:null, lead, plays:0, log:[], t0:Date.now() };
+  M.cur = { dealerIndex:dealer, hands, dealt, swaps, out:[], passed:Array(n).fill(false), ap:Array(n).fill(false), pile:[], lastBy:null, lead, plays:0, log:[], t0:Date.now() };
   Object.assign(M, { phase:prev ? "swap" : "pd", turn:prev ? null : lead, trick:[], trickNo:0, at:Date.now() });
 }
 function pdGive(M, s, cards){
@@ -17851,21 +17888,28 @@ function pdPass(M, s){
   pdNext(M, s);
   M.version++;
 }
-// The next seat still holding cards that hasn't passed, past one seat after a match; a skip of the only seat left in gives the matcher another go;
-// none left but the last to play, and the pile clears. burn: four of a rank in a row cleared it.
+// The next seat still holding cards that hasn't passed. A match skips the first of them unless it's the only one; a seat with nothing that can go
+// passes at once (cur.ap). None left but the last to play, and the pile clears, keeping this move's skip for the table. burn: four of a rank in a row cleared it.
 function pdNext(M, s, skip){
-  const c = M.cur, n = M.n;
+  const c = M.cur, n = M.n, top = c.pile.at(-1), q = [];
   c.skip = null;
-  for(let k=1;k<n;k++){ const t = (s + k) % n; if(t!==c.lastBy && c.hands[t].length && !c.passed[t]){ if(skip){ skip = false; c.skip = { s, who:t }; continue; } M.turn = t; return; } }
-  if(c.skip && c.hands[s].length){ M.turn = s; return; }
+  for(let k=1;k<n;k++){ const t = (s + k) % n; if(t!==c.lastBy && c.hands[t].length && !c.passed[t]) q.push(t); }
+  if(skip && q.length > 1) c.skip = { s, who:q.shift() };
+  for(const t of q){
+    if(!top || pdCanGo(top, c.hands[t])){ M.turn = t; return; }
+    c.passed[t] = true; (c.ap ||= Array(n).fill(false))[t] = true;
+    (c.log ||= []).push({ s:t, cs:null, t:gmT(M), auto:true });
+  }
+  const sk = c.skip;
   pdClear(M);
+  c.skip = sk;
 }
 function pdClear(M, burn){
   const c = M.cur, n = M.n, w = c.lastBy;
   M.lastTrick = { r:M.roundIdx, no:M.trickNo, win:w, cards:M.trick, burn:!!burn };
   let lead = w;
   for(let k=0;k<n && !c.hands[lead].length;k++) lead = (w + k + 1) % n;
-  Object.assign(c, { pile:[], passed:Array(n).fill(false), skip:null });
+  Object.assign(c, { pile:[], passed:Array(n).fill(false), ap:Array(n).fill(false), skip:null });
   Object.assign(M, { trick:[], trickNo:M.trickNo + 1, turn:lead });
 }
 function pdEnd(M){
@@ -17892,7 +17936,7 @@ function pdView(M, me = 0){
     players:M.players.map((p,i)=> ({ name:p.name, seat:i, host:i===me, drink:p.drink || null, bot:p.bot ? p.bot.level : null, away:false, timeouts:0, live:true, count:c.hands[i].length })),
     me, meName:M.players[me].name, isHost:true, hand:c.hands[me].slice(), roundIdx:M.roundIdx, nHands:M.nHands, startDealer:M.startDealer, rounds:R.map(({ log, ...r })=> r),
     dealer:c.dealerIndex, phase:M.phase, turn:M.status==="play" && !sw ? M.turn : null, trick:M.trick.slice(), trickNo:M.trickNo, lastTrick:M.lastTrick, trumps:null,
-    top:top ? { s:top.s, cs:top.cs.slice() } : null, passed:c.passed.slice(), out:c.out.slice(), plays:c.plays, skip:c.skip || null,
+    top:top ? { s:top.s, cs:top.cs.slice() } : null, passed:c.passed.slice(), ap:c.ap ? c.ap.slice() : null, out:c.out.slice(), plays:c.plays, skip:c.skip || null,
     titles:prev ? Array.from({length:n}, (_, s)=> pdTitle(prev.order.indexOf(s), n)) : null,
     give:sw && myGive && !myGive.cs ? { k:myGive.k, to:myGive.to } : null, owing:sw ? c.swaps.filter(w=> !w.auto && !w.cs).map(w=> w.from) : [],
     moves:c.swaps.filter(w=> w.cs && (w.from===me || (w.to===me && (w.auto || !sw)))).map(w=> ({ ...w, cs:w.cs.slice() })), gameId:null };
@@ -17917,9 +17961,10 @@ function pdRoll(S, n, me, ro, mv){
   const M = { cur:S };
   const clear = ()=>{ const w = S.lastBy; let lead = w; for(let k=0;k<n && !S.hands[lead].length;k++) lead = (w + k + 1) % n; S.pile = []; S.passed = Array(n).fill(false); S.turn = lead; };
   const next = (t, skip)=>{
-    let sk = false;
-    for(let k=1;k<n;k++){ const u = (t + k) % n; if(u!==S.lastBy && S.hands[u].length && !S.passed[u]){ if(skip){ skip = false; sk = true; continue; } S.turn = u; return; } }
-    if(sk && S.hands[t].length){ S.turn = t; return; }
+    const q = [];
+    for(let k=1;k<n;k++){ const u = (t + k) % n; if(u!==S.lastBy && S.hands[u].length && !S.passed[u]) q.push(u); }
+    if(skip && q.length > 1) q.shift();
+    if(q.length){ S.turn = q[0]; return; }
     clear();
   };
   for(let g=0;g<500;g++){
@@ -18013,8 +18058,9 @@ function pdKick(){
   if(!M || !M.pd) return;
   clearTimeout(M.timer);
   if(M.moving || M.status!=="play" || ol.paused || pdDue(M) < 0) return;
-  const wait = Math.max(M.lastTrick && M.lastTrick!==M.kicked ? 1400 : 0, ol.ann ? ol.ann.until - Date.now() + 500 : 0);
-  M.kicked = M.lastTrick;
+  const sk = M.cur.skip && !M.players[M.cur.skip.who].bot && M.cur.skip!==M.skKicked ? 1500 : 0;
+  const wait = Math.max(M.lastTrick && M.lastTrick!==M.kicked ? 1400 : 0, sk, ol.ann ? ol.ann.until - Date.now() + 500 : 0);
+  M.kicked = M.lastTrick; M.skKicked = M.cur.skip;
   M.timer = setTimeout(()=>{
     if(ol.local!==M || ol.paused) return;
     if(ol.hold || ol.ann || pdPourLeft() > 0){ M.timer = setTimeout(pdKick, 120); return; }
@@ -18039,14 +18085,14 @@ function pdStart(){
 }
 function pdPanelHTML(){
   const n = ol.pdSeats || 4, h = ol.pdHands || 5;
-  return `<div class="sub">All 52 cards dealt, 3 low to 2 high; suits don't matter. Lead a single, pair, three or four of a kind; beat it with as many of a higher rank, or pass until the pile clears. Match a single with the same rank and the next player is skipped. Four of a rank in a row burns the pile, and whoever finished it leads again. First out is the Landlord, last is the Designated Driver. From the second hand the Designated Driver gives their 2 best cards to the Landlord for any 2 back, and with 4 or more players the Lightweight swaps 1 with the Regular.</div>
+  return `<div class="sub">All 52 cards dealt, 3 low to 2 high; suits don't matter. Lead a single, pair, three or four of a kind; beat it with as many of a higher rank, or pass until the pile clears. Match it exactly (the same rank, as many cards) and the next player is skipped, unless they're the only other one still in. Nothing that beats it? You pass automatically. Four of a rank in a row burns the pile, and whoever finished it leads again. First out is the Landlord, last is the Designated Driver. From the second hand the Designated Driver gives their 2 best cards to the Landlord for any 2 back, and with 4 or more players the Lightweight swaps 1 with the Regular.</div>
   ${gmRulesHTML("president")}
   ${segGrp("Players", "pdseats", [["3","3"],["4","4"],["5","5"],["6","6"],["7","7"]], String(n), `${n===3 ? "One of you holds 18, the others 17." : n===4 ? "13 cards each." : `${52 % n} of you hold one card more.`} ${Array.from({length:n}, (_, k)=> pdTitle(k, n)).join(" · ")}.`)}
     ${segGrp("Hands", "pdhands", [["3","3"],["5","5"],["10","10"]], String(h), `First out scores ${n - 1}, last 0. Most points after ${h} hands wins.`)}
     ${segGrp("Bot level", "pdlevel", BOT_LEVELS, ol.pdLevel || "medium", "Easy sheds its lowest cards; Medium keeps sets together; Hard plays the rest of the hand out many times before each move.")}
     ${gmActsHTML("president", n)}`;
 }
-const PD_SWAP_MS = 9000, PD_POUR_MS = 2400;
+const PD_SWAP_MS = 9000, PD_POUR_MS = 2400, PD_SKIP_MS = 2600;
 // How far a pour's levels have moved t ms into it: 0 until the stream lands, 1 once it lifts (§9 Glasses).
 function pdPourQ(t){ const x = Math.min(1, Math.max(0, (t/PD_POUR_MS - .3)/.42)); return x*x*(3 - 2*x); }
 // What's left of this hand's pour in Practice; the bots wait it out (§28).
@@ -18097,13 +18143,13 @@ function pdTableHTML(v, fb){
     return `<span class="ol-ct${ps ? " bust" : ""}">${ps ? "passed" : `${ct} card${ct===1 ? "" : "s"}`}</span>`;
   };
   const info = s=>{ const t = title(s); return `${t ? `<span class="ol-ct">${t}</span>` : ""}<span class="bw">${stat(s)}<span class="ol-tot">${tot[s]}</span></span>`; };
-  const skK = play && v.skip ? `${v.roundIdx}.${v.trickNo}.${(v.trick || []).length}.${v.skip.who}` : null;
-  if(skK && (!ol.pdSkip || ol.pdSkip.k!==skK)) ol.pdSkip = { k:skK, at:Date.now() };
-  const skAge = skK ? Date.now() - ol.pdSkip.at : null;
+  const skK = play && v.skip ? `${v.roundIdx}.${v.plays}.${v.skip.who}` : null;
+  if(skK && (!ol.pdSkip || ol.pdSkip.k!==skK)){ ol.pdSkip = { k:skK, at:Date.now(), r:v.roundIdx, s:v.skip.s, who:v.skip.who }; if(v.skip.who===me) olBuzz([40, 60, 40]); }
+  const sk = play && ol.pdSkip && ol.pdSkip.r===v.roundIdx ? ol.pdSkip : null, skAge = sk ? Date.now() - sk.at : null, skLive = !!sk && skAge < PD_SKIP_MS;
   const seats = v.players.map((p, s)=>{
     if(s===me) return "";
     const [x, y] = seatAt(s);
-    return `<div class="ol-seat${play && v.turn===s ? " turn" : ""}${ahead(s) ? " lead" : ""}" data-sn="${s}" style="left:${x};top:${y}"><span class="ol-top"><span class="nm">${esc(names[s])}</span></span>${info(s)}${skAge!=null && skAge < 1800 && v.skip.who===s ? `<span class="ol-say w" aria-hidden="true" style="--bd:-${skAge}ms"><b>Skip!</b></span>` : ""}</div>`;
+    return `<div class="ol-seat${play && v.turn===s ? " turn" : ""}${ahead(s) ? " lead" : ""}" data-sn="${s}" style="left:${x};top:${y}"><span class="ol-top"><span class="nm">${esc(names[s])}</span></span>${info(s)}${sk && skAge < 1800 && sk.who===s ? `<span class="ol-say w" aria-hidden="true" style="--bd:-${skAge}ms"><b>Skip!</b></span>` : ""}</div>`;
   }).join("");
   const topJ = centre.length ? centre[centre.length - 1].j : -1, sw = hold || lg, [wx, wy] = sw ? seatAt(sw.win) : ["50%","50%"], shown = new Map();
   const pile = centre.filter(e=> e.j > topJ - 3).map(e=>{
@@ -18150,21 +18196,23 @@ function pdTableHTML(v, fb){
   else if(give){ say = `You're the ${title(me)}: give ${give.k} back`; ctl = `<h3>Give ${give.k} to ${esc(names[give.to])}</h3><p>${sel.length} of ${give.k} picked · any card${give.k===1 ? "" : "s"}</p><button type="button" class="btn sm" id="pdGiveGo"${sel.length===give.k ? "" : " disabled"}>Give</button>`; }
   else if(swap) say = `Cards changing hands · waiting for ${(v.owing || []).map(s=> esc(names[s])).join(", ")}`;
   else if(mine){
-    const no = sel.length ? pdCheck(v.top, sel) : "";
+    const no = sel.length ? pdCheck(v.top, sel) : "", skOn = v.players.filter((p, s)=> s!==me && p.count && !(v.passed || [])[s]).length > 1;
     say = v.top ? `Beat or match ${v.top.s===me ? "your" : esc(names[v.top.s]) + "'s"} ${pdName(v.top.cs)}, or pass` : "Your lead";
-    ctl = `<h3>${v.top ? `Beat or match the ${pdName(v.top.cs)}` : "Your lead"}</h3><p>${sel.length ? no || `Flick the ${pdName(sel)} up to play` : `${v.top ? `${v.top.cs.length===1 ? "One card" : v.top.cs.length + " cards"} of a higher rank, or the same rank to skip the next player` : "A single, pair, three or four of a kind"} · flick a card up to play`}</p>${v.top ? `<div style="display:flex;gap:8px;justify-content:center;margin-top:8px"><button type="button" class="btn sm" id="pdPass">Pass</button></div>` : ""}`;
+    ctl = `<h3>${v.top ? `Beat or match the ${pdName(v.top.cs)}` : "Your lead"}</h3><p>${sel.length ? no || `Flick the ${pdName(sel)} up to play` : `${v.top ? `${v.top.cs.length===1 ? "One card" : v.top.cs.length + " cards"} of the same or a higher rank${skOn ? " · match it to skip the next player" : ""}` : "A single, pair, three or four of a kind"} · flick a card up to play`}</p>${v.top ? `<div style="display:flex;gap:8px;justify-content:center;margin-top:8px"><button type="button" class="btn sm" id="pdPass">Pass</button></div>` : ""}`;
   }
   else if(out.includes(me)) say = `You're out ${olOrd(out.indexOf(me) + 1)}${play ? " · watching the rest…" : ""}`;
   else if(play) say = `${esc(names[v.turn] || "")} to play…`;
   else say = "";
   if(!fin && v.status==="play" && !v.plays && moves.length) say += moves.map(w=> `<br><span class="q">${w.from===me ? `To ${esc(names[w.to])}` : `From ${esc(names[w.from])}`}: ${pdSort(w.cs).map(olCardName).join(" ")}</span>`).join("");
-  if(play && v.skip) say += `<br><span class="q">${nameOf(v.skip.s)} matched · ${v.skip.who===me ? "you're" : nameOf(v.skip.who) + " is"} skipped</span>`;
-  let call = "";
-  if(hold && !between && !hold.end && v.turn!=null) call = `${hold.burn ? "Burnt!" : "All passed"} · <b>${nameOf(v.turn)}</b> ${v.turn===me ? "lead" : "leads"}`;
+  if(play && !mine && v.ap && v.ap[me]) say += `<br><span class="q">Nothing in your hand beats it · passed for you</span>`;
+  if(skLive) say += `<br><span class="q">${nameOf(sk.s)} matched · ${sk.who===me ? "you're" : nameOf(sk.who) + " is"} skipped</span>`;
+  let call = "", callSk = false;
+  if(skLive && sk.who===me){ call = `<b>Skipped!</b> ${nameOf(sk.s)} matched · you miss a go`; callSk = true; }
+  else if(hold && !between && !hold.end && v.turn!=null) call = `${hold.burn ? "Burnt!" : "All passed"} · <b>${nameOf(v.turn)}</b> ${v.turn===me ? "lead" : "leads"}`;
     else if(v.status==="play" && ol.paused) call = "Paused · the bots wait for you";
   const box = ctl ? `<div class="ol-box">${ctl}</div>` : "";
   const pour = !annHTML && !pks && (swap || (play && !v.plays)) ? pdPourHTML(v, swap) : "";
-  const felt = `<div class="ol-felt${n>=6 ? " many" : n===5 ? " n5" : ""}">${centre.length || pour ? "" : `<div class="ol-empty" aria-hidden="true">${["S","H","C","D"].map(k=>`<span${k==="H" || k==="D" ? ' class="r"' : ""}>${OL_SUIT[k]}</span>`).join("")}</div>`}${seats}<div class="ol-trick">${pile}${pour}${pks}</div>${call && !ctl ? `<div class="ol-call">${call}</div>` : ""}${box}${olChatBtn(v)}${annHTML}</div>`;
+  const felt = `<div class="ol-felt${n>=6 ? " many" : n===5 ? " n5" : ""}">${centre.length || pour ? "" : `<div class="ol-empty" aria-hidden="true">${["S","H","C","D"].map(k=>`<span${k==="H" || k==="D" ? ' class="r"' : ""}>${OL_SUIT[k]}</span>`).join("")}</div>`}${seats}<div class="ol-trick">${pile}${pour}${pks}</div>${call && !ctl ? `<div class="ol-call${callSk ? " sk" : ""}"${callSk ? ` style="--bd:-${skAge}ms"` : ""}>${call}</div>` : ""}${box}${olChatBtn(v)}${annHTML}</div>`;
   const meCol = `<div class="ol-me${ahead(me) ? " lead" : ""}" data-sn="${me}"><span class="ol-top"><span class="nm">${esc(names[me] || "")}</span></span>${info(me)}</div>`;
   const tray = `<div class="ol-act${mine || give ? " mine" : ""}${pulse ? " pulse" : ""}">${meCol}<div class="say">${say}${fb}</div></div>`;
   const bc = (lab, val, sub)=> `<div class="ol-bc"><small>${lab}</small><b>${val}</b><em>${sub}</em></div>`;
@@ -19077,7 +19125,7 @@ function gmRulesHTML(game){
     ],
     president:[
       ["The deal", ["3–7 players, all 52 cards dealt, so some may hold one more.", "Ranks run 3 low up to A, then 2 highest. Suits don't matter."]],
-      ["Play", ["The leader plays a single, a pair, three or four of a kind.", "Each next player plays as many cards of the same or a higher rank, or passes. A pass holds until the pile clears.", "Match the rank exactly (the same rank, as many cards) and the next player is skipped. If they were the only one left in, you go again instead.", "Four of a rank in a row on the pile, in one play or several, burns it: the pile clears and whoever finished the four leads.", "Once everyone else still holding cards has passed, the pile clears and the last to play leads. 2s don't clear the pile.", "Drag or flick a card onto the table to play it; tap first to choose how many."]],
+      ["Play", ["The leader plays a single, a pair, three or four of a kind.", "Each next player plays as many cards of the same or a higher rank, or passes. A pass holds until the pile clears. If nothing in your hand can beat it, you pass automatically.", "Match the rank exactly (the same rank, as many cards) and the next player is skipped, unless they're the only other player still in. So there's no skipping once only two are left.", "Four of a rank in a row on the pile, in one play or several, burns it: the pile clears and whoever finished the four leads.", "Once everyone else still holding cards has passed, the pile clears and the last to play leads. 2s don't clear the pile.", "Drag or flick a card onto the table to play it; tap first to choose how many."]],
       ["Titles and points", ["First out is the Landlord, then the Regular, Local, Punter, Half Pint and Lightweight; the last left is the Designated Driver.", "Fewer players drop titles from the middle: at 3, Landlord, Punter, Designated Driver; at 4, Landlord, Regular, Lightweight, Designated Driver.", "First out scores one less than the number of players, down to 0 for last. Most points after 3, 5 or 10 hands wins; ties share."]],
       ["The swap", ["From the second hand, the Designated Driver's 2 best cards go to the Landlord, who gives any 2 back.", "With 4 or more players, the Lightweight's best card goes to the Regular, who gives any 1 back.", "The Designated Driver leads."]]
     ],

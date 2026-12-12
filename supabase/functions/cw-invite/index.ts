@@ -90,7 +90,7 @@ Deno.serve(async req=>{
   if(!b.code || !b.token || !names.length) return reply({ error:"Nothing to send." }, 400);
   try{
     const r = await rpc("cw_push__invite", { p_code:String(b.code), p_token:String(b.token), p_names:names });
-    const text = JSON.stringify({ title:`${GAME[r.game] || "Cards"} with ${r.from}?`, body:`Table ${r.code}`, code:r.code, tag:"cw-inv-" + r.code });
+    const text = JSON.stringify({ title:`${GAME[r.game] || "Cards"} with ${r.from}?`, body:`Table ${r.code}`, code:r.code, tag:"cw-inv-" + r.code + "-" + Date.now() });
     const sent = [], failed = [], gone = [], codes = [];
     await Promise.all(r.to.map(async t=>{
       let ok = false;

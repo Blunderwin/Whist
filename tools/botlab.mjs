@@ -165,6 +165,8 @@ const VARIANTS = [
   { key:"E20LW2M", level:"expert", v:4, cfg:{ sumt:1, last:2, exact:null, samples:960, bidSamples:864, made:20, wild:2, est2:1, eslot:"r", fsd:1, ftw:0.5 }, what:"Expert: shipped (E20LW2) with Hard's model stack" },
   { key:"E20LW3M", level:"expert", v:4, cfg:{ sumt:1, last:2, exact:null, samples:960, bidSamples:864, made:20, wild:3, est2:1, eslot:"r", fsd:1, ftw:0.5 }, what:"Expert: shipped (E20LW2M), a team miss costs 3 a trick it misses by" },
   { key:"E20LW4M", level:"expert", v:4, cfg:{ sumt:1, last:2, exact:null, samples:960, bidSamples:864, made:20, wild:4, est2:1, eslot:"r", fsd:1, ftw:0.5 }, what:"Expert: shipped (E20LW2M), a team miss costs 4 a trick it misses by" },
+  { key:"E20LW6M", level:"expert", v:4, cfg:{ sumt:1, last:2, exact:null, samples:960, bidSamples:864, made:20, wild:6, est2:1, eslot:"r", fsd:1, ftw:0.5 }, what:"Expert: shipped (E20LW2M), a team miss costs 6 a trick it misses by" },
+  { key:"E20LW8M", level:"expert", v:4, cfg:{ sumt:1, last:2, exact:null, samples:960, bidSamples:864, made:20, wild:8, est2:1, eslot:"r", fsd:1, ftw:0.5 }, what:"Expert: shipped (E20LW2M), a team miss costs 8 a trick it misses by" },
   { key:"IMP", level:"impossible", v:3, cfg:{}, what:"Impossible: sees every hand" },
   { key:"IMP4", level:"impossible", v:4, cfg:{}, what:"Impossible at v 4, no flags" },
   { key:"IMPS1", level:"impossible", v:4, cfg:{ sum:1 }, what:"Impossible: team points less everyone else's" },
