@@ -396,6 +396,23 @@ tables and cw_players took anon insert and update on all rows.
   from public. Added Dec 2026. cw_ol_tables.screen_seen (timestamptz): the last
   seatless cw_ol_state poll at a table-mode table, at most every 5s; the
   view's screen is true within 20s (§16 Table mode). Added Dec 2026.
+  Lobby game change (§16 Lobby, Dec 2026): cw_ol_tables.game_req (jsonb
+  {game, o, seats, by, yes [names], at}, null when none) holds the one open
+  ask. cw_ol_game_ask (code, token, game, opts, seats; host, lobby; not a
+  daily or challenge table) checks the fit with cw_ol__game_fit and opens
+  it, replacing any open one, or switches at once when no other person is
+  seated. cw_ol_game_vote (code, token, yes) adds a yes, or on No clears it;
+  the last yes calls cw_ol__game_apply, which sets game, max_seats (the old
+  size clamped to the new game's range, never below those seated) and
+  settings fresh from cw_ol__game_settings (each create function's rules,
+  copied: keep them in step), clears game_req and logs event 'game'.
+  Refused: more seated than the game takes, or an Expert or Impossible bot
+  off Whist. cw_ol__voters takes kind 'game' (lobby seats seen in the last
+  5 minutes or already yes); cw_ol__pz adds gameReq with need while the
+  table is in lobby. cw_ol_drink (code, token, drink; lobby) sets the
+  caller's seat drink. cw_ol__any_view returns the view for the table's
+  game. The three public functions are granted to anon and authenticated,
+  revoked from public; the four internals are revoked from every API role.
   cw_ol_seats.idle (int, default 0): a person's timeouts in a row, counted
   by cw_ol__tick and cw_br__tick (once per turn at Bridge); the BEFORE
   UPDATE trigger cw_ol_seat_idle (cw_ol__seat_idle) zeroes it whenever away
@@ -1244,7 +1261,9 @@ gameShelf(v) picks the levels from an online or Practice view:
 Each shelf numbers its glasses' clip ids (SHELF.n), so two shelves on one
 screen (a round-done panel under the scores sheet) never share an id.
 Lobby glasses (Dec 2026): each seat in the lobby (olLobbyHTML) shows a small
-glass of its drink, 85% full.
+glass of its drink, 85% full. Your own is a button (#olDrink): it opens
+drinkPickerHTML under the seats, and a pick saves your drink of choice as
+the Players page does and sets your seat's drink (cw_ol_drink, §16 Lobby).
 The exchange pour (Dec 2026): once President's hand-done panel has gone,
 pdPourHTML pours on the felt in place of the empty-felt suits. Scum's glass
 lifts and tips toward the President's, a stream arcs across, and Scum's
@@ -3287,7 +3306,10 @@ cw_ol_kept, cw_ol_live, cw_ol_rejoin, undo, olUndoWhat, cw_ol__undo,
 cw_ol__undo_what, rematch, cw_ol_rematch, nextDealer, ol.endHold, OL_END_MS,
 Your lead, ol.leadAt, ol-bc, ol-bb, olTurned, rotate, orientationchange, visualViewport, olDocTitle, tab title, hidTick,
 olFun, olFunHTML, olFunEvs, olFunLeft, OL_FUN_MS, fun splash, crash splash, hooked splash, crashed, hooked,
-olOpenHTML, olGameKey, olSeen, olTableSub, ol.lobAll, data-ollob, All games
+olOpenHTML, olGameKey, olSeen, olTableSub, ol.lobAll, data-ollob, All games,
+lobby cards, olLobbyCards, lobby game change, olGameOpts, gameReq, game_req,
+cw_ol_game_ask, cw_ol_game_vote, cw_ol_drink, ol-gvote, ol.gameNew, OL_GNEW_MS,
+ol.drinkPick, olDrink, ol-dpk
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, first version. Whist only; no Twist online. Open
 to everyone since Dec 2026 (admin only before, §14). Practice against bots (§17) draws on this table view.
@@ -3321,9 +3343,29 @@ Server (tables in §3):
   last 2h whose host was seen in the last 60s, §3), cw_ol_set_table and
   cw_ol_order (host, lobby; §16 Table mode), cw_ol_resize (host, lobby: the
   lobby's − N seats + stepper, olSeatRange; §3),
+  cw_ol_game_ask, cw_ol_game_vote and cw_ol_drink (lobby; §16 Lobby, §3),
   cw_ol_live and cw_ol_rejoin (Games in progress, §3), cw_ol_rematch (Done).
   Moves lock the table row, so double taps and
   racing polls serialise.
+Lobby (Dec 2026):
+- Rating cards: each seat's card leads its glass (olLobbyCards), by the
+  table's own game's rating: Whist's online Elo, Bridge's (brStats) or the
+  other game's (gmStats, §31), face down until ranked; a bot by BOT_ELO.
+  None at a two-seat Whist or Shithead table, which aren't rated.
+- Your drink: tap your glass (§9 Lobby glasses).
+- Size: the host's − N seats + stepper (olSeatRange, cw_ol_resize).
+- Game change: the host's Game select (Whist plus otherGames(), and the
+  table's own game if it isn't listed) sends cw_ol_game_ask with the host's
+  Online-page settings for that game (olGameOpts) and the current size.
+  With another person seated it opens a vote: a panel (.ol-gvote) names the
+  game and who is still to answer, with Agree or No for each person yet to
+  answer and Cancel for the host; one No ends it. A newcomer joining
+  mid-vote has to agree too. Deal is greyed while it is open; picking again
+  replaces it. Alone with bots it switches at once. Once it lands, every
+  page shows "Now playing X" for OL_GNEW_MS (4s, ol.gameNew) and buzzes.
+  Not built: the new game's options in the lobby; re-checking a vote when
+  its last holdout leaves (the next answer settles it); invites already
+  sent still name the old game.
 Six-suit tables (Dec 2026, open to everyone; admin only until Dec 2026; first planned as the four suits
 plus Stout and Lager, built as six drinks): 6–7 players only. The Deck
 row (Standard / Drinks, ol.suits) shows on the host and With bots forms

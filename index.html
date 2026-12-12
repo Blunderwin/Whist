@@ -925,6 +925,9 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .tbl:not(.ol-board) .ol-ann .pint .score,.lo-tbl .say .pint .score{font-size:13px}
 .ol-seats .ol-lg{display:inline-block;width:20px;height:30px;margin-right:8px;vertical-align:middle;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .ol-seats .ol-lg svg{display:block;width:100%;height:100%}
+.ol-seats button.ol-lg{padding:0;border:0;background:none;cursor:pointer;border-radius:4px}
+.ol-seats .elo-card.sm{margin:0 8px 0 0;vertical-align:middle}
+.ol-gvote{margin-top:12px;padding:10px 12px;border:1px solid var(--gold);border-radius:8px;text-align:center}
 .pd-pour{position:absolute;left:50%;top:44%;z-index:2;display:grid;font-size:clamp(8.5px,2.9cqh,12px);line-height:1.2;transform:translate(-50%,-50%);pointer-events:none}
 .ol-felt:has(> .ol-box) .pd-pour{top:auto;bottom:126px;transform:translateX(-50%)}
 .pd-pr{grid-area:1/1;position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;width:12em;padding-top:2.6em;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
@@ -10451,7 +10454,7 @@ function olKept(){ try{ const k = JSON.parse(LS.get("cw_ol_kept") || "{}"); retu
 function olKeep(code, token){ const k = olKept(); delete k[code]; k[code] = token; LS.set("cw_ol_kept", JSON.stringify(Object.fromEntries(Object.entries(k).slice(-20)))); }
 async function olEnter(r){
   nameOk.clear();
-  Object.assign(ol, { code:r.code, token:r.token, watch:!!r.watch, view:null, err:"", form:"", sel:null, hold:null, linger:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, botAt:null, ann:null, pre:null, brPre:null, land:null, back:null, menu:false, endHold:null, leadAt:null, cbSel:null, cbPad:null, local:null, lo:null, invOpen:false, invited:{}, invQ:"" });
+  Object.assign(ol, { code:r.code, token:r.token, watch:!!r.watch, view:null, err:"", form:"", sel:null, hold:null, linger:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, botAt:null, ann:null, pre:null, brPre:null, land:null, back:null, menu:false, endHold:null, leadAt:null, cbSel:null, cbPad:null, local:null, lo:null, invOpen:false, invited:{}, invQ:"", drinkPick:false, gameNew:null });
   olChatReset();
   LS.set(OL_KEY, JSON.stringify({ code:r.code, token:r.token, watch:!!r.watch }));
   if(r.token) olKeep(r.code, r.token);
@@ -10523,7 +10526,7 @@ async function olRejoin(code){
 }
 async function olSend(fn, args){
   if(!ol.local && ol.view && ol.view.gm){
-    if(/^cw_ol_(add_bot|drop_bot|vote|order|set_table|resize)$/.test(fn)){ await Online.rpc(fn, { p_code:ol.code, p_token:ol.token, ...args }); return olPoll(); }
+    if(/^cw_ol_(add_bot|drop_bot|vote|order|set_table|resize|game_ask|game_vote|drink)$/.test(fn)){ await Online.rpc(fn, { p_code:ol.code, p_token:ol.token, ...args }); return olPoll(); }
     return olApply(await olGm({ op:fn==="gm_start" ? "start" : "move", code:ol.code, token:ol.token, fn, a:args }));
   }
   if(ol.local && ol.local.sh){ shAct(ol.local, fn, args); olApply(shView(ol.local)); shKick(); return; }
@@ -10560,6 +10563,8 @@ async function olPoll(){
     if(ol.code===code && /^No table/.test(e.message || "")){ olForget(); ol.err = e.message; render(); }
   }finally{ ol.polling = false; }
 }
+// How long "Now playing X" shows in a lobby after an agreed game change (§16 Lobby).
+const OL_GNEW_MS = 4000;
 function olApply(v){
   if(!v) return;
   if(typeof v.now==="number") ol.skew = v.now - Date.now();
@@ -10571,6 +10576,7 @@ function olApply(v){
   ol.view = v; ol.err = ""; ol.peek = false;
   if(msgs) olMsgsIn(msgs);
   olBanter(prev, v);
+  if(prev && prev.code===v.code && prev.status==="lobby" && v.status==="lobby" && (prev.game || "whist")!==(v.game || "whist")){ ol.gameNew = { code:v.code, game:v.game || "whist", until:Date.now() + OL_GNEW_MS }; olBuzz([30,40,30]); setTimeout(()=>{ if(state.tab==="online") render(); }, OL_GNEW_MS + 100); }
   if(!v.bridge && !v.drawn && Array.isArray(v.rounds) && v.status==="done" && prev && prev.code===v.code && prev.status==="play"){
     const fin = v.rounds.at(-1) || {};
     ol.endHold = { ...prev, status:"done", end:true, hand:[], trick:[], lastTrick:v.lastTrick, rounds:v.rounds || prev.rounds, tricks:fin.tricks || prev.tricks, turn:null, deadline:null, paused:false, pauseReq:null };
@@ -11490,24 +11496,49 @@ function olSeatRange(v){
   const hi = v.game==="bridge" ? 0 : v.cb ? 4 : v.gm ? OL_GM_MAX[v.game] || 0 : 7;
   return hi > base ? [Math.max(base, v.players.length), hi] : null;
 }
+// Each lobby seat's rating card (§16 Lobby): the table's own game's rating, face down until ranked; a bot by BOT_ELO. None where that game is unrated: Whist and Shithead at two.
+function olLobbyCards(v){
+  const k = v.game || "whist", ps = v.players;
+  if(v.maxSeats===2 && (k==="whist" || k==="shithead")) return ps.map(()=> "");
+  const elo = k==="whist" ? eloRatings(state.games.online || []) : null;
+  const st = k==="bridge" ? brStats(state.games.bridge || []) : GM_HOF[k] ? gmStats(k, (state.games.other || {})[k] || [], k==="cribbage" && v.maxSeats===2) : null;
+  const need = k==="bridge" ? BR_HOF_MIN : GM_HOF_MIN, done = nm=>{ const p = st && st.players.find(x=> x.name===nm); return p ? (k==="bridge" ? p.games : p.rated) : 0; };
+  return ps.map(p=> p.bot ? eloCardHTML(eloCard(BOT_ELO[p.bot] ?? ELO_START), 'sm') : elo ? eloChipHTML(elo, p.name) : eloCardHTML(st && done(p.name)>=need && st.elo[p.name]!=null ? eloCard(st.elo[p.name]) : null, 'sm'));
+}
+// The options a lobby game change sends (§16 Lobby): the host's own settings for that game from the Online page; the server clamps them.
+function olGameOpts(k){
+  if(k==="whist") return { cards:ol.cards, suits:ol.suits };
+  if(k==="bridge") return { form:ol.brForm };
+  if(k==="cribbage") return cbOpts();
+  return gmForm(k).o;
+}
 function olLobbyHTML(v, fb){
   const rg = v.isHost && !ol.local && !ol.watch ? olSeatRange(v) : null;
+  const gk = v.game || "whist", gq = v.gameReq || null, me = !ol.watch && !ol.local && v.meName ? v.meName : null, rk = olLobbyCards(v);
+  const glass = (p, i)=>{ const g = drinkSVG(DRINKS.some(d=> d.key===p.drink) ? p.drink : drinkFor(p.name), 85, "lg" + i); return p.name===me ? `<button type="button" class="ol-lg" id="olDrink" aria-label="Change your drink" aria-expanded="${!!ol.drinkPick}">${g}</button>` : `<span class="ol-lg" aria-hidden="true">${g}</span>`; };
+  const gnew = ol.gameNew && ol.gameNew.code===v.code && ol.gameNew.game===gk && Date.now() < ol.gameNew.until ? `<div class="feedback" role="status" style="text-align:center"><span class="tag good">Now playing ${esc(OL_GAME_NAME[gk])}</span></div>` : "";
+  const gvote = gq ? (()=>{ const yes = gq.yes || [], wait = (gq.need || []).filter(n=> !yes.includes(n)); return `<div class="ol-gvote" role="status"><b>${gq.by===me ? "You asked" : `${esc(gq.by)} asks`} to switch to ${esc(OL_GAME_NAME[gq.game] || gq.game)}</b><div class="picker-hint">${wait.length ? `Waiting for ${wait.map(n=> esc(n)).join(", ")}.` : "Everyone's agreed."} One No keeps ${esc(OL_GAME_NAME[gk])}; Deal waits for the vote.</div>${me && !yes.includes(me) ? `<div class="row" style="justify-content:center;gap:8px;margin-top:8px"><button type="button" class="btn sm" data-olgv="1">Agree</button><button type="button" class="btn sm ghost" data-olgv="0">No</button></div>` : v.isHost ? `<div class="row" style="justify-content:center;margin-top:8px"><button type="button" class="btn sm ghost" data-olgv="0">Cancel</button></div>` : ""}</div>`; })() : "";
+  const gl = [["whist", "Whist"], ...otherGames()]; if(!gl.some(([k])=> k===gk)) gl.push([gk, OL_GAME_NAME[gk]]);
+  const gpick = v.isHost && !ol.local && !ol.watch && !v.settings.daily && !v.settings.challenge ? `<label class="fld" for="olGame">Game</label><select id="olGame">${gl.map(([k, l])=>`<option value="${k}"${k===(gq ? gq.game : gk) ? " selected" : ""}>${esc(l)}</option>`).join("")}</select><div class="picker-hint">${v.players.some(p=> !p.bot && p.name!==v.meName) ? "Everyone seated has to agree before the game changes." : "Changes straight away while it's just you and bots."} Uses your settings for that game from the Online page.</div>` : "";
   const ps = v.players, full = ps.length>=v.maxSeats, sc = v.settings.startCards, br = v.game==="bridge", cb = !!v.cb, gm = !!v.gm, tm = !br && !cb && !gm && !!v.settings.table;
   const mv = (i, d)=> `<button type="button" class="btn sm ghost" data-olmv="${i}:${d}" aria-label="Move ${esc(ps[i].name)} ${d<0 ? "up" : "down"}"${ps[i + d] ? "" : " disabled"}>${d<0 ? "&uarr;" : "&darr;"}</button>`;
   return `<section class="panel">
     <div class="hof-head"><h2>Table</h2><span class="pill">${tm ? "At the table" : v.public ? "Public" : "Private"}</span></div>
     <div class="ol-code">${esc(v.code)}</div>
     <div class="sub" style="text-align:center">${ps.length} of ${v.maxSeats} seated · ${br ? `Bridge · ${v.settings.form==="chicago" ? "Chicago" : "Rubber"}` : gm ? esc(gmLobbySub(v)) : cb ? `Cribbage · first to ${v.o.goal}${v.o.multi ? " · multi-crib" : ""}${v.o.comp ? " · competitive crib" : ""}` : `first hand ${sc} card${sc===1 ? "" : "s"}${v.settings.suits===6 ? " · drinks deck" : ""}`}</div>
+    ${gnew}${gvote}
     ${ol.watch ? `<div class="picker-hint" style="text-align:center;margin-top:10px">${tm ? "This screen is the table." : "Watching."} The game shows here once the host deals.</div>` : `<button type="button" class="btn ghost" id="olShare" style="margin-top:12px">Share the link</button>${olInviteHTML(v)}${tm && !v.isHost ? `<button type="button" class="btn ghost" id="olBeTable" style="margin-top:8px">Make this device the table</button>` : ""}`}
+    ${gpick}
     ${v.isHost && !br && !cb && !gm ? `<div class="seg sp-mode" style="margin-top:12px"><button type="button" class="btn sm ghost segbtn" data-oltm="0" aria-pressed="${!tm}">Online</button><button type="button" class="btn sm ghost segbtn" data-oltm="1" aria-pressed="${tm}">At the table</button></div><div class="picker-hint">${tm ? "Everyone in one room, phones as hands. Put an iPad or spare screen in the middle: Online, Join a game, this code, Watch / be the table. 90 seconds a turn." : "Played from anywhere. 30 seconds a turn."}</div>` : ""}
     ${tm ? `<div class="picker-hint" style="text-align:center;margin-top:6px">${v.screen ? "Table screen connected." : "No table screen yet."}</div>` : ""}
-    <ul class="standings ol-seats">${ps.map((p,i)=>`<li data-sn="${i}"${p.name===v.meName ? ' class="is-live"' : ""}><span><span class="pos">${i+1}</span><span class="ol-lg" aria-hidden="true">${drinkSVG(DRINKS.some(d=> d.key===p.drink) ? p.drink : drinkFor(p.name), 85, "lg" + i)}</span>${esc(p.name)}</span><span class="pts">${[p.host ? "host" : "", p.bot ? "bot · " + ((PR_LEVELS.find(l=> l[0]===p.bot) || [])[1] || p.bot) : "", p.name===v.meName ? "you" : ""].filter(Boolean).join(" · ")}${v.isHost && tm ? ` ${mv(i, -1)}${mv(i, 1)}` : ""}${v.isHost && p.bot ? ` <button type="button" class="btn sm ghost" data-oldrop="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">&times;</button>` : ""}</span></li>`).join("")}</ul>
-    ${rg ? `<div class="row" style="margin-top:12px;align-items:center;justify-content:center;gap:10px"><button type="button" class="btn sm ghost" data-olsz="-1" aria-label="One seat fewer"${v.maxSeats<=rg[0] ? " disabled" : ""}>&minus;</button><span>${v.maxSeats} seats</span><button type="button" class="btn sm ghost" data-olsz="1" aria-label="One seat more"${v.maxSeats>=rg[1] ? " disabled" : ""}>+</button></div>` : ""}
+    <ul class="standings ol-seats">${ps.map((p,i)=>`<li data-sn="${i}"${p.name===v.meName ? ' class="is-live"' : ""}><span><span class="pos">${i+1}</span>${rk[i]}${glass(p, i)}${esc(p.name)}</span><span class="pts">${[p.host ? "host" : "", p.bot ? "bot · " + ((PR_LEVELS.find(l=> l[0]===p.bot) || [])[1] || p.bot) : "", p.name===v.meName ? "you" : ""].filter(Boolean).join(" · ")}${v.isHost && tm ? ` ${mv(i, -1)}${mv(i, 1)}` : ""}${v.isHost && p.bot ? ` <button type="button" class="btn sm ghost" data-oldrop="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">&times;</button>` : ""}</span></li>`).join("")}</ul>
+        ${me ? (ol.drinkPick ? `<div class="ol-dpk">${drinkPickerHTML(me)}</div>` : `<div class="picker-hint" style="text-align:center;margin-top:6px">Tap your glass to change your drink.</div>`) : ""}
+        ${rg ? `<div class="row" style="margin-top:12px;align-items:center;justify-content:center;gap:10px"><button type="button" class="btn sm ghost" data-olsz="-1" aria-label="One seat fewer"${v.maxSeats<=rg[0] ? " disabled" : ""}>&minus;</button><span>${v.maxSeats} seats</span><button type="button" class="btn sm ghost" data-olsz="1" aria-label="One seat more"${v.maxSeats>=rg[1] ? " disabled" : ""}>+</button></div>` : ""}
     ${v.isHost && !full ? `<div class="row" style="margin-top:12px"><select id="olBotLv" aria-label="Bot level">${(Ls=> Ls.map(([k,l])=>`<option value="${k}"${k===(Ls.some(x=> x[0]===ol.botLevel) ? ol.botLevel : "hard") ? " selected" : ""}>${l}</option>`).join(""))(state.admin && !br && !cb && !gm ? PR_LEVELS : BOT_LEVELS)}</select><button type="button" class="btn ghost" id="olAddBot">Add a bot</button></div>` : ""}
     ${v.isHost && br
-      ? `<label class="fld" for="brPartner">Your partner</label><select id="brPartner">${[["", "Drawn at random"], ...ps.filter(p=> p.name!==v.meName).map(p=> [p.name, p.name])].map(([k,l])=>`<option value="${esc(k)}"${k===ol.brPartner ? " selected" : ""}>${esc(l)}</option>`).join("")}</select><button type="button" class="btn" id="brStart" style="margin-top:12px"${full ? "" : " disabled"}>Deal</button><div class="picker-hint" style="text-align:center;margin-top:6px">Bridge needs four. Partners sit opposite; seats and the first dealer are drawn at random.</div>`
+      ? `<label class="fld" for="brPartner">Your partner</label><select id="brPartner">${[["", "Drawn at random"], ...ps.filter(p=> p.name!==v.meName).map(p=> [p.name, p.name])].map(([k,l])=>`<option value="${esc(k)}"${k===ol.brPartner ? " selected" : ""}>${esc(l)}</option>`).join("")}</select><button type="button" class="btn" id="brStart" style="margin-top:12px"${full && !gq ? "" : " disabled"}>Deal</button><div class="picker-hint" style="text-align:center;margin-top:6px">Bridge needs four. Partners sit opposite; seats and the first dealer are drawn at random.</div>`
       : v.isHost
-      ? `<button type="button" class="btn" id="olStart" style="margin-top:12px"${ps.length < (v.settings.min || (v.settings.suits===6 ? 6 : 2)) ? " disabled" : ""}>Deal${full ? "" : ` with ${ps.length}`}</button><div class="picker-hint" style="text-align:center;margin-top:6px">${v.settings.suits===6 && ps.length < 6 ? "The drinks deck needs 6 or more: add bots or wait for players." : tm ? "Sit round the table in this order, clockwise, the first at the left end of the table screen." : v.settings.nextDealer!=null ? "A rematch: same seats as last game, and the deal moves one along." : gm && ps.length < v.settings.min ? `${esc(OL_GAME_NAME[v.game])} needs ${v.settings.min} or more: add bots or wait for players.` : cb ? "Seats are drawn at random when you deal; at four, partners sit opposite. The lowest cut deals first." : "Seats are drawn at random when you deal."}</div>`
+      ? `<button type="button" class="btn" id="olStart" style="margin-top:12px"${ps.length < (v.settings.min || (v.settings.suits===6 ? 6 : 2)) || gq ? " disabled" : ""}>Deal${full ? "" : ` with ${ps.length}`}</button><div class="picker-hint" style="text-align:center;margin-top:6px">${v.settings.suits===6 && ps.length < 6 ? "The drinks deck needs 6 or more: add bots or wait for players." : tm ? "Sit round the table in this order, clockwise, the first at the left end of the table screen." : v.settings.nextDealer!=null ? "A rematch: same seats as last game, and the deal moves one along." : gm && ps.length < v.settings.min ? `${esc(OL_GAME_NAME[v.game])} needs ${v.settings.min} or more: add bots or wait for players.` : cb ? "Seats are drawn at random when you deal; at four, partners sit opposite. The lowest cut deals first." : "Seats are drawn at random when you deal."}</div>`
       : `<div class="picker-hint" style="text-align:center">${tm ? "Sit round the table in this order, clockwise. " : ""}Waiting for the host to deal.</div>`}
       ${olChatLink(v)}
       ${fb}
@@ -12153,6 +12184,18 @@ function wireOnline(){
   const addBot = $("#olAddBot"); if(addBot) addBot.onclick = ()=> olAct(()=>{ const lv = $("#olBotLv"), lvl = lv ? lv.value : ol.botLevel, b = olBotPick(ol.view, lvl); return olSend("cw_ol_add_bot", { p_level:lvl, p_persona:b.persona, p_drink:b.drink, p_name:b.name, p_admin:state.admin ? adminCode : null }); });
   $$("#app [data-oldrop]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_drop_bot", { p_name:b.dataset.oldrop })));
   $$("#app [data-olsz]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_resize", { p_seats:ol.view.maxSeats + Number(b.dataset.olsz) })));
+  const gSel = $("#olGame"); if(gSel) gSel.onchange = ()=>{ const k = gSel.value; if(!ol.view || k===(ol.view.game || "whist")) return; olAct(()=> olSend("cw_ol_game_ask", { p_game:k, p_opts:olGameOpts(k), p_seats:ol.view.maxSeats })).then(render); };
+  $$("#app [data-olgv]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_game_vote", { p_yes:b.dataset.olgv==="1" })));
+  const dk = $("#olDrink"); if(dk) dk.onclick = ()=>{ ol.drinkPick = !ol.drinkPick; render(); };
+  $$("#app .ol-dpk [data-drink]").forEach(b=> b.onclick = ()=>{
+    const nm = ol.view && ol.view.meName, key = b.dataset.drink; if(!nm) return;
+    const cur = drinkFor(nm);
+    if(key!==cur && !unlockedFor(nm).has(key)) return;
+    if(key!==cur){ state.drinks[nm.trim().toLowerCase()] = key; PlayerDirectory.setDrink(nm, key); }
+    shuffleOff(nm);
+    ol.drinkPick = false;
+    olAct(()=> olSend("cw_ol_drink", { p_drink:key })).then(render);
+  });
   const menu = $("#olMenu"); if(menu) menu.onclick = ()=>{ ol.menu = ol.menu ? false : "new"; render(); };
   $$("#app [data-olmenu]").forEach(b=> b.onclick = ()=>{ ol.menu = false; render(); });
   const pz = $("#olPause");

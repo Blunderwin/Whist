@@ -66,7 +66,8 @@ async function encrypt(sub, text){
 }
 async function push(sub, text){
   const r = await fetch(sub.endpoint, { method:"POST", headers:{ Authorization:await vapidAuth(sub.endpoint), "Content-Encoding":"aes128gcm", "Content-Type":"application/octet-stream", TTL:"900", Urgency:"high" }, body:await encrypt(sub, text) });
-  await r.body?.cancel();
+  if(r.status >= 300) console.warn("Push refused:", r.status, new URL(sub.endpoint).host, (await r.text()).slice(0, 200));
+  else await r.body?.cancel();
   return r.status;
 }
 async function rpc(fn, args){
@@ -90,21 +91,21 @@ Deno.serve(async req=>{
   try{
     const r = await rpc("cw_push__invite", { p_code:String(b.code), p_token:String(b.token), p_names:names });
     const text = JSON.stringify({ title:`${GAME[r.game] || "Cards"} with ${r.from}?`, body:`Table ${r.code}`, code:r.code, tag:"cw-inv-" + r.code });
-    const sent = [], failed = [], gone = [];
+    const sent = [], failed = [], gone = [], codes = [];
     await Promise.all(r.to.map(async t=>{
       let ok = false;
       for(const s of t.subs){
         try{
           const st = await push(s, text);
+          codes.push(st);
           if(st===404 || st===410) gone.push(s.endpoint);
           else if(st >= 200 && st < 300) ok = true;
-          else console.warn("Push refused:", st, new URL(s.endpoint).host);
-        }catch(e){ console.warn("Push failed:", e); }
+        }catch(e){ codes.push(String(e && e.message || e)); console.warn("Push failed:", e); }
       }
       (ok ? sent : failed).push(t.name);
     }));
     if(gone.length) await rpc("cw_push__gone", { p_endpoints:gone }).catch(e=> console.warn("Prune failed:", e));
-    return reply({ sent, failed, skip:r.skip });
+    return reply({ sent, failed, skip:r.skip, codes });
   }catch(e){
     return reply({ error:String(e && e.message || e) }, 400);
   }
