@@ -4,7 +4,7 @@ import { webcrypto } from "node:crypto";
 import { grab, readPage } from "./labengine.mjs";
 
 const NAMES = ["gmT", "bShuffle", "EU_RANKS", "EU_SAME", "EU_LV", "euSuit", "euPow", "euTop", "euLegal", "euDeck", "euPts", "euNew", "euDeal", "euNext", "euGo", "euBid",
-  "euDiscard", "euPlay", "euEnd", "euAct", "euView", "euSee", "euSample", "euRoll", "euBury", "euPassFit", "euPool", "euBidSim", "euBotBid", "euBotDisc", "euBotPlay", "euAuto", "euBotMove"];
+  "euDiscard", "euPlay", "euEnd", "euAct", "euView", "euSee", "euSample", "euRoll", "euBury", "euBidSim", "euBotBid", "euBotDisc", "euBotPlay", "euAuto", "euBotMove"];
 const html = readPage(), warns = [];
 const P = new Function("crypto", "console", NAMES.map(x=> grab(html, x)).join("\n") + `\nreturn { ${NAMES.join(", ")} };`)(webcrypto, { ...console, warn:(...a)=> warns.push(a.map(String).join(" ")) });
 

@@ -885,7 +885,7 @@ function loView(M, me = 0){
 }
 const EU_RANKS = "9TJQKA";
 const EU_SAME = { C:"S", S:"C", H:"D", D:"H" };
-const EU_LV = { easy:{ bid:10, play:12, rand:.25, ms:0, bar:.2 }, medium:{ bid:30, play:40, rand:0, ms:0, bar:.2 }, hard:{ bid:80, play:120, rand:0, ms:400, bar:.2 } };
+const EU_LV = { easy:{ bid:10, play:12, rand:.25, ms:0, bar:.2 }, medium:{ bid:30, play:40, rand:0, ms:0, bar:.2 }, hard:{ bid:240, play:360, rand:0, ms:400, bar:.2, same:1 } };
 function euSuit(c, tr){ return tr && c[0]==="J" && c[1]===EU_SAME[tr] ? tr : c[1]; }
 function euPow(c, tr, led){
   const r = EU_RANKS.indexOf(c[0]);
@@ -1062,13 +1062,13 @@ function euBury(h, tr){
   const n = q=> h.filter(x=> euSuit(x, tr)===q).length, off = h.filter(x=> euSuit(x, tr)!==tr), side = off.filter(x=> x[0]!=="A"), pool = side.length ? side : off.length ? off : h;
   return pool.reduce((a, x)=> (n(euSuit(x, tr)) - n(euSuit(a, tr)) || euPow(x, tr, euSuit(x, tr)) - euPow(a, tr, euSuit(a, tr))) < 0 ? x : a);
 }
-function euBidSim(M, s, t, alone, order, L){
+function euBidSim(M, s, t, alone, order, L, D){
   const c = M.cur, d = c.dealerIndex, mine = new Set(c.hands[s]), out = alone ? (s + 2) % 4 : null, me = s % 2, pool = [], t0 = Date.now();
   for(const r of EU_RANKS) for(const q of "CDHS"){ const x = r + q; if(!mine.has(x) && x!==c.up) pool.push(x); }
   let sum = 0, k = 0;
   for(; k<L.bid; k++){
     if(L.ms && k >= 8 && Date.now() - t0 > L.ms / 4) break;
-    const P = bShuffle(pool.slice()), H = [0, 1, 2, 3].map(x=> x===s ? c.hands[s].slice() : P.splice(0, 5));
+    const P = D ? D[k].slice() : bShuffle(pool.slice()), H = [0, 1, 2, 3].map(x=> x===s ? c.hands[s].slice() : P.splice(0, 5));
     if(order && out!==d){ H[d].push(c.up); H[d].splice(H[d].indexOf(euBury(H[d], t)), 1); }
     let lead = (d + 1) % 4; if(lead===out) lead = (lead + 1) % 4;
     const p = euPts(euRoll(H, [], lead, t, [0, 0], out, true), s, alone);
@@ -1079,9 +1079,15 @@ function euBidSim(M, s, t, alone, order, L){
 function euBotBid(M, s, lv){
   const c = M.cur, L = EU_LV[lv] || EU_LV.medium, up = c.up[1], stuck = M.phase==="bid2" && s===c.dealerIndex;
   const opts = M.phase==="bid1" ? [[up, false], [up, true]] : "CDHS".split("").filter(t=> t!==up).flatMap(t=> [[t, false], [t, true]]);
+  let D = null;
+  if(L.same){
+    const mine = new Set(c.hands[s]), pool = [];
+    for(const r of EU_RANKS) for(const q of "CDHS"){ const x = r + q; if(!mine.has(x) && x!==c.up) pool.push(x); }
+    D = Array.from({ length:L.bid }, ()=> bShuffle(pool.slice()));
+  }
   let best = opts[0], bv = -Infinity;
   for(const [t, al] of opts){
-    const v = euBidSim(M, s, t, al, M.phase==="bid1", L) + (L.rand ? (Math.random() - .5) * L.rand * 4 : 0);
+    const v = euBidSim(M, s, t, al, M.phase==="bid1", L, D) + (L.rand ? (Math.random() - .5) * L.rand * 4 : 0);
     if(v > bv){ bv = v; best = [t, al]; }
   }
   if(bv < (L.bar ?? .2) && !stuck) return { k:"pass" };
@@ -1200,7 +1206,7 @@ const GAMES = {
     step:M=> [M.dealNo, M.phase, M.trickNo, M.trick.length, M.turn].join("."), round:M=> M.roundIdx,
     rec:M=> ({ startDealer:M.startDealer, ...gmRec(M.players.map((_, s)=> M.scores[s % 2]), false, { goal:M.o.goal, sides:[[0, 2], [1, 3]], hands:M.rounds }) }) },
 };
-return { GAMES, BV:"9f7860b2" };
+return { GAMES, BV:"86fd0a27" };
 })();
 // <<< games engine
 

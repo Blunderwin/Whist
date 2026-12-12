@@ -621,7 +621,16 @@ tables and cw_players took anon insert and update on all rows.
   Roster: cw_player_add(names text[]) adds up to 20 new rows (1–40
   characters, no control characters); cw_player_set(name, field 'drink'
   | 'shuffle' | 'prefs', value jsonb, 2,000 characters max) sets one,
-  adding the row. Rows are never renamed.
+  adding the row. The app never renames a row; a rename is a one-off SQL
+  editor job across cw_players.name (normalized_name is generated from it,
+  lower(trim(name)), and can't be written), cw_online_games (players,
+  winner), cw_ol_seats.name, cw_ol_msgs.name, cw_ol_events.data and
+  cw_dd_runs (name, norm). The same transaction adds the old lower-cased
+  name to the row's prefs.was (and a prefs.nick, §21, to keep it quiet).
+  The PIN follows (passes are keyed by player_id), and followRename moves
+  a device's remembered name, Your name and pass at boot, so nobody signs
+  in again. Run it only once the player's devices have the code that
+  reads prefs.was. First done Dec 2026.
   PIN passes: cw_player_passes — token_hash pk, player_id →
   cw_player_locks on delete cascade, made_at, expires_at; RLS on, no
   grants. cw_lock_pass(name, pass, keep) runs cw_lock_check and returns a
@@ -6603,7 +6612,8 @@ bot level, suit order, trumps on the left, hook warning, auto-play,
 pfbid, bidTap, bid method, tap twice, flick to bid, ol.bidSel, olBidDrag,
 tap and tick, confirm bid, ol-bok, data-olbok, data-brbok, bidPref,
 ol.brSel, pfchat, pfemo, pubChat, emotes, public chat, ol.trSel, data-oltok,
-trumps confirm, trTap
+trumps confirm, trTap, nick, nickname, nickFor, meShown, data-pfnick,
+nickWatch, nickObs, followRename, was, quiet rename
 ════════════════════════════════════════════════════════════
 Status: Dec 2026. Per-player settings, only for a player with a PIN (§20
 Player PINs).
@@ -6639,7 +6649,20 @@ Player PINs).
   unlock with a Ratings drink (§15 Drink Unlocks); bot easy|medium|hard;
   suits one of SUIT_ORDERS (DCHS; SHCD until Dec 2026); trumpsLeft (true); hook (true);
   bidTap tap|double|confirm|flick (confirm; tap until Dec 2026); autoPlay (false); pubChat (true) and
-  emotes (true), §22 Chat & Emotes.
+  emotes (true), §22 Chat & Emotes; nick (none); was (none, §3).
+- Nickname (nick, Dec 2026): what a player sees instead of their own
+  name, meant for a quiet rename (§3). Set only in admin mode (the
+  Nickname field at the top of Settings, data-pfnick, 24 characters,
+  empty clears it); nick and was don't count towards "N changed".
+  nickFor(nm) gives it only where isMe(nm), so on devices that remember
+  them; everyone else sees the roster name. shortNames uses it whole, and
+  meShown feeds the me chip. nickWatch (called each render, idle unless
+  the remembered player or nickname changed) walks the page once, then a
+  MutationObserver swaps the full roster name for the nickname in text
+  nodes and title, aria-label, placeholder and alt, never in values,
+  textareas or data-*, so identity is untouched. A nickname containing
+  the roster name is ignored. Not covered: the first name alone typed in
+  chat, and Setup name fields (their value is the roster name).
 - Theme and felt: applyPrefs toggles th-dark (§11) and sets
   html[data-felt], whose --felt-a/--felt-b feed every .ol-felt gradient;
   data-fdesign sets --fd-bg (the .ol-felt::before pattern, hatch by
@@ -9056,7 +9079,7 @@ euPanelHTML, euTableHTML, euDoneHTML, euWire, olLed, bowers, left bower,
 right bower, order up, go alone, stick the dealer, march, euchred, bury,
 cw_eu_games, tools/eutest.mjs, data-eubid, data-eudisc, ol.euLevel,
 ol.euGoal, ol.euAlone, ol.euSel, ol.euK, eu-acts, EUE, EUM, EUH, EUHB,
-EUHC, EUHS, EUH0, EUH6, EUHPB, EUHPP, EUHI, same deals, euPassFit, euPool,
+EUHC, EUHS, EUH0, EUH6, EUHPB, EUHPP, EUHI, same deals, reading passes,
 eu-role, makers, defenders, role line
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026 in one pass (§31's phases 1–5 together): Practice
@@ -9148,19 +9171,17 @@ Hall of Fame (§31): GM_HOF euchre; gmNorm side = seat % 2; len √(goal ÷ 10);
 Calling fold and Biggest win. gmSaved counts sides as Cribbage at four.
 Check: node tools/eutest.mjs (bowers, legal cards, trick winners, scoring,
 both rounds of calling, the stuck dealer, alone, views, bot-only games at
-every level through JSON round trips). The check and the lab copy eu*
-functions out of the page by name (NAMES in tools/eutest.mjs, the list in
-tools/labengine.mjs): a new eu* function goes into both, or every bot move
-throws and plays euAuto (11 Dec 2026, a void lab run).
+every level through JSON round trips). The check, the lab and cw-games copy
+eu* functions out of the page by name (NAMES in tools/eutest.mjs; GM_NAMES
+in tools/labengine.mjs, which gamelab.mjs and cwgames.mjs share): a new eu*
+function goes into both lists, or every bot move throws and plays euAuto
+(11 Dec 2026, a void lab run). A change to EU_LV or a bot reaches online
+play only through cwgames.mjs and a cw-games redeploy (§30).
 Lab (§32): game=euchre, players 4, partners share a variant; unit point
 margin, a win is a positive margin. Variants on Hard: EUHB (bar 0.4), EUHB0
 (bar 0), EUHC (80 / 120, same), EUHC0 (EUHC, bar 0), EUHS (240 / 360, no
 same), EUHCS (as EUH), EUH0 (the old Hard), EUH6 (480 / 720), EUHPB (old
-call samples), EUHPP (old play samples), EUHI and EUHI2 (inf 1 and 2:
-calling redeals a sample, up to 20 times, by euPassFit, until no seat that
-passed this deal holds a calling hand; a first-round pass is read on the up
-suit, the dealer's with the up card, a second-round one on every other
-suit). Results, 11 Dec 2026, against the
+call samples), EUHPP (old play samples). Results, 11 Dec 2026, against the
 old Hard: Medium -1.0 +/-0.45 and Easy -7.4 +/-0.7 a game (goal 10), so the
 levels are well apart; bar 0.4 flat, bar 0 worse (-0.32 +/-0.22, goal 5;
 -0.37 +/-0.29 with same, goal 10), so the rollouts flatter the makers and
@@ -9168,7 +9189,11 @@ bar 0.2 stays. Goal 10, 7,670 games: same alone +0.13 +/-0.28 (not clear),
 3x samples +0.42 +/-0.27, both +0.69 +/-0.32, shipped as Hard. 6ms a move
 on a Mac, slowest 201ms. Against the new Hard, 3,490 games: the old Hard
 -0.43 +/-0.43; double again +0.20 +/-0.37, so samples stop there; old call
-or old play samples alone -0.12 and +0.08, both within noise.
+or old play samples alone -0.12 and +0.08, both within noise. Reading
+passes (EUHI, EUHI2: calling redealt a sample until no seat that passed
+held 4 trumps or 3 with a bower, or any 3) lost, -0.32 +/-0.18 and -0.49
++/-0.28 over 5,488 games: it makes calls look better still, and the
+rollouts already flatter the makers. Removed with its variants.
 Not built: Euchre bot chat during play, Twist, defend alone, a Real cards
 score card, choosing a partner at the table.
 
@@ -9181,7 +9206,8 @@ pushSync, PUSH_KEY, cw_push, PUSH_FN, pushCan, pushIOS, pushApp, pushOn,
 pushB64, pushBytes, cw-invite, VAPID, CW_VAPID_JWK, aes128gcm,
 cw_push_subs, cw_push_invites, cw_push_sub, cw_push_unsub,
 cw_push_invitable, cw_push__invite, cw_push__gone, olLink, cwJoin,
-notificationclick, Home Screen
+notificationclick, Home Screen, offerPush, PUSH_OFFER_KEY,
+cw_push_offered
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, first version; not yet tried on a real iPhone or
 Android phone.
@@ -9200,13 +9226,26 @@ Removing the PIN stops them too (invites need a lock).
 Platforms: Chrome, Edge and Firefox (Android and desktop) and Mac Safari
 in the browser. iPhone and iPad only from the Home Screen app (iOS 16.4+);
 in Safari the fold says how to add it. The permission prompt comes only
-from the Turn on tap; once refused, only the phone's settings allow it.
+from a Turn on tap (the fold's or the offer's); once refused, only the
+phone's settings allow it. Invites can't be on by default: browsers show
+the prompt only from a tap, and only a device that remembers a player
+with a PIN can receive them.
 Page:
 - Turn on (pushSubscribe): asks permission, fetches the public key from
   cw-invite ({key:true}), subscribes (again if the key changed), sends the
   subscription and deviceId to cw_push_sub, keeps the name in
   localStorage cw_push (PUSH_KEY). Turn off (pushOff): unsubscribes the
   browser, then cw_push_unsub for this device.
+- The offer (offerPush, localStorage cw_push_offered): once per name per
+  device, an Allow invite notifications? box (No, Allow; lockAsk's no
+  label) when lockAction ends with the device
+  remembering a player (Set PIN, Change, Sign in; so straight after the
+  PIN offer, §20 Player PINs) and on the first Online visit for a player
+  already remembered. Skipped when this device already has invites on,
+  notifications are blocked, or the fold would only explain (no PIN,
+  Safari on iPhone, no push). Not after unlockPlayer's Remember me: that
+  is mid-join. Allow is the tap that starts the system prompt; No is
+  final for that name on this device, but the fold still offers Turn on.
 - pushSync, at boot and whenever the remembered player changes (signOut,
   lockAction, unlockPlayer's Remember me): off if the device no longer
   remembers that player, else refreshes the subscription (iOS can drop

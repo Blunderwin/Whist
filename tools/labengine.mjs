@@ -59,7 +59,7 @@ export const GM_NAMES = ["gmT", "OL_RANKS", "olRank", "olTop", "bShuffle",
   "LO_COL", "LO_ALL", "loNum", "loTop", "loOnTable", "loVal", "loBest", "loPool", "loCanClaim", "loWon", "loEnd", "loClaims", "loCanPlay", "loMoves", "loNew",
   "loDeal", "loPlay", "loNext", "loNextRound", "loAtLeast", "loEst", "loOdds", "loWinsWith", "LO_LV", "loBotPick", "loBotMove", "loAct", "loView",
   "EU_RANKS", "EU_SAME", "EU_LV", "euSuit", "euPow", "euTop", "euLegal", "euDeck", "euPts", "euNew", "euDeal", "euNext", "euGo", "euBid", "euDiscard", "euPlay", "euEnd",
-  "euAct", "euView", "euSee", "euSample", "euRoll", "euBury", "euPassFit", "euPool", "euBidSim", "euBotBid", "euBotDisc", "euBotPlay", "euAuto", "euBotMove"];
+  "euAct", "euView", "euSee", "euSample", "euRoll", "euBury", "euBidSim", "euBotBid", "euBotDisc", "euBotPlay", "euAuto", "euBotMove"];
 // Cribbage's referee and bots (§26), as cwbot.mjs reads them, plus cbBotMove; they need a global ol and state for cbOpts.
 export const CB_NAMES = ["OL_RANKS", "CB_RK", "CB_SET", "cbRk", "cbVal", "cbShow", "cbPegPts", "CB_LV", "CB_ALL", "cbSide", "bShuffle", "cbBotThrow", "cbBotPeg",
   "cbBotClaim", "cbBotCounter", "CB_CLAIM_MS", "CB_HOUSE", "cbOpts", "cbElig", "cbFloor", "cbDeck", "cbNew", "cbDeal", "cbScore", "cbRecord", "cbDiscard", "cbPlay", "cbNext",

@@ -2789,7 +2789,7 @@ function shortNames(ps){
   const first = full.map((s,i)=> s.includes('+') ? s : words[i][0]);
   const init = full.map((s,i)=> s.includes('+') || words[i].length<2 ? s : `${words[i][0]} ${words[i].at(-1)[0].toUpperCase()}`);
   const clash = (a, i)=> a.some((x,j)=> j!==i && x.toLowerCase()===a[i].toLowerCase());
-  return full.map((s,i)=> !clash(first, i) ? first[i] : !clash(init, i) ? init[i] : s);
+  return full.map((s,i)=> nickFor(s) || (!clash(first, i) ? first[i] : !clash(init, i) ? init[i] : s));
 }
 function olNames(v){ return shortNames(v.players.map(p=> p.name)); }
 
@@ -3015,6 +3015,7 @@ function brSheet(deals, form){
   state.shuffles = PlayerDirectory.cachedShuffles();
   state.prefs = PlayerDirectory.cachedPrefs();
   state.locks = new Set(await locksP);
+  followRename();
   applyPrefs(true);
   const darkMq = matchMedia("(prefers-color-scheme: dark)");
   if(darkMq.addEventListener) darkMq.addEventListener("change", ()=> applyPrefs());
@@ -3054,7 +3055,7 @@ function setTab(){
 // The page bar's me chip (§1): the remembered player's name, one tap to their player page; with nobody remembered, Who am I? opens Sign in.
 function paintMe(){
   const b = $("#meChip"); if(!b) return;
-  const me = LS.get(ME_KEY) || "";
+  const me = meShown();
   b.title = me || "Who am I?";
   b.classList.toggle("in", !!me.trim());
   b.setAttribute("aria-label", me ? `${me}: your player page` : "Who am I? Sign in");
@@ -3063,7 +3064,7 @@ function paintMe(){
 // The me chip shows the whole name until the page bar's path would be cut short, then shrinks to an initial (§1 Me chip).
 function fitMe(){
   const b = $("#meChip"), path = $("#crumbPath"); if(!b || !path) return;
-  const me = LS.get(ME_KEY) || "", ch = [...me.trim()][0];
+  const me = meShown(), ch = [...me.trim()][0];
   const over = ()=>{ path.classList.add("fit"); const o = path.scrollWidth > path.clientWidth + 1; path.classList.remove("fit"); return o; };
   b.classList.remove("mini"); b.textContent = me || "Who am I?";
   crumbDraw(crumbAll.slice(-3));
@@ -3246,14 +3247,14 @@ function lockOpen(nm, edit){
 }
 // A small modal: PIN rows filled from a keypad (none for a plain yes/no), then check(values, remember) resolves "" to close, a message to show (clearing every row) or [message, row] (clearing that row only); Cancel or Esc resolves false.
 // remember, when given, adds a Remember me on this device box, ticked when true.
-function lockAsk({ title, msg, fields, ok, check, remember }){
+function lockAsk({ title, msg, fields, ok, check, remember, no }){
   return new Promise(done=>{
     const d = document.createElement("dialog");
     d.className = "how";
     const rows = fields.map((f, i)=> `<button type="button" class="pin-row" data-pin="${i}"><span class="pin-lbl">${esc(f)}</span><span class="pin-dots">${"<i></i>".repeat(PIN_LEN)}</span></button>`).join("");
     const pad = fields.length ? `<div class="pin-pad">${[1,2,3,4,5,6,7,8,9].map(n=> `<button type="button" data-k="${n}">${n}</button>`).join("")}<span></span><button type="button" data-k="0">0</button><button type="button" data-k="x" aria-label="Delete">⌫</button></div>` : "";
     const rem = remember===undefined ? "" : `<label class="pin-rem"><input type="checkbox" data-rem${remember ? " checked" : ""}> Remember me on this device</label>`;
-    d.innerHTML = `<form class="how-in"><h3>${esc(title)}</h3>${msg ? `<p>${msg}</p>` : ""}${rows}${pad}${rem}<p class="lk-err" aria-live="polite"></p><div class="row"><button type="button" class="btn ghost sm" data-lkx>Cancel</button><button type="submit" class="btn sm">${esc(ok)}</button></div></form>`;
+    d.innerHTML = `<form class="how-in"><h3>${esc(title)}</h3>${msg ? `<p>${msg}</p>` : ""}${rows}${pad}${rem}<p class="lk-err" aria-live="polite"></p><div class="row"><button type="button" class="btn ghost sm" data-lkx>${esc(no || "Cancel")}</button><button type="submit" class="btn sm">${esc(ok)}</button></div></form>`;
     document.body.appendChild(d);
     const err = $(".lk-err", d), go = $("button[type=submit]", d), form = $("form", d);
     const vals = fields.map(()=> "");
@@ -3352,6 +3353,7 @@ async function lockAction(kind, nm, msg){
   applyPrefs();
   pushSync();
   render();
+  if(rem && isMe(t)) offerPush(t);
 }
 
 // Push invites (§33): Web Push for this device's remembered player with a PIN; cw-invite sends them from a lobby and serves the public key.
@@ -3402,6 +3404,18 @@ function pushFoldHTML(nm){
   return fold(hint(on ? `This device gets a notification when someone at an online table invites ${esc(t)}.` : `Get a notification on this device when someone at an online table invites ${esc(t)}. Nothing else is sent.`) + `<div class="row"><button type="button" class="btn sm${on ? " ghost" : ""}" data-push="${on ? 0 : 1}">${on ? "Turn off" : "Turn on"}</button></div>`, on ? "on" : "off");
 }
 
+// The invites offer (§33): once per name per device, when this device starts remembering a player with a PIN, or on the first Online visit for one it already remembers. Turn on is the tap the permission prompt needs.
+const PUSH_OFFER_KEY = "cw_push_offered";
+async function offerPush(nm){
+  const t = String(nm||"").trim(), k = t.toLowerCase();
+  if(!t || !netUp || CONFIG.backend!=="supabase" || !isLocked(t) || !isMe(t) || !pushCan() || (pushIOS() && !pushApp()) || Notification.permission==="denied" || pushOn()) return;
+  let seen; try{ seen = JSON.parse(LS.get(PUSH_OFFER_KEY) || "[]"); }catch{ seen = []; }
+  if(!Array.isArray(seen)) seen = [];
+  if(seen.includes(k)) return;
+  LS.set(PUSH_OFFER_KEY, JSON.stringify([...seen, k].slice(-20)));
+  if(await lockAsk({ title:"Allow invite notifications?", msg:`Allow invite notifications from other players from this app. You'll get one when someone at an online table invites ${esc(t)}; nothing else is sent. You can turn them off on your player page.`, fields:[], ok:"Allow", no:"No", check: async ()=>{ await pushSubscribe(t, true); return ""; } })) render();
+}
+
 // The PIN offer (§20): Set PIN for this device's Your name, once per name per device, when it is put in or, for one already kept, on the first Online visit.
 const PIN_OFFER_KEY = "cw_pin_offered";
 let pinOfferChecked = false;
@@ -3422,6 +3436,37 @@ const FELT_OPTS = { felt:FELTS, fdesign:FDESIGNS, frank:FRANKS };
 const feltsFor = (nm, key)=>{ const un = unlockedFor(nm); return FELT_OPTS[key].filter(f=> !f[2] || un.has(f[2])).map(f=> f[0]); };
 const prefsWho = ()=> String(LS.get(ME_KEY) || LS.get(OL_NAME_KEY) || "").trim().toLowerCase();
 function myPrefs(){ const k = prefsWho(); return (k && isLocked(k) && state.prefs[k]) || {}; }
+function nickFor(nm){ const k = String(nm||"").trim().toLowerCase(), n = k && isLocked(k) && isMe(nm) && (state.prefs[k] || {}).nick; return typeof n==="string" ? n.trim() : ""; }
+function meShown(){ const m = LS.get(ME_KEY) || ""; return nickFor(m) || m; }
+// A roster rename (§3) keeps devices signed in: a remembered name or Your name listed in a row's prefs.was moves to that row's name, PIN pass and all.
+function followRename(){
+  const was = {}, real = k=> state.knownPlayerNames.find(n=> String(n).trim().toLowerCase()===k);
+  Object.entries(state.prefs).forEach(([k, p])=>{ if(p && Array.isArray(p.was)) p.was.forEach(o=> was[String(o).trim().toLowerCase()] = k); });
+  [ME_KEY, OL_NAME_KEY].forEach(key=>{
+    const o = String(LS.get(key) || "").trim().toLowerCase(), k = was[o], nm = k && real(k);
+    if(!nm || real(o)) return;
+    LS.set(key, nm);
+    const m = passAll(); if(m[o]){ m[k] = m[o]; delete m[o]; LS.set(PASS_KEY, JSON.stringify(m)); }
+  });
+}
+// Nickname (§21): on a device that remembers its player, their roster name in any on-screen text reads as the nickname. Text and labels only; values and data-* keep the real name.
+let nickObs = null, nickOn = "";
+function nickWatch(){
+  const real = String(LS.get(ME_KEY) || "").trim(), nick = nickFor(real), on = nick && !nick.includes(real) ? real + "\n" + nick : "";
+  if(on===nickOn) return;
+  nickOn = on;
+  if(nickObs){ nickObs.disconnect(); nickObs = null; }
+  if(!on) return;
+  const ATTRS = ["title","aria-label","placeholder","alt"], swap = s=> s.split(real).join(nick);
+  const one = n=>{
+    if(n.nodeType===3){ if(n.data.includes(real) && !/^(TEXTAREA|SCRIPT|STYLE)$/.test(n.parentNode ? n.parentNode.nodeName : "")) n.data = swap(n.data); }
+    else if(n.nodeType===1) ATTRS.forEach(a=>{ const v = n.getAttribute(a); if(v && v.includes(real)) n.setAttribute(a, swap(v)); });
+  };
+  const all = r=>{ one(r); if(r.nodeType!==1) return; const w = document.createTreeWalker(r, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT); while(w.nextNode()) one(w.currentNode); };
+  all(document.body);
+  nickObs = new MutationObserver(ms=> ms.forEach(m=> m.type==="childList" ? m.addedNodes.forEach(all) : one(m.target)));
+  nickObs.observe(document.body, { subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:ATTRS });
+}
 function bidPref(){ return myPrefs().bidTap || "confirm"; }
 // Theme and felt always; bot levels only at boot or when that setting is saved, so a level picked at a table isn't overridden.
 function applyPrefs(bots){
@@ -3446,10 +3491,11 @@ function setPref(key, val){
 }
 function prefsFoldHTML(nm){
   if(!isLocked(nm)) return foldHTML("pprefs", "Settings", `<div class="picker-hint">Theme, bot level, hand order and play aids are kept for players with a PIN. Set one under PIN to choose ${esc(nm)}'s.</div>`, "needs a PIN");
-  const p = state.prefs[String(nm).trim().toLowerCase()] || {}, n = Object.keys(p).length;
+  const p = state.prefs[String(nm).trim().toLowerCase()] || {}, n = Object.keys(p).filter(k=> k!=="nick" && k!=="was").length;      + (state.admin ? `<label class="fld">Nickname (admin)</label><input type="text" data-pfnick maxlength="24" autocomplete="off" placeholder="${esc(nm)}" value="${esc(p.nick || "")}" /><div class="picker-hint">What ${esc(nm)} sees instead of their name, on devices that remember them. Everyone else sees ${esc(nm)}. Only shown in admin mode.</div>` : "")
   const body = lockOpen(nm, true)
     ? `<div class="picker-hint">These follow ${esc(nm)} to any device that remembers them, or where they are Your name on the Online tab.</div>`
-      + segGrp("Theme", "pftheme", [["system","Device"],["light","Light"],["dark","Dark"]], p.theme || "system")
+    + `<label class="fld">Nickname</label><input type="text" data-pfnick maxlength="24" autocomplete="off" placeholder="${esc(nm)}" value="${esc(p.nick || "")}" /><div class="picker-hint">Shown instead of ${esc(nm)} on devices that remember you. Everyone else still sees ${esc(nm)}.</div>`
+    + segGrp("Theme", "pftheme", [["system","Device"],["light","Light"],["dark","Dark"]], p.theme || "system")
       + segGrp("Default bot level", "pfbot", BOT_LEVELS, p.bot || "hard", "Where every game's bots start, online and in Practice. A pick at a table lasts until you reload.")
       + segGrp("Suit order", "pfsuits", SUIT_ORDERS.map(o=> [o, [...o].map(s=> OL_SUIT[s]).join("")]), SUIT_ORDERS.includes(p.suits) ? p.suits : "DCHS")
       + segGrp("Trumps", "pftr", [["on","On the left"],["off","In suit order"]], p.trumpsLeft===false ? "off" : "on")
@@ -3675,6 +3721,7 @@ function render(){
   OL_SUIT = olSix ? OL_SUIT6 : OL_SUIT4;
   setTab();
   paintMe();
+  nickWatch();
   paintCrumb();
   syncWakeLock();
   olDocTitle();
@@ -10158,6 +10205,8 @@ function wireStats(){
   $$('#app [data-lockedit]').forEach(b=> b.onclick = async ()=>{ const nm = state.playerDetail; if(nm && await unlockPlayer(nm, `${nm} has a PIN. Enter it to change their drink and felt.`, false, true)) render(); });
   $$('#app [data-prefsunlock]').forEach(b=> b.onclick = async ()=>{ const nm = state.playerDetail; if(nm && await unlockPlayer(nm, `${nm} has a PIN. Enter it to change their settings.`, false, true)) render(); });
   [["pftheme","theme"],["pffelt","felt"],["pfdesign","fdesign"],["pfrank","frank"],["pfbot","bot"],["pfsuits","suits"],["pftr","trumpsLeft"],["pfhook","hook"],["pfbid","bidTap"],["pfauto","autoPlay"],["pfchat","pubChat"],["pfemo","emotes"]].forEach(([a, key])=> $$(`#app [data-${a}]`).forEach(b=> b.onclick = ()=>{ const v = b.dataset[a]; setPref(key, v==="on" ? true : v==="off" ? false : v); }));
+  const nickIn = $('#app [data-pfnick]');
+  if(nickIn) nickIn.onchange = ()=> setPref("nick", nickIn.value.trim().slice(0, 24));
   const closeDetail = $('#app #closeDetail');
   if(closeDetail) closeDetail.onclick = ()=>{ const y = state.playerY || 0; state.playerDetail=null; render(); window.scrollTo(0, y); };
   const closeGameDetail = $('#app #closeGameDetail');
@@ -12011,7 +12060,7 @@ function wireOnline(){
     nm.onchange = entered;
     const known = allKnownNames(), sug = $("#olSug");
     if(known.length && sug) wireSuggest(nm, sug, known, ()=> [], pick=>{ LS.set(OL_NAME_KEY, pick); entered(); });
-    if(!pinOfferChecked){ pinOfferChecked = true; offerPin(LS.get(OL_NAME_KEY)); }
+    if(!pinOfferChecked){ pinOfferChecked = true; if(LS.get(ME_KEY)) offerPush(LS.get(ME_KEY)); else offerPin(LS.get(OL_NAME_KEY)); }
   }
   const notMe = $("#olNotMe");
   if(notMe){
@@ -17156,7 +17205,7 @@ function bmWire(){
 // Euchre (§33): Practice on the phone, held in ol.local with eu true as Black Maria is (§23); the same functions referee cw-games' tables (§30).
 const EU_RANKS = "9TJQKA";
 const EU_SAME = { C:"S", S:"C", H:"D", D:"H" };
-// Levels (§33, untuned; §32's lab): bid and play samples a decision, rand the share of random moves, ms a play budget once 8 samples are in, bar the expected margin a call needs, same scores every call option on the same deals, inf redeals a sample where a seat that passed holds a calling hand (1: 4 trumps or 3 with a bower; 2: any 3).
+// Levels (§33; §32's lab): bid and play samples a decision, rand the share of random moves, ms a play budget once 8 samples are in, bar the expected margin a call needs, same scores every call option on the same deals.
 const EU_LV = { easy:{ bid:10, play:12, rand:.25, ms:0, bar:.2 }, medium:{ bid:30, play:40, rand:0, ms:0, bar:.2 }, hard:{ bid:240, play:360, rand:0, ms:400, bar:.2, same:1 } };
 function euSuit(c, tr){ return tr && c[0]==="J" && c[1]===EU_SAME[tr] ? tr : c[1]; }
 function euPow(c, tr, led){
@@ -17339,18 +17388,6 @@ function euBury(h, tr){
   const n = q=> h.filter(x=> euSuit(x, tr)===q).length, off = h.filter(x=> euSuit(x, tr)!==tr), side = off.filter(x=> x[0]!=="A"), pool = side.length ? side : off.length ? off : h;
   return pool.reduce((a, x)=> (n(euSuit(x, tr)) - n(euSuit(a, tr)) || euPow(x, tr, euSuit(x, tr)) - euPow(a, tr, euSuit(a, tr))) < 0 ? x : a);
 }
-function euPassFit(M, s, P, lv){
-  const c = M.cur, d = c.dealerIndex, up = c.up[1];
-  let i = 0;
-  const H = [0, 1, 2, 3].map(x=> x===s ? null : P.slice(i, i += 5));
-  const strong = (h, t)=>{ const n = h.filter(x=> euSuit(x, t)===t); return n.length >= 4 || (n.length >= 3 && (lv > 1 || n.some(x=> x[0]==="J"))); };
-  return c.bids.every((b, j)=> b.k!=="pass" || b.s===s || (j < 4 ? !strong(b.s===d ? H[b.s].concat(c.up) : H[b.s], up) : "CDHS".split("").every(t=> t===up || !strong(H[b.s], t))));
-}
-function euPool(M, s, pool, L){
-  let P;
-  for(let r=0; r<(L.inf ? 20 : 1); r++){ P = bShuffle(pool.slice()); if(!L.inf || euPassFit(M, s, P, L.inf)) break; }
-  return P;
-}
 // A call's worth to seat s: the other hands dealt at random, the dealer burying by rule, played out; the mean point margin.
 function euBidSim(M, s, t, alone, order, L, D){
   const c = M.cur, d = c.dealerIndex, mine = new Set(c.hands[s]), out = alone ? (s + 2) % 4 : null, me = s % 2, pool = [], t0 = Date.now();
@@ -17358,7 +17395,7 @@ function euBidSim(M, s, t, alone, order, L, D){
   let sum = 0, k = 0;
   for(; k<L.bid; k++){
     if(L.ms && k >= 8 && Date.now() - t0 > L.ms / 4) break;
-    const P = D ? D[k].slice() : euPool(M, s, pool, L), H = [0, 1, 2, 3].map(x=> x===s ? c.hands[s].slice() : P.splice(0, 5));
+    const P = D ? D[k].slice() : bShuffle(pool.slice()), H = [0, 1, 2, 3].map(x=> x===s ? c.hands[s].slice() : P.splice(0, 5));
     if(order && out!==d){ H[d].push(c.up); H[d].splice(H[d].indexOf(euBury(H[d], t)), 1); }
     let lead = (d + 1) % 4; if(lead===out) lead = (lead + 1) % 4;
     const p = euPts(euRoll(H, [], lead, t, [0, 0], out, true), s, alone);
@@ -17373,7 +17410,7 @@ function euBotBid(M, s, lv){
   if(L.same){
     const mine = new Set(c.hands[s]), pool = [];
     for(const r of EU_RANKS) for(const q of "CDHS"){ const x = r + q; if(!mine.has(x) && x!==c.up) pool.push(x); }
-    D = Array.from({ length:L.bid }, ()=> euPool(M, s, pool, L));
+    D = Array.from({ length:L.bid }, ()=> bShuffle(pool.slice()));
   }
   let best = opts[0], bv = -Infinity;
   for(const [t, al] of opts){
