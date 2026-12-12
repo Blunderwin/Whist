@@ -3457,7 +3457,7 @@ function nickWatch(){
   nickOn = on;
   if(nickObs){ nickObs.disconnect(); nickObs = null; }
   if(!on) return;
-  const ATTRS = ["title","aria-label","placeholder","alt"], swap = s=> s.split(real).join(nick);
+  const ATTRS = ["title","aria-label","placeholder","alt"], rx = new RegExp(`(?<![\\p{L}\\p{N}])${real.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "gu"), swap = s=> s.replace(rx, nick);
   const one = n=>{
     if(n.nodeType===3){ if(n.data.includes(real) && !/^(TEXTAREA|SCRIPT|STYLE)$/.test(n.parentNode ? n.parentNode.nodeName : "")) n.data = swap(n.data); }
     else if(n.nodeType===1) ATTRS.forEach(a=>{ const v = n.getAttribute(a); if(v && v.includes(real)) n.setAttribute(a, swap(v)); });
@@ -3491,11 +3491,11 @@ function setPref(key, val){
 }
 function prefsFoldHTML(nm){
   if(!isLocked(nm)) return foldHTML("pprefs", "Settings", `<div class="picker-hint">Theme, bot level, hand order and play aids are kept for players with a PIN. Set one under PIN to choose ${esc(nm)}'s.</div>`, "needs a PIN");
-  const p = state.prefs[String(nm).trim().toLowerCase()] || {}, n = Object.keys(p).filter(k=> k!=="nick" && k!=="was").length;      + (state.admin ? `<label class="fld">Nickname (admin)</label><input type="text" data-pfnick maxlength="24" autocomplete="off" placeholder="${esc(nm)}" value="${esc(p.nick || "")}" /><div class="picker-hint">What ${esc(nm)} sees instead of their name, on devices that remember them. Everyone else sees ${esc(nm)}. Only shown in admin mode.</div>` : "")
+  const p = state.prefs[String(nm).trim().toLowerCase()] || {}, n = Object.keys(p).filter(k=> k!=="nick" && k!=="was").length;
   const body = lockOpen(nm, true)
     ? `<div class="picker-hint">These follow ${esc(nm)} to any device that remembers them, or where they are Your name on the Online tab.</div>`
-    + `<label class="fld">Nickname</label><input type="text" data-pfnick maxlength="24" autocomplete="off" placeholder="${esc(nm)}" value="${esc(p.nick || "")}" /><div class="picker-hint">Shown instead of ${esc(nm)} on devices that remember you. Everyone else still sees ${esc(nm)}.</div>`
-    + segGrp("Theme", "pftheme", [["system","Device"],["light","Light"],["dark","Dark"]], p.theme || "system")
+      + (state.admin ? `<label class="fld">Nickname (admin)</label><input type="text" data-pfnick maxlength="24" autocomplete="off" placeholder="${esc(nm)}" value="${esc(p.nick || "")}" /><div class="picker-hint">What ${esc(nm)} sees instead of their name, on devices that remember them. Everyone else sees ${esc(nm)}. Only shown in admin mode.</div>` : "")
+      + segGrp("Theme", "pftheme", [["system","Device"],["light","Light"],["dark","Dark"]], p.theme || "system")
       + segGrp("Default bot level", "pfbot", BOT_LEVELS, p.bot || "hard", "Where every game's bots start, online and in Practice. A pick at a table lasts until you reload.")
       + segGrp("Suit order", "pfsuits", SUIT_ORDERS.map(o=> [o, [...o].map(s=> OL_SUIT[s]).join("")]), SUIT_ORDERS.includes(p.suits) ? p.suits : "DCHS")
       + segGrp("Trumps", "pftr", [["on","On the left"],["off","In suit order"]], p.trumpsLeft===false ? "off" : "on")
