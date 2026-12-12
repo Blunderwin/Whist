@@ -60,6 +60,6 @@ self.addEventListener("notificationclick", e=>{
   e.waitUntil(self.clients.matchAll({ type:"window", includeUncontrolled:true }).then(cs=>{
     const c = cs.find(w=> new URL(w.url).pathname.startsWith(scope.pathname));
     if(c){ if(code) c.postMessage({ cwJoin:code }); return c.focus(); }
-    return self.clients.openWindow(new URL(code ? "./?t=" + code : "./", scope).href);
+    return self.clients.openWindow(new URL(code ? "./?t=" + code + "&i=1" : "./", scope).href);
   }));
 });

@@ -46,6 +46,7 @@ SECTION INDEX
 §31  Other Games — Switch, Hall of Fame & Elo
 §32  Game Lab
 §33  Euchre
+§34  Push Invites
 
 
 ════════════════════════════════════════════════════════════
@@ -154,7 +155,7 @@ the page; Supabase traffic is never touched. Bump the cw-shell / cw-fonts
 cache names only when sw.js's own logic changes. A device needs one online
 load after deploy before it can launch offline. Online play and fresh Stats
 still need the server (§3, §16). sw.js also shows push invites and opens
-their table when tapped (§33 Push Invites).
+their table when tapped (§34 Push Invites).
 
 ════════════════════════════════════════════════════════════
 §2  REPO & GIT
@@ -387,7 +388,12 @@ tables and cw_players took anon insert and update on all rows.
   table-mode table, set by cw_ol_order; cw_ol__view lists lobby seats by it
   and cw_ol_start seats by it (§16 Table mode). cw_ol_set_table and
   cw_ol_order are granted to anon and authenticated, revoked from public.
-  Added Dec 2026. cw_ol_tables.screen_seen (timestamptz): the last
+  Added Dec 2026. cw_ol_resize (code, token, seats; host, lobby) sets
+  cw_ol_tables.max_seats: Whist 2–7 (6–7 on the drinks deck), Cribbage 2–4
+  (2 clears o.multi), the cw-games settings.min up to Black Maria 5,
+  President 7, Shithead 5; never below those seated. Bridge, Euchre and Last
+  Orders are fixed and refused. Granted to anon and authenticated, revoked
+  from public. Added Dec 2026. cw_ol_tables.screen_seen (timestamptz): the last
   seatless cw_ol_state poll at a table-mode table, at most every 5s; the
   view's screen is true within 20s (§16 Table mode). Added Dec 2026.
   cw_ol_seats.idle (int, default 0): a person's timeouts in a row, counted
@@ -671,7 +677,7 @@ tables and cw_players took anon insert and update on all rows.
   SQL editor): there, and with no IP header, nothing is counted or checked.
   History: it recorded nothing before 11 Dec 2026 (cause unknown); confirmed
   counting tables, seats and devices live that day.
-  Push invites (Dec 2026, §33 Push Invites): cw_push_subs (endpoint key,
+  Push invites (Dec 2026, §34 Push Invites): cw_push_subs (endpoint key,
   player_id, device, p256dh, auth, pass_hash, created_at, seen_at) and
   cw_push_invites (id, at, table_id, from_name, to_player; pruned after 2
   days), RLS on, no grants. For anon: cw_push_sub (a locked name with a
@@ -855,7 +861,8 @@ mode, so a redraw (a drink picker, a drag) keeps them; startGame clears
 them. (Until Dec 2026 every redraw reset them.) An
 empty field falls back to the same default. The rounds hint says when a Whist
 table is a Championship game (§5): 3 players, 10 cards, and when it is a
-duel (§5). At 2 players the rows carry no rating cards.
+duel (§5). The rows carry no rating cards. (Until Dec 2026 Whist rows of
+3+ players showed one left of each name.)
 (Until Nov 2026 setup had a "Settings & house rules" panel and a
 "Championship table" button that trimmed the table to 3 players, and allowed
 up to 13 cards.)
@@ -1603,9 +1610,8 @@ star for the Joker, red on Hearts and Diamonds; "top suit" on No Trumps,
 "the floor" on the Joker. Was next card up and down, one step each, shown
 as a small card), as a small card on every winner-panel rating line, and
 (eloChipHTML, Whist only) as a small card left of each name, behind a
-divider (.pl-card; no divider while a setup name is empty), on the setup
-rows (repainted as the name is typed, face down for new or ranking names,
-none for teams) and on the bid and won rows of the entry panel. These show
+divider (.pl-card), on the bid and won rows of the entry panel (face down
+for ranking names, none for teams). Setup rows carry none (§8). These show
 the current rating, not the rating going into the game.
 Where the cards fall (eloLadderHTML): every card from No Trumps down to the
 Joker, one row each with its threshold, a rule between suits, empty cards
@@ -3313,7 +3319,8 @@ Server (tables in §3):
   {same} when p_since matches version; with no seat token, the no-hand view
   a table screen draws), cw_ol_lobbies (public lobby tables active in the
   last 2h whose host was seen in the last 60s, §3), cw_ol_set_table and
-  cw_ol_order (host, lobby; §16 Table mode),
+  cw_ol_order (host, lobby; §16 Table mode), cw_ol_resize (host, lobby: the
+  lobby's − N seats + stepper, olSeatRange; §3),
   cw_ol_live and cw_ol_rejoin (Games in progress, §3), cw_ol_rematch (Done).
   Moves lock the table row, so double taps and
   racing polls serialise.
@@ -8865,7 +8872,6 @@ nights and the calendar, plus Sampler, Skunk and Slammer.
 
 ════════════════════════════════════════════════════════════
 §32  Game Lab
-§33  Push Invites
 KEYWORDS: game lab, gamelab, tools/gamelab.mjs, other games lab, GM_NAMES,
 CB_NAMES, LAB_SRC, LAB, BM_LV, PD_LV, SH_LV, CB_LV, LO_LV, level tables,
 Easy target, same deals, seat swap, game=, o=, slowest move, stalled, BME,
@@ -9203,21 +9209,23 @@ Not built: Euchre bot chat during play, Twist, defend alone, a Real cards
 score card, choosing a partner at the table.
 
 ════════════════════════════════════════════════════════════
-§33  PUSH INVITES
+§34  PUSH INVITES
 KEYWORDS: push, notifications, Web Push, invite, Invite players, olInv,
-olInviteHTML, olInvite, data-olinv, ol.invOpen, ol.invited, pushNames,
+olInviteHTML, olInvite, olInvitable, olInvQ, ol.invQ, ol.invOpen, ol.invited, pushNames,
 Game invites, ppush, pushFoldHTML, data-push, pushSubscribe, pushOff,
 pushSync, PUSH_KEY, cw_push, PUSH_FN, pushCan, pushIOS, pushApp, pushOn,
 pushB64, pushBytes, cw-invite, VAPID, CW_VAPID_JWK, aes128gcm,
 cw_push_subs, cw_push_invites, cw_push_sub, cw_push_unsub,
 cw_push_invitable, cw_push__invite, cw_push__gone, olLink, cwJoin,
-notificationclick, Home Screen, offerPush, PUSH_OFFER_KEY,
+notificationclick, olInvited, Home Screen, offerPush, PUSH_OFFER_KEY,
 cw_push_offered
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, first version; not yet tried on a real iPhone or
 Android phone.
 What: anyone seated in an online lobby can invite a named player, whose
-devices get "NAME wants a game of GAME · Table CODE · tap to join". Every
+devices get "GAME with NAME?" over "Table CODE" (cw-invite's GAME list
+must match OL_GAME_NAME in the page; Euchre was missing until Dec 2026,
+so its invites read "cards"). Every
 game's lobby has it (Whist, Bridge, Cribbage and the cw-games, §30, all
 sit in cw_ol_tables with seat tokens). Decided against: a broadcast
 "anyone want a game?" (noise) and turn alerts (a 30s clock is too short).
@@ -9256,15 +9264,24 @@ Page:
   remembers that player, else refreshes the subscription (iOS can drop
   one; a changed PIN means a new pass).
 - Lobby: Invite players (olInviteHTML, under Share the link; not when
-  watching or full) opens the players with invites on
-  (cw_push_invitable), alphabetical, less those seated, each with Invite.
-  olInvite posts {code, token, names} to cw-invite; the row then says
-  Invited, Invites off, Asked a lot · try later or Couldn't reach them.
-  olEnter clears the list for each table.
+  watching or full) opens a search box (olInvQ) with the suggest
+  dropdown (wireSuggest, §8 Setup & Player Directory) over olInvitable: players with invites on
+  (cw_push_invitable) less those seated and those already asked. Picking
+  a name, or Enter on an exact one (wireSuggest hides exact matches),
+  invites at once. olInvite posts {code, token, names} to cw-invite;
+  each player asked gets a row under the box saying Invited, Invites
+  off, Asked a lot · try later or Couldn't reach them. The typed text is
+  kept in ol.invQ and render puts focus back in the box after each
+  lobby redraw. olEnter clears both for each table. History: until Dec
+  2026 this was the full list with an Invite button per row.
 - Tapping a notification: sw.js focuses an open window and posts
-  {cwJoin:CODE}, which olLink turns into the Online tab with the code in
-  Join (unless already at a table); with no window it opens ./?t=CODE,
-  olBoot's link path. The player still taps Join, as with a shared link.
+  {cwJoin:CODE}; with no window it opens ./?t=CODE&i=1 (olBoot; a bare
+  ?t= is a shared link and only fills Join). Either way olInvited seats
+  the device's invited player (pushOn, still isMe) in the lobby through
+  olJoin, with no Join tap. Already at a table, invites off or no longer
+  remembered: olLink's Join form with the code. A full or started table
+  watches (olJoin's fallback); a dead code shows in olErr. History: until
+  Dec 2026 the tap only filled Join.
 Server:
 - cw-invite Edge Function (supabase/functions/cw-invite/index.ts),
   deployed from the dashboard editor with Verify JWT on, like cw-bot

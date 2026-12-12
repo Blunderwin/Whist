@@ -1,12 +1,12 @@
 // @ts-nocheck
-// cw-invite (HANDOFF §33): a lobby's Invite. cw_push__invite checks the seat and the limits and returns each player's subscriptions;
+// cw-invite (HANDOFF §34): a lobby's Invite. cw_push__invite checks the seat and the limits and returns each player's subscriptions;
 // this signs (VAPID, RFC 8292) and encrypts (aes128gcm, RFC 8291) with WebCrypto, no library. {key:true} returns the public key for the page.
 const SB_URL = Deno.env.get("SUPABASE_URL");
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || (JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default);
 const VAPID = JSON.parse(Deno.env.get("CW_VAPID_JWK") || "null");
 const SUBJECT = "https://blunderwin.github.io/Whist/";
 const CORS = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-cw-pass, x-cw-admin", "Access-Control-Allow-Methods":"POST, OPTIONS" };
-const GAME = { whist:"Whist", bridge:"Bridge", cribbage:"Cribbage", blackmaria:"Black Maria", president:"President", shithead:"Shithead", lastorders:"Last Orders" };
+const GAME = { whist:"Whist", bridge:"Bridge", cribbage:"Cribbage", blackmaria:"Black Maria", president:"President", shithead:"Shithead", lastorders:"Last Orders", euchre:"Euchre" };
 const enc = new TextEncoder();
 
 const b64u = buf=> btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -89,7 +89,7 @@ Deno.serve(async req=>{
   if(!b.code || !b.token || !names.length) return reply({ error:"Nothing to send." }, 400);
   try{
     const r = await rpc("cw_push__invite", { p_code:String(b.code), p_token:String(b.token), p_names:names });
-    const text = JSON.stringify({ title:`${r.from} wants a game of ${GAME[r.game] || "cards"}`, body:`Table ${r.code} · tap to join`, code:r.code, tag:"cw-inv-" + r.code });
+    const text = JSON.stringify({ title:`${GAME[r.game] || "Cards"} with ${r.from}?`, body:`Table ${r.code}`, code:r.code, tag:"cw-inv-" + r.code });
     const sent = [], failed = [], gone = [];
     await Promise.all(r.to.map(async t=>{
       let ok = false;
