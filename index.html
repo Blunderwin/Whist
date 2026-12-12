@@ -929,7 +929,9 @@ body:has(.tbl.tm) .wrap{max-width:none}
 .tbl:not(.ol-board) .ol-ann .pint .score,.lo-tbl .say .pint .score{font-size:13px}
 .ol-seats .ol-lg{display:inline-block;width:20px;height:30px;margin-right:8px;vertical-align:middle;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .ol-seats .ol-lg svg{display:block;width:100%;height:100%}
-.ol-seats button.ol-lg{padding:0;border:0;background:none;cursor:pointer;border-radius:4px}
+.ol-seats button.ol-lg{width:28px;height:40px;padding:2px 3px;border:1px solid var(--navy);border-radius:7px;background:radial-gradient(120% 100% at 50% 0%,var(--navy-2),var(--navy));cursor:pointer;filter:none}
+.ol-seats button.ol-lg[aria-expanded="true"]{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.ol-dpk .dp-roll{display:flex;justify-content:center;margin:4px 0 8px}
 .ol-seats .elo-card.sm{margin:0 8px 0 0;vertical-align:middle}
 .ol-seats .draghandle{padding:0 10px 0 0;border:0;background:none;color:var(--ash);vertical-align:middle}
 .ol-seats li.dragging{z-index:5;box-shadow:0 0 0 1px var(--line),var(--shadow)}
@@ -10482,7 +10484,7 @@ function olKept(){ try{ const k = JSON.parse(LS.get("cw_ol_kept") || "{}"); retu
 function olKeep(code, token){ const k = olKept(); delete k[code]; k[code] = token; LS.set("cw_ol_kept", JSON.stringify(Object.fromEntries(Object.entries(k).slice(-20)))); }
 async function olEnter(r){
   nameOk.clear();
-  Object.assign(ol, { code:r.code, token:r.token, watch:!!r.watch, view:null, err:"", form:"", sel:null, hold:null, linger:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, botAt:null, ann:null, pre:null, brPre:null, land:null, back:null, menu:false, endHold:null, leadAt:null, cbSel:null, cbPad:null, local:null, lo:null, invOpen:false, invited:{}, invQ:"", invPick:[], invAdd:[], drinkPick:false, setOpen:false, gameNew:null });
+  Object.assign(ol, { code:r.code, token:r.token, watch:!!r.watch, view:null, err:"", form:"", sel:null, hold:null, linger:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, botAt:null, ann:null, pre:null, brPre:null, land:null, back:null, menu:false, endHold:null, leadAt:null, cbSel:null, cbPad:null, local:null, lo:null, invOpen:false, invited:{}, invQ:"", invPick:[], invAdd:[], drinkPick:false, drinkRolled:false, setOpen:false, gameNew:null });
   olChatReset();
   LS.set(OL_KEY, JSON.stringify({ code:r.code, token:r.token, watch:!!r.watch }));
   if(r.token) olKeep(r.code, r.token);
@@ -11575,6 +11577,7 @@ function olGameOpts(k){
   if(k==="cribbage") return cbOpts();
   return gmForm(k).o;
 }
+const olDrinkPool = nm=>{ const cur = drinkFor(nm); return [...unlockedFor(nm)].filter(d=> d!==cur && DRINKS.some(x=> x.key===d)); };
 function olLobbyHTML(v, fb){
   const rg = v.isHost && !ol.local && !ol.watch ? olSeatRange(v) : null;
   const gk = v.game || "whist", gq = v.gameReq || null, me = !ol.watch && !ol.local && v.meName ? v.meName : null, rk = olLobbyCards(v);
@@ -11600,7 +11603,7 @@ function olLobbyHTML(v, fb){
     ${tm ? `<div class="picker-hint" style="text-align:center;margin-top:6px">${v.screen ? "Table screen connected." : "No table screen yet."}</div>` : ""}
     ${seatPick}
     <ul class="standings ol-seats">${ps.map((p,i)=>`<li data-sn="${i}"${p.name===v.meName ? ' class="is-live"' : ""}><span>${v.isHost && tm ? `<button type="button" class="draghandle" aria-label="Drag ${esc(p.name)} to reorder">&#9776;</button>` : ""}<span class="pos">${i+1}</span>${rk[i]}${glass(p, i)}${esc(p.name)}</span><span class="pts">${[p.host ? "host" : "", p.bot ? "bot · " + ((PR_LEVELS.find(l=> l[0]===p.bot) || [])[1] || p.bot) : "", p.name===v.meName ? "you" : ""].filter(Boolean).join(" · ")}${v.isHost && p.bot ? ` <button type="button" class="btn sm ghost" data-oldrop="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">&times;</button>` : ""}</span></li>`).join("")}</ul>
-        ${me ? (ol.drinkPick ? `<div class="ol-dpk">${drinkPickerHTML(me)}</div>` : `<div class="picker-hint" style="text-align:center;margin-top:6px">Tap your glass to change your drink.</div>`) : ""}
+        ${me ? (ol.drinkPick ? `<div class="ol-dpk">${olDrinkPool(me).length ? `<div class="dp-roll"><button type="button" class="btn sm ghost" id="olDrinkRoll">${ol.drinkRolled ? "Re-roll" : "Random"}</button></div>` : ""}${drinkPickerHTML(me)}</div>` : `<div class="picker-hint" style="text-align:center;margin-top:6px">Tap your glass to change your drink.</div>`) : ""}
     ${v.isHost && !full ? `<div class="row" style="margin-top:12px"><select id="olBotLv" aria-label="Bot level">${(Ls=> Ls.map(([k,l])=>`<option value="${k}"${k===(Ls.some(x=> x[0]===ol.botLevel) ? ol.botLevel : "hard") ? " selected" : ""}>${l}</option>`).join(""))(state.admin && !br && !cb && !gm ? PR_LEVELS : BOT_LEVELS)}</select><button type="button" class="btn ghost" id="olAddBot">Add a bot</button></div>` : ""}
     ${v.isHost && br
       ? `<label class="fld" for="brPartner">Your partner</label><select id="brPartner">${[["", "Drawn at random"], ...ps.filter(p=> p.name!==v.meName).map(p=> [p.name, p.name])].map(([k,l])=>`<option value="${esc(k)}"${k===ol.brPartner ? " selected" : ""}>${esc(l)}</option>`).join("")}</select><button type="button" class="btn" id="brStart" style="margin-top:12px"${full && !gq ? "" : " disabled"}>Deal</button><div class="picker-hint" style="text-align:center;margin-top:6px">Bridge needs four. Partners sit opposite; seats and the first dealer are drawn at random.</div>`
@@ -12286,14 +12289,24 @@ function wireOnline(){
   $$("#app [data-oldeckset]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_set_deal", { p_cards:ol.view.settings.startCards, p_suits:+b.dataset.oldeckset })));
   const gSel = $("#olGame"); if(gSel) gSel.onchange = ()=>{ const k = gSel.value; if(!ol.view || k===(ol.view.game || "whist")) return; olAct(()=> olSend("cw_ol_game_ask", { p_game:k, p_opts:olGameOpts(k), p_seats:ol.view.maxSeats })).then(render); };
   $$("#app [data-olgv]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_game_vote", { p_yes:b.dataset.olgv==="1" })));
-  const dk = $("#olDrink"); if(dk) dk.onclick = ()=>{ ol.drinkPick = !ol.drinkPick; render(); };
+  const dk = $("#olDrink"); if(dk) dk.onclick = ()=>{ ol.drinkPick = !ol.drinkPick; ol.drinkRolled = false; render(); };
+  const roll = $("#olDrinkRoll"); if(roll) roll.onclick = ()=>{
+    const nm = ol.view && ol.view.meName; if(!nm) return;
+    const pool = olDrinkPool(nm); if(!pool.length) return;
+    const key = pool[Math.floor(Math.random()*pool.length)];
+    state.drinks[nm.trim().toLowerCase()] = key; PlayerDirectory.setDrink(nm, key);
+    shuffleOff(nm);
+    ol.drinkRolled = true;
+    render();
+    olAct(()=> olSend("cw_ol_drink", { p_drink:key })).then(render);
+  };
   $$("#app .ol-dpk [data-drink]").forEach(b=> b.onclick = ()=>{
     const nm = ol.view && ol.view.meName, key = b.dataset.drink; if(!nm) return;
     const cur = drinkFor(nm);
     if(key!==cur && !unlockedFor(nm).has(key)) return;
     if(key!==cur){ state.drinks[nm.trim().toLowerCase()] = key; PlayerDirectory.setDrink(nm, key); }
     shuffleOff(nm);
-    ol.drinkPick = false;
+    ol.drinkPick = false; ol.drinkRolled = false;
     olAct(()=> olSend("cw_ol_drink", { p_drink:key })).then(render);
   });
   const menu = $("#olMenu"); if(menu) menu.onclick = ()=>{ ol.menu = ol.menu ? false : "new"; render(); };
@@ -17974,7 +17987,7 @@ function pdNext(M, s, skip){
 }
 function pdClear(M, burn){
   const c = M.cur, n = M.n, w = c.lastBy;
-  M.lastTrick = { r:M.roundIdx, no:M.trickNo, win:w, cards:M.trick, burn:!!burn };
+  M.lastTrick = { r:M.roundIdx, no:M.trickNo, win:w, cards:M.trick, burn:!!burn, ap:(c.ap || []).slice() };
   let lead = w;
   for(let k=0;k<n && !c.hands[lead].length;k++) lead = (w + k + 1) % n;
   Object.assign(c, { pile:[], passed:Array(n).fill(false), ap:Array(n).fill(false), skip:null });
@@ -18214,6 +18227,13 @@ function pdTableHTML(v, fb){
   const skK = play && v.skip ? `${v.roundIdx}.${v.plays}.${v.skip.who}` : null;
   if(skK && (!ol.pdSkip || ol.pdSkip.k!==skK)){ ol.pdSkip = { k:skK, at:Date.now(), r:v.roundIdx, s:v.skip.s, who:v.skip.who }; if(v.skip.who===me) olBuzz([40, 60, 40]); }
   const sk = play && ol.pdSkip && ol.pdSkip.r===v.roundIdx ? ol.pdSkip : null, skAge = sk ? Date.now() - sk.at : null, skLive = !!sk && skAge < PD_SKIP_MS;
+  const apTop = hold && !hold.burn && !hold.end && hold.r===v.roundIdx && hold.ap && hold.ap[me] && hold.cards.length ? hold.cards.filter(e=> e.j===hold.cards.at(-1).j).map(e=> e.c) : null;
+  const apK = play && v.ap && v.ap[me] ? `${v.roundIdx}.${v.trickNo}` : apTop ? `${hold.r}.${hold.no}` : null;
+  if(apK && (!ol.pdAp || ol.pdAp.k!==apK)){ const cs = play && v.ap && v.ap[me] && v.top ? v.top.cs : apTop; ol.pdAp = { k:apK, at:Date.now(), r:v.roundIdx, why:`Nothing beats the ${cs && cs.length ? pdName(cs) : "pile"}` }; olBuzz([40, 60, 40]); }
+  const apAge = ol.pdAp && ol.pdAp.r===v.roundIdx ? Date.now() - ol.pdAp.at : null, apLive = play && apAge!=null && apAge < PD_SKIP_MS;
+  const outK = play && (v.out || []).includes(me) ? `${v.roundIdx}` : null;
+  if(outK && (!ol.pdOut || ol.pdOut.k!==outK)){ ol.pdOut = { k:outK, at:Date.now(), r:v.roundIdx, pos:(v.out || []).indexOf(me) }; olBuzz([15, 50, 20]); }
+  const outAge = ol.pdOut && ol.pdOut.r===v.roundIdx ? Date.now() - ol.pdOut.at : null, outLive = play && outAge!=null && outAge < PD_SKIP_MS;
   const seats = v.players.map((p, s)=>{
     if(s===me) return "";
     const [x, y] = seatAt(s);
@@ -18274,13 +18294,15 @@ function pdTableHTML(v, fb){
   if(!fin && v.status==="play" && !v.plays && moves.length) say += moves.map(w=> `<br><span class="q">${w.from===me ? `To ${esc(names[w.to])}` : `From ${esc(names[w.from])}`}: ${pdSort(w.cs).map(olCardName).join(" ")}</span>`).join("");
   if(play && !mine && v.ap && v.ap[me]) say += `<br><span class="q">Nothing in your hand beats it · passed for you</span>`;
   if(skLive) say += `<br><span class="q">${nameOf(sk.s)} matched · ${sk.who===me ? "you're" : nameOf(sk.who) + " is"} skipped</span>`;
-  let call = "", callSk = false;
-  if(skLive && sk.who===me){ call = `<b>Skipped!</b> ${nameOf(sk.s)} matched · you miss a go`; callSk = true; }
+  let call = "", callSk = false, callAge = 0;
+  if(skLive && sk.who===me){ call = `<b>Skipped!</b> ${nameOf(sk.s)} matched · you miss a go`; callSk = true; callAge = skAge; }
+    else if(apLive){ call = `<b>Passed!</b> ${ol.pdAp.why}`; callSk = true; callAge = apAge; }
+    else if(outLive){ const t = pdTitle(ol.pdOut.pos, n); call = `<b>Out of cards!</b> You finish ${olOrd(ol.pdOut.pos + 1)}${t ? ` · ${t}` : ""}`; callSk = true; callAge = outAge; }
   else if(hold && !between && !hold.end && v.turn!=null) call = `${hold.burn ? "Burnt!" : "All passed"} · <b>${nameOf(v.turn)}</b> ${v.turn===me ? "lead" : "leads"}`;
     else if(v.status==="play" && ol.paused) call = "Paused · the bots wait for you";
   const box = ctl ? `<div class="ol-box">${ctl}</div>` : "";
   const pour = !annHTML && !pks && (swap || (play && !v.plays)) ? pdPourHTML(v, swap) : "";
-  const felt = `<div class="ol-felt${n>=6 ? " many" : n===5 ? " n5" : ""}">${centre.length || pour ? "" : `<div class="ol-empty" aria-hidden="true">${["S","H","C","D"].map(k=>`<span${k==="H" || k==="D" ? ' class="r"' : ""}>${OL_SUIT[k]}</span>`).join("")}</div>`}${seats}<div class="ol-trick">${pile}${pour}${pks}</div>${call && !ctl ? `<div class="ol-call${callSk ? " sk" : ""}"${callSk ? ` style="--bd:-${skAge}ms"` : ""}>${call}</div>` : ""}${box}${olChatBtn(v)}${annHTML}</div>`;
+  const felt = `<div class="ol-felt${n>=6 ? " many" : n===5 ? " n5" : ""}">${centre.length || pour ? "" : `<div class="ol-empty" aria-hidden="true">${["S","H","C","D"].map(k=>`<span${k==="H" || k==="D" ? ' class="r"' : ""}>${OL_SUIT[k]}</span>`).join("")}</div>`}${seats}<div class="ol-trick">${pile}${pour}${pks}</div>${call && !ctl ? `<div class="ol-call${callSk ? " sk" : ""}"${callSk ? ` style="--bd:-${callAge}ms"` : ""}>${call}</div>` : ""}${box}${olChatBtn(v)}${annHTML}</div>`;
   const meCol = `<div class="ol-me${ahead(me) ? " lead" : ""}" data-sn="${me}"><span class="ol-top"><span class="nm">${esc(names[me] || "")}</span></span>${info(me)}</div>`;
   const tray = `<div class="ol-act${mine || give ? " mine" : ""}${pulse ? " pulse" : ""}">${meCol}<div class="say">${say}${fb}</div></div>`;
   const bc = (lab, val, sub)=> `<div class="ol-bc"><small>${lab}</small><b>${val}</b><em>${sub}</em></div>`;

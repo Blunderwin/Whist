@@ -1269,9 +1269,14 @@ gameShelf(v) picks the levels from an online or Practice view:
 Each shelf numbers its glasses' clip ids (SHELF.n), so two shelves on one
 screen (a round-done panel under the scores sheet) never share an id.
 Lobby glasses (Dec 2026): each seat in the lobby (olLobbyHTML) shows a small
-glass of its drink, 85% full. Your own is a button (#olDrink): it opens
-drinkPickerHTML under the seats, and a pick saves your drink of choice as
-the Players page does and sets your seat's drink (cw_ol_drink, §16 Lobby).
+glass of its drink, 85% full. Your own is a button (#olDrink), framed like
+the setup glass (.pl-glass) so it reads as one: it opens drinkPickerHTML
+under the seats, and a pick saves your drink of choice as the Players page
+does and sets your seat's drink (cw_ol_drink, §16 Lobby). Above the tiles,
+Random (#olDrinkRoll) does the same with a random unlocked drink other than
+your current one (olDrinkPool) and leaves the picker open, relabelled
+Re-roll (ol.drinkRolled); a tile or the glass closes it. Hidden with only
+one drink unlocked.
 The exchange pour (Dec 2026): once President's hand-done panel has gone,
 pdPourHTML pours on the felt in place of the empty-felt suits. Scum's glass
 lifts and tips toward the President's, a stream arcs across, and Scum's
@@ -8582,7 +8587,7 @@ pdBotPlay, pdBotMC, pdRoll, Monte Carlo, mc, pdDue, pdBotMove, pdKick, pdBegin, 
 pdTableHTML, pdDoneHTML, pdWire, ol.pdSel, ol.pdSeats, ol.pdHands,
 ol.pdLevel, data-pdcard, pd_play, pd_pass, pd_give, pile,
 exchange, swap, Scum, titles, pub ladder, Landlord, Designated Driver, match, skip, cur.skip, ol.pdSkip, PD_SKIP_MS, Skipped!,
-auto pass, pdCanGo, cur.ap, burn, Burnt, lastTrick.burn,
+auto pass, pdCanGo, cur.ap, lastTrick.ap, ol.pdAp, Passed!, ol.pdOut, Out of cards!, burn, Burnt, lastTrick.burn,
 tools/pdtest.mjs, olFling,
 pdGo, shGo, drag, flick, fling, pour, pdPourHTML, pdPourLeft, PD_POUR_MS,
 olFlySnap, olFlyIn, olPassSlots, give slots, .drop, olPickFling, olArm, controls
@@ -8606,7 +8611,14 @@ Rules (the brief's house default; its open points at the recommendations):
   A skip survives a pile clear in the same move, so the table still shows
   it. A seat whose turn comes with nothing that can go on the pile
   (pdCanGo) passes at once: pdNext marks it passed and in cur.ap, logs it
-  auto and moves on, so nobody waits on a forced pass. History: until
+  auto and moves on, so nobody waits on a forced pass. pdClear keeps
+  cur.ap in lastTrick.ap, so a pass for you is still seen when the pile
+  clears in the same move; the page flashes Passed! with the play you
+  couldn't beat (ol.pdAp, keyed by hand and pile), styled and timed as
+  Skipped!, which wins if both are due. Going out mid-hand flashes Out of
+  cards! with your place and title (ol.pdOut, keyed by hand), the same
+  way and below both; a last card that ends the hand leaves it to the
+  hand-done overlay. History: until
   Dec 2026 a skip of the only seat left in let the matcher play again, and
   before that it cleared the pile with the matcher leading. Four of a rank in a row on the
   pile, in one play or across matches, burns it (Dec 2026): pdClear(M,
