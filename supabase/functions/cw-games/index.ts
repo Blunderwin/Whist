@@ -22,11 +22,11 @@ const BM_LV = { easy:{ play:20, pass:6, smart:false, opass:false, ms:0, same:fal
 const bmPts = c=> c[1]==="H" ? 1 : c==="QS" ? 13 : c==="KS" || c==="AS" ? 10 : 0;
 const bmShooter = p=>{ const w = p.filter(x=> x > 0); return w.length===1 ? p.findIndex(x=> x > 0) : -1; };
 const bmTot = M=> M.players.map((_, s)=> M.rounds.reduce((a, r)=> a + r.pts[s], 0));
-const bmMoonOpts = (tot, k)=> [...(tot[k] > 0 ? ["reset"] : []), ...(tot.some((t, s)=> s!==k && t > 0) ? ["double"] : [])];
-const bmMoonPts = (tot, k, ch)=> tot.map((t, s)=> ch==="reset" ? (s===k ? -t : 0) : ch==="double" && s!==k ? t : 0);
-const bmBest = (tot, k)=> Math.min(...tot.filter((_, s)=> s!==k));
-const bmPick = (tot, k)=>{ const o = bmMoonOpts(tot, k); return o.length > 1 ? (tot[k] > bmBest(tot, k) ? "reset" : "double") : o[0] || null; };
-const bmMoonVal = (tot, k)=>{ const ch = bmPick(tot, k); return tot.map((t, s)=> s===k ? -Math.max(t, bmBest(tot, k)) : ch==="double" ? t : ch==="reset" ? tot[k] : 0); };
+const bmMoonOpts = (tot, k)=> [...(tot[k] > 0 ? ["reset"] : []), "add"];
+const bmMoonPts = (tot, k, ch)=> tot.map((t, s)=> ch==="reset" ? (s===k ? -t : 0) : ch==="add" && s!==k ? bmAll(tot.length) : 0);
+const bmAll = n=> bmCards(n).reduce((a, x)=> a + bmPts(x), 0);
+const bmPick = (tot, k)=> tot[k] > bmAll(tot.length) ? "reset" : "add";
+const bmMoonVal = (tot, k)=>{ const g = Math.max(tot[k], bmAll(tot.length)); return tot.map((_, s)=> s===k ? -g : g); };
 function bmCards(n){ const all = []; for(const r of OL_RANKS) for(const s of "CDHS") all.push(r + s); return all.slice(52 - BM_CARDS*n); }
 function bmDeck(n){
   const d = bmCards(n), rnd = new Uint32Array(d.length); crypto.getRandomValues(rnd);
@@ -94,7 +94,7 @@ function bmEnd(M, k, ch){
 }
 function bmChoose(M, s, ch){
   if(M.status!=="play" || M.phase!=="moon" || M.turn!==s) throw new Error("Not your choice.");
-  if(!bmMoonOpts(bmTot(M), s).includes(ch)) throw new Error("Reset to 0 or double the rest.");
+  if(!bmMoonOpts(bmTot(M), s).includes(ch)) throw new Error("Reset to 0 or add the round to the rest.");
   bmEnd(M, s, ch);
   M.version++;
 }
@@ -1062,6 +1062,7 @@ function euBury(h, tr){
   const n = q=> h.filter(x=> euSuit(x, tr)===q).length, off = h.filter(x=> euSuit(x, tr)!==tr), side = off.filter(x=> x[0]!=="A"), pool = side.length ? side : off.length ? off : h;
   return pool.reduce((a, x)=> (n(euSuit(x, tr)) - n(euSuit(a, tr)) || euPow(x, tr, euSuit(x, tr)) - euPow(a, tr, euSuit(a, tr))) < 0 ? x : a);
 }
+const euU = (M, p, me, L)=> L.sc && M.scores[me] + p[me] >= M.o.goal ? L.sc : L.sc && M.scores[1 - me] + p[1 - me] >= M.o.goal ? -L.sc : p[me] - p[1 - me];
 function euBidSim(M, s, t, alone, order, L, D){
   const c = M.cur, d = c.dealerIndex, mine = new Set(c.hands[s]), out = alone ? (s + 2) % 4 : null, me = s % 2, pool = [], t0 = Date.now();
   for(const r of EU_RANKS) for(const q of "CDHS"){ const x = r + q; if(!mine.has(x) && x!==c.up) pool.push(x); }
@@ -1072,7 +1073,7 @@ function euBidSim(M, s, t, alone, order, L, D){
     if(order && out!==d){ H[d].push(c.up); H[d].splice(H[d].indexOf(euBury(H[d], t)), 1); }
     let lead = (d + 1) % 4; if(lead===out) lead = (lead + 1) % 4;
     const p = euPts(euRoll(H, [], lead, t, [0, 0], out, true), s, alone);
-    sum += p[me] - p[1 - me];
+    sum += euU(M, p, me, L);
   }
   return k ? sum / k : 0;
 }
@@ -1103,7 +1104,7 @@ function euBotDisc(M, s, lv){
     const P = bShuffle(pool.slice()), D = [0, 1, 2, 3].map(t=> t===s ? null : P.splice(0, 5));
     h.forEach((x, i)=>{
       const H = D.map((y, t)=> t===s ? h.filter(z=> z!==x) : y.slice()), p = euPts(euRoll(H, [], lead, c.trumps, [0, 0], c.out, true), c.maker, c.alone);
-      sum[i] += p[me] - p[1 - me];
+      sum[i] += euU(M, p, me, L);
     });
   }
   let b = 0; sum.forEach((x, i)=>{ if(x > sum[b]) b = i; });
@@ -1122,7 +1123,7 @@ function euBotPlay(M, s, lv){
     legal.forEach((x, i)=>{
       const H = D.map(a=> a.slice()); H[s].splice(H[s].indexOf(x), 1);
       const p = euPts(euRoll(H, [...M.trick, { s, c:x }], nx, c.trumps, c.tricks, c.out, true), c.maker, c.alone);
-      sum[i] += p[me] - p[1 - me];
+      sum[i] += euU(M, p, me, L);
     });
   }
   let b = 0; sum.forEach((x, i)=>{ if(x > sum[b]) b = i; });
@@ -1206,7 +1207,7 @@ const GAMES = {
     step:M=> [M.dealNo, M.phase, M.trickNo, M.trick.length, M.turn].join("."), round:M=> M.roundIdx,
     rec:M=> ({ startDealer:M.startDealer, ...gmRec(M.players.map((_, s)=> M.scores[s % 2]), false, { goal:M.o.goal, sides:[[0, 2], [1, 3]], hands:M.rounds }) }) },
 };
-return { GAMES, BV:"86fd0a27" };
+return { GAMES, BV:"7fc2e601" };
 })();
 // <<< games engine
 

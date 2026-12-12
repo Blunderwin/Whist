@@ -12060,9 +12060,9 @@ function wireOnline(){
     nm.onchange = entered;
     const known = allKnownNames(), sug = $("#olSug");
     if(known.length && sug) wireSuggest(nm, sug, known, ()=> [], pick=>{ LS.set(OL_NAME_KEY, pick); entered(); });
-    if(!pinOfferChecked){ pinOfferChecked = true; if(LS.get(ME_KEY)) offerPush(LS.get(ME_KEY)); else offerPin(LS.get(OL_NAME_KEY)); }
   }
   const notMe = $("#olNotMe");
+  if((nm || notMe) && !pinOfferChecked){ pinOfferChecked = true; if(LS.get(ME_KEY)) offerPush(LS.get(ME_KEY)); else offerPin(LS.get(OL_NAME_KEY)); }
   if(notMe){
     const me = LS.get(ME_KEY);
     if(me && LS.get(OL_NAME_KEY)!==me){ LS.set(OL_NAME_KEY, me); applyPrefs(); }
@@ -16811,15 +16811,15 @@ const BM_PASS = n=> n===5 ? [1, -1, 2, -2, 1] : [1, -1, 1, -1, 1];
 const BM_LV = { easy:{ play:20, pass:6, smart:false, opass:false, ms:0, same:false }, medium:{ play:60, pass:30, smart:false, opass:false, ms:0, same:false }, hard:{ play:120, pass:120, smart:true, opass:false, ms:400, same:true } };
 const bmPts = c=> c[1]==="H" ? 1 : c==="QS" ? 13 : c==="KS" || c==="AS" ? 10 : 0;
 // Shooting the moon (§23): one seat took every point of the round. The round scores 0 for all, then the shooter resets their own total to 0
-// or doubles everyone else's, kept as that round's pts so totals stay sums. bmPick: reset when your total is above the best other's, else double.
+// or adds the round's points to everyone else's, kept as that round's pts so totals stay sums. bmPick: reset when your total is above the round's, else add.
 const bmShooter = p=>{ const w = p.filter(x=> x > 0); return w.length===1 ? p.findIndex(x=> x > 0) : -1; };
 const bmTot = M=> M.players.map((_, s)=> M.rounds.reduce((a, r)=> a + r.pts[s], 0));
-const bmMoonOpts = (tot, k)=> [...(tot[k] > 0 ? ["reset"] : []), ...(tot.some((t, s)=> s!==k && t > 0) ? ["double"] : [])];
-const bmMoonPts = (tot, k, ch)=> tot.map((t, s)=> ch==="reset" ? (s===k ? -t : 0) : ch==="double" && s!==k ? t : 0);
-const bmBest = (tot, k)=> Math.min(...tot.filter((_, s)=> s!==k));
-const bmPick = (tot, k)=>{ const o = bmMoonOpts(tot, k); return o.length > 1 ? (tot[k] > bmBest(tot, k) ? "reset" : "double") : o[0] || null; };
-// A rollout's moon as points: the shooter gains max(own total, best other), the gap its pick closes; the others take what that pick costs them.
-const bmMoonVal = (tot, k)=>{ const ch = bmPick(tot, k); return tot.map((t, s)=> s===k ? -Math.max(t, bmBest(tot, k)) : ch==="double" ? t : ch==="reset" ? tot[k] : 0); };
+const bmAll = n=> bmCards(n).reduce((a, x)=> a + bmPts(x), 0);
+const bmMoonOpts = (tot, k)=> [...(tot[k] > 0 ? ["reset"] : []), "add"];
+const bmMoonPts = (tot, k, ch)=> tot.map((t, s)=> ch==="reset" ? (s===k ? -t : 0) : ch==="add" && s!==k ? bmAll(tot.length) : 0);
+const bmPick = (tot, k)=> tot[k] > bmAll(tot.length) ? "reset" : "add";
+// A rollout's moon as points: the shooter gains the larger of its own total and the round's points; the others lose the same.
+const bmMoonVal = (tot, k)=>{ const g = Math.max(tot[k], bmAll(tot.length)); return tot.map((_, s)=> s===k ? -g : g); };
 function bmCards(n){ const all = []; for(const r of OL_RANKS) for(const s of "CDHS") all.push(r + s); return all.slice(52 - BM_CARDS*n); }
 function bmDeck(n){
   const d = bmCards(n), rnd = new Uint32Array(d.length); crypto.getRandomValues(rnd);
@@ -16887,7 +16887,7 @@ function bmEnd(M, k, ch){
 }
 function bmChoose(M, s, ch){
   if(M.status!=="play" || M.phase!=="moon" || M.turn!==s) throw new Error("Not your choice.");
-  if(!bmMoonOpts(bmTot(M), s).includes(ch)) throw new Error("Reset to 0 or double the rest.");
+  if(!bmMoonOpts(bmTot(M), s).includes(ch)) throw new Error("Reset to 0 or add the round to the rest.");
   bmEnd(M, s, ch);
   M.version++;
 }
@@ -17036,7 +17036,7 @@ function bmStart(){
 function bmPanelHTML(){
   const n = ol.bmSeats || 4, S = OL_SUIT;
   const cut = { 3:`The top 30 cards: 2s to 6s out, and the 7${S.C} 7${S.D}.`, 4:"The top 40 cards: 2s, 3s and 4s out.", 5:`The top 50 cards: the 2${S.C} and 2${S.D} out.` };
-  return `<div class="sub">Five rounds of ten cards. Pass 3 before each round: ${n===5 ? "left, right, 2 left, 2 right, left" : "left then right"}. Trumps ${S.C} ${S.D} ${S.H} ${S.S}, then none. Each ${S.H} you take is 1 point, the K${S.S} and A${S.S} 10, the Q${S.S} 13, and it can't be passed. Take every point in a round to shoot the moon: the round scores 0, then reset your total to 0 or double everyone else's. Lowest total wins.</div>
+  return `<div class="sub">Five rounds of ten cards. Pass 3 before each round: ${n===5 ? "left, right, 2 left, 2 right, left" : "left then right"}. Trumps ${S.C} ${S.D} ${S.H} ${S.S}, then none. Each ${S.H} you take is 1 point, the K${S.S} and A${S.S} 10, the Q${S.S} 13, and it can't be passed. Take every point in a round to shoot the moon: the round scores 0, then reset your total to 0 or add ${bmAll(n)} to everyone else's. Lowest total wins.</div>
   ${gmRulesHTML("blackmaria")}
   ${segGrp("Players", "bmseats", [["3","3"],["4","4"],["5","5"]], String(n), cut[n])}
     ${segGrp("Bot level", "bmlevel", BOT_LEVELS, ol.bmLevel || "medium", "The bots know only the rules: every move is played out at random many times over, more at Hard.")}
@@ -17113,7 +17113,7 @@ function bmTableHTML(v, fb){
   const ann = !between && ol.ann ? ol.ann : null, annR = ann && ann.kind==="hand" ? R[ann.r] : null;
   let annHTML = "";
   if(ann && ann.kind==="trumps" && ann.r===v.roundIdx && v.trumps!=null) annHTML = `<button type="button" class="ol-ann${ann.fresh ? " in" : ""}" id="olAnn"><span class="ol-ann-in">${tc(v.trumps)}<span class="h">${trW(v.trumps)}</span><span class="by">Round ${v.roundIdx + 1} of ${BM_TR.length} · <b>${nameOf(v.lead)}</b> ${v.lead===me ? "lead" : "leads"}</span></span></button>`;
-    else if(annR) annHTML = `<button type="button" class="ol-ann${ann.fresh ? " in" : ""}" id="olAnn"><span class="ol-ann-in wide"><span class="h">Round ${ann.r + 1} done</span><span class="by">${annR.moon!=null ? `<b>${nameOf(annR.moon)}</b> shot the moon${annR.mc==="reset" ? ", back to 0" : annR.mc==="double" ? ", doubled the rest" : ""} · ` : ""}${annR.trumps==="N" ? "no trumps" : `${trTag(annR.trumps)} trumps`}</span>${gameShelf(v)}<span class="ol-ann-res"><span class="hd"><i></i><em>Tricks</em><b>Pts</b><small>Total</small></span>${seq.map(s=> `<span class="${annR.pts[s] > 0 ? "miss" : "made"}${s===me ? " me" : ""}"><i>${nameOf(s)}</i><em>${annR.tricks[s]}</em><b>${annR.pts[s]}</b><small>${tot[s]}</small></span>`).join("")}</span></span></button>`;
+    else if(annR) annHTML = `<button type="button" class="ol-ann${ann.fresh ? " in" : ""}" id="olAnn"><span class="ol-ann-in wide"><span class="h">Round ${ann.r + 1} done</span><span class="by">${annR.moon!=null ? `<b>${nameOf(annR.moon)}</b> shot the moon${annR.mc==="reset" ? ", back to 0" : annR.mc==="add" ? `, +${annR.took[annR.moon]} to the rest` : annR.mc==="double" ? ", doubled the rest" : ""} · ` : ""}${annR.trumps==="N" ? "no trumps" : `${trTag(annR.trumps)} trumps`}</span>${gameShelf(v)}<span class="ol-ann-res"><span class="hd"><i></i><em>Tricks</em><b>Pts</b><small>Total</small></span>${seq.map(s=> `<span class="${annR.pts[s] > 0 ? "miss" : "made"}${s===me ? " me" : ""}"><i>${nameOf(s)}</i><em>${annR.tricks[s]}</em><b>${annR.pts[s]}</b><small>${tot[s]}</small></span>`).join("")}</span></span></button>`;
   if(annHTML) ann.fresh = false;
   const sa = !between && ol.ann && ol.ann.kind==="bmswap" && ol.ann.r===v.roundIdx && v.got && v.trumps!=null ? ol.ann : null;
   if(sa){
@@ -17127,8 +17127,8 @@ function bmTableHTML(v, fb){
   let say, ctl = "";
   if(between) say = "Round over. Dealing the next…";
   else if(v.end) say = "That's the game. Final scores next…";
-  else if(moonMe){ say = "You shot the moon: this round scores 0"; ctl = `<h3>You shot the moon</h3><p>This round scores 0. Reset your ${tot[me]} to 0, or double everyone else's total?</p><button type="button" class="btn sm" data-bmmoon="reset">Reset me to 0</button> <button type="button" class="btn sm" data-bmmoon="double">Double the rest</button>`; }
-  else if(v.status==="play" && v.phase==="moon") say = `${nameOf(v.shoot)} shot the moon · choosing: back to 0, or double the rest`;
+    else if(moonMe){ say = "You shot the moon: this round scores 0"; ctl = `<h3>You shot the moon</h3><p>This round scores 0. Reset your ${tot[me]} to 0, or add ${bmAll(n)} to everyone else?</p><button type="button" class="btn sm" data-bmmoon="reset">Reset me to 0</button> <button type="button" class="btn sm" data-bmmoon="add">+${bmAll(n)} to the rest</button>`; }
+    else if(v.status==="play" && v.phase==="moon") say = `${nameOf(v.shoot)} shot the moon · choosing: back to 0, or +${bmAll(n)} to the rest`;
   else if(pick){ say = `Pick ${BM_K} cards to pass ${way}`; ctl = `<h3>Pass ${BM_K} to ${esc(names[to])}</h3><p>${sel.length} of ${BM_K} picked · ${trW(v.suit).toLowerCase()} this round</p><button type="button" class="btn sm" id="bmPassGo"${sel.length===BM_K ? "" : " disabled"}>Pass</button>`; }
   else if(passing) say = `Passed to ${esc(names[to])} · waiting for ${(v.waiting || []).map(s=> esc(names[s])).join(", ")}`;
   else if(mine) say = `<span id="olHint">${olPlayHint(v)}</span>`;
@@ -18975,7 +18975,7 @@ function gmRulesHTML(game){
       ["The deal", ["3–5 players, 10 cards each, five rounds. Low cards come out so it deals evenly: at 4 players the 2s, 3s and 4s; at 5 the 2" + S.C + " and 2" + S.D + "; at 3 the 2s to 6s and the 7" + S.C + " 7" + S.D + ".", "The first dealer is random; the deal moves one along each round."]],
       ["Passing", ["Before each round everyone passes 3 cards at once: left, right, left, right, left (at 5 players: left, right, 2 left, 2 right, left).", "The cards land together once everyone has passed.", "The Q" + S.S + ", Black Maria herself, can't be passed."]],
       ["Tricks", ["Trumps by round: " + S.C + ", " + S.D + ", " + S.H + ", " + S.S + ", then none.", "Left of the dealer leads anything. Follow suit if you can; if not, play anything.", "The highest trump wins, else the highest card of the suit led. The winner leads next."]],
-      ["Scoring", ["Each " + S.H + " you take is 1 point; the K" + S.S + " and A" + S.S + " 10 each; the Q" + S.S + ", Black Maria, 13.", "Shoot the moon: take every point in a round and it scores 0 for everyone; then choose to reset your total to 0 or double everyone else's.", "Lowest total after five rounds wins; ties share."]]
+      ["Scoring", ["Each " + S.H + " you take is 1 point; the K" + S.S + " and A" + S.S + " 10 each; the Q" + S.S + ", Black Maria, 13.", "Shoot the moon: take every point in a round and it scores 0 for everyone; then choose to reset your total to 0 or add the round's points (41 at 3 players, 43 at 4, 46 at 5) to everyone else's.", "Lowest total after five rounds wins; ties share."]]
     ],
     president:[
       ["The deal", ["3–7 players, all 52 cards dealt, so some may hold one more.", "Ranks run 3 low up to A, then 2 highest. Suits don't matter."]],

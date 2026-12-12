@@ -50,7 +50,7 @@ export const seed = ()=> Array.from(webcrypto.getRandomValues(new Uint32Array(4)
 
 // The other games' referees, views and bots (§30, §32), read by cwgames.mjs and gamelab.mjs.
 export const GM_NAMES = ["gmT", "OL_RANKS", "olRank", "olTop", "bShuffle",
-  "BM_TR", "BM_PASS", "BM_LV", "bmPts", "bmShooter", "bmTot", "bmMoonOpts", "bmMoonPts", "bmBest", "bmPick", "bmMoonVal", "bmCards", "bmDeck", "bmTo", "bmLegal", "bmNew", "bmDeal", "bmPass", "bmPlay", "bmEnd", "bmChoose", "bmAct", "bmView", "bmSee", "bmSample",
+  "BM_TR", "BM_PASS", "BM_LV", "bmPts", "bmShooter", "bmTot", "bmMoonOpts", "bmMoonPts", "bmAll", "bmPick", "bmMoonVal", "bmCards", "bmDeck", "bmTo", "bmLegal", "bmNew", "bmDeal", "bmPass", "bmPlay", "bmEnd", "bmChoose", "bmAct", "bmView", "bmSee", "bmSample",
   "bmRoll", "bmBotPlay", "bmBotPass", "bmBotMove",
   "PD_RANKS", "PD_SUITS", "pdRank", "pdRw", "pdCards", "pdSort", "pdBest", "pdTitle", "pdDeck", "pdGroups", "pdCheck", "pdNew", "pdDeal", "pdGive", "pdPlay",
   "pdPass", "pdNext", "pdClear", "pdEnd", "pdAct", "pdView", "PD_LV", "pdBotGive", "pdRoll", "pdBotMC", "pdBotPlay", "pdDue", "pdBotMove",

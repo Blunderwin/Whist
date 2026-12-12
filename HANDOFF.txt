@@ -7631,8 +7631,8 @@ BM_LV, bmPts, bmCards, bmDeck, bmTo, bmLegal, bmNew, bmDeal, bmPass,
 bmPlay, bmAct, bmView, bmSee, bmSample, bmRoll, bmBotPlay, bmBotPass,
 bmBotMove, bmKick, olKickLocal, bmBegin, bmStart, bmPanelHTML,
 bmTableHTML, bmDoneHTML, bmWire, ol.bmSel, ol.bmSeats, ol.bmLevel, bmShooter,
-bmTot, bmMoonOpts, bmMoonPts, bmBest, bmPick, bmMoonVal, bmEnd, bmChoose,
-bm_moon, data-bmmoon, shoot the moon, moon, reset, double, Q♠ can't be passed,
+bmTot, bmMoonOpts, bmMoonPts, bmAll, bmPick, bmMoonVal, bmEnd, bmChoose,
+bm_moon, data-bmmoon, shoot the moon, moon, reset, add, Q♠ can't be passed,
 data-bmpass, bm_pass, bmswap, BM_SWAP_MS, pass reveal, Other games, flat Monte Carlo, random
 rollouts, olPassSlots, olCardAria, pass slots, .pk, olPickFling, olArm, ol.pickArm
 ════════════════════════════════════════════════════════════
@@ -7660,22 +7660,23 @@ Rules: 3–5 players, 10 cards each (BM_CARDS), five rounds.
   (tools/cwgames.mjs) leave it out.
 - Shooting the moon (Dec 2026): one seat taking every point of a round
   (bmShooter) makes the round score 0 for all; the shooter then resets
-  their own total to 0 or doubles everyone else's. bmEnd keeps the choice
-  as that round's pts (reset: minus the shooter's total; double: each
-  other seat's own total), so every total is still a sum of round pts
-  (Elo, Hall of Fame, the lab, gameShelf). bmMoonOpts drops an option
-  that changes nothing; with under two left the round ends at once on the
-  one left (round 1: neither). With two, phase "moon" waits on the
-  shooter (M.turn; view shoot): the box offers Reset me to 0 and Double
+  their own total to 0 or adds the round's points (bmAll: 41, 43, 46 at
+  3, 4, 5 players) to everyone else's. bmEnd keeps the choice as that
+  round's pts (reset: minus the shooter's total; add: bmAll to each other
+  seat), so every total is still a sum of round pts (Elo, Hall of Fame,
+  the lab, gameShelf). bmMoonOpts offers reset only when the shooter's
+  total is above 0, add always; with one option (round 1, or a shooter on
+  0) the round ends at once on add. With two, phase "moon" waits on the
+  shooter (M.turn; view shoot): the box offers Reset me to 0 and +N to
   the rest (data-bmmoon, bm_moon with p_choice, bmChoose), the seats show
   0 this round, and olApply plays the round card once the choice lands.
   Bots, the safe move and a cw-games timeout (auto) take bmPick: reset if
-  your total is above the best other total (bmBest), else double. bmRoll
-  scores a rollout's moon by bmMoonVal: the shooter -max(own total, best
-  other), the gap its pick closes; the others what that pick costs them
-  (double: their own total; reset: the shooter's). Not yet tested in the
-  lab (§32). The round card names the shooter and the choice. History:
-  until Dec 2026 the shooter scored 0 and everyone else the round's total.
+  your total is above bmAll, else add. bmRoll scores a rollout's moon by
+  bmMoonVal: the shooter -max(own total, bmAll), the others +the same.
+  Not yet tested in the lab (§32). The round card names the shooter and
+  the choice; records saved with mc "double" still read "doubled the
+  rest" and still sum. History: until Dec 2026 the shooter scored 0 and
+  everyone else the round's total; then briefly reset or double the rest.
 Pass reveal (Dec 2026): when the passes land (pass to play, same round,
 got and passed in the view) olApply announces bmswap (BM_SWAP_MS, 9s) in
 place of the trumps overlay; a tap ends it and bots wait for it. It heads
