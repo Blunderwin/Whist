@@ -3319,7 +3319,8 @@ olFun, olFunHTML, olFunEvs, olFunLeft, OL_FUN_MS, fun splash, crash splash, hook
 olOpenHTML, olGameKey, olSeen, olTableSub, ol.lobAll, data-ollob, All games,
 lobby cards, olLobbyCards, lobby game change, olGameOpts, gameReq, game_req,
 cw_ol_game_ask, cw_ol_game_vote, cw_ol_drink, ol-gvote, ol.gameNew, OL_GNEW_MS,
-ol.drinkPick, olDrink, ol-dpk
+ol.drinkPick, olDrink, ol-dpk, Table settings, olSet, ol.setOpen, Seats row,
+data-olseats, seatPick, olLinkJoin, shared link
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, first version. Whist only; no Twist online. Open
 to everyone since Dec 2026 (admin only before, §14). Practice against bots (§17) draws on this table view.
@@ -3352,7 +3353,7 @@ Server (tables in §3):
   a table screen draws), cw_ol_lobbies (public lobby tables active in the
   last 2h whose host was seen in the last 60s, §3), cw_ol_set_table and
   cw_ol_order (host, lobby; §16 Table mode), cw_ol_resize (host, lobby: the
-  lobby's − N seats + stepper, olSeatRange; §3),
+  lobby's Seats row, olSeatRange; §3),
   cw_ol_game_ask, cw_ol_game_vote and cw_ol_drink (lobby; §16 Lobby, §3),
   cw_ol_live and cw_ol_rejoin (Games in progress, §3), cw_ol_rematch (Done).
   Moves lock the table row, so double taps and
@@ -3363,14 +3364,28 @@ Lobby (Dec 2026):
   other game's (gmStats, §31), face down until ranked; a bot by BOT_ELO.
   None at a two-seat Whist or Shithead table, which aren't rated.
 - Your drink: tap your glass (§9 Lobby glasses).
-- Size: the host's − N seats + stepper (olSeatRange, cw_ol_resize).
-- Who can join: the host's Private / Public row (data-olpubset,
-  cw_ol_set_public), any game, not at a Daily or Challenge table.
-- First hand and Deck (Whist, not Daily or Challenge): the host's First
-  hand select (#olLbCards) and, at 6–7 seats, the Standard / Drinks row
-  (data-oldeckset), both cw_ol_set_deal. On the drinks deck the stepper stops
-  at 6 (olSeatRange); Standard first to go lower.
-- Game change: the host's Game select (Whist plus otherGames(), and the
+- Order: code, Share the link, Invite players, Make this device the table
+  (not the host, table mode), Table settings (host), the Seats row (host),
+  the seats, Add a bot, Deal.
+- Table settings: a ghost button like Share the link and Invite players
+  (#olSet, aria-expanded, ol.setOpen; closed by default, cleared by
+  olEnter) that opens the host's Game select, Who can join, First hand
+  and Deck, and Online / At the table (sets in olLobbyHTML). Shown only
+  when one of them applies. History: until Dec 2026 all of them sat open
+  in the lobby.
+- Seats: the host's Seats row just above the seats (seatPick,
+  olSeatRange): one button per size from the game's lowest to its highest
+  (.seg.ott, data-olseats; cw_ol_resize with the size tapped), sizes
+  below the number seated greyed. Outside Table settings. History: until
+  Dec 2026 a − N seats + stepper under the seats.
+- Who can join (Table settings): the host's Private / Public row
+  (data-olpubset, cw_ol_set_public), any game, not at a Daily or
+  Challenge table.
+- First hand and Deck (Table settings; Whist, not Daily or Challenge): the
+  host's First hand select (#olLbCards) and, at 6–7 seats, the Standard /
+  Drinks row (data-oldeckset), both cw_ol_set_deal. On the drinks deck the
+  Seats row starts at 6 (olSeatRange); Standard first to go lower.
+- Game change: the host's Game select (Table settings; Whist plus otherGames(), and the
   table's own game if it isn't listed) sends cw_ol_game_ask with the host's
   Online-page settings for that game (olGameOpts) and the current size.
   With another person seated it opens a vote: a panel (.ol-gvote) names the
@@ -3549,7 +3564,7 @@ Page:
   has Whist's Table row (Private / Public, ol.pub, shared with Whist's Host
   form; Public by default since Dec 2026); their Online with bots stays private.
   Under the head (Open tables, Refresh) a 2×2: Quick host and Quick join
-  (.ol-quick, solid), then the game switch. Quick host (olToHost) opens a
+  (.ol-hostjoin, solid .btn; not .ol-quick, the chat chip style), then the game switch. Quick host (olToHost) opens a
   public four-seat Whist lobby at once, whatever the switch (olHost with
   overrides: standard deck, first hand from ol.cards, cut to fit at the
   deal); seats, game, Private / Public, first hand and deck are then changed
@@ -3982,8 +3997,17 @@ Page:
   (ol.paused). A draw between people only (no bots) is rated the same
   way: no one moves but the timed out and gone. History: until Dec 2026
   votes were open only at tables with a bot.
-- ?t=CODE opens the Online tab with the code filled in, then strips the
-  query (olBoot). The wake lock is held while an online game is in play.
+- ?t=CODE (Share the link) seats this device's signed-in player (isMe) in
+  that lobby at once (olLinkJoin, from olBoot). With nobody signed in it
+  opens Who am I? (signIn, §20) and joins once the PIN is in or set; the
+  first-visit PIN offer is skipped for that load so the two never stack.
+  Cancelled, offline or already at a table: the Online tab with the code
+  in Join. A full or started table watches (olJoin's fallback). The query
+  is then stripped. History: until Dec 2026 the link only filled Join.
+  The link opens in the browser, not the Home Screen app: iOS gives web
+  apps no way to take a link, while an installed Android app usually does.
+  Invites (§34) are the way into the app itself on iPhone.
+  The wake lock is held while an online game is in play.
 - Table mode (Dec 2026; settings.table): an in-person game with no cards.
   The host switches a Whist lobby between Online and At the table
   (cw_ol_set_table, which also stamps turnMs 90000 and awayMs 8000; back
@@ -6923,7 +6947,7 @@ mute, mute chat, mute emotes, public chat, cw_ol_msgs, cw_ol_say,
 cw_ol__msgs, p_msg, OL_EMOTES, OL_QUICK, OL_QK, OL_TONES, OL_TONES_WIDE, tone floors, tone lines, olToneOf, olQuickText, olToneSits, olTonePick, ol.toneUsed, data-oltone, ol-tones, BANTER, OL_TALK, OL_REACT, OL_QUIET, winEmo, loseEmo, bidEmo, ruff, youTrick,
 olFloat, ol-float, data-fs, ol.greetAt, OL_GREET_MS,
 olTone, olHash, olSalt, olSay, olMsgsIn, olHears, olMuted, olMuteGet,
-olMuteSet, cw_ol_mute, cw_ol_kb, olKbGet, olChatKb, olChatOK, olChatBtn, olChatLink, olChatOpen,
+olMuteSet, cw_ol_mute, cw_ol_kb, cw_ol_tab, olKbGet, olChatKb, olChatOK, olChatBtn, olChatLink, olChatOpen,
 olChatClose, olChatPaint, olChatReset, olFxPaint, olDock, olBotSay,
 olBotReply, olBanter, olFirst, ol.msgs, ol.msgId, ol.unread, ol.chat, ol.botSaidAt, ol.botSaid,
 lead, brag, gap, paired emote, m.emo, bot mood, olMood, P.bo, v.bo, k.odds, takeMadeLast, rest,
@@ -7160,7 +7184,9 @@ Server side: §3 (Chat).
   keyboard heights. The tab row is uneven
   (.8/.9/1.3) and tight-padded so "Quick chat" stays on one line on a
   320px phone. The sheet's data-olmode
-  carries the tab for the CSS. It opens on Type with the box focused, so the keyboard comes up
+  carries the tab for the CSS. It opens on the tab last picked on this
+  device (localStorage cw_ol_tab, saved on each tab tap), Type before any
+  pick. On Type the box is focused, so the keyboard comes up
   (the focus runs inside the chat button's tap, which iOS needs). The
   shade fades in and the sheet slides up (.25s, none with reduced
   motion), alongside the keyboard.
@@ -7202,12 +7228,12 @@ Server side: §3 (Chat).
   chat four, and the panes drop their matching heights. History: until
   Dec 2026 the sheet was capped at 84svh in landscape, so the text box
   sat under the keyboard.
-  If no keyboard is seen within 1.2s of opening (a hardware keyboard, or
+  If it opens on Type and no keyboard is seen within 1.2s (a hardware keyboard, or
   a browser that shrinks the page for the keyboard instead, as Firefox on
   Android does) --kb drops to 0 for that open, unsaved. Dismissing the
   keyboard on Type leaves the white where it was, by design. With Public
-  chat off at a public table there is no Type tab, no --kb, and it opens
-  on Quick chat (until late Dec 2026 the tab was called Chat). All
+  chat off at a public table there is no Type tab, no --kb, and a saved
+  Type opens on Quick chat instead (until late Dec 2026 the tab was called Chat). All
   panes are built once and switched with hidden, so switching tabs keeps
   what you've typed. History: one combined panel until Dec 2026; then
   Emotes and Chat (tall log, tone lines, text box), opening on Chat,
@@ -9437,7 +9463,7 @@ pushB64, pushBytes, cw-invite, VAPID, CW_VAPID_JWK, aes128gcm,
 cw_push_subs, cw_push_invites, cw_push_sub, cw_push_unsub,
 cw_push_invitable, cw_push__invite, cw_push__gone, olLink, cwJoin,
 notificationclick, olInvited, Home Screen, offerPush, PUSH_OFFER_KEY,
-cw_push_offered
+cw_push_offered, Re-invite, data-olreinv
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, first version; not yet tried on a real iPhone or
 Android phone.
@@ -9510,17 +9536,21 @@ Page:
   invited (asked twice at this table in the last 5 minutes, so nothing was
   sent; until Dec 2026 this also read Invited, which made repeat tests
   look like silent failures), Invites off, Asked a lot · try later or
-  Couldn't reach them. The typed text is
+  Couldn't reach them, and a Re-invite button (data-olreinv: olInvite
+  for that one name) unless they're now seated or have invites off; the
+  server's two-per-5-minutes limit answers a third as Already invited.
+  The typed text is
   kept in ol.invQ and render puts focus back in the box after each
   lobby redraw. olEnter clears all of it for each table. History: until Dec
   2026 this was the full list with an Invite button per row; then a pick
   from the search invited at once, until the ticked list and Send invites.
 - Tapping a notification: sw.js focuses an open window and posts
   {cwJoin:CODE}; with no window it opens ./?t=CODE&i=1 (olBoot; a bare
-  ?t= is a shared link and only fills Join). Either way olInvited seats
+  ?t= is a shared link, olLinkJoin, §16). Either way olInvited seats
   the device's invited player (pushOn, still isMe) in the lobby through
-  olJoin, with no Join tap. Already at a table, invites off or no longer
-  remembered: olLink's Join form with the code. A full or started table
+  olJoin, with no Join tap. Already at a table: olLink's Join form with
+  the code. Invites off or no longer remembered: handled as a shared
+  link (olLinkJoin). A full or started table
   watches (olJoin's fallback); a dead code shows in olErr. History: until
   Dec 2026 the tap only filled Join.
 Server:
