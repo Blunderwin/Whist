@@ -568,6 +568,7 @@ dialog.how::backdrop{background:rgba(11,11,13,.55)}
 .ol-join .btn{flex:0 0 auto;width:auto}
 .ol-join input{font-family:"Space Mono";text-transform:uppercase;letter-spacing:.3em}
 .ol-open .hof-head{margin-bottom:12px}
+.ol-open .ol-quick .btn{width:100%}
 .ol-list{list-style:none;margin:6px 0 0;padding:0}
 .ol-list li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .ol-list li > span{flex:1;min-width:0;overflow-wrap:break-word}
@@ -10506,6 +10507,14 @@ async function olJoin(code, as){
   PlayerDirectory.upsert([name]);
   await olEnter(r);
 }
+async function olQuickJoin(){
+  await olLoadLobbies();
+  if(!ol.lobbies) throw new Error("Couldn't load tables. Check your signal.");
+  const key = olGameKey(), all = !!ol.lobAll;
+  const L = ol.lobbies.filter(olSeen).filter(t=> (all || (t.game || "whist")===key) && (t.players || []).length < t.maxSeats);
+  if(!L.length) throw new Error(`No open tables ${all ? "at any game" : "at " + (OL_GAME_NAME[key] || "this game")} right now. Quick host one.`);
+  await olJoin(L.reduce((a, b)=> (b.players || []).length > (a.players || []).length ? b : a).code);
+}
 // A lobby invite (§34): cw-invite pushes to each ticked player's devices, 8 names a call; each row then says what happened.
 async function olInvite(names){
   if(!ol.code || !ol.token || !names.length) return;
@@ -11463,7 +11472,8 @@ function olTableSub(t, all, live){
 function olOpenHTML(){
   const all = !!ol.lobAll;
   return `<section class="panel ol-open">
-    <div class="hof-head"><h2>Open tables</h2><button type="button" class="btn sm" id="olToHost">Host a game</button></div>
+  <div class="hof-head"><h2>Open tables</h2><button type="button" class="btn sm ghost" id="olRefresh">Refresh</button></div>
+  <div class="seg sp-mode ol-quick"><button type="button" class="btn sm" id="olToHost">Quick host</button><button type="button" class="btn sm" id="olQuickJoin">Quick join</button></div>
     <div class="seg sp-mode" role="group" aria-label="Which tables"><button type="button" class="btn sm ghost segbtn" data-ollob="0" aria-pressed="${!all}">${esc(OL_GAME_NAME[olGameKey()] || "This game")}</button><button type="button" class="btn sm ghost segbtn" data-ollob="1" aria-pressed="${all}">All games</button></div>
     <div id="olLobbies">${olLobbiesHTML()}</div>
   </section>`;
@@ -11473,7 +11483,7 @@ function olLobbiesHTML(){
   if(!ol.lobbies) return `<div class="picker-hint">Couldn't load tables. Check your signal.</div>`;
   const key = olGameKey(), all = !!ol.lobAll, V = ol.lobbies.filter(olSeen), L = all ? V : V.filter(t=> (t.game || "whist")===key), more = V.length - L.length;
   const hint = more ? `<div class="picker-hint">${more} more open at other games: tap All games.</div>` : "";
-  if(!L.length) return `<div class="picker-hint">No public tables ${all ? "at any game" : "at " + (OL_GAME_NAME[key] || "this game")} right now. Host one.</div>` + hint + olLiveHTML();
+  if(!L.length) return `<div class="picker-hint">No public tables ${all ? "at any game" : "at " + (OL_GAME_NAME[key] || "this game")} right now. Quick host one.</div>` + hint + olLiveHTML();
   return `<ul class="ol-list">${L.map(t=>{ const ps = t.players || [], full = ps.length>=t.maxSeats, wh = (t.game || "whist")==="whist";
     return `<li><span><b>${esc(t.host || "?")}</b> · <span class="mono">${esc(t.code)}</span><br><small>${ps.length} of ${t.maxSeats} seated · ${esc(olTableSub(t, all, false))} · ${esc(ps.join(", "))}</small></span>${full && wh ? `<button type="button" class="btn sm ghost" data-olwatch="${esc(t.code)}">Watch</button>` : `<button type="button" class="btn sm" data-oljoin="${esc(t.code)}"${full ? " disabled" : ""}>${full ? "Full" : "Join"}</button>`}</li>`; }).join("")}</ul>` + hint + olLiveHTML();
 }
@@ -11561,6 +11571,7 @@ function olLobbyHTML(v, fb){
     ${ol.watch ? `<div class="picker-hint" style="text-align:center;margin-top:10px">${tm ? "This screen is the table." : "Watching."} The game shows here once the host deals.</div>` : `<button type="button" class="btn ghost" id="olShare" style="margin-top:12px">Share the link</button>${olInviteHTML(v)}${tm && !v.isHost ? `<button type="button" class="btn ghost" id="olBeTable" style="margin-top:8px">Make this device the table</button>` : ""}`}
     ${gpick}
     ${v.isHost && !ol.local && !ol.watch && !v.settings.daily && !v.settings.challenge ? segGrp("Who can join", "olpubset", [["0","Private"],["1","Public"]], v.public ? "1" : "0", v.public ? "Listed under Open tables for anyone to join." : "Only people with the code can join.") : ""}
+    ${v.isHost && !ol.local && !ol.watch && !v.settings.daily && !v.settings.challenge && !br && !cb && !gm ? `<label class="fld" for="olLbCards">First hand</label><select id="olLbCards">${Array.from({length:13}, (_,i)=> 13-i).map(k=>`<option value="${k}"${k===sc ? " selected" : ""}>${k} card${k===1 ? "" : "s"}</option>`).join("")}</select><div class="picker-hint">Cut to fit the table when you deal.</div>${v.maxSeats>=6 ? segGrp("Deck", "oldeckset", [["4","Standard"],["6","Drinks"]], v.settings.suits===6 ? "6" : "4", v.settings.suits===6 ? "Six drink suits, 78 cards. Switch back to Standard to go below six seats." : "") : ""}` : ""}
     ${v.isHost && !br && !cb && !gm ? `<div class="seg sp-mode" style="margin-top:12px"><button type="button" class="btn sm ghost segbtn" data-oltm="0" aria-pressed="${!tm}">Online</button><button type="button" class="btn sm ghost segbtn" data-oltm="1" aria-pressed="${tm}">At the table</button></div><div class="picker-hint">${tm ? "Everyone in one room, phones as hands. Put an iPad or spare screen in the middle: Online, Join a game, this code, Watch / be the table. 90 seconds a turn." : "Played from anywhere. 30 seconds a turn."}</div>` : ""}
     ${tm ? `<div class="picker-hint" style="text-align:center;margin-top:6px">${v.screen ? "Table screen connected." : "No table screen yet."}</div>` : ""}
     <ul class="standings ol-seats">${ps.map((p,i)=>`<li data-sn="${i}"${p.name===v.meName ? ' class="is-live"' : ""}><span><span class="pos">${i+1}</span>${rk[i]}${glass(p, i)}${esc(p.name)}</span><span class="pts">${[p.host ? "host" : "", p.bot ? "bot · " + ((PR_LEVELS.find(l=> l[0]===p.bot) || [])[1] || p.bot) : "", p.name===v.meName ? "you" : ""].filter(Boolean).join(" · ")}${v.isHost && tm ? ` ${mv(i, -1)}${mv(i, 1)}` : ""}${v.isHost && p.bot ? ` <button type="button" class="btn sm ghost" data-oldrop="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">&times;</button>` : ""}</span></li>`).join("")}</ul>
@@ -12186,10 +12197,10 @@ function wireOnline(){
     const join = $("#olJoin"); if(join) join.onclick = ()=> olAct(()=> olJoin(ol.joinCode));
     const watch = $("#olWatch"); if(watch) watch.onclick = ()=> olAct(()=> olWatch(ol.joinCode));
     const beTable = $("#olBeTable"); if(beTable) beTable.onclick = ()=> olAct(async ()=>{ const c = ol.code; await Online.rpc("cw_ol_leave", { p_code:c, p_token:ol.token }); olForget(); await olWatch(c); });
-    const toHost = $("#olToHost"); if(toHost) toHost.onclick = ()=>{
-      if(!olName()){ const n = $("#olName"); if(n){ n.scrollIntoView({behavior:"smooth", block:"center"}); n.focus(); } olFlash("Enter your name first."); return; }
-      olAct(()=> olHost({ game:"whist", pub:true, seats:4, suits:4 }));
-    };
+    const refresh = $("#olRefresh"); if(refresh) refresh.onclick = ()=>{ if(refresh.disabled) return; refresh.disabled = true; olLoadLobbies().finally(()=>{ refresh.disabled = false; }); };
+    const needName = ()=>{ if(olName()) return false; const n = $("#olName"); if(n){ n.scrollIntoView({behavior:"smooth", block:"center"}); n.focus(); } olFlash("Enter your name first."); return true; };
+    const toHost = $("#olToHost"); if(toHost) toHost.onclick = ()=>{ if(!needName()) olAct(()=> olHost({ game:"whist", pub:true, seats:4, suits:4 })); };
+    const qJoin = $("#olQuickJoin"); if(qJoin) qJoin.onclick = ()=>{ if(!needName()) olAct(olQuickJoin); };
   olWireJoins($("#app"));
   const share = $("#olShare");
   if(share) share.onclick = async ()=>{
@@ -12224,6 +12235,8 @@ function wireOnline(){
   $$("#app [data-oldrop]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_drop_bot", { p_name:b.dataset.oldrop })));
   $$("#app [data-olsz]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_resize", { p_seats:ol.view.maxSeats + Number(b.dataset.olsz) })));
   $$("#app [data-olpubset]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_set_public", { p_on:b.dataset.olpubset==="1" })));
+  const lbCards = $("#olLbCards"); if(lbCards) lbCards.onchange = ()=> olAct(()=> olSend("cw_ol_set_deal", { p_cards:+lbCards.value, p_suits:ol.view.settings.suits===6 ? 6 : 4 }));
+  $$("#app [data-oldeckset]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_set_deal", { p_cards:ol.view.settings.startCards, p_suits:+b.dataset.oldeckset })));
   const gSel = $("#olGame"); if(gSel) gSel.onchange = ()=>{ const k = gSel.value; if(!ol.view || k===(ol.view.game || "whist")) return; olAct(()=> olSend("cw_ol_game_ask", { p_game:k, p_opts:olGameOpts(k), p_seats:ol.view.maxSeats })).then(render); };
   $$("#app [data-olgv]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_game_vote", { p_yes:b.dataset.olgv==="1" })));
   const dk = $("#olDrink"); if(dk) dk.onclick = ()=>{ ol.drinkPick = !ol.drinkPick; render(); };

@@ -397,7 +397,11 @@ tables and cw_players took anon insert and update on all rows.
   lobby) sets cw_ol_tables.is_public at any game's table and returns
   cw_ol__any_view; Daily and Challenge tables (settings daily / challenge)
   are refused. Granted to anon and authenticated, revoked from public.
-  Added Dec 2026. cw_ol_tables.screen_seen (timestamptz): the last
+  Added Dec 2026. cw_ol_set_deal (code, token, cards, suits; host, lobby,
+  Whist only, not Daily or Challenge) sets settings startCards (1–13) and
+  suits (4, or 6 at 6–7 seats); cw_ol_start reads both at the deal. Granted
+  to anon and authenticated, revoked from public. Added Dec 2026.
+  cw_ol_tables.screen_seen (timestamptz): the last
   seatless cw_ol_state poll at a table-mode table, at most every 5s; the
   view's screen is true within 20s (§16 Table mode). Added Dec 2026.
   Lobby game change (§16 Lobby, Dec 2026): cw_ol_tables.game_req (jsonb
@@ -3362,6 +3366,10 @@ Lobby (Dec 2026):
 - Size: the host's − N seats + stepper (olSeatRange, cw_ol_resize).
 - Who can join: the host's Private / Public row (data-olpubset,
   cw_ol_set_public), any game, not at a Daily or Challenge table.
+- First hand and Deck (Whist, not Daily or Challenge): the host's First
+  hand select (#olLbCards) and, at 6–7 seats, the Standard / Drinks row
+  (data-oldeckset), both cw_ol_set_deal. On the drinks deck the stepper stops
+  at 6 (olSeatRange); Standard first to go lower.
 - Game change: the host's Game select (Whist plus otherGames(), and the
   table's own game if it isn't listed) sends cw_ol_game_ask with the host's
   Online-page settings for that game (olGameOpts) and the current size.
@@ -3540,12 +3548,15 @@ Page:
   President's hands and Last Orders' rounds. The other games' Host a table
   has Whist's Table row (Private / Public, ol.pub, shared with Whist's Host
   form; Public by default since Dec 2026); their Online with bots stays private.
-  Host a game in the panel's head (olToHost) opens a public four-seat Whist
-  lobby at once (olHost with overrides: standard deck, first hand from
-  ol.cards, cut to fit at the deal); seats, game and Private / Public are then
-  changed in the lobby (§16 Lobby). With no name it points at the name field.
-  It took Refresh's place (Dec 2026), as olPoll reloads the list every 5s.
-  History: until Dec 2026 it
+  Under the head (Open tables, Refresh) a 2×2: Quick host and Quick join
+  (.ol-quick, solid), then the game switch. Quick host (olToHost) opens a
+  public four-seat Whist lobby at once, whatever the switch (olHost with
+  overrides: standard deck, first hand from ol.cards, cut to fit at the
+  deal); seats, game, Private / Public, first hand and deck are then changed
+  in the lobby (§16 Lobby). Quick join (olQuickJoin) reloads the list and
+  joins the fullest table with a free seat that the switch shows (the game
+  in view or All games), newest on a tie; none open says so. Both point at
+  the name field when there is no name. History: until Dec 2026 it
   listed Whist or Bridge only, and the other games were always private.
 - Games in progress (olLiveHTML, Dec 2026): a fold under Open tables in
   #olLobbies, loaded with it (cw_ol_live, §3). Your own games in play come
@@ -3553,8 +3564,8 @@ Page:
   Whist games with Watch; at any other game only yours, as only Whist can
   be watched. It follows the Open tables switch.
   It starts closed; a tap sets ol.liveOpen, which survives the 5s refresh.
-  The 5s refresh reloads both in place. (Until Dec 2026 a Refresh button
-  did it too; before that it blanked the list to Looking…, dropping this fold.)
+  Refresh reloads both in place and is greyed while it runs. (Until Dec
+  2026 it blanked the list to Looking…, dropping this fold meanwhile.)
   Your own games, both games whatever the switch, also show as Rejoin
   strips at the top of the home (#olMine, olMineHTML), refreshed with
   #olLobbies. (Until Dec 2026 the fold opened by itself when you had one
