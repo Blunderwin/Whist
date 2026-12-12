@@ -10473,15 +10473,15 @@ function olForget(){
   olChatReset();
   Object.assign(ol, { code:null, token:null, watch:false, view:null, sel:null, hold:null, linger:null, seenTrick:null, shown:new Set(), dealt:null, bidAt:null, botAt:null, lobbies:null, local:null, sheet:false, ann:null, pre:null, brPre:null, land:null, back:null, ba:null, menu:false, paused:false, endHold:null, leadAt:null });
 }
-async function olHost(){
-  const name = olName();
+async function olHost(q = {}){
+  const { game = ol.hostGame, pub = ol.pub, seats = ol.seats, suits = ol.suits } = q, name = olName();
   if(!name) throw new Error("Enter your name first.");
   if(!await confirmNewPlayers([name])) return;
   if(!await unlockPlayer(name, `${name} has a PIN. Enter it to play as them.`)) return;
   rollShuffles([name]);
-  const r = ol.hostGame==="bridge"
-    ? await Online.rpc("cw_br_create", { p_name:name, p_drink:drinkFor(name), p_public:ol.pub, p_form:ol.brForm, p_device:deviceId() })
-    : await Online.rpc("cw_ol_create", { p_name:name, p_drink:drinkFor(name), p_public:ol.pub, p_seats:ol.seats, p_cards:ol.cards, p_device:deviceId(), ...(ol.suits===6 && ol.seats>=6 ? { p_suits:6 } : {}) });
+  const r = game==="bridge"
+    ? await Online.rpc("cw_br_create", { p_name:name, p_drink:drinkFor(name), p_public:pub, p_form:ol.brForm, p_device:deviceId() })
+    : await Online.rpc("cw_ol_create", { p_name:name, p_drink:drinkFor(name), p_public:pub, p_seats:seats, p_cards:ol.cards, p_device:deviceId(), ...(suits===6 && seats>=6 ? { p_suits:6 } : {}) });
   PlayerDirectory.upsert([name]);
   await olEnter(r);
 }
@@ -10541,7 +10541,7 @@ async function olRejoin(code){
 }
 async function olSend(fn, args){
   if(!ol.local && ol.view && ol.view.gm){
-    if(/^cw_ol_(add_bot|drop_bot|vote|order|set_table|resize|game_ask|game_vote|drink)$/.test(fn)){ await Online.rpc(fn, { p_code:ol.code, p_token:ol.token, ...args }); return olPoll(); }
+    if(/^cw_ol_(add_bot|drop_bot|vote|order|set_table|set_public|resize|game_ask|game_vote|drink)$/.test(fn)){ await Online.rpc(fn, { p_code:ol.code, p_token:ol.token, ...args }); return olPoll(); }
     return olApply(await olGm({ op:fn==="gm_start" ? "start" : "move", code:ol.code, token:ol.token, fn, a:args }));
   }
   if(ol.local && ol.local.sh){ shAct(ol.local, fn, args); olApply(shView(ol.local)); shKick(); return; }
@@ -11463,7 +11463,7 @@ function olTableSub(t, all, live){
 function olOpenHTML(){
   const all = !!ol.lobAll;
   return `<section class="panel ol-open">
-    <div class="hof-head"><h2>Open tables</h2><span style="display:flex;gap:6px"><button type="button" class="btn sm" id="olToHost">Host a game</button><button type="button" class="btn sm ghost" id="olRefresh">Refresh</button></span></div>
+    <div class="hof-head"><h2>Open tables</h2><button type="button" class="btn sm" id="olToHost">Host a game</button></div>
     <div class="seg sp-mode" role="group" aria-label="Which tables"><button type="button" class="btn sm ghost segbtn" data-ollob="0" aria-pressed="${!all}">${esc(OL_GAME_NAME[olGameKey()] || "This game")}</button><button type="button" class="btn sm ghost segbtn" data-ollob="1" aria-pressed="${all}">All games</button></div>
     <div id="olLobbies">${olLobbiesHTML()}</div>
   </section>`;
@@ -11560,6 +11560,7 @@ function olLobbyHTML(v, fb){
     ${gnew}${gvote}
     ${ol.watch ? `<div class="picker-hint" style="text-align:center;margin-top:10px">${tm ? "This screen is the table." : "Watching."} The game shows here once the host deals.</div>` : `<button type="button" class="btn ghost" id="olShare" style="margin-top:12px">Share the link</button>${olInviteHTML(v)}${tm && !v.isHost ? `<button type="button" class="btn ghost" id="olBeTable" style="margin-top:8px">Make this device the table</button>` : ""}`}
     ${gpick}
+    ${v.isHost && !ol.local && !ol.watch && !v.settings.daily && !v.settings.challenge ? segGrp("Who can join", "olpubset", [["0","Private"],["1","Public"]], v.public ? "1" : "0", v.public ? "Listed under Open tables for anyone to join." : "Only people with the code can join.") : ""}
     ${v.isHost && !br && !cb && !gm ? `<div class="seg sp-mode" style="margin-top:12px"><button type="button" class="btn sm ghost segbtn" data-oltm="0" aria-pressed="${!tm}">Online</button><button type="button" class="btn sm ghost segbtn" data-oltm="1" aria-pressed="${tm}">At the table</button></div><div class="picker-hint">${tm ? "Everyone in one room, phones as hands. Put an iPad or spare screen in the middle: Online, Join a game, this code, Watch / be the table. 90 seconds a turn." : "Played from anywhere. 30 seconds a turn."}</div>` : ""}
     ${tm ? `<div class="picker-hint" style="text-align:center;margin-top:6px">${v.screen ? "Table screen connected." : "No table screen yet."}</div>` : ""}
     <ul class="standings ol-seats">${ps.map((p,i)=>`<li data-sn="${i}"${p.name===v.meName ? ' class="is-live"' : ""}><span><span class="pos">${i+1}</span>${rk[i]}${glass(p, i)}${esc(p.name)}</span><span class="pts">${[p.host ? "host" : "", p.bot ? "bot · " + ((PR_LEVELS.find(l=> l[0]===p.bot) || [])[1] || p.bot) : "", p.name===v.meName ? "you" : ""].filter(Boolean).join(" · ")}${v.isHost && tm ? ` ${mv(i, -1)}${mv(i, 1)}` : ""}${v.isHost && p.bot ? ` <button type="button" class="btn sm ghost" data-oldrop="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">&times;</button>` : ""}</span></li>`).join("")}</ul>
@@ -12185,11 +12186,9 @@ function wireOnline(){
     const join = $("#olJoin"); if(join) join.onclick = ()=> olAct(()=> olJoin(ol.joinCode));
     const watch = $("#olWatch"); if(watch) watch.onclick = ()=> olAct(()=> olWatch(ol.joinCode));
     const beTable = $("#olBeTable"); if(beTable) beTable.onclick = ()=> olAct(async ()=>{ const c = ol.code; await Online.rpc("cw_ol_leave", { p_code:c, p_token:ol.token }); olForget(); await olWatch(c); });
-    const refresh = $("#olRefresh"); if(refresh) refresh.onclick = ()=>{ if(refresh.disabled) return; refresh.disabled = true; olLoadLobbies().finally(()=>{ refresh.disabled = false; }); };
     const toHost = $("#olToHost"); if(toHost) toHost.onclick = ()=>{
-      const spot = ()=> $("#olCreate") || $("#cbOnHost") || $('#app [data-gmon$=":0"]');
-      if(!spot()){ ol.form = "host"; ol.err = ""; render(); }
-      const t = spot(); if(t) t.scrollIntoView({behavior:"smooth", block:"center"});
+      if(!olName()){ const n = $("#olName"); if(n){ n.scrollIntoView({behavior:"smooth", block:"center"}); n.focus(); } olFlash("Enter your name first."); return; }
+      olAct(()=> olHost({ game:"whist", pub:true, seats:4, suits:4 }));
     };
   olWireJoins($("#app"));
   const share = $("#olShare");
@@ -12224,6 +12223,7 @@ function wireOnline(){
   const addBot = $("#olAddBot"); if(addBot) addBot.onclick = ()=> olAct(()=>{ const lv = $("#olBotLv"), lvl = lv ? lv.value : ol.botLevel, b = olBotPick(ol.view, lvl); return olSend("cw_ol_add_bot", { p_level:lvl, p_persona:b.persona, p_drink:b.drink, p_name:b.name, p_admin:state.admin ? adminCode : null }); });
   $$("#app [data-oldrop]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_drop_bot", { p_name:b.dataset.oldrop })));
   $$("#app [data-olsz]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_resize", { p_seats:ol.view.maxSeats + Number(b.dataset.olsz) })));
+  $$("#app [data-olpubset]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_set_public", { p_on:b.dataset.olpubset==="1" })));
   const gSel = $("#olGame"); if(gSel) gSel.onchange = ()=>{ const k = gSel.value; if(!ol.view || k===(ol.view.game || "whist")) return; olAct(()=> olSend("cw_ol_game_ask", { p_game:k, p_opts:olGameOpts(k), p_seats:ol.view.maxSeats })).then(render); };
   $$("#app [data-olgv]").forEach(b=> b.onclick = ()=> olAct(()=> olSend("cw_ol_game_vote", { p_yes:b.dataset.olgv==="1" })));
   const dk = $("#olDrink"); if(dk) dk.onclick = ()=>{ ol.drinkPick = !ol.drinkPick; render(); };

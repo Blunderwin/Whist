@@ -393,7 +393,11 @@ tables and cw_players took anon insert and update on all rows.
   (2 clears o.multi), the cw-games settings.min up to Black Maria 5,
   President 7, Shithead 5; never below those seated. Bridge, Euchre and Last
   Orders are fixed and refused. Granted to anon and authenticated, revoked
-  from public. Added Dec 2026. cw_ol_tables.screen_seen (timestamptz): the last
+  from public. Added Dec 2026. cw_ol_set_public (code, token, on; host,
+  lobby) sets cw_ol_tables.is_public at any game's table and returns
+  cw_ol__any_view; Daily and Challenge tables (settings daily / challenge)
+  are refused. Granted to anon and authenticated, revoked from public.
+  Added Dec 2026. cw_ol_tables.screen_seen (timestamptz): the last
   seatless cw_ol_state poll at a table-mode table, at most every 5s; the
   view's screen is true within 20s (§16 Table mode). Added Dec 2026.
   Lobby game change (§16 Lobby, Dec 2026): cw_ol_tables.game_req (jsonb
@@ -3356,6 +3360,8 @@ Lobby (Dec 2026):
   None at a two-seat Whist or Shithead table, which aren't rated.
 - Your drink: tap your glass (§9 Lobby glasses).
 - Size: the host's − N seats + stepper (olSeatRange, cw_ol_resize).
+- Who can join: the host's Private / Public row (data-olpubset,
+  cw_ol_set_public), any game, not at a Daily or Challenge table.
 - Game change: the host's Game select (Whist plus otherGames(), and the
   table's own game if it isn't listed) sends cw_ol_game_ask with the host's
   Online-page settings for that game (olGameOpts) and the current size.
@@ -3534,9 +3540,12 @@ Page:
   President's hands and Last Orders' rounds. The other games' Host a table
   has Whist's Table row (Private / Public, ol.pub, shared with Whist's Host
   form; Public by default since Dec 2026); their Online with bots stays private.
-  Host a game in the panel's head (olToHost) creates nothing: it scrolls to
-  the game in view's host action, Whist's and Bridge's Host form (opened if
-  shut, #olCreate) or the other games' Host a table. History: until Dec 2026 it
+  Host a game in the panel's head (olToHost) opens a public four-seat Whist
+  lobby at once (olHost with overrides: standard deck, first hand from
+  ol.cards, cut to fit at the deal); seats, game and Private / Public are then
+  changed in the lobby (§16 Lobby). With no name it points at the name field.
+  It took Refresh's place (Dec 2026), as olPoll reloads the list every 5s.
+  History: until Dec 2026 it
   listed Whist or Bridge only, and the other games were always private.
 - Games in progress (olLiveHTML, Dec 2026): a fold under Open tables in
   #olLobbies, loaded with it (cw_ol_live, §3). Your own games in play come
@@ -3544,8 +3553,8 @@ Page:
   Whist games with Watch; at any other game only yours, as only Whist can
   be watched. It follows the Open tables switch.
   It starts closed; a tap sets ol.liveOpen, which survives the 5s refresh.
-  Refresh reloads both in place and is greyed while it runs. (Until Dec
-  2026 it blanked the list to Looking…, dropping this fold meanwhile.)
+  The 5s refresh reloads both in place. (Until Dec 2026 a Refresh button
+  did it too; before that it blanked the list to Looking…, dropping this fold.)
   Your own games, both games whatever the switch, also show as Rejoin
   strips at the top of the home (#olMine, olMineHTML), refreshed with
   #olLobbies. (Until Dec 2026 the fold opened by itself when you had one
