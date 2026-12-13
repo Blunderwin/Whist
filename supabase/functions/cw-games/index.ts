@@ -248,7 +248,7 @@ function pdDeal(M){
     }
   }
   const lead = prev ? prev.order[n - 1] : (dealer + 1) % n;
-  M.cur = { dealerIndex:dealer, hands, dealt, swaps, out:[], passed:Array(n).fill(false), pile:[], lastBy:null, lead, plays:0, log:[], t0:Date.now() };
+  M.cur = { dealerIndex:dealer, hands, dealt, swaps, out:[], passed:Array(n).fill(false), ap:Array(n).fill(false), pile:[], lastBy:null, lead, plays:0, log:[], t0:Date.now() };
   Object.assign(M, { phase:prev ? "swap" : "pd", turn:prev ? null : lead, trick:[], trickNo:0, at:Date.now() });
 }
 function pdGive(M, s, cards){
@@ -284,6 +284,7 @@ function pdPlay(M, s, cards){
   else pdNext(M, s, !!top && pdRank(cards[0])===pdRank(top.cs[0]));
   M.version++;
 }
+function pdCanGo(top, h){ return pdGroups(h).some(g=> g.length >= top.cs.length && !pdCheck(top, g.slice(0, top.cs.length))); }
 function pdPass(M, s){
   if(M.status!=="play" || M.phase!=="pd" || M.turn!==s) throw new Error("Not your turn.");
   const c = M.cur;
@@ -294,18 +295,25 @@ function pdPass(M, s){
   M.version++;
 }
 function pdNext(M, s, skip){
-  const c = M.cur, n = M.n;
+  const c = M.cur, n = M.n, top = c.pile.at(-1), q = [];
   c.skip = null;
-  for(let k=1;k<n;k++){ const t = (s + k) % n; if(t!==c.lastBy && c.hands[t].length && !c.passed[t]){ if(skip){ skip = false; c.skip = { s, who:t }; continue; } M.turn = t; return; } }
-  if(c.skip && c.hands[s].length){ M.turn = s; return; }
+  for(let k=1;k<n;k++){ const t = (s + k) % n; if(t!==c.lastBy && c.hands[t].length && !c.passed[t]) q.push(t); }
+  if(skip && q.length > 1) c.skip = { s, who:q.shift() };
+  for(const t of q){
+    if(!top || pdCanGo(top, c.hands[t])){ M.turn = t; return; }
+    c.passed[t] = true; (c.ap ||= Array(n).fill(false))[t] = true;
+    (c.log ||= []).push({ s:t, cs:null, t:gmT(M), auto:true });
+  }
+  const sk = c.skip;
   pdClear(M);
+  c.skip = sk;
 }
 function pdClear(M, burn){
   const c = M.cur, n = M.n, w = c.lastBy;
-  M.lastTrick = { r:M.roundIdx, no:M.trickNo, win:w, cards:M.trick, burn:!!burn };
+  M.lastTrick = { r:M.roundIdx, no:M.trickNo, win:w, cards:M.trick, burn:!!burn, ap:(c.ap || []).slice() };
   let lead = w;
   for(let k=0;k<n && !c.hands[lead].length;k++) lead = (w + k + 1) % n;
-  Object.assign(c, { pile:[], passed:Array(n).fill(false), skip:null });
+  Object.assign(c, { pile:[], passed:Array(n).fill(false), ap:Array(n).fill(false), skip:null });
   Object.assign(M, { trick:[], trickNo:M.trickNo + 1, turn:lead });
 }
 function pdEnd(M){
@@ -332,7 +340,7 @@ function pdView(M, me = 0){
     players:M.players.map((p,i)=> ({ name:p.name, seat:i, host:i===me, drink:p.drink || null, bot:p.bot ? p.bot.level : null, away:false, timeouts:0, live:true, count:c.hands[i].length })),
     me, meName:M.players[me].name, isHost:true, hand:c.hands[me].slice(), roundIdx:M.roundIdx, nHands:M.nHands, startDealer:M.startDealer, rounds:R.map(({ log, ...r })=> r),
     dealer:c.dealerIndex, phase:M.phase, turn:M.status==="play" && !sw ? M.turn : null, trick:M.trick.slice(), trickNo:M.trickNo, lastTrick:M.lastTrick, trumps:null,
-    top:top ? { s:top.s, cs:top.cs.slice() } : null, passed:c.passed.slice(), out:c.out.slice(), plays:c.plays, skip:c.skip || null,
+    top:top ? { s:top.s, cs:top.cs.slice() } : null, passed:c.passed.slice(), ap:c.ap ? c.ap.slice() : null, out:c.out.slice(), plays:c.plays, skip:c.skip || null,
     titles:prev ? Array.from({length:n}, (_, s)=> pdTitle(prev.order.indexOf(s), n)) : null,
     give:sw && myGive && !myGive.cs ? { k:myGive.k, to:myGive.to } : null, owing:sw ? c.swaps.filter(w=> !w.auto && !w.cs).map(w=> w.from) : [],
     moves:c.swaps.filter(w=> w.cs && (w.from===me || (w.to===me && (w.auto || !sw)))).map(w=> ({ ...w, cs:w.cs.slice() })), gameId:null };
@@ -350,9 +358,10 @@ function pdRoll(S, n, me, ro, mv){
   const M = { cur:S };
   const clear = ()=>{ const w = S.lastBy; let lead = w; for(let k=0;k<n && !S.hands[lead].length;k++) lead = (w + k + 1) % n; S.pile = []; S.passed = Array(n).fill(false); S.turn = lead; };
   const next = (t, skip)=>{
-    let sk = false;
-    for(let k=1;k<n;k++){ const u = (t + k) % n; if(u!==S.lastBy && S.hands[u].length && !S.passed[u]){ if(skip){ skip = false; sk = true; continue; } S.turn = u; return; } }
-    if(sk && S.hands[t].length){ S.turn = t; return; }
+    const q = [];
+    for(let k=1;k<n;k++){ const u = (t + k) % n; if(u!==S.lastBy && S.hands[u].length && !S.passed[u]) q.push(u); }
+    if(skip && q.length > 1) q.shift();
+    if(q.length){ S.turn = q[0]; return; }
     clear();
   };
   for(let g=0;g<500;g++){
@@ -1207,7 +1216,7 @@ const GAMES = {
     step:M=> [M.dealNo, M.phase, M.trickNo, M.trick.length, M.turn].join("."), round:M=> M.roundIdx,
     rec:M=> ({ startDealer:M.startDealer, ...gmRec(M.players.map((_, s)=> M.scores[s % 2]), false, { goal:M.o.goal, sides:[[0, 2], [1, 3]], hands:M.rounds }) }) },
 };
-return { GAMES, BV:"7fc2e601" };
+return { GAMES, BV:"1a14083e" };
 })();
 // <<< games engine
 
