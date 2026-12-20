@@ -277,10 +277,14 @@ tables and cw_players took anon insert and update on all rows.
   by anon: the read policy below calls it) is the London date 6 hours
   back, so a day runs 6am to 6am. cw_dd__tot(rounds, settings, n) is
   cw_ol__close's score loop as a function, execute revoked from public,
-  anon and authenticated. cw_dd_start and cw_dd_board(mode, day) are
+  anon and authenticated. cw_dd_start and cw_dd_board(mode, day, seats) are
   SECURITY DEFINER, granted to anon and authenticated, revoked from
   public. cw_dd_board's day (default null = today, capped at today)
-  picks the Daily deal's day; was cw_dd_board(mode) until Dec 2026.
+  picks the Daily deal's day; was cw_dd_board(mode) until Dec 2026, then
+  (mode, day). Today's Daily deal comes back locked (locked true; rows
+  give name, status play or done and late only, in name order, with no
+  place, score, hands or game; again and bench empty) unless seats,
+  checked as cw_dd_mix's, holds the caller's finished first go today.
   Every row carries game (the table's game_id); Experts and Impossible
   give a row per finished go with attempt, quits left off (Dec 2026,
   §24 Board), and hard: {place, score} of that game's done
@@ -7766,8 +7770,12 @@ Status: Dec 2026. Schema and grants: §3 (Challenges).
   has played (Dec 2026): every name in name order, "playing" under
   anyone mid-go, no place, score or tap, with what unlocks the rest
   (before, five greyed rows of dots; before that one per player) until your first go
-  there has finished (a quit counts). This is page only: cw_dd_board
-  serves anyone. A quit row reads "quit in hand n", where n is hands + 1,
+  there has finished (a quit counts). The server enforces it: ddLoad
+  sends this phone's kept seats (olKept) and cw_dd_board withholds
+  today's results unless one is your finished first go (§3), so neither
+  devtools nor another phone sees them; on another phone a finished
+  player reads "open this on the phone you played on". Until Dec 2026
+  it was page only. A quit row reads "quit in hand n", where n is hands + 1,
   because stored hands are finished ones. The Daily deal adds
   Past deals: a full board for one earlier day (ol.dd.pday, default
   yesterday), stepped with Older and Newer (the game detail's gnav;
@@ -9617,7 +9625,7 @@ save_playbook, practice mode, log.jsonl, seat driver
 What: Claude (Opus) plays the Daily deal each morning as an ordinary
 player named Opus, on Toby's subscription, not the API. Dec 2026.
 - Fair by construction: opus/whist-mcp.mjs is a stdio MCP server holding
-  only CONFIG's public anon key (read out of index.html) and its own seat
+  only CONFIG's public anon key (read out of index.ht>> whist/HANDOFF.txtml) and its own seat
   token, so it sees what a phone sees: its own hand (cw_ol__view), the
   table, and today's board locked until its go is finished (§3, §24).
   Claude Code runs with every built-in tool off (--disallowedTools, no
