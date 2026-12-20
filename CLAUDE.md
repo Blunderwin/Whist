@@ -61,6 +61,11 @@ work around it.
 - No placeholders in a runnable block. If a value doesn't exist yet, the command waits.
 - A pure deletion still needs a non-empty With: carry one line of context from outside the
   deleted region through both halves.
+- SLOT MARKERS — `@1` AND `@2`. Line 1 of every Replacing fence is `@1` alone and line 1 of
+  every With fence is `@2` alone; the code starts on line 2. Bolitho fills the slots ONLY
+  from marked copies: an unmarked Replacing or With is just a clip and the hunk silently
+  never applies. A pure deletion's With is still `@2` plus its context line. Not used on
+  `>>! `/`>>+ ` regens, `#! ` blocks or Filename blocks.
 - Always diff, even one-liners. If a change won't frame cleanly, STOP AND SAY SO.
 - Comments in code only where strictly needed; design decisions go in HANDOFF.
 

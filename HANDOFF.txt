@@ -47,6 +47,7 @@ SECTION INDEX
 §32  Game Lab
 §33  Euchre
 §34  Push Invites
+§35  Opus at the Daily Deal
 
 
 ════════════════════════════════════════════════════════════
@@ -78,6 +79,8 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
    .github/workflows/botlab.yml runs the labs (Whist, the other games,
    Bridge) on GitHub's runners;
    lab/run.txt is its request and lab/reports holds every lab report.
+   opus/ (whist-mcp.mjs, prompt.md, mcp.json) and
+   .github/workflows/opus.yml seat Opus at the Daily deal (§35).
 2. All game persistence goes through `Storage`. Views never call fetch or
    localStorage for games. The roster has its own adapter, PlayerDirectory.
 3. Whist and Twist never share storage. tableName, gamesKey and activeKey
@@ -3879,7 +3882,10 @@ Page:
   is held (ol.hold; a lingering trick doesn't stop it). At a table-mode
   game it also waits OL_PRE_GAP (1750ms, ol.preWait) after the hold, so
   the table screen shows the trick before the lead lands; online it goes
-  as the hold ends. olFree's timer then runs olPreCheck again. (Until Dec
+  as the hold ends. In local play (Practice, offline) it also waits out
+  what's left of BOT_GAP since the last move landed (olPace, ol.landAt,
+  §17 Bots & Practice), so it never lands on top of a bot's card; until
+  Dec 2026 it went at once. olFree's timer then runs olPreCheck again. (Until Dec
   2026 the gap applied everywhere.) Likewise a card played (tap or drag) while the
   trick you just won is still on the felt: it's already your lead, but
   olPreSeat queues it, as a lead, rather than sending it unseen. The ghost holds its spot
@@ -4205,7 +4211,7 @@ second hand low, ba-line, ba-lad, ba-tbl,
 ol.tuBridge, data-tufrom, data-ba, intro screen, tuIntroHTML, tuGo,
 P.seen, tut.intro, cards up, tut.up, cardsUpHTML,
 tuStart, tuNext, tuStep, tuDeck, tuCardHTML, P.tut, P.coach, coach,
-tuttest.mjs, tools/tuttest.mjs, BOT_GAP, P.moving, pace, prFold, ol.prOpen,
+tuttest.mjs, tools/tuttest.mjs, BOT_GAP, P.moving, pace, olPace, ol.landAt, prFold, ol.prOpen,
 Practice fold, pr-fold, Expert, Impossible, PR_LEVELS, PR_HINT, team, peek,
 k.team, k.all, collusion, cheating, ol.prMore, more levels, g4, bExact,
 bOut, bTry, bFoil, B_MADE, B_EXACT, BOT_CFG exact, endgame search, double dummy, hive mind, B_STATS, team win chance
@@ -4336,7 +4342,10 @@ so the last bid chip plays out. The kick's timer gives up if the game is
 paused (ol.paused, §16), an overlay is up, or the last hand's trick is
 still held, so a hand's first bid never lands under the hand-done
 overlay; olAnnounce re-kicks for after it. (Until Dec 2026 0.65–1.3s at
-random, 2s after a trick.)
+random, 2s after a trick.) Your queued and auto-played cards keep the
+same gap (olPace, §16 Pre-move); a card you tap yourself plays at once.
+A bot that thinks longer than BOT_GAP (Expert, Impossible) still lands
+late.
 prBotMove
 plays safe on any error (bid 0, or 1 when hooked; no trumps; first legal
 card).
@@ -6944,7 +6953,8 @@ Player PINs).
   Bridge from brPreCheck for the hand you play now (yours, or dummy's when
   you declare) when that hand has nothing queued; not tutorials, the
   course or hot seat, not while a trick is held. With exactly one legal
-  card it plays it after 300ms, the same way a queued card is played.
+  card it plays it after 300ms, or in local play after what's left of
+  BOT_GAP if that is longer (olPace), the same way a queued card is played.
   (Until Dec 2026 Whist only.)
 
 ════════════════════════════════════════════════════════════
@@ -9597,3 +9607,49 @@ Endpoints must be a known push service (FCM, Apple, Mozilla, Windows), so
 the function never posts anywhere else.
 Not built: choosing who may invite you; ordering the list by who you've
 played; muting one inviter.
+
+════════════════════════════════════════════════════════════
+§35  OPUS AT THE DAILY DEAL
+KEYWORDS: Opus, opus.yml, whist-mcp.mjs, prompt.md, mcp.json, playbook,
+opus-notes, OPUS_DAILY, CLAUDE_CODE_OAUTH_TOKEN, review_yesterday,
+save_playbook, practice mode, log.jsonl, seat driver
+════════════════════════════════════════════════════════════
+What: Claude (Opus) plays the Daily deal each morning as an ordinary
+player named Opus, on Toby's subscription, not the API. Dec 2026.
+- Fair by construction: opus/whist-mcp.mjs is a stdio MCP server holding
+  only CONFIG's public anon key (read out of index.html) and its own seat
+  token, so it sees what a phone sees: its own hand (cw_ol__view), the
+  table, and today's board locked until its go is finished (§3, §24).
+  Claude Code runs with every built-in tool off (--disallowedTools, no
+  shell, files or web) and the seat's tools only (--allowedTools
+  mcp__whist, --strict-mcp-config). Names from the server are stripped to
+  letters, digits and ' . - before Opus sees them.
+- Tools: read_playbook, review_yesterday, save_playbook, start_game,
+  state, bid, trumps, play. A move tool checks legality (follow suit, the
+  hook), sends cw_ol_bid / cw_ol_trumps / cw_ol_play, then waits for Opus's
+  next move, kicking cw-bot once per version on a bot's turn as olBotKick
+  does (700ms first, again after 5s), and returns the position as text:
+  bids, trumps, scores, every trick seen this hand (from lastTrick, so
+  card counting matches a human's memory), his hand, the legal moves.
+- Start: daily calls cw_dd_start (device opus-actions, three named Hard
+  bots) unless the locked board already lists Opus; practice is a private
+  cw_ol_create table of three Hard bots, unranked, feeding Online bots
+  stats like any. The seat token lives in $RUNNER_TEMP only, never
+  committed; the workflow reruns Claude up to three times in one job and
+  start_game rejoins. A whole failed job can't rejoin: the go is
+  abandoned at the 6-hour sweep, last place.
+- Learning: the capped playbook. Each daily run first reviews yesterday
+  (cw_dd_board and cw_dd_mix for that day): his bid and tricks per hand
+  beside the field's bids on the same cards and the Hard bench bot's;
+  then rewrites playbook.md whole, at most 30 lines and 3200 characters
+  (save_playbook refuses more; practice can't save). log.jsonl keeps a line
+  a day: place, score, board rank, field average and score minus the Hard
+  bot's in his seat (the plateau measure; null when the bench hadn't run).
+  games/<day>.json holds his hands, bids, trumps and tricks.
+- Storage: branch opus-notes (playbook.md, log.jsonl, games/), a worktree
+  at notes/ in the job, committed after every run. Not main, so no Pages
+  deploy.
+- Workflow opus.yml: 07:30 UTC daily while repo variable OPUS_DAILY is
+  on; Run workflow takes practice (default) or daily. Secret
+  CLAUDE_CODE_OAUTH_TOKEN from claude setup-token. One job from the
+  account's 20, so it can wait behind a bot lab run (§2).

@@ -10621,6 +10621,7 @@ function olApply(v){
   const prev = ol.view;
   if(prev && prev.code===v.code && v.version < prev.version) return;
   ol.view = v; ol.err = ""; ol.peek = false;
+  if(ol.local) ol.landAt = Date.now();
   if(msgs) olMsgsIn(msgs);
   olBanter(prev, v);
   if(prev && prev.code===v.code && prev.status==="lobby" && v.status==="lobby" && (prev.game || "whist")!==(v.game || "whist")){ ol.gameNew = { code:v.code, game:v.game || "whist", until:Date.now() + OL_GNEW_MS }; olBuzz([30,40,30]); setTimeout(()=>{ if(state.tab==="online") render(); }, OL_GNEW_MS + 100); }
@@ -11988,12 +11989,14 @@ function olLand(e, now){
 function olGhostHTML(c, h, [x, y], under, tr, [fx, fy], cls){
   return `<button type="button" class="olc queued${olRed(c) ? " r" : ""}${c[1]===tr ? " tr" : ""}${under ? " under" : ""}${ol.moved===c ? " new" : ""}${cls || ""}" data-olpre="${h}" data-c="${c}" aria-label="Queued card: tap to take it back" style="left:${x};top:${y};--fx:${olOff(fx,x)};--fy:${olOff(fy,y)}">${olFace(c)}</button>`;
 }
+// Local play: what's left of BOT_GAP since the last move landed, so your queued and auto-played cards keep the bots' pace. Online the round trip paces them.
+function olPace(){ return ol.local ? Math.max(0, BOT_GAP - (Date.now() - (ol.landAt || 0))) : 0; }
 // Auto-play (§21): on your Whist turn with only one card you can play, it goes as a queued card would. Never in a tutorial.
 function olAuto(v){
   if(!myPrefs().autoPlay || v.tut || ol.hold || Date.now() < (ol.preWait || 0)) return;
   const L = olLegal(v); if(L.size!==1) return;
   const c = [...L][0];
-  setTimeout(()=>{ if(ol.view===v && !ol.busy && !ol.pre){ ol.sent = ol.land = { c, h:v.me, r:v.bridge ? v.dealNo : v.roundIdx, at:Date.now() }; olPlayCard(null, c); } }, 300);
+  setTimeout(()=>{ if(ol.view===v && !ol.busy && !ol.pre){ ol.sent = ol.land = { c, h:v.me, r:v.bridge ? v.dealNo : v.roundIdx, at:Date.now() }; olPlayCard(null, c); } }, Math.max(300, olPace()));
 }
 // Each new view: play the queued card the moment your turn comes, or drop it if you lost the lead it was queued for or it can't follow suit.
 function olPreCheck(v){
@@ -12011,7 +12014,7 @@ function olPreCheck(v){
   if(!olLegal(v).has(p.c)) return drop(`follow suit, you have ${olSuitTxt(olLed(v))}`);
   if(ol.hold || Date.now() < (ol.preWait || 0)) return;
   const c = p.c;
-  setTimeout(()=>{ if(ol.view===v && !ol.busy){ ol.sent = ol.land = { c, h:v.me, r:v.roundIdx, at:Date.now() }; olPlayCard(null, c); } }, 0);
+  setTimeout(()=>{ if(ol.view===v && !ol.busy && ol.pre===p){ ol.sent = ol.land = { c, h:v.me, r:v.roundIdx, at:Date.now() }; olPlayCard(null, c); } }, olPace());
 }
 // A dropped card glides from where it was let go to wherever the next render puts it: its trick spot (play), its ghost (queued) or back in the hand (refused, failed). A play from
 // the hand sets off at once toward the Your card outline (else the felt's middle) at the speed it was let go, so a flick carries on; olFlyIn picks it up mid-flight.
@@ -16868,7 +16871,7 @@ function brPreCheck(v){
     if(!olLegal(v).has(p.c)){ drop(`follow suit, ${dm ? "dummy has" : "you have"} ${OL_SUIT[t[0].c[1]]}`); continue; }
     if(ol.hold || Date.now() < (ol.preWait || 0)) continue;
     const c = p.c;
-    setTimeout(()=>{ if(ol.view===v && !ol.busy){ delete q[h]; ol.land = { c, h, r:v.dealNo }; olPlayCard(null, c); } }, 0);
+    setTimeout(()=>{ if(ol.view===v && !ol.busy && q[h]===p){ delete q[h]; ol.land = { c, h, r:v.dealNo }; olPlayCard(null, c); } }, olPace());
   }
   if(v.me!=null && v.seat!=null && !v.course && !q[v.me]) olAuto(v);
 }
