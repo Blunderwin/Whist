@@ -234,13 +234,12 @@ async function act(kind, fn, args, val){
 
 function logLines(){ return readOr(join(NOTES, "log.jsonl"), "").split("\n").filter(Boolean).map(l=>{ try{ return JSON.parse(l); }catch{ return null; } }).filter(Boolean); }
 function readPlaybook(){
-  const pb = readOr(join(NOTES, "playbook.md"), "").trim();
+  const pb = (readOr(join(NOTES, "playbook.md"), "") || readOr(join(ROOT, "opus", "seed-playbook.md"), "")).trim();
   const lines = pb ? pb.split("\n").filter(l=> l.trim()).length : 0;
   const trend = logLines().slice(-14).map(x=> `${x.day}: ${ord(x.place)} at the table with ${x.score}, ${x.board} of ${x.of} on the board${x.diff!=null ? `, vs the Hard bot in your seat ${x.diff >= 0 ? "+" : ""}${x.diff}` : ""}`);
   return `Mode: ${MODE}. Player: ${NAME}.\n\nPLAYBOOK (${lines} of ${PB_LINES} lines):\n${pb || "(empty: no playbook yet)"}\n\nRECENT DAILY RESULTS:\n${trend.join("\n") || "(none yet)"}`;
 }
 function savePlaybook(text){
-  if(MODE==="practice") return "Practice mode doesn't change the playbook.";
   const t = String(text || "").replace(/\r/g, "").trim(), n = t.split("\n").filter(l=> l.trim()).length;
   if(!t) return "Refused: the playbook can't be empty.";
   if(n > PB_LINES || t.length > PB_CHARS) return `Refused: ${n} lines, ${t.length} characters. The cap is ${PB_LINES} lines and ${PB_CHARS} characters. Cut it and try again.`;
@@ -280,7 +279,7 @@ async function review(day){
 const TOOLS = [
   { name:"read_playbook", description:"Your mode, your playbook and your recent Daily deal results.", inputSchema:{ type:"object", properties:{} } },
   { name:"review_yesterday", description:"Yesterday's Daily deal, hand by hand: your bid and tricks beside how everyone else and the Hard bot did on the same cards.", inputSchema:{ type:"object", properties:{ day:{ type:"string", description:"Optional YYYY-MM-DD; default yesterday." } } } },
-  { name:"save_playbook", description:`Replace your playbook with this text (${PB_LINES} lines at most). Daily mode only.`, inputSchema:{ type:"object", properties:{ text:{ type:"string" } }, required:["text"] } },
+  { name:"save_playbook", description:`Replace your playbook with this text (${PB_LINES} lines at most).`, inputSchema:{ type:"object", properties:{ text:{ type:"string" } }, required:["text"] } },
   { name:"start_game", description:"Start today's game, or rejoin it if already in play. Returns the first position where it's your move.", inputSchema:{ type:"object", properties:{} } },
   { name:"state", description:"The table as you see it, after waiting for the bots to reach your move.", inputSchema:{ type:"object", properties:{} } },
   { name:"bid", description:"Bid how many tricks you'll take. Returns your next move.", inputSchema:{ type:"object", properties:{ bid:{ type:"integer", minimum:0, maximum:13 } }, required:["bid"] } },

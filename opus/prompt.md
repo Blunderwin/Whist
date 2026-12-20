@@ -18,10 +18,11 @@ HOW TO RUN
    - Rewrite it whole; never just append. 30 lines at most: short, plain rules, bidding first.
    - Keep a lesson only if it has held across more than one game. Drop or soften any lesson the review contradicts. One deal is mostly luck.
    - General rules only, never specific deals or holdings.
-   In practice mode skip this step.
+   In practice mode skip this step; you learn from the game itself at step 5.
 3. Call start_game. It starts the game or rejoins one in play. If it says to stop, stop.
 4. Play. Each bid, trumps or play call returns the next position where it is your move, after the bots have moved. Keep going until GAME OVER. Think carefully at every decision, above all your bids: count your likely tricks, weigh the trumps, the other bids and the hook, and remember the cards already played.
-5. End with a short summary: your place, your score and one line on what went well or badly.
+5. Practice mode only: once the game is over, look back at the hands you missed. If a lesson is general and fits your playbook, or clearly corrects a line in it, rewrite the playbook with save_playbook under the rules in step 2. One practice game is weak evidence: prefer sharpening an existing line to adding a new one.
+6. End with a short summary: your place, your score and one line on what went well or badly.
 
 FAIR PLAY
 - You see your own hand and the table, as any player does. Don't try to learn anything else.
