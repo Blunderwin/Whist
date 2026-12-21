@@ -2,13 +2,16 @@
 // Opus at the Daily deal (HANDOFF §35): a stdio MCP server that seats Opus at a Whist table as an ordinary player.
 // It holds only the page's public anon key and its own seat token, so it sees exactly what a phone sees.
 // node opus/whist-mcp.mjs --done exits 0 once this run's game is over (the workflow's retry check).
+// node opus/whist-mcp.mjs --played exits 0 when Opus is already on today's Daily deal board (the backup run's skip).
+// node opus/whist-mcp.mjs --replays exits 0 while a past Daily deal is left for Opus to replay (the replay jobs' skip).
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 const NAME = process.env.OPUS_NAME || "Opus";
-const MODE = process.env.OPUS_MODE === "practice" ? "practice" : "daily";
+const MODE = ["practice", "replay"].includes(process.env.OPUS_MODE) ? process.env.OPUS_MODE : "daily";
+const EFFORT = process.env.OPUS_EFFORT || "medium";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const NOTES = process.env.OPUS_NOTES || join(ROOT, "notes");
 const SEAT = process.env.OPUS_SEAT || join(tmpdir(), "opus-seat.json");
@@ -52,6 +55,8 @@ async function post(path, body){
 }
 const rpc = (fn, args)=> post(`/rest/v1/rpc/${fn}`, args);
 const kick = code=> post("/functions/v1/cw-bot", { code }).catch(()=> null);
+if(process.argv.includes("--played")){ const b = await rpc("cw_dd_board", { p_mode:"daily" }); process.exit((b.rows || []).some(r=> lc(r.name)===lc(NAME)) ? 0 : 1); }
+if(process.argv.includes("--replays")) process.exit((await replayDays()).length ? 0 : 1);
 
 function score(bid, took, st){
   if(bid==null || took==null) return 0;
@@ -94,7 +99,7 @@ function legal(v){
 
 let G = null;
 const recFile = id=> join(NOTES, "games", `${id}.json`);
-const loadRec = (id, code)=> JSON.parse(readOr(recFile(id), "null")) || { id, mode:MODE, name:NAME, code, hands:{} };
+const loadRec = (id, code)=> JSON.parse(readOr(recFile(id), "null")) || { id, mode:MODE, name:NAME, code, effort:EFFORT, hands:{} };
 function saveRec(){ mkdirSync(join(NOTES, "games"), { recursive:true }); writeFileSync(recFile(G.rec.id), JSON.stringify(G.rec, null, 1)); }
 function markDone(){ const s = loadSeat() || { mode:MODE }; if(!s.done) saveSeat({ ...s, done:true }); }
 
@@ -167,6 +172,10 @@ function stateText(v, note){
   const bids = v.bids || [], sum = bids.reduce((a, b)=> a + (b || 0), 0);
   L.push(`Bids, in bidding order: ${order.map(s=> `${nm(s)} ${bids[s] ?? "-"}`).join(", ")} · total so far ${sum} of ${v.cards}`);
   if(v.trumps) L.push(`Trumps: ${SUIT[v.trumps]}, chosen by ${nm(v.trumpsBy)}`);
+  else if(v.phase==="bid"){
+    const hi = order.filter(s=> bids[s]!=null).reduce((a, s)=> a==null || bids[s] > bids[a] ? s : a, null);
+    L.push(`Trumps: not chosen yet. The highest bidder names them after the bidding (a tie goes to the earlier bid); ${hi==null ? "nobody has bid yet" : `highest so far ${nm(hi)} with ${bids[hi]}`}.`);
+  }
   if(v.phase==="play"){
     const tr = v.tricks || [];
     L.push(`Tricks won this hand: ${order.map(s=> `${nm(s)} ${tr[s] || 0} of ${bids[s]}`).join(", ")}`);
@@ -174,6 +183,12 @@ function stateText(v, note){
     if(done.length < (v.trickNo || 0)) L.push(`(Only ${done.length} of the ${v.trickNo} earlier tricks were seen.)`);
     done.forEach(t=> L.push(`  Trick ${t.no}: ${t.cards.map(e=> `${nm(e.s)} ${e.c}`).join(", ")} -> ${nm(t.win)}`));
     const cur = v.trick || [];
+    const seen = [...done.flatMap(t=> t.cards), ...cur].map(e=> e.c), mine = v.hand || [];
+    const left = ["S","H","D","C"].map(s=> `${SUIT[s]}${s===v.trumps ? " (trumps)" : ""}: ${[...RANKS].reverse().filter(r=> !seen.includes(r + s) && !mine.includes(r + s)).join(" ") || "none"}`);
+    L.push(`Not yet seen and not in your hand (${52 - n * v.cards} cards were never dealt, so some of these are out of play): ${left.join(" · ")}`);
+    const voids = [];
+    [...done, { cards:cur }].forEach(t=>{ const led = t.cards[0] && t.cards[0].c[1]; t.cards.slice(1).forEach(e=>{ const k = `${nm(e.s)} has no ${SUIT[led]}`; if(e.s!==v.me && e.c[1]!==led && !voids.includes(k)) voids.push(k); }); });
+    if(voids.length) L.push(`Known voids: ${voids.join("; ")}.`);
     L.push(cur.length ? `This trick so far: ${cur.map(e=> `${nm(e.s)} ${e.c}`).join(", ")}` : `This trick: ${v.turn===v.me ? "you lead" : `${nm(v.turn)} to lead`}`);
   }
   L.push(`Your hand:\n${handText(v.hand || [], v.trumps)}`);
@@ -196,12 +211,32 @@ async function begin(r, day){
   G = { code:r.code, token:r.token, rec:loadRec(id, r.code) };
   return stateText(await wait(), "Game started.");
 }
+async function replayDays(){
+  const today = (await rpc("cw_dd_board", { p_mode:"daily" })).day, out = [];
+  for(let k = 60; k >= 1; k--){
+    const day = shift(today, -k);
+    const b = await rpc("cw_dd_board", { p_mode:"daily", p_day:day }).catch(()=> null);
+    const rows = (b && b.rows) || [];
+    if(rows.some(r=> !r.late && r.status!=="play") && !rows.some(r=> lc(r.name)===lc(NAME))) out.push(day);
+  }
+  return out;
+}
+async function replay(){
+  for(const day of await replayDays()){
+    let r = null;
+    try{ r = await rpc("cw_dd_start", { p_mode:"daily", p_name:NAME, p_drink:DRINK, p_device:DEVICE, p_bots:pickBots(), p_day:day, p_again:false }); }catch{ continue; }
+    return begin(r, day);
+  }
+  const note = "There is no past Daily deal left that you haven't played. Stop.";
+  saveSeat({ mode:MODE, done:true, note });
+  return note;
+}
 async function startGame(){
   const s = loadSeat();
   if(s && s.mode===MODE && s.done) return s.note || "This run's game is over. Stop.";
   let b = null, day = null;
   if(MODE==="daily"){ b = await rpc("cw_dd_board", { p_mode:"daily" }); day = b.day; }
-  if(s && s.mode===MODE && s.code && s.token && (MODE==="practice" || s.day===day)){
+  if(s && s.mode===MODE && s.code && s.token && (MODE!=="daily" || s.day===day)){
     G = { code:s.code, token:s.token, rec:loadRec(s.id, s.code) };
     try{ await rpc("cw_ol_rejoin", { p_code:s.code, p_token:s.token }); }catch{}
     return stateText(await wait(), "Rejoined your game in progress.");
@@ -215,6 +250,7 @@ async function startGame(){
     }
     return begin(await rpc("cw_dd_start", { p_mode:"daily", p_name:NAME, p_drink:DRINK, p_device:DEVICE, p_bots:pickBots(), p_day:null, p_again:false }), day);
   }
+  if(MODE==="replay") return replay();
   const r = await rpc("cw_ol_create", { p_name:NAME, p_drink:DRINK, p_public:false, p_seats:4, p_cards:10, p_device:DEVICE });
   for(const x of pickBots()) await rpc("cw_ol_add_bot", { p_code:r.code, p_token:r.token, p_level:"hard", p_persona:"professor", p_drink:x.drink, p_name:x.name });
   await rpc("cw_ol_start", { p_code:r.code, p_token:r.token });
@@ -236,8 +272,8 @@ function logLines(){ return readOr(join(NOTES, "log.jsonl"), "").split("\n").fil
 function readPlaybook(){
   const pb = (readOr(join(NOTES, "playbook.md"), "") || readOr(join(ROOT, "opus", "seed-playbook.md"), "")).trim();
   const lines = pb ? pb.split("\n").filter(l=> l.trim()).length : 0;
-  const trend = logLines().slice(-14).map(x=> `${x.day}: ${ord(x.place)} at the table with ${x.score}, ${x.board} of ${x.of} on the board${x.diff!=null ? `, vs the Hard bot in your seat ${x.diff >= 0 ? "+" : ""}${x.diff}` : ""}`);
-  return `Mode: ${MODE}. Player: ${NAME}.\n\nPLAYBOOK (${lines} of ${PB_LINES} lines):\n${pb || "(empty: no playbook yet)"}\n\nRECENT DAILY RESULTS:\n${trend.join("\n") || "(none yet)"}`;
+  const trend = logLines().slice(-14).map(x=> `${x.day}${x.late ? " (played late)" : ""}: ${ord(x.place)} at the table with ${x.score}, ${x.board} of ${x.of} on the board${x.diff!=null ? `, vs the Hard bot in your seat ${x.diff >= 0 ? "+" : ""}${x.diff}` : ""}`);
+  return `Mode: ${MODE}. Player: ${NAME}. Thinking effort this run: ${EFFORT} (the levels are low, medium, high, xhigh, max).\n\nPLAYBOOK (${lines} of ${PB_LINES} lines):\n${pb || "(empty: no playbook yet)"}\n\nRECENT DAILY RESULTS:\n${trend.join("\n") || "(none yet)"}`;
 }
 function savePlaybook(text){
   const t = String(text || "").replace(/\r/g, "").trim(), n = t.split("\n").filter(l=> l.trim()).length;
@@ -247,20 +283,29 @@ function savePlaybook(text){
   writeFileSync(join(NOTES, "playbook.md"), t + "\n");
   return `Saved (${n} lines).`;
 }
+function noteForToby(text){
+  const t = String(text || "").replace(/\r/g, "").trim();
+  if(!t) return "Refused: the note is empty.";
+  if(t.length > 2000) return `Refused: ${t.length} characters. Keep it to 2000.`;
+  const f = join(NOTES, "feedback.md"), id = (G && G.rec.id) || (loadSeat() || {}).id || "-";
+  mkdirSync(NOTES, { recursive:true });
+  writeFileSync(f, readOr(f, "") + `## ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC · ${MODE} · ${id} · effort ${EFFORT}\n${t}\n\n`);
+  return "Noted for Toby.";
+}
 async function review(day){
   if(MODE==="practice") return "Practice mode: no review.";
-  const today = (await rpc("cw_dd_board", { p_mode:"daily" })).day, d = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : shift(today, -1);
+  const today = (await rpc("cw_dd_board", { p_mode:"daily" })).day, d = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : MODE==="replay" ? ((G && G.rec.id) || (loadSeat() || {}).day || shift(today, -1)) : shift(today, -1);
   if(d >= today) return "Only past deals can be reviewed.";
   const [b, mix] = await Promise.all([rpc("cw_dd_board", { p_mode:"daily", p_day:d }), rpc("cw_dd_mix", { p_day:d, p_seats:null })]);
-  const rows = (b.rows || []).filter(r=> !r.late && r.status!=="play"), me = rows.find(r=> lc(r.name)===lc(NAME));
+  const rows = (b.rows || []).filter(r=> !r.late && r.status!=="play" && lc(r.name)!==lc(NAME)), me = (b.rows || []).find(r=> lc(r.name)===lc(NAME) && r.status!=="play");
   const all = Array.isArray(mix) ? mix : [], mine = all.find(x=> !x.bot && lc(x.name)===lc(NAME));
-  if(!me || !mine) return `You didn't finish ${d}'s deal on time: nothing to review.`;
+  if(!me || !mine) return `You haven't finished ${d}'s deal: nothing to review.`;
   const st = mine.settings || {}, field = all.filter(x=> !x.bot && !x.late && lc(x.name)!==lc(NAME)), hard = all.find(x=> x.bot && x.name==="Hard bot");
-  const bh = (b.bench || []).find(x=> x.level==="hard" && x.done), rk = rows.indexOf(me) + 1;
+  const bh = (b.bench || []).find(x=> x.level==="hard" && x.done), rk = 1 + rows.filter(r=> r.place < me.place || (r.place===me.place && r.score > me.score)).length;
   const rec = JSON.parse(readOr(recFile(d), "null"));
   const favg = field.length ? field.reduce((a, x)=> a + (x.rounds || []).reduce((s, r)=> s + score(r[1], r[2], st), 0), 0) / field.length : null;
   const L = [`Review of ${d}'s Daily deal. Everyone in your seat had the same cards.`];
-  L.push(`You: ${ord(me.place)} at your table with ${me.score}; ${rk} of ${rows.length} people on the board.${favg!=null ? ` The other ${field.length} people averaged ${favg.toFixed(1)}.` : ""}`);
+  L.push(`You: ${ord(me.place)} at your table with ${me.score}; ${rk} of ${rows.length + 1} people on the board${me.late ? " (you played it late, so that is where you would have come)" : ""}.${favg!=null ? ` The other ${field.length} people averaged ${favg.toFixed(1)}.` : ""}`);
   L.push(bh ? `Hard bot in your seat: ${ord(bh.place)} with ${bh.score}. You minus the Hard bot: ${me.score - bh.score}.` : "The Hard bot benchmark hasn't run for that day.");
   (mine.rounds || []).forEach(([cards, bid, won], i)=>{
     const by = new Map();
@@ -269,8 +314,15 @@ async function review(day){
     const hr = hard && (hard.rounds || [])[i], h = rec && rec.hands && rec.hands[i];
     L.push(`Hand ${i + 1}, ${cards} cards${h && h.hand ? ` · your cards: ${handText(h.hand, h.trumps, true)}` : ""}${h && h.trumps ? ` · trumps ${SUIT[h.trumps]}` : ""}`);
     L.push(`  You bid ${bid}, took ${won}, ${score(bid, won, st)} pts. Others: ${fs || "nobody else"}.${hr ? ` Hard bot: bid ${hr[1]}, took ${hr[2]}.` : ""}`);
+    if(h && h.bids && h.dealer!=null && rec.players){
+      const np = rec.players.length, who = s=> s===rec.me ? "you" : (rec.players.find(p=> p.seat===s) || {}).name || `seat ${s}`;
+      const seq = [...Array(np).keys()].map(k=> (h.dealer + 1 + k) % np), cr = [];
+      let top = null;
+      seq.forEach(s=>{ const b = h.bids[s]; if(b==null) return; if(top && b > top.b && cards!==2 && top.b > cards / 3 && top.b + b > cards) cr.push(`${who(s)} crashed ${who(top.s)}`); if(!top || b > top.b) top = { s, b }; });
+      L.push(`  Your table, in bidding order: ${seq.map(s=> `${who(s)} bid ${h.bids[s] ?? "-"} took ${h.took?.[s] ?? "-"}`).join(", ")}${h.trumpsBy!=null ? `; ${who(h.trumpsBy)} named trumps` : ""}${cr.length ? `; ${cr.join(", ")}` : ""}.`);
+    }
   });
-  const line = { day:d, place:me.place, score:me.score, board:rk, of:rows.length, fieldAvg:favg==null ? null : +favg.toFixed(1), hard:bh ? { place:bh.place, score:bh.score } : null, diff:bh ? me.score - bh.score : null };
+  const line = { day:d, place:me.place, score:me.score, board:rk, of:rows.length + 1, late:!!me.late, effort:(rec && rec.effort) || EFFORT, fieldAvg:favg==null ? null : +favg.toFixed(1), hard:bh ? { place:bh.place, score:bh.score } : null, diff:bh ? me.score - bh.score : null };
   mkdirSync(NOTES, { recursive:true });
   writeFileSync(join(NOTES, "log.jsonl"), [...logLines().filter(x=> x.day!==d), line].sort((a, z)=> a.day < z.day ? -1 : 1).map(x=> JSON.stringify(x)).join("\n") + "\n");
   return L.join("\n");
@@ -278,8 +330,9 @@ async function review(day){
 
 const TOOLS = [
   { name:"read_playbook", description:"Your mode, your playbook and your recent Daily deal results.", inputSchema:{ type:"object", properties:{} } },
-  { name:"review_yesterday", description:"Yesterday's Daily deal, hand by hand: your bid and tricks beside how everyone else and the Hard bot did on the same cards.", inputSchema:{ type:"object", properties:{ day:{ type:"string", description:"Optional YYYY-MM-DD; default yesterday." } } } },
+  { name:"review_yesterday", description:"A past Daily deal you have finished, hand by hand: your bid and tricks beside how the people and the Hard bot did on the same cards, and your own table's bids.", inputSchema:{ type:"object", properties:{ day:{ type:"string", description:"Optional YYYY-MM-DD; default yesterday, or in replay mode the deal you just played." } } } },
   { name:"save_playbook", description:`Replace your playbook with this text (${PB_LINES} lines at most).`, inputSchema:{ type:"object", properties:{ text:{ type:"string" } }, required:["text"] } },
+  { name:"note_for_toby", description:"Leave Toby a note on what he could change to help you play better: thinking time, missing information, the playbook's size, the tools. Once a run.", inputSchema:{ type:"object", properties:{ text:{ type:"string" } }, required:["text"] } },
   { name:"start_game", description:"Start today's game, or rejoin it if already in play. Returns the first position where it's your move.", inputSchema:{ type:"object", properties:{} } },
   { name:"state", description:"The table as you see it, after waiting for the bots to reach your move.", inputSchema:{ type:"object", properties:{} } },
   { name:"bid", description:"Bid how many tricks you'll take. Returns your next move.", inputSchema:{ type:"object", properties:{ bid:{ type:"integer", minimum:0, maximum:13 } }, required:["bid"] } },
@@ -290,6 +343,7 @@ const HANDLERS = {
   read_playbook:()=> readPlaybook(),
   review_yesterday:a=> review(a.day),
   save_playbook:a=> savePlaybook(a.text),
+  note_for_toby:a=> noteForToby(a.text),
   start_game:()=> startGame(),
   state:async ()=> G ? stateText(await wait()) : "Call start_game first.",
   bid:a=> act("bid", "cw_ol_bid", { p_bid:+a.bid }, +a.bid),

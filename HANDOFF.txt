@@ -9620,7 +9620,9 @@ played; muting one inviter.
 §35  OPUS AT THE DAILY DEAL
 KEYWORDS: Opus, opus.yml, whist-mcp.mjs, prompt.md, mcp.json, playbook,
 opus-notes, OPUS_DAILY, CLAUDE_CODE_OAUTH_TOKEN, review_yesterday,
-save_playbook, practice mode, log.jsonl, seat driver, seed-playbook.md
+save_playbook, practice mode, log.jsonl, seat driver, seed-playbook.md,
+--played, backup cron, CLAUDE_CODE_EFFORT_LEVEL, unseen cards, voids,
+replay mode, note_for_toby, feedback.md, OPUS_EFFORT, runs matrix
 ════════════════════════════════════════════════════════════
 What: Claude (Opus) plays the Daily deal each morning as an ordinary
 player named Opus, on Toby's subscription, not the API. Dec 2026.
@@ -9632,13 +9634,18 @@ player named Opus, on Toby's subscription, not the API. Dec 2026.
   shell, files or web) and the seat's tools only (--allowedTools
   mcp__whist, --strict-mcp-config). Names from the server are stripped to
   letters, digits and ' . - before Opus sees them.
-- Tools: read_playbook, review_yesterday, save_playbook, start_game,
-  state, bid, trumps, play. A move tool checks legality (follow suit, the
+- Tools: read_playbook, review_yesterday, save_playbook, note_for_toby,
+  start_game, state, bid, trumps, play. A move tool checks legality (follow suit, the
   hook), sends cw_ol_bid / cw_ol_trumps / cw_ol_play, then waits for Opus's
   next move, kicking cw-bot once per version on a bot's turn as olBotKick
   does (700ms first, again after 5s), and returns the position as text:
   bids, trumps, scores, every trick seen this hand (from lastTrick, so
   card counting matches a human's memory), his hand, the legal moves.
+  While bidding it says trumps aren't chosen yet and who bids highest;
+  in play it adds each suit's cards not yet seen and the known voids,
+  worked only from those tricks: a perfect memory, nothing a phone
+  couldn't show. Added Dec 2026 after Opus bid 4 first on long spades,
+  counting them as trumps, and took 0.
 - Start: daily calls cw_dd_start (device opus-actions, three named Hard
   bots) unless the locked board already lists Opus; practice is a private
   cw_ol_create table of three Hard bots, unranked, feeding Online bots
@@ -9646,22 +9653,53 @@ player named Opus, on Toby's subscription, not the API. Dec 2026.
   committed; the workflow reruns Claude up to three times in one job and
   start_game rejoins. A whole failed job can't rejoin: the go is
   abandoned at the 6-hour sweep, last place.
-- Learning: the capped playbook. Each daily run first reviews yesterday
-  (cw_dd_board and cw_dd_mix for that day): his bid and tricks per hand
-  beside the field's bids on the same cards and the Hard bench bot's;
-  then rewrites playbook.md whole, at most 30 lines and 3200 characters
-  (save_playbook refuses more). A practice run looks back over its own
-  game after GAME OVER and may sharpen the playbook too (Dec 2026;
-  practice couldn't save at first). With no playbook.md on opus-notes,
+- Replay mode (Dec 2026): start_game takes the oldest day, up to 60 days
+  back, that people finished on time and Opus hasn't played (replayDays),
+  and starts it late through cw_dd_start (§24 Late plays): the
+  same cards, greyed on that day's board and in its Compare bids and
+  Same deal strip like anyone's late go. One go a deal, so each past day
+  is used once. After GAME OVER review_yesterday (no day) reviews it
+  against that day's people and Hard bench bot.
+- Learning: Opus writes his own playbook; nothing in the prompt or the
+  position text gives him strategy (Dec 2026, Toby's call: the lessons
+  are his). Each daily run first reviews yesterday (cw_dd_board and
+  cw_dd_mix for that day): his bid and tricks per hand beside the
+  field's bids on the same cards and the Hard bench bot's, and, from
+  games/<day>.json, his own table: every bid in bidding order, who named
+  trumps, tricks taken and any crash (§5 House Rules & Scoring's rule).
+  review_yesterday takes any past day Opus has finished, on time or
+  late, and never one he hasn't, so it can't show a deal before he plays
+  it. Then he rewrites playbook.md whole, in whatever shape he likes, at
+  most 30 lines and 3200 characters (save_playbook refuses more),
+  keeping track of how well each lesson is supported. Practice and
+  replay runs learn after GAME OVER. With no playbook.md on opus-notes,
   read_playbook serves opus/seed-playbook.md, lessons from Opus's first
-  two games. log.jsonl keeps a line
-  a day: place, score, board rank, field average and score minus the Hard
-  bot's in his seat (the plateau measure; null when the bench hadn't run).
-  games/<day>.json holds his hands, bids, trumps and tricks.
-- Storage: branch opus-notes (playbook.md, log.jsonl, games/), a worktree
-  at notes/ in the job, committed after every run. Not main, so no Pages
-  deploy.
-- Workflow opus.yml: 07:30 UTC daily while repo variable OPUS_DAILY is
-  on; Run workflow takes practice (default) or daily. Secret
-  CLAUDE_CODE_OAUTH_TOKEN from claude setup-token. One job from the
-  account's 20, so it can wait behind a bot lab run (§2).
+  two games. log.jsonl keeps a line a reviewed day: place, score, board
+  rank (for a late go, where he would have come), field average, score
+  minus the Hard bot's in his seat (the plateau measure; null when the
+  bench hadn't run), late, and the effort the game was played at.
+  games/<day>.json holds his hands, bids, trumps, tricks and effort.
+- Feedback: note_for_toby, once a run, appends to feedback.md what Toby
+  could change to help him play better (thinking time, missing
+  information, playbook size, tools), headed with the time, mode, game
+  and effort. read_playbook tells him this run's effort (OPUS_EFFORT,
+  passed from CLAUDE_CODE_EFFORT_LEVEL by mcp.json). Nothing acts on it
+  automatically: read it after learning runs.
+- Storage: branch opus-notes (playbook.md, log.jsonl, feedback.md,
+  games/), a worktree at notes/ in the job, committed after every run.
+  Not main, so no Pages deploy.
+- Workflow opus.yml: 07:30 UTC daily with a 09:30 backup, while repo
+  variable OPUS_DAILY is on; GitHub can drop a scheduled run unannounced
+  (it did on the first morning, 21 Dec 2026). A daily run first calls
+  whist-mcp.mjs --played and ends at once if Opus is already on today's
+  board, so the backup never replays or rewrites the playbook twice.
+  Run workflow takes mode (practice, the default; replay; daily), runs
+  (1, 3, 5 or all games as a max-parallel 1 matrix, one game a job, each
+  job fetching the playbook the last one pushed; separate clicks would be
+  cancelled by the concurrency group; all is 15 jobs, and a replay job
+  ends at once via whist-mcp.mjs --replays when no past deal is left, so
+  replay with all plays every past deal oldest first) and effort
+  (medium, high, xhigh or max; xhigh is the manual default, high the
+  schedule's; at medium a whole game took about 8 minutes).
+  Secret CLAUDE_CODE_OAUTH_TOKEN from claude setup-token. One job at a
+  time from the account's 20, so it can wait behind a bot lab run (§2).
