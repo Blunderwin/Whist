@@ -93,8 +93,8 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
    included (§17).
 5. Stats are derived: the saved games are the only source of truth. The
    server's flat tables and ratings (§3, Stats tables) are rebuilt from
-   them and never edited by hand. The page still computes every Hall of
-   Fame figure itself until each one moves to the server (Dec 2026).
+   them and never edited by hand. So are the Hall of Fame answers (Whist,
+   Dec 2026); the page still works out Twist, and Whist when it must (§10).
 6. A player is a slot. players[] is ordered; bids, tricks and giveTo are
    arrays indexed by that slot. Cross-game identity is the name string;
    online seats resolve through a linked device first (§14).
@@ -188,7 +188,9 @@ x-cw-pass, x-cw-admin, cw_admin_set, cw_game_keys, edit_key, editKey,
 cw__game_bad, cw__game_winner, cw__ott_bad, cw__int, cw_devices_admin,
 slim, cw__slim_rounds, cardMs, np, IDB, IndexedDB, _online, _rows, bootEarly,
 Stats tables, cw_stat_games, cw_stat_seats, cw_stat_hands, cw_stat_state,
-cw_ratings, cw_rating_moves, cw_stat_rebuild, cw_stat__rate, cw_stat__names
+cw_ratings, cw_rating_moves, cw_stat_rebuild, cw_stat__rate, cw_stat__names,
+cw_elo, cw_hof, cw_hof__stats, cw_hof__records, cw_hof__bump, cw_hof_src,
+cw_hof_answers
 ════════════════════════════════════════════════════════════
 CONFIG.backend picks the adapter: "supabase" (live) or "local". Both expose
 getActive / setActive / clearActive / getGames / saveGame / label.
@@ -308,6 +310,18 @@ tables and cw_players took anon insert and update on all rows.
   every rating and move matched. Twist isn't in yet. The page reads the
   ratings through cw_elo(p_have), which sends each scope whose ver the
   phone doesn't hold as {ver, r, m} rows (§10 Ratings).
+- Hall of Fame answers, Dec 2026 (Whist). cw_hof(p_scope, p_f, p_have) gives
+  one filter's figures as {sig, body}, or {sig} alone when p_have matches.
+  p_f is the page's countFilter: all, people, champ or a table size. Answers
+  are kept in cw_hof_answers (no anon access) with the cw_hof_src.ver they
+  were built from. cw_hof_bump on cw_stat_seats raises ver whenever a game or
+  name changes, and the next read rebuilds; ms is how long that took (anon's
+  limit is 3 seconds). cw_hof__stats is computeStatsWhist without the records
+  and cw_hof__records is gameRecords plus the streaks: change either side and
+  change the other, then raise cw_hof_src.ver by one. The two open with the
+  same game filter and hand figures, so change those together. Nights are
+  London time. Checked before it was built: every figure matched the page on
+  six filters, and 5,528 screens drawn from it were identical.
 - Challenges (§24), Dec 2026. cw_daily — day date pk, decks jsonb (ten
   shuffled 52-card decks, one a hand), dealer int, created_at; made by the
   day's first cw_dd_start. cw_dd_runs — table_id uuid pk (the cw_ol_tables
@@ -1406,7 +1420,9 @@ mode (§14).
 
 ════════════════════════════════════════════════════════════
 §10  HALL OF FAME — STATS
-KEYWORDS: viewStats, computeStatsWhist, computeStatsTwist, buildCardBaseline,
+KEYWORDS: viewStats, hofStats, hofFrom, hofLoad, hofDrop, hofSrv, hofGames,
+HOF_FRESH_MS, HOF_LISTS, rivalPairs, eloNow, eloCounts, eloLoad, eloKept,
+eloSrv, eloOwed, computeStatsWhist, computeStatsTwist, buildCardBaseline,
 normalised score, NORM_STANDARD_CARDS, HOF_MIN_GAMES, hofGamesByName,
 ranking eligibility, awardRows, awardsGridHTML, award leaderboard,
 awardDetail, MIN, MING, AWARD_DESC, fair share, trumpsFair, spoonGames,
@@ -1470,6 +1486,12 @@ out; "2-player duels" shows only duels (st.duel, §5). Whist also has a
 "champ" filter that keeps only Championship games (§5) and, when any game
 has a bot, "Player-only games" ('people'), which drops games with a bot
 seat (§17). "All tables (3+)" includes online tables of 2+ people and Hard bots.
+Where Whist's figures come from (Dec 2026): hofStats. It asks the server for
+the filter's answer (§3 Hall of Fame answers) at most every HOF_FRESH_MS, and
+hofFrom turns that into the object computeStatsWhist returns. An answer is
+used only if it covers exactly the games held here and none is unsent or
+owed. Until then, and with no signal, computeStatsWhist works it out. The
+first view after opening is always the phone's own.
 Layout: the table-size filter is a dropdown (select[data-size], sizeSel) at
 the top right of the "Hall of Fame" heading (.hof-head), and again on the
 player page (see Player page). The page switch under it is

@@ -2603,6 +2603,21 @@ async function eloLoad(done = []){
     IDB.set(ELO_KEEP_KEY, { ...eloSrv });
   }catch(e){ console.warn("Ratings read failed, using this phone's:", e); }
 }
+// The server's Hall of Fame answers (§10), by "scope|filter": {sig, body, at}. Read again after HOF_FRESH_MS.
+const HOF_FRESH_MS = 30000, hofSrv = {};
+async function hofLoad(key){
+  const h = hofSrv[key] || (hofSrv[key] = {}), [scope, f] = key.split("|");
+  if(CONFIG.backend!=="supabase" || h.busy || Date.now() - (h.at||0) < HOF_FRESH_MS) return;
+  h.busy = true;
+  try{
+    const res = await fetchT(SupabaseAdapter._url("rpc/cw_hof"), { method:"POST", headers:SupabaseAdapter._h(), body:JSON.stringify({ p_scope:scope, p_f:f, p_have:h.sig || null }) });
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const got = await res.json();
+    if(got && got.body){ h.sig = got.sig; h.body = got.body; }
+  }catch(e){ console.warn("Hall of Fame read failed, using this phone's:", e); }
+  h.at = Date.now(); h.busy = false;
+}
+function hofDrop(scope){ Object.keys(hofSrv).forEach(k=>{ if(k.startsWith(scope + "|")) delete hofSrv[k]; }); }
 const OL_COLS = "id,created_at,started_at,finished_at,players,settings,start_dealer,rounds:slim,winner,drinks,timeouts,code,forfeits,devices,status,bots";
 const SupabaseAdapter = {
   _h(){
@@ -2675,7 +2690,7 @@ const SupabaseAdapter = {
   async saveGame(mode,g){
     LocalAdapter.saveGame(mode,{ ...g, unsent:true }); // local first, always — never lose a result
     if(mode==="whist") eloOwed.add(g.id);
-    if(await this._push(mode,g) && mode==="whist") await eloLoad([g.id]);
+    if(await this._push(mode,g) && mode==="whist"){ hofDrop("table"); await eloLoad([g.id]); }
   },
   label(){ return "Supabase · online"; }
 };
@@ -7958,7 +7973,7 @@ function playerAwardsHTML(defs, name){
      const bestEach = (list, per)=>{ const seen = new Set(); return list.filter(x=>{ const k = per(x); if(seen.has(k)) return false; seen.add(k); return true; }); };
      const row = d=> x=>({ name:d.name(x), player:d.run ? (d.open ? d.open(x) : x.name) : null, game:d.run ? null : x.g.id, val:`${d.val(x)}${d.sub(x)}`, lead:true, live:!!x.live });
      return defs.map(d=>{
-       const each = d.per ? bestEach(d.list, d.per) : d.list;
+       const each = d.list.each || (d.per ? bestEach(d.list, d.per) : d.list);
        const rows = each.slice(0, RECORD_ROWS).map(row(d));
        return { ...d, note:d.note || note, each, rows,
          views:d.per ? [['Best each', rows], ['All', d.list.slice(0, RECORD_ROWS).map(row(d))]] : null };
@@ -9458,6 +9473,58 @@ function crossGameStreaks(g, log, twist, expectedScore){
 }
 
 /* ---- Whist stats (rich: trumps, overbids, table-size splits) ---- */
+function hofGames(games, cf){
+  const fin = games.filter(g=>g.finishedAt && !g.players.some(p=>(p||"").includes('+')));
+  if(cf==="champ") return fin.filter(isChampionship);
+  if(cf==="people") return fin.filter(g=>!isDuel(g) && !hasBots(g));
+  if(cf && cf!=="all") return fin.filter(g=>g.players.length===+cf);
+  return fin.filter(g=>!isDuel(g));
+}
+function rivalPairs(h2h, names){
+  const RIVAL_MIN = 5, out = [];
+  names.forEach(a=> names.forEach(b=>{
+    const rec = a<b && h2h[a] && h2h[a][b]; if(!rec) return;
+    const total = rec.w+rec.l+rec.d; if(total < RIVAL_MIN) return;
+    const aLeads = rec.w >= rec.l, w = aLeads?rec.w:rec.l, l = aLeads?rec.l:rec.w;
+    out.push({leader: aLeads?a:b, trail: aLeads?b:a, w, l, d:rec.d, total, margin:w-l, share:w/total});
+  }));
+  return out;
+}
+const HOF_LISTS = 'hands closest blowout comeback split high low lowWin highLoss table swings carnage miss hot cold nils thirst crawl flawless nights blown tricks picks crash greedy gave lowTable tight wide sharp blood flawlessAll heats over under takes recv breaks nightGames nightWins nightLasts rise fall alone dbl'.split(' ');
+// computeStatsWhist's result from the server's answer (cw_hof, HANDOFF §3); null unless it covers exactly the games held here.
+function hofFrom(body, games, cf){
+  const fin = hofGames(games, cf), at = new Map(fin.map(g=> [g.id, g]));
+  if(body.ids.length!==fin.length || !body.ids.every(id=> at.has(id))) return null;
+  const tag = s=>{ const [n, r, c] = s.split('|'); return tableTag(+n, +r) + champMark(c==='1'); }, suits = o=> ({ S:0, H:0, D:0, C:0, ...o });
+  const players = body.players.map(({ bt, hp, tl, ...p })=>{
+    const idx = {}, opp = {}, raw = {};
+    Object.keys(tl).forEach(k=>{ [idx[k], opp[k], raw[k]] = tl[k]; });
+    return { ...p, idx, opp, raw, bestGameIdx:bt[0], bestGameTag:tag(bt[1]), hardestPerfect:hp ? { rank:hp[0], tag:tag(hp[1]) } : null, trumpsBySuit:suits(p.trumpsBySuit), trumpsMadeBySuit:suits(p.trumpsMadeBySuit) };
+  });
+  const G = { h:{}, p:{}, b:{}, k:{}, g:{}, q:{}, o:{} }, suitGrid = {};
+  Object.keys(body.grid).forEach(key=>{
+    const [kind, a, b] = key.split('|'), c = body.grid[key];
+    if(G[kind]) (G[kind][a] || (G[kind][a] = kind==='p' ? [[0,0],[0,0],[0,0],[0,0]] : {}))[b] = c;
+    else{ const s = suitGrid[a] || (suitGrid[a] = [0,0,0,0]); if(kind==='sm'){ s[1] = c[0]; s[0] = c[1]; } else { s[2] = c[0]; s[3] = c[1]; } }
+  });
+  // A list holds its top 20 but keeps its full length, which the tally tiles show; each is every player's best.
+  const list = k=>{
+    const r = body.rec[k]; if(!r) return [];
+    const full = x=>{ const g = at.get(x.id); return g ? { ...x, g, tag:/^night/.test(k) ? nightOf(g.finishedAt).label : gameTag(g) } : x; };
+    const out = r.all.map(full); out.length = r.n; if(r.each) out.each = r.each.map(full);
+    return out;
+  };
+  const records = Object.fromEntries(HOF_LISTS.map(k=> [k, list(k)]));
+  records.streaks = Object.fromEntries(Object.keys(RUN_MIN).map(k=> [k, list(k)]));
+  return { players, counts:body.counts, gamesPlayed:body.gamesPlayed, totalRounds:body.totalRounds, records, recent:body.ids.map(id=> at.get(id)).reverse(), rivalries:rivalPairs(body.h2h, [...new Set(fin.flatMap(g=> g.players))]),
+    h2h:body.h2h, slots:G.p, handSizes:G.h, bidGrid:G.b, hookGrid:G.k, standGrid:G.g, standBid:G.q, overGrid:G.o, suitGrid, duel:cf==="2" };
+}
+function hofStats(games, cf){
+  const key = (games===state.games.online ? "online" : "table") + "|" + cf, h = hofSrv[key];
+  hofLoad(key);
+  const ok = h && h.body && !games.some(g=> g.unsent || eloOwed.has(g.id));
+  return (ok && hofFrom(h.body, games, String(cf))) || computeStatsWhist(games, cf);
+}
 function computeStatsWhist(games, countFilter){
   // Games with a "+" in any player name are team matches (e.g. "Alice+Bob")
   // and don't count toward individual Hall of Fame stats.
@@ -9727,22 +9794,10 @@ function computeStatsWhist(games, countFilter){
     p.luckyCount = bestCount ? { count:+bestCount, games:p.gamesByCount[bestCount], wins:p.winsByCount[bestCount]||0, rate:bestRate } : null;
   });
 
-  // Head-to-head pairs with RIVAL_MIN+ games together, leader first. The view
-  // ranks them three ways: closest, biggest win difference, most one-sided.
+  // Head-to-head pairs with RIVAL_MIN+ games together, leader first (rivalPairs). The
+  // view ranks them three ways: closest, biggest win difference, most one-sided.
   Object.keys(h2h).forEach(a=>{ if(isBotName(a)) delete h2h[a]; else Object.keys(h2h[a]).forEach(b=>{ if(isBotName(b)) delete h2h[a][b]; }); });
-  const RIVAL_MIN = 5;
-  const rivalries = [];
-  Object.keys(h2h).forEach(a=>{
-    Object.keys(h2h[a]).forEach(b=>{
-      if(a >= b) return; // each pair considered once
-      const rec = h2h[a][b];
-      const total = rec.w+rec.l+rec.d;
-      if(total < RIVAL_MIN) return;
-      const aLeads = rec.w >= rec.l;
-      const w = aLeads?rec.w:rec.l, l = aLeads?rec.l:rec.w, d = rec.d;
-      rivalries.push({leader: aLeads?a:b, trail: aLeads?b:a, w, l, d, total, margin:w-l, share:w/total});
-    });
-  });
+  const rivalries = rivalPairs(h2h, Object.keys(h2h));
   // Seating: v = a player's average hand index in one game ÷ their own usual.
   // p.nb[name] files v under whoever sat on their left / right (3+ tables).
   // p.nbD[side] = per game at 4+ tables, the v of the player on that side
@@ -9784,11 +9839,11 @@ function computeStatsWhist(games, countFilter){
 
 function viewStatsWhist(modeSeg){
   const cf = state.statMode==='elo' ? 'all' : (state.statFilter || "all");
-  const st = computeStatsWhist(state.games.whist, cf);
+  const st = hofStats(state.games.whist, cf);
   const recentAll = st.recentAll = state.hofScope==='online' ? olRecentAll(st.recent, cf) : st.recent;
 
   // table-size filter (only shows splits that actually exist in the data)
-  const allCounts = computeStatsWhist(state.games.whist, "all").counts;
+  const allCounts = st.counts;
   const opt = (v, label)=> `<option value="${v}"${cf===String(v)?' selected':''}>${label}</option>`;
   const sizeSel = state.statMode==='elo' ? '' : `<select data-size="whist" aria-label="Table size">${opt('all', 'All tables (3+)')}${state.games.whist.some(hasBots) ? opt('people', 'Player-only games') : ''}${allCounts.map(c=>opt(c, c===2 ? '2-player duels' : `${c}-player`)).join('')}${opt('champ', 'Championship')}</select>`;
   const head = `<div class="hof-head"><h2>Hall of Fame</h2>${sizeSel}</div>`;
