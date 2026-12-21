@@ -2579,6 +2579,30 @@ const IDB = {
   }
 };
 const ROWS_PAGE = 500, OL_KEEP_KEY = "online-v1", OL_RESYNC_MS = 3*864e5, OL_FULL_MS = 7*864e5;
+// The server's ratings (§10), per scope {ver, r, m}, kept in IndexedDB; eloOwed holds games saved here that they don't cover yet.
+const ELO_KEEP_KEY = "elo-v1", eloSrv = { table:null, online:null }, eloOwed = new Set();
+async function eloKept(){
+  const k = await IDB.get(ELO_KEEP_KEY);
+  Object.keys(eloSrv).forEach(s=>{ const x = k && k[s]; if(!eloSrv[s] && x && Array.isArray(x.r) && Array.isArray(x.m)) eloSrv[s] = x; });
+}
+async function eloLoad(done = []){
+  if(CONFIG.backend!=="supabase") return;
+  const have = {};
+  Object.keys(eloSrv).forEach(s=>{ if(eloSrv[s]) have[s] = eloSrv[s].ver; });
+  try{
+    const res = await fetchT(SupabaseAdapter._url("rpc/cw_elo"), { method:"POST", headers:SupabaseAdapter._h(), body:JSON.stringify({ p_have:have }) });
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const got = await res.json();
+    Object.keys(eloSrv).forEach(s=>{
+      const x = got && got[s];
+      if(!x || (eloSrv[s] && x.ver < eloSrv[s].ver)) return;
+      if(x.dirty) eloSrv[s] = null;
+      else if(Array.isArray(x.r) && Array.isArray(x.m)) eloSrv[s] = { ver:x.ver, r:x.r, m:x.m };
+    });
+    done.forEach(id=> eloOwed.delete(id));
+    IDB.set(ELO_KEEP_KEY, { ...eloSrv });
+  }catch(e){ console.warn("Ratings read failed, using this phone's:", e); }
+}
 const OL_COLS = "id,created_at,started_at,finished_at,players,settings,start_dealer,rounds:slim,winner,drinks,timeouts,code,forfeits,devices,status,bots";
 const SupabaseAdapter = {
   _h(){
@@ -2609,7 +2633,7 @@ const SupabaseAdapter = {
     const part = !!had && had.games.length > 0 && Date.now() - had.full < OL_FULL_MS;
     const from = part ? Date.parse(had.games[had.games.length-1].finishedAt) - OL_RESYNC_MS : null;
     try{
-      const rows = await this._rows(`cw_online_games?select=${OL_COLS}&status=in.(done,drawn)&finished_at=${part ? "gte." + new Date(from).toISOString() : "not.is.null"}`);
+      const [rows] = await Promise.all([this._rows(`cw_online_games?select=${OL_COLS}&status=in.(done,drawn)&finished_at=${part ? "gte." + new Date(from).toISOString() : "not.is.null"}`), eloLoad()]);
       const got = rows.map(row=>rowToGame(row,"online"));
       const games = part ? [...had.games.filter(g=> Date.parse(g.finishedAt) < from), ...got] : got;
       IDB.set(OL_KEEP_KEY, { full:part ? had.full : Date.now(), games }).then(ok=>{
@@ -2645,11 +2669,13 @@ const SupabaseAdapter = {
       if(!res.ok){ console.warn("Supabase saveGame HTTP", res.status, await res.text()); return; }
       if(await res.json().catch(()=>true)===false) console.warn(`Supabase saveGame(${mode}): edits are closed, keeping the saved copy`);
       LocalAdapter.markSent(mode,g.id);
+      return true;
     }catch(e){ console.warn(`Supabase saveGame(${mode}) failed (kept locally, resent on the next read):`, e); }
   },
   async saveGame(mode,g){
     LocalAdapter.saveGame(mode,{ ...g, unsent:true }); // local first, always — never lose a result
-    await this._push(mode,g);
+    if(mode==="whist") eloOwed.add(g.id);
+    if(await this._push(mode,g) && mode==="whist") await eloLoad([g.id]);
   },
   label(){ return "Supabase · online"; }
 };
@@ -3071,6 +3097,7 @@ function brSheet(deals, form){
        state.active.whist = await Storage.getActive("whist");
        state.active.twist = await Storage.getActive("twist");
        ott.g = await Storage.getActive("ott");
+       await eloKept();
        early = await bootEarly();
        const [gw, gt, og, gb, go, gx, bh] = await Promise.all([Storage.getGames("whist"), Storage.getGames("twist"), Storage.getGames("online"), brGames(), Storage.getGames("ott"), gmHofGames(), ddBenchHard()]);
        state.games.bench  = bh;
@@ -6422,7 +6449,7 @@ function entryPanel(g, mode){
   const isLast = idx === g.rounds.length-1;
   const firstBidder = order[0];
   const phase = r.bidsLocked ? "play" : "bid";
-  const elo = mode==="whist" && !isDuel(g) ? eloRatings(state.games.whist) : null;
+  const elo = mode==="whist" && !isDuel(g) ? eloNow(state.games.whist) : null;
   const card = pi=>{ const c = elo ? eloChipHTML(elo, g.players[pi]) : ''; return c ? `<span class="pl-card">${c}</span>` : ''; };
 
   // --- Phase 1: bidding (dealer hooked) — identical for both modes ---
@@ -6561,13 +6588,11 @@ function winnerPanel(g, ld, t, mode){
     ? sn.filter((nm,i)=> t[i]>=HUNDRED_CLUB_SCORE) : [];
   let eloCh = null;
   if(mode==="whist" && g.finishedAt && !isDuel(g) && !team){
-    const prior = (state.games.whist||[]).filter(x=>x.id!==g.id && x.finishedAt && new Date(x.finishedAt) <= new Date(g.finishedAt));
-    const pick = (r, nm)=> [...r.ranked, ...r.ranking].find(e=>e.name===nm);
-    const b = eloRatings(prior), a = eloRatings([...prior, g]);
-    eloCh = g.players.map(nm=>{
-      const e = pick(a, nm), p = pick(b, nm); if(!e) return null;
-      const from = Math.round((p||{rating:ELO_START}).rating), to = Math.round(e.rating), was = p ? p.games : 0;
-      return { from, to, games: e.games, cf: was>=ELO_RANKING_GAMES ? eloCard(from) : null, ct: e.games>=ELO_RANKING_GAMES ? eloCard(to) : null, placed: was<ELO_RANKING_GAMES && e.games>=ELO_RANKING_GAMES };
+    const x = eloNow(state.games.whist, g).log.find(e=> e.g.id===g.id);
+    if(x) eloCh = g.players.map((_,i)=>{
+      if(x.d[i]==null) return null;
+      const from = Math.round(x.pre[i]), to = Math.round(x.pre[i] + x.d[i]), was = x.gn[i], games = was + 1;
+      return { from, to, games, cf: was>=ELO_RANKING_GAMES ? eloCard(from) : null, ct: games>=ELO_RANKING_GAMES ? eloCard(to) : null, placed: was<ELO_RANKING_GAMES && games>=ELO_RANKING_GAMES };
     });
   }
 
@@ -8071,7 +8096,7 @@ function playerAwardsHTML(defs, name){
      const fav = pd.trumpsBySuit ? Object.keys(pd.trumpsBySuit).reduce((b,k)=> pd.trumpsBySuit[k] > (b ? pd.trumpsBySuit[b] : 0) ? k : b, null) : null;
      const club = (hundredClub(state.games[mode]).find(c=>c.name===pd.name) || {count:0}).count;
      const champ = twist ? null : championshipLedger(state.games.whist).find(c=>c.name===pd.name);
-     const elo = twist ? null : eloRatings(state.games.whist), me = elo && [...elo.ranked, ...elo.ranking].find(e=>e.name===pd.name);
+     const elo = twist ? null : eloNow(state.games.whist), me = elo && [...elo.ranked, ...elo.ranking].find(e=>e.name===pd.name);
      const eloPos = me ? elo.ranked.indexOf(me)+1 : 0, myCard = eloPos ? eloCard(me.rating) : null;
      const lucky = pd.luckyCount, sd = spread(pd.normPoints, 3), imp = pd.improvement;
      const sizes = Object.keys(pd.gamesByCount).sort((a,b)=>difficultyRank(+a,0)-difficultyRank(+b,0));
@@ -8211,7 +8236,7 @@ function playerAwardsHTML(defs, name){
   const ld = leaders(g);
   const d = g.finishedAt ? new Date(g.finishedAt) : null;
   const suitSym = {S:'&#9824;&#xFE0E;',H:'&#9829;&#xFE0E;',D:'&#9830;&#xFE0E;',C:'&#9827;&#xFE0E;'};
-  const ex = mode==="whist" ? eloRatings(state.games.whist).log.find(x=> x.g.id===g.id) : null;
+  const ex = mode==="whist" ? eloNow(state.games.whist).log.find(x=> x.g.id===g.id) : null;
 
   const sbb = sbFor(g), bots = !!sbb && sb.view===g.id, pts = bots ? sbb.s : t, hi = Math.max(...pts), gb = Array.isArray(g.bots) ? g.bots : [];
   const order = g.players.map((nm,i)=>({nm,i,pts:pts[i]})).sort((a,b)=>b.pts-a.pts);
@@ -8749,8 +8774,33 @@ function pmSegHTML(){ const s = pmSelHTML(); return s ? `<div class="pl-tools">$
    // going in, summed), exp / act (expected / actual share of the table beaten,
    // summed), upsets and falls; log holds one entry per game for the table records.
    function eloK(n, rounds, seats=n){ return ELO_K/Math.sqrt(n-1)*Math.sqrt(rounds/NORM_STANDARD_CARDS)*Math.min(1, rounds/seats); }
-   function eloRatings(games, luck){
+   // The ratings to show (§10): the server's, plus any Real cards game it hasn't had yet; worked out here when it has none or is behind.
+   function eloCounts(g){
+     const b = g.bots || [];
+     return !!g.finishedAt && g.status!=="drawn" && !isDuel(g) && !(g.settings && g.settings.missMult!=null) && !g.players.some(p=>(p||"").includes('+')) && g.players.filter((_,i)=> !b[i]).length>=2;
+   }
+   function eloNow(games, extra){
+     const on = games===state.games.online, S = eloSrv[on ? "online" : "table"], list = extra && !(games || []).some(x=> x.id===extra.id) ? [...(games || []), extra] : games || [];
+     if(!S) return eloRatings(list);
+     const all = on ? [...list, ...(state.games.onlineBots || [])] : list, at = new Map(all.map(g=> [g.id, g])), has = new Set(S.m.map(x=> x[0]));
+     const fresh = all.filter(g=> eloCounts(g) && !has.has(g.id));
+     if((on && fresh.length) || all.some(g=> has.has(g.id) && (g.unsent || eloOwed.has(g.id)))) return eloRatings(list);
      const m = {}, log = [];
+     S.r.forEach(([name, rating, peak, low, games, rg, opp, exp, act, upsets, falls])=>{ m[name] = { name, rating, peak, low, games, hist:[], rg, opp, exp, act, upsets, falls }; });
+     for(let i=0;i<S.m.length;){
+       const id = S.m[i][0], ms = [];
+       while(i<S.m.length && S.m[i][0]===id) ms.push(S.m[i++]);
+       ms.forEach(x=>{ if(m[x[2]]) m[x[2]].hist.push(x[3] + x[4]); });
+       const g = at.get(id); if(!g) continue;
+       const z = ()=> Array(g.players.length).fill(null), pre = z(), d = z(), gn = z(), b = g.bots || [], tot = totals(g), hp = ms.map(x=> x[3]);
+       ms.forEach(x=>{ pre[x[1]] = x[3]; d[x[1]] = x[4]; gn[x[1]] = x[5]; });
+       const t = x=> g.forfeits && g.forfeits[x[1]] ? -Infinity : tot[x[1]], top = Math.max(...ms.map(t)), w = ms.filter(x=> t(x)===top).sort((a,c)=> a[6]-c[6])[0];
+       log.push({ g: b.length ? { ...g, players:g.players.map((p,i)=> b[i] ? null : p) } : g, mean:hp.reduce((a,c)=>a+c, 0)/hp.length, spread:Math.max(...hp)-Math.min(...hp), win:w[1], winSh:w[6], d, pre, gn });
+     }
+     return eloRatings(fresh, null, { m, log });
+   }
+   function eloRatings(games, luck, base){
+     const m = base ? base.m : {}, log = base ? base.log : [];
      const get = nm=> m[nm] || (m[nm] = {name:nm, rating:ELO_START, peak:null, low:null, games:0, hist:[], rg:0, opp:0, exp:0, act:0, upsets:0, falls:0});
      // The online list (also state.games.whist inside withOnlineGames) brings the drawn and bots-only tables with it.
      const list = games && games===state.games.online ? [...games, ...(state.games.onlineBots || [])] : games;
@@ -9079,7 +9129,7 @@ function pmSegHTML(){ const s = pmSelHTML(); return s ? `<div class="pl-tools">$
      const run = E.filter(e=> !isNaN(e.t)).sort((a,c)=> a.t-c.t);
      const rec = {}, recS = {}, bw = {}, got = {}, byGame = {}, regs = new Set();
      const ok = k=> !!k && !k.includes('+');
-     const eloOf = gs=> new Map(eloRatings(gs).log.map(e=> [e.g.id, e]));
+     const eloOf = gs=> new Map(eloNow(gs).log.map(e=> [e.g.id, e]));
      const elo = { R:eloOf(W), P:src.online ? eloOf(src.online) : new Map() };
      const bench = new Map((src.bench || []).map(r=> [dnum(r.day), r])), ddBest = {};
      run.forEach(e=>{
@@ -9855,7 +9905,7 @@ function viewStatsWhist(modeSeg){
   // Highest average: the top-strip tile and its board, same order as the Average score chart.
   const avgDef = {key:'avgScore', label:'Highest average score', rows:R(p=>p.normN ? p.normAvg : null, v=>String(Math.round(v)), {lead:()=>true})};
   const sbS = state.hofScope==='online' ? sbStats(sbGames(st.recent)) : null, sbN = new Set(st.players.map(p=> p.name)), sbD = sbS ? sbDefs(sbS, sbN) : [];
-  const elo = eloRatings(state.games.whist), eloD = eloDefs(elo), eloTop = elo.ranked[0];
+  const elo = eloNow(state.games.whist), eloD = eloDefs(elo), eloTop = elo.ranked[0];
   const eloByGame = new Map(elo.log.map(x=> [x.g.id, x]));
   const strip = hofStripHTML(st, recDefs, avgDef, eloTop && !st.duel ? `<div class="stat tap" role="button" tabindex="0" data-sm="elo"><div class="big">${Math.round(eloTop.rating)}${eloCardHTML(eloCard(eloTop.rating))}</div><div class="lbl">Top rating</div><div class="who">${esc(eloTop.name)}</div></div>` : '');
 
@@ -11655,7 +11705,7 @@ function olSeatRange(v){
 function olLobbyCards(v){
   const k = v.game || "whist", ps = v.players;
   if(v.maxSeats===2 && (k==="whist" || k==="shithead")) return ps.map(()=> "");
-  const elo = k==="whist" ? eloRatings(state.games.online || []) : null;
+  const elo = k==="whist" ? eloNow(state.games.online) : null;
   const st = k==="bridge" ? brStats(state.games.bridge || []) : GM_HOF[k] ? gmStats(k, (state.games.other || {})[k] || [], k==="cribbage" && v.maxSeats===2) : null;
   const need = k==="bridge" ? BR_HOF_MIN : GM_HOF_MIN, done = nm=>{ const p = st && st.players.find(x=> x.name===nm); return p ? (k==="bridge" ? p.games : p.rated) : 0; };
   return ps.map(p=> p.bot ? eloCardHTML(eloCard(BOT_ELO[p.bot] ?? ELO_START), 'sm') : elo ? eloChipHTML(elo, p.name) : eloCardHTML(st && done(p.name)>=need && st.elo[p.name]!=null ? eloCard(st.elo[p.name]) : null, 'sm'));
@@ -11708,7 +11758,7 @@ function olLobbyHTML(v, fb){
 // Each seat's rating card (§10): a person by the online Elo, a bot by its level's rating (BOT_ELO), online and in Practice alike.
 function olCardsHTML(v){
   if(v.players.length===2) return v.players.map(()=> "");
-  const elo = eloRatings(state.games.online || []);
+  const elo = eloNow(state.games.online);
   return v.players.map(p=> p.bot ? eloCardHTML(eloCard(BOT_ELO[p.bot] ?? ELO_START), 'sm') : eloChipHTML(elo, p.name));
 }
 // Opponents' seats on the felt (§16), x/y % in play order from your left over the top to your right, indexed by the number of opponents; four players is the compass layout bridge uses.
@@ -11981,7 +12031,7 @@ function olDoneHTML(v){
   const w = ld.winners.map(i=> esc(olNames(v)[i])).join(" &amp; ");
   const pos = i=> 1 + ld.totals.filter(x=> x > ld.totals[i]).length, made = i=> R.filter(r=> r.bids[i]===r.tricks[i]).length;
   const sg = !ol.local && v.gameId ? [...(state.games.online || []), ...(state.games.onlineBots || []), ...(state.games.onlineSix || [])].find(x=> x.id===v.gameId) : null;
-  const xl = sg ? eloRatings(state.games.online).log.find(e=> e.g.id===v.gameId) : null;
+  const xl = sg ? eloNow(state.games.online).log.find(e=> e.g.id===v.gameId) : null;
   const eloCh = xl ? g.players.map((_,i)=>{
     if(xl.pre[i]==null) return null;
     const m = eloMove(xl, i), gn = xl.gn[i];

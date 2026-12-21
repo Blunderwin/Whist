@@ -91,8 +91,10 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
    and saveGame writes locally first so a result is never lost. Online games
    are the exception: the server holds them throughout (§16), bot seats
    included (§17).
-5. Stats are derived, never stored. Every Hall of Fame figure is computed
-   client-side from stored games.
+5. Stats are derived: the saved games are the only source of truth. The
+   server's flat tables and ratings (§3, Stats tables) are rebuilt from
+   them and never edited by hand. The page still computes every Hall of
+   Fame figure itself until each one moves to the server (Dec 2026).
 6. A player is a slot. players[] is ordered; bids, tricks and giveTo are
    arrays indexed by that slot. Cross-game identity is the name string;
    online seats resolve through a linked device first (§14).
@@ -184,7 +186,9 @@ cw_player_add, cw_player_passes, cw_lock_pass, cw_pass_drop, cw__name_ok,
 cw_ol_seat_guard, cw_ol_table_guard, cw_admin, cw__admin_ok, cw_throttle,
 x-cw-pass, x-cw-admin, cw_admin_set, cw_game_keys, edit_key, editKey,
 cw__game_bad, cw__game_winner, cw__ott_bad, cw__int, cw_devices_admin,
-slim, cw__slim_rounds, cardMs, np, IDB, IndexedDB, _online, _rows, bootEarly
+slim, cw__slim_rounds, cardMs, np, IDB, IndexedDB, _online, _rows, bootEarly,
+Stats tables, cw_stat_games, cw_stat_seats, cw_stat_hands, cw_stat_state,
+cw_ratings, cw_rating_moves, cw_stat_rebuild, cw_stat__rate, cw_stat__names
 ════════════════════════════════════════════════════════════
 CONFIG.backend picks the adapter: "supabase" (live) or "local". Both expose
 getActive / setActive / clearActive / getGames / saveGame / label.
@@ -283,6 +287,27 @@ tables and cw_players took anon insert and update on all rows.
   state.games.onlineBots, which only the rating reads (§17, §16 Votes),
   and six-suit games (settings.suits 6) in state.games.onlineSix, which
   nothing reads yet (§16 Six-suit tables, Dec 2026).
+- Stats tables, Dec 2026: the server's own copy of the results, for moving
+  the Hall of Fame off the page. cw_stat_games (one row a finished Real
+  cards or online Whist game, scope 'table' | 'online', rated),
+  cw_stat_seats (a player's name, score, place and forfeit) and
+  cw_stat_hands (a player's cards, bid, tricks, trumps and points a hand)
+  have RLS on and no anon access, as they hold today's Daily deal.
+  cw_ratings (a player's figures, named as eloRatings names them) and
+  cw_rating_moves (each player's pre, d, gn and sh a game; none for a draw)
+  are readable by anon, as is cw_stat_state (ver goes up on each replay;
+  dirty means one is owed) except its error column.
+  cw_stat__game rebuilds one game, cw_stat__names is linkGame's naming and
+  cw_stat__rate replays a scope's Elo from the start, as eloRatings (§10):
+  change either side and change the other. Triggers on cw_games and
+  cw_online_games run them on every save; one on cw_devices.player_id and
+  one on cw_players.name redo the online games they rename. A trigger error
+  never stops a save: it sets dirty and error, and the next save retries
+  the ratings. select * from cw_stat_rebuild() redoes everything (SQL
+  editor only). Checked against the page's eloRatings before it was built:
+  every rating and move matched. Twist isn't in yet. The page reads the
+  ratings through cw_elo(p_have), which sends each scope whose ver the
+  phone doesn't hold as {ver, r, m} rows (§10 Ratings).
 - Challenges (§24), Dec 2026. cw_daily — day date pk, decks jsonb (ten
   shuffled 52-card decks, one a hand), dealer int, created_at; made by the
   day's first cw_dd_start. cw_dd_runs — table_id uuid pk (the cw_ol_tables
@@ -1533,6 +1558,15 @@ Championships won.
 Ratings (eloRatings; Whist only): Elo over every finished Whist game of 3+
 players in finish order; duels (§5), team games and settings.missMult games
 are left out. Everyone starts at ELO_START = 1500.
+Where they come from (Dec 2026): eloNow, which the page calls everywhere
+but Bot lab and the luck-adjusted ladder. It builds eloRatings' result from
+the server's ratings (§3 Stats tables), held in eloSrv, kept in IndexedDB
+(elo-v1) and refreshed by eloLoad with every online history read and Real
+cards save. Real cards games the server hasn't had are added on top through
+eloRatings' base argument, so the pub result needs no signal. It works
+everything out on the phone when the server has no ratings, is redoing them
+or is missing an online game, or when a game it has was edited here and not
+yet saved (eloOwed).
 Online forfeits (§16 Online Play): a seat flagged in the game's forfeits
 finishes below everyone who stayed and level with any other forfeiter,
 whatever its score (eloRatings scores it −Infinity); the rest are rated on
