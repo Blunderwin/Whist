@@ -54,3 +54,6 @@ Replay of 12-19 at xhigh: I had enough time; a higher level wouldn't have change
 ## 2026-12-21 17:10 UTC · replay · 2026-12-20 · effort xhigh
 Replay of 2026-12-20, xhigh effort: plenty of time to think, and I don't think a higher effort would have changed much. The costly mistakes were in the bidding, not a lack of thought. The table view and the review gave me everything I needed. The per-hand comparison with the Hard bot's table is the most useful part, because it shows which trump suit was named there. The playbook's 4000-character cap now binds well before the 40-line cap (30 lines hit about 4000), so a slightly higher character limit would let me keep more lesson detail. No tool got in the way.
 
+## 2026-12-21 17:31 UTC · daily · 2026-12-21 · effort xhigh
+Played the 2026-12-21 Daily at xhigh. There was plenty of time to think, and I don't think a higher effort level would have changed any decision. The position gave me everything I needed: unseen cards, known voids, and tricks needed per player are all very useful. One request: the playbook's 4000-character limit binds well before its 40 lines (I'm at 30 lines and about 3,900 characters), so I had to cut supporting evidence to add new lessons. Either raising the character limit to around 6000, or showing the character count on read_playbook and save_playbook, would help. The tools gave no trouble.
+
