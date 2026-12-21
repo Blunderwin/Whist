@@ -165,7 +165,7 @@ function stateText(v, note){
     return L.join("\n");
   }
   const order = [...Array(n).keys()].map(k=> (v.dealer + 1 + k) % n);
-  L.push(`${label} · hand ${v.roundIdx + 1} of ${st.startCards} · ${v.cards} cards each · dealer: ${nm(v.dealer)}`);
+  L.push(`${label} · hand ${v.roundIdx + 1} of ${st.startCards} · ${v.cards} cards each, ${n * v.cards} dealt and ${52 - n * v.cards} never dealt · dealer: ${nm(v.dealer)}`);
   const pr = (v.rounds || []).at(-1);
   if(pr && v.phase==="bid") L.push(`Last hand: ${order.map(s=> `${nm(s)} bid ${pr.bids?.[s]} took ${pr.tricks?.[s]}`).join(", ")}.`);
   L.push(`Scores so far: ${order.map(s=> `${nm(s)} ${tot[s]}`).join(", ")}`);
@@ -178,7 +178,7 @@ function stateText(v, note){
   }
   if(v.phase==="play"){
     const tr = v.tricks || [];
-    L.push(`Tricks won this hand: ${order.map(s=> `${nm(s)} ${tr[s] || 0} of ${bids[s]}`).join(", ")}`);
+    L.push(`Tricks won this hand: ${order.map(s=>{ const w = tr[s] || 0, g = bids[s] - w; return `${nm(s)} ${w} of ${bids[s]} (${g > 0 ? `needs ${g} more` : g===0 ? "made" : `over by ${-g}`})`; }).join(", ")}`);
     const h = G.rec.hands[v.roundIdx], done = (h ? h.tricks : []).slice().sort((a, b)=> a.no - b.no);
     if(done.length < (v.trickNo || 0)) L.push(`(Only ${done.length} of the ${v.trickNo} earlier tricks were seen.)`);
     done.forEach(t=> L.push(`  Trick ${t.no}: ${t.cards.map(e=> `${nm(e.s)} ${e.c}`).join(", ")} -> ${nm(t.win)}`));
@@ -292,11 +292,18 @@ function noteForToby(text){
   writeFileSync(f, readOr(f, "") + `## ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC · ${MODE} · ${id} · effort ${EFFORT}\n${t}\n\n`);
   return "Noted for Toby.";
 }
+function tableLine(h, cards, who){
+  const np = h.bids.length, seq = [...Array(np).keys()].map(k=> (h.dealer + 1 + k) % np), cr = [];
+  let top = null;
+  seq.forEach(s=>{ const b = h.bids[s]; if(b==null) return; if(top && b > top.b && cards!==2 && top.b > cards / 3 && top.b + b > cards) cr.push(`${who(s)} crashed ${who(top.s)}`); if(!top || b > top.b) top = { s, b }; });
+  return `${seq.map(s=> `${who(s)} bid ${h.bids[s] ?? "-"} took ${h.took?.[s] ?? "-"}`).join(", ")}${h.trumpsBy!=null ? `; ${who(h.trumpsBy)} named trumps` : ""}${cr.length ? `; ${cr.join(", ")}` : ""}`;
+}
 async function review(day){
   if(MODE==="practice") return "Practice mode: no review.";
   const today = (await rpc("cw_dd_board", { p_mode:"daily" })).day, d = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : MODE==="replay" ? ((G && G.rec.id) || (loadSeat() || {}).day || shift(today, -1)) : shift(today, -1);
   if(d >= today) return "Only past deals can be reviewed.";
-  const [b, mix] = await Promise.all([rpc("cw_dd_board", { p_mode:"daily", p_day:d }), rpc("cw_dd_mix", { p_day:d, p_seats:null })]);
+  const [b, mix, bq] = await Promise.all([rpc("cw_dd_board", { p_mode:"daily", p_day:d }), rpc("cw_dd_mix", { p_day:d, p_seats:null }), rpc("cw_dd_bench_table", { p_day:d }).catch(()=> null)]);
+  const bench = Array.isArray(bq) ? bq : [];
   const rows = (b.rows || []).filter(r=> !r.late && r.status!=="play" && lc(r.name)!==lc(NAME)), me = (b.rows || []).find(r=> lc(r.name)===lc(NAME) && r.status!=="play");
   const all = Array.isArray(mix) ? mix : [], mine = all.find(x=> !x.bot && lc(x.name)===lc(NAME));
   if(!me || !mine) return `You haven't finished ${d}'s deal: nothing to review.`;
@@ -314,13 +321,10 @@ async function review(day){
     const hr = hard && (hard.rounds || [])[i], h = rec && rec.hands && rec.hands[i];
     L.push(`Hand ${i + 1}, ${cards} cards${h && h.hand ? ` · your cards: ${handText(h.hand, h.trumps, true)}` : ""}${h && h.trumps ? ` · trumps ${SUIT[h.trumps]}` : ""}`);
     L.push(`  You bid ${bid}, took ${won}, ${score(bid, won, st)} pts. Others: ${fs || "nobody else"}.${hr ? ` Hard bot: bid ${hr[1]}, took ${hr[2]}.` : ""}`);
-    if(h && h.bids && h.dealer!=null && rec.players){
-      const np = rec.players.length, who = s=> s===rec.me ? "you" : (rec.players.find(p=> p.seat===s) || {}).name || `seat ${s}`;
-      const seq = [...Array(np).keys()].map(k=> (h.dealer + 1 + k) % np), cr = [];
-      let top = null;
-      seq.forEach(s=>{ const b = h.bids[s]; if(b==null) return; if(top && b > top.b && cards!==2 && top.b > cards / 3 && top.b + b > cards) cr.push(`${who(s)} crashed ${who(top.s)}`); if(!top || b > top.b) top = { s, b }; });
-      L.push(`  Your table, in bidding order: ${seq.map(s=> `${who(s)} bid ${h.bids[s] ?? "-"} took ${h.took?.[s] ?? "-"}`).join(", ")}${h.trumpsBy!=null ? `; ${who(h.trumpsBy)} named trumps` : ""}${cr.length ? `; ${cr.join(", ")}` : ""}.`);
-    }
+    const who = s=> rec && s===rec.me ? "you" : ((rec && rec.players) || []).find(p=> p.seat===s)?.name || `seat ${s}`;
+    if(h && h.bids && h.dealer!=null && rec.players) L.push(`  Your table, in bidding order: ${tableLine(h, cards, who)}.`);
+    const bt = bench[i];
+    if(bt && Array.isArray(bt.bids) && bt.dealer!=null) L.push(`  Hard bot's table, same cards, in bidding order: ${tableLine({ bids:bt.bids, took:bt.tricks, dealer:bt.dealer, trumpsBy:bt.trumpsBy }, cards, s=> s===0 ? "Hard bot (your cards)" : `${who(s)}'s cards`)}${bt.trumps ? `; trumps ${SUIT[bt.trumps]}` : ""}.`);
   });
   const line = { day:d, place:me.place, score:me.score, board:rk, of:rows.length + 1, late:!!me.late, effort:(rec && rec.effort) || EFFORT, fieldAvg:favg==null ? null : +favg.toFixed(1), hard:bh ? { place:bh.place, score:bh.score } : null, diff:bh ? me.score - bh.score : null };
   mkdirSync(NOTES, { recursive:true });
