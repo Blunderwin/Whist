@@ -9008,7 +9008,7 @@ function pmSegHTML(){ const s = pmSelHTML(); return s ? `<div class="pl-tools">$
      const bench = new Map((src.bench || []).map(r=> [dnum(r.day), r])), ddBest = {};
      run.forEach(e=>{
        if(e.dd==null) return;
-       const h = (e.g.bots || []).findIndex(v=> !v), t = leaders(e.g).totals; if(h<0 || (e.g.forfeits || [])[h]) return;
+       const h = (e.g.bots || []).findIndex(v=> !v), t = leaders(e.g).totals; if(h<0 || (e.g.forfeits || [])[h] || ddClaude(e.g.players[h])) return;
        const pl = 1 + t.filter(v=> v>t[h]).length, m = ddBest[e.dd];
        if(!m || pl<m.pl || (pl===m.pl && t[h]>m.t)) ddBest[e.dd] = { pl, t:t[h] };
      });
@@ -10849,10 +10849,12 @@ const DD_TOP = { daily:10, expert:5, impossible:5 };
 const DD_LEVEL = { daily:"hard", expert:"expert", impossible:"impossible" };
 const DD_HINT = { daily:"Today's ten hands, the same for everyone: you against three Hard bots. One go a day, a new deal at 6am. Ranked by finishing place, then score; quit and you're fourth.", expert:"You against three Expert bots, who play as a team to sink you. New cards every time, as many goes as you like. Every finished go goes on the board with its attempt number, ranked by finish, then score.", impossible:"Three Impossible bots that see every hand, yours included. As many goes as you like. Every finished go goes on the board with its attempt number, ranked by score, then finish." };
 const ddOrd = n=> n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th","st","nd","rd"][n % 10] || "th");
+function ddClaude(n){ return String(n || "").trim().toLowerCase()==="opus"; }
+function ddNm(n){ return ddClaude(n) ? "Claude bot" : n; }
 const ddShift = (day, n)=> new Date(Date.parse(day + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const ddPastDay = d=> d && d.day ? (ol.dd.pday && ol.dd.pday < d.day ? ol.dd.pday : ddShift(d.day, -1)) : null;
 // Daily deal opponents (§24 Same table): one trio a day for everyone, seeded on the day; DD_XMAS days seat Frosty (West), Santa (North) and Rudolph (East).
-const DD_XMAS = ["12-21", "12-26"];
+const DD_XMAS = ["12-25", "12-31"];
 function ddSeats(day, me){
   const md = day.slice(5), lo = String(me || "").trim().toLowerCase();
   if(md >= DD_XMAS[0] && md <= DD_XMAS[1]) return OL_CAST.filter(c=> c.xmas).sort((a, b)=> a.xmas - b.xmas).map(c=> ({ name:c.names[0], drink:c.glass }));
@@ -10916,7 +10918,7 @@ function ddBenchHTML(b, day){
 }
 // The day's finished bench bots as board rows: placed among people by place then score, unnumbered; people tied on place and score share a rank.
 function ddBots(rs, b, day){
-  const x = { ...Object.fromEntries(((b && b.bench) || []).map(e=> [e.level, e])), ...((ol.dd.bn || {})[day] || {}) }, out = [...rs];
+  const x = { ...Object.fromEntries(((b && b.bench) || []).map(e=> [e.level, e])), ...((ol.dd.bn || {})[day] || {}) }, out = rs.map(r=> ddClaude(r.name) ? { ...r, bot:true } : r);
   for(const l of DD_BENCH){
     const e = x[l];
     if(!e || !e.done) continue;
@@ -10973,9 +10975,9 @@ function ddMixHTML(day, rows, lbl){
   const M = ol.dd.mix, x = (ol.dd.mx || {})[day], list = x ? x.data : undefined, key = n=> String(n).toLowerCase(), lo = key(LS.get(ME_KEY) || "");
   const by = new Map((Array.isArray(list) ? list : []).map(p=> [key(p.name), p]));
   const names = rows.map(r=> r.name).filter(n=> by.has(key(n))).sort((a, b)=> (key(b)===lo) - (key(a)===lo));
-  const sel = (M.touched ? M.sel : [...names.filter(n=> key(n)===lo), ...names.filter(n=> !by.get(key(n)).bot)]).map(n=> names.find(m=> key(m)===key(n)) ?? n).filter((n, i, a)=> names.includes(n) && a.indexOf(n)===i).slice(0, M.touched ? Infinity : 2);
+  const sel = (M.touched ? M.sel : [...names.filter(n=> key(n)===lo), ...names.filter(n=> !by.get(key(n)).bot && !ddClaude(n))]).map(n=> names.find(m=> key(m)===key(n)) ?? n).filter((n, i, a)=> names.includes(n) && a.indexOf(n)===i).slice(0, M.touched ? Infinity : 2);
   if(Array.isArray(list)) M.sel = sel;
-  const chip = n=> `<button type="button" class="chip" data-ddmix="${esc(n)}" aria-pressed="${sel.includes(n)}" aria-label="${esc(n)}">${esc(mxShort(n, names))}</button>`;
+  const chip = n=> `<button type="button" class="chip" data-ddmix="${esc(n)}" aria-pressed="${sel.includes(n)}" aria-label="${esc(ddNm(n))}">${esc(mxShort(ddNm(n), names.map(ddNm)))}</button>`;
   const hint = s=> `<div class="picker-hint">${s}</div>`;
   const hd = `<div class="mx-hd"><div class="sh-hd"><div><h3>Compare</h3><small>${esc(lbl)}</small></div><button type="button" class="ol-x" data-ddmixx aria-label="Close compare">&times;</button></div>${names.length >= 2 ? `<div class="chip-row">${names.map(chip).join("")}</div>` : ""}</div>`;
   let body = list===undefined ? hint(netUp ? "Loading…" : "Offline.") : list===null ? hint("Today's games open on the phone you played today's deal on, once your go has finished.") : names.length < 2 ? hint("Nobody else has finished this deal yet.") : !sel.length ? hint("Pick a name above to see their game.") : "";
@@ -10983,9 +10985,9 @@ function ddMixHTML(day, rows, lbl){
     const p1 = sel.length===1 ? by.get(key(sel[0])) : null, opp = p1 && Array.isArray(p1.opp) && p1.opp.length ? p1.opp : null;
     const r1 = opp ? rows.find(y=> key(y.name)===key(sel[0])) : null;
     const m = opp
-      ? mxGrid(`ddmix|${day}`, [p1, ...opp.map(o=> ({ ...o, id:p1.id, settings:p1.settings }))], [sel[0], ...opp.map(o=> o.name)], t=> t.map((v, k)=> `${ddOrd(1 + t.filter(w=> w > v).length)}${!k && r1 && r1.late ? " late" : ""}`))
-      : mxGrid(`ddmix|${day}`, sel.map(n=> by.get(key(n))), sel, ()=> sel.map(n=>{ const r = rows.find(y=> key(y.name)===key(n)); return !r || r.place==null ? "" : `${ddOrd(r.place)}${r.late ? " late" : ""}`; }));
-    body += hint(opp ? `${esc(sel[0])}'s table, hand by hand, with the bots they played. Under each glass: where each finished at that table. Pick a second name to compare players.${m.go ? " Tap an underlined score to replay that hand." : ""}`
+      ? mxGrid(`ddmix|${day}`, [p1, ...opp.map(o=> ({ ...o, id:p1.id, settings:p1.settings }))], [ddNm(sel[0]), ...opp.map(o=> o.name)], t=> t.map((v, k)=> `${ddOrd(1 + t.filter(w=> w > v).length)}${!k && r1 && r1.late ? " late" : ""}`))
+      : mxGrid(`ddmix|${day}`, sel.map(n=> by.get(key(n))), sel.map(ddNm), ()=> sel.map(n=>{ const r = rows.find(y=> key(y.name)===key(n)); return !r || r.place==null ? "" : `${ddOrd(r.place)}${r.late ? " late" : ""}`; }));
+    body += hint(opp ? `${esc(ddNm(sel[0]))}'s table, hand by hand, with the bots they played. Under each glass: where each finished at that table. Pick a second name to compare players.${m.go ? " Tap an underlined score to replay that hand." : ""}`
       : `${sel.length > 1 ? "Each keeps their own bids, so they won't add up to the hand, and the hook doesn't apply. " : ""}Under each glass: where they finished on the day.${m.go ? " Tap an underlined score to replay that hand." : ""}`) + m.html;
   }
   return `<button type="button" class="ol-shade" data-ddmixx aria-label="Close compare"></button><div class="ol-sheet" id="ddMix" role="dialog" aria-modal="true" aria-label="Compare with other players" tabindex="-1" style="outline:none">${hd}${body}</div>`;
@@ -11091,7 +11093,7 @@ function ddPanelHTML(){
   const meta = r=> t==="daily" ? [r.late ? "late, unranked" : "", r.place==null ? `${r.hands} of 10 hands` : r.status!=="done" ? `quit in hand ${Math.min(r.hands + 1, 10)}` : ""].filter(Boolean).join(" &middot; ") : [r.attempt ? `${ddOrd(r.attempt)} attempt` : "", t==="impossible" && r.place!=null ? ddOrd(r.place) : "", r.status && r.status!=="done" ? `quit in hand ${Math.min(r.hands + 1, 10)}` : "", r.hard ? `Hard: ${ddOrd(r.hard.place)}, ${r.hard.score} pts` : ""].filter(Boolean).join(" &middot; ");
   const li = (r, i, day)=>{
     const go = r.place==null ? "" : t==="daily" ? ` data-ddpick="${esc(day)}|${esc(r.name)}"` : r.game ? ` data-ddgame="${esc(r.game)}" data-ddlbl="${esc(`${r.name}${r.attempt ? ` · ${ddOrd(r.attempt)} attempt` : ""}`)}"` : "";
-    return `<li class="hof-row${String(r.name).toLowerCase()===lo ? " me" : ""}${r.late ? " late" : ""}${r.bot ? " bot" : ""}"${go ? `${go} role="button" tabindex="0" style="cursor:pointer"` : ""}><span class="rk">${r.late || r.bot ? "&ndash;" : r.rk ?? i + 1}</span><span><span class="nm">${esc(r.name)}</span>${meta(r) ? `<br><span class="meta">${meta(r)}</span>` : ""}</span><span class="w">${fig(r)}</span><span class="meta">${go ? '<span class="chev">&rsaquo;</span>' : ""}</span></li>`;
+    return `<li class="hof-row${String(r.name).toLowerCase()===lo ? " me" : ""}${r.late ? " late" : ""}${r.bot ? " bot" : ""}"${go ? `${go} role="button" tabindex="0" style="cursor:pointer"` : ""}><span class="rk">${r.late || r.bot ? "&ndash;" : r.rk ?? i + 1}</span><span><span class="nm">${esc(ddNm(r.name))}</span>${meta(r) ? `<br><span class="meta">${meta(r)}</span>` : ""}</span><span class="w">${fig(r)}</span><span class="meta">${go ? '<span class="chev">&rsaquo;</span>' : ""}</span></li>`;
   };
   const ul = (rs, day)=> `<ul class="hof">${rs.map((r, i)=> li(r, i, day)).join("")}</ul>`;
   const top = (rs, key, day)=>{
@@ -11103,7 +11105,7 @@ function ddPanelHTML(){
   const wait = `<div class="picker-hint">${netUp ? "Loading…" : "Offline."}</div>`;
   const shut = t==="daily" && !!rows && (!!d.locked || !(mine && mine.place!=null));
   const why = !me ? "Sign in and play today's deal to see how everyone else did." : mine && mine.status!=="play" ? "You've played today's deal: open this on the phone you played on to see how everyone else did." : mine ? "Finish your go to see how everyone else did." : "Play today's deal to see how everyone else did.";
-  const ghost = !shut ? "" : `<div class="picker-hint">${why} ${rows.length ? "Played so far, in name order:" : "Nobody has played it yet."}</div>${rows.length ? `<ul class="hof">${[...rows].sort((a, b)=> String(a.name).localeCompare(String(b.name))).map(r=> `<li class="hof-row${String(r.name).toLowerCase()===lo ? " me" : ""}"><span class="rk">&bull;</span><span><span class="nm">${esc(r.name)}</span>${r.status==="play" ? `<br><span class="meta">playing</span>` : ""}</span><span class="w"></span><span class="meta"></span></li>`).join("")}</ul>` : ""}`;
+  const ghost = !shut ? "" : `<div class="picker-hint">${why} ${rows.length ? "Played so far, in name order:" : "Nobody has played it yet."}</div>${rows.length ? `<ul class="hof">${[...rows].sort((a, b)=> String(a.name).localeCompare(String(b.name))).map(r=> `<li class="hof-row${String(r.name).toLowerCase()===lo ? " me" : ""}"><span class="rk">&bull;</span><span><span class="nm">${esc(ddNm(r.name))}</span>${r.status==="play" ? `<br><span class="meta">playing</span>` : ""}</span><span class="w"></span><span class="meta"></span></li>`).join("")}</ul>` : ""}`;
   const list = !rows ? wait : shut ? ghost : rows.length ? top(rowsB, `now:${t}`, d.day) + (t==="daily" ? ddBenchHTML(d, d.day) + ddMixBtn(d.day, rowsB) : "") : `<div class="picker-hint">Nobody yet. Be first.</div>`;
   const pd = t==="daily" ? ddPastDay(d) : null, pb = pd ? D.past[pd] : null, yd = pd ? ddShift(d.day, -1) : null;
   const nb = (day, l)=> `<button type="button" class="btn ghost sm" data-ddday="${day || ""}"${day ? "" : " disabled"}>${l}</button>`;
