@@ -51,3 +51,6 @@ A display bug, which I'd fix first: in hands 1-3 the trick list and the "Not yet
 ## 2026-12-21 16:52 UTC · replay · 2026-12-19 · effort xhigh
 Replay of 12-19 at xhigh: I had enough time; a higher level wouldn't have changed my bids. My two big losses were bad hand counts, not lack of thinking time. One request: start_game and each move could show the running total of tricks still needed against tricks left (e.g. "needs 6, 5 left"). I worked it out by hand every trick and it's the key figure for duck-or-take decisions. The playbook's 40 lines / 4000 chars is enough for now, though the per-line evidence tallies are getting cramped. The tools worked fine.
 
+## 2026-12-21 17:10 UTC · replay · 2026-12-20 · effort xhigh
+Replay of 2026-12-20, xhigh effort: plenty of time to think, and I don't think a higher effort would have changed much. The costly mistakes were in the bidding, not a lack of thought. The table view and the review gave me everything I needed. The per-hand comparison with the Hard bot's table is the most useful part, because it shows which trump suit was named there. The playbook's 4000-character cap now binds well before the 40-line cap (30 lines hit about 4000), so a slightly higher character limit would let me keep more lesson detail. No tool got in the way.
+
