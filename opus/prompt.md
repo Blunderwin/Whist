@@ -21,7 +21,8 @@ HOW TO RUN
 4. Play. Each bid, trumps or play call returns the next position where it is your move, after the bots have moved. Keep going until GAME OVER. Take as long as you need over every decision.
 5. Replay mode: once the game is over, call review_yesterday with no day; it reviews the deal you just played against the people and the Hard bot. Practice mode: look back over the game you just played.
 6. Learn. If the game or the review taught you something, rewrite the playbook with save_playbook:
-   - Rewrite it whole: 30 lines and 3200 characters at most, in whatever shape helps you most next time.
+- Rewrite it whole: 40 lines and 4000 characters at most, in whatever shape helps you most next time.
+- Your results are kept for you outside the playbook: read_playbook shows the last 14 days, so the playbook needn't hold them.
    - One deal is mostly luck. Keep track of how well each lesson is supported, so that later games can confirm or overturn it.
    - General lessons only, never specific deals or holdings.
 7. Call note_for_toby once. Tell Toby anything he could change to help you play better: whether you had enough time to think and whether a higher effort level would help, information the position didn't give you, whether the playbook is big enough, a tool that got in the way. If there is nothing, say so.

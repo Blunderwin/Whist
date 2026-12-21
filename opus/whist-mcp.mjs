@@ -32,7 +32,7 @@ const BOT_NAMES = ["Wilfred","Mavis","Percy","Hilda","Glenys","Bernard","Doreen"
 const BOT_DRINKS = ["lagerpint","ale","ipa","amber","cider","limesoda"];
 const SUIT = { S:"Spades", H:"Hearts", D:"Diamonds", C:"Clubs", N:"No trumps" };
 const RANKS = "23456789TJQKA";
-const PB_LINES = 30, PB_CHARS = 3200;
+const PB_LINES = 40, PB_CHARS = 4000;
 const H = { apikey:ANON, Authorization:`Bearer ${ANON}`, "Content-Type":"application/json" };
 
 const sleep = ms=> new Promise(r=> setTimeout(r, ms));
