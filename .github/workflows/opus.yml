@@ -19,11 +19,6 @@ on:
         type: choice
         options: ["1", "3", "5", "all"]
         default: "1"
-      effort:
-        description: Claude's thinking effort
-        type: choice
-        options: [medium, high, xhigh, max]
-        default: xhigh
 permissions:
   contents: write
 concurrency:
@@ -59,7 +54,7 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           OPUS_SEAT: ${{ runner.temp }}/opus-seat.json
           MCP_TOOL_TIMEOUT: "200000"
-          CLAUDE_CODE_EFFORT_LEVEL: ${{ inputs.effort || 'high' }}
+          CLAUDE_CODE_EFFORT_LEVEL: xhigh
         run: |
           if [ "$OPUS_MODE" = daily ] && node opus/whist-mcp.mjs --played; then echo "Opus is already on today's board."; exit 0; fi
           if [ "$OPUS_MODE" = replay ] && ! node opus/whist-mcp.mjs --replays; then echo "No past Daily deal left to replay."; exit 0; fi
