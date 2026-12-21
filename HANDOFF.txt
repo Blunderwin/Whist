@@ -183,7 +183,8 @@ netBadge, netSeen, lockdown, cw_save_game, saved_at, cw_player_set,
 cw_player_add, cw_player_passes, cw_lock_pass, cw_pass_drop, cw__name_ok,
 cw_ol_seat_guard, cw_ol_table_guard, cw_admin, cw__admin_ok, cw_throttle,
 x-cw-pass, x-cw-admin, cw_admin_set, cw_game_keys, edit_key, editKey,
-cw__game_bad, cw__game_winner, cw__ott_bad, cw__int, cw_devices_admin
+cw__game_bad, cw__game_winner, cw__ott_bad, cw__int, cw_devices_admin,
+slim, cw__slim_rounds, cardMs, np, IDB, IndexedDB, _online, _rows, bootEarly
 ════════════════════════════════════════════════════════════
 CONFIG.backend picks the adapter: "supabase" (live) or "local". Both expose
 getActive / setActive / clearActive / getGames / saveGame / label.
@@ -191,6 +192,16 @@ LocalAdapter wraps localStorage behind LS, with an in-memory fallback.
 SupabaseAdapter is dependency-free REST against project iyojwrkfqcxpwdoigmuz,
 shared with pl-predictions (§0):
 - active game: delegated to LocalAdapter.
+- Online history (_online, Dec 2026): reads the slim column (below) as
+  rounds and keeps the list in IndexedDB (IDB, database cw_whist, key
+  online-v1). A read fetches games from 3 days before the newest kept one,
+  as a Daily deal only becomes readable once its day closes, and the whole
+  list once a week, which picks up rows deleted or changed by hand; bump
+  the key to force that. If IndexedDB fails the list goes to localStorage.
+  Until Dec 2026 every boot read every card of every game and mirrored it
+  to localStorage, which was about to fill.
+- _rows pages every history read 500 at a time (ROWS_PAGE), under
+  Supabase's default 1,000-row cap.
 - getGames: finished games only, oldest first. Each successful read is
   mirrored into localStorage; a failed read falls back to that mirror. A
   Whist or Twist game in the mirror that the server lacks (saved offline)
@@ -203,6 +214,10 @@ shared with pl-predictions (§0):
   row, so an offline re-edit of a finished game survives. (Until Dec 2026
   that read overwrote the mirror, so a game finished offline was lost; until
   the Dec 2026 audit a failed re-edit lost to the server's older row.)
+- bootEarly (Dec 2026): with a Whist or Twist game in progress on the saved
+  tab, boot draws it from this phone's copies before any read, then loads
+  the rest and redraws unless a field has focus. Otherwise the page says
+  Loading… until the reads finish.
 - Boot reads and upserts go through fetchT, which gives up after 8s
   (Online.rpc after 10s, §16), so a hung request on pub wifi falls back
   like a failed one.
@@ -258,7 +273,11 @@ tables and cw_players took anon insert and update on all rows.
   §17) and status 'done' | 'abandoned' | 'drawn'
   (not null, default 'done'). Rounds carry the full card record (§16), an
   abandoned or drawn game's completed hands only. Anon RLS: select only;
-  written by cw_ol__close, never the page. tableName("online") /
+  written by cw_ol__close, never the page. slim (Dec 2026) is a stored
+  generated column, cw__slim_rounds(rounds, bots): rounds without plays and
+  deck, plus np (tricks stored) and cardMs (per seat, a person's card times
+  that weren't auto-moves). Changing that function doesn't rewrite saved
+  rows; drop and re-add the column. tableName("online") /
   gamesKey("online") route Storage.getGames to it, done and drawn games;
   splitOnline puts drawn, bots-only and Easy or Medium bot tables in
   state.games.onlineBots, which only the rating reads (§17, §16 Votes),
@@ -1333,7 +1352,8 @@ lays server drinks over the cache at boot. Offline, or before the drink
 column exists, a pick stays device-local. The picker groups drinks and only
 lets a player pick ones they've unlocked; a saved pick is never taken away
 (§15 Drink Unlocks).
-winnerPanel calls out anyone who just made the 100 Club (§10).
+winnerPanel calls out anyone who just made the 100 Club (§10). Tied players
+share a place, as online (Dec 2026).
 Championship games (§5) carry the gold Championship tag, the word then the
 cup icon (§11), on the round header and the winner panel. The game screen still uses
 emoji for shelf streaks and Twist drinks (§13).
@@ -3568,7 +3588,9 @@ Page:
   in, so a computer player on another tab still sees their turn (Turn and
   timer) and counts as seen. Phones freeze hidden pages anyway. With no table it
   refreshes Open tables every 5s, into #olLobbies only, so typing survives.
-  Open tables lists lobby tables only; a dealt table leaves it.
+  Open tables lists lobby tables only; a dealt table leaves it. Two failed
+  polls running at a table show "No signal. Reconnecting…" (OL_LOST) until
+  one succeeds (Dec 2026).
 - Open tables (olOpenHTML, Dec 2026): one panel on every game's home, the
   Other games panel's included (online only), with a switch: the game in
   view (olGameKey: Whist, else ol.other) or All games (ol.lobAll, not kept
@@ -7623,7 +7645,9 @@ ddSeats, DD_XMAS, same opponents, Christmas
 Status: Dec 2026. Schema and grants: §3 (Challenges).
 - Hand viewer: a sheet (hvBox) that replays a finished online hand card by
   card from the stored round (hands = dealt hands, plays = tricks of
-  {win, lead, cards[{c,s,ms,auto}]}). Page only, no schema. Ways in: a row
+  {win, lead, cards[{c,s,ms,auto}]}). History loads without plays (§3), so
+  the first replay of a game fetches them (hvGet, hvLoad) and needs signal,
+  with Try again if that fails. Ways in: a row
   of the game detail's Hand by hand table (Stats, any round with hands and
   plays), a score in Compare bids whose game this phone has loaded
   (§24 Compare bids, including an Experts or Impossible game there),

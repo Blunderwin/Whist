@@ -2357,7 +2357,7 @@ body:has(.tbl.tm) .wrap{max-width:none}
   </header>
 
   <div id="adminDevices" hidden></div>
-  <main id="app"></main>
+  <main id="app"><div class="empty">Loading…</div></main>
 
   <div class="foot">
       <span class="pill" id="storeBadge">Local table</span>
@@ -2552,6 +2552,34 @@ function editKey(id){
   LS.set(EDIT_KEYS, JSON.stringify(m));
   return m[id].k;
 }
+// Online history (§3) lives in IndexedDB; every call fails soft, to undefined or false.
+const IDB = {
+  _p:null,
+  _db(){
+    return this._p ??= new Promise((ok, no)=>{
+      setTimeout(()=> no(new Error("IndexedDB timeout")), 2000);
+      const r = indexedDB.open("cw_whist", 1);
+      r.onupgradeneeded = ()=> r.result.createObjectStore("kv");
+      r.onsuccess = ()=> ok(r.result);
+      r.onerror = ()=> no(r.error);
+    });
+  },
+  async get(k){
+    try{
+      const db = await this._db();
+      return await new Promise((ok, no)=>{ const r = db.transaction("kv").objectStore("kv").get(k); r.onsuccess = ()=> ok(r.result); r.onerror = ()=> no(r.error); });
+    }catch(e){ this._p = null; console.warn("IndexedDB read failed:", e); return undefined; }
+  },
+  async set(k, v){
+    try{
+      const db = await this._db();
+      await new Promise((ok, no)=>{ const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = ()=> ok(); t.onerror = t.onabort = ()=> no(t.error); });
+      return true;
+    }catch(e){ this._p = null; console.warn("IndexedDB write failed:", e); return false; }
+  }
+};
+const ROWS_PAGE = 500, OL_KEEP_KEY = "online-v1", OL_RESYNC_MS = 3*864e5, OL_FULL_MS = 7*864e5;
+const OL_COLS = "id,created_at,started_at,finished_at,players,settings,start_dealer,rounds:slim,winner,drinks,timeouts,code,forfeits,devices,status,bots";
 const SupabaseAdapter = {
   _h(){
     const k = CONFIG.supabase.anonKey, now = Date.now(), h = { apikey:k, Authorization:`Bearer ${k}`, "Content-Type":"application/json" };
@@ -2565,18 +2593,43 @@ const SupabaseAdapter = {
   async getActive(mode){ return LocalAdapter.getActive(mode); },
   async setActive(mode,g){ return LocalAdapter.setActive(mode,g); },
   async clearActive(mode){ return LocalAdapter.clearActive(mode); },
-  async getGames(mode){
-    const table = tableName(mode);
-    try{
-      const res = await fetchT(this._url(`${table}?select=*&finished_at=not.is.null${mode==="online" ? "&status=in.(done,drawn)" : ""}&order=finished_at.asc`), { headers:this._h() });
+  async _rows(path){
+    const all = [];
+    for(;;){
+      const res = await fetchT(this._url(`${path}&order=finished_at.asc,id.asc&limit=${ROWS_PAGE}&offset=${all.length}`), { headers:this._h() });
       if(!res.ok) throw new Error("HTTP "+res.status);
-      const games = (await res.json()).map(row=>rowToGame(row,mode));
-      if(mode!=="online"){
-        const at = new Map(games.map((g,i)=> [g.id,i]));
-        const unsent = (await LocalAdapter.getGames(mode)).filter(g=> g.finishedAt && (!at.has(g.id) || g.unsent));
-        unsent.forEach(g=>{ this._push(mode,g); if(at.has(g.id)) games[at.get(g.id)] = g; else games.push(g); });
-        if(unsent.length) games.sort((a,b)=> Date.parse(a.finishedAt)-Date.parse(b.finishedAt));
-      }
+      const rows = await res.json();
+      all.push(...rows);
+      if(rows.length < ROWS_PAGE) return all;
+    }
+  },
+  // Online history (§3): the phone's copy plus everything from the last few days, read whole once a week.
+  async _online(){
+    const kept = await IDB.get(OL_KEEP_KEY), had = kept && Array.isArray(kept.games) ? kept : null;
+    const part = !!had && had.games.length > 0 && Date.now() - had.full < OL_FULL_MS;
+    const from = part ? Date.parse(had.games[had.games.length-1].finishedAt) - OL_RESYNC_MS : null;
+    try{
+      const rows = await this._rows(`cw_online_games?select=${OL_COLS}&status=in.(done,drawn)&finished_at=${part ? "gte." + new Date(from).toISOString() : "not.is.null"}`);
+      const got = rows.map(row=>rowToGame(row,"online"));
+      const games = part ? [...had.games.filter(g=> Date.parse(g.finishedAt) < from), ...got] : got;
+      IDB.set(OL_KEEP_KEY, { full:part ? had.full : Date.now(), games }).then(ok=>{
+        if(ok) return LS.del(gamesKey("online"));
+        const m = {}; games.forEach(g=> m[g.id] = g); LS.set(gamesKey("online"), JSON.stringify(m));
+      });
+      return games;
+    }catch(e){
+      console.warn("Supabase online history failed — using local cache:", e);
+      return had ? had.games : LocalAdapter.getGames("online");
+    }
+  },
+  async getGames(mode){
+    if(mode==="online") return this._online();
+    try{
+      const games = (await this._rows(`${tableName(mode)}?select=*&finished_at=not.is.null`)).map(row=>rowToGame(row,mode));
+      const at = new Map(games.map((g,i)=> [g.id,i]));
+      const unsent = (await LocalAdapter.getGames(mode)).filter(g=> g.finishedAt && (!at.has(g.id) || g.unsent));
+      unsent.forEach(g=>{ this._push(mode,g); if(at.has(g.id)) games[at.get(g.id)] = g; else games.push(g); });
+      if(unsent.length) games.sort((a,b)=> Date.parse(a.finishedAt)-Date.parse(b.finishedAt));
       try{ const m={}; games.forEach(g=>m[g.id]=g); LS.set(gamesKey(mode), JSON.stringify(m)); }catch{} // mirror for offline
       return games;
     }catch(e){ console.warn(`Supabase getGames(${mode}) failed — using local cache:`, e); return LocalAdapter.getGames(mode); }
@@ -3013,10 +3066,12 @@ function brSheet(deals, form){
      addEventListener("online", ()=> netSeen(true));
      addEventListener("offline", ()=> netSeen(false));
      const linksP = Devices.links(), namesP = PlayerDirectory.list(), locksP = PlayerDirectory.locks();
+     let early = false;
      try{
        state.active.whist = await Storage.getActive("whist");
        state.active.twist = await Storage.getActive("twist");
        ott.g = await Storage.getActive("ott");
+       early = await bootEarly();
        const [gw, gt, og, gb, go, gx, bh] = await Promise.all([Storage.getGames("whist"), Storage.getGames("twist"), Storage.getGames("online"), brGames(), Storage.getGames("ott"), gmHofGames(), ddBenchHard()]);
        state.games.bench  = bh;
        state.games.ott    = go;
@@ -3041,7 +3096,7 @@ function brSheet(deals, form){
   const darkMq = matchMedia("(prefers-color-scheme: dark)");
   if(darkMq.addEventListener) darkMq.addEventListener("change", ()=> applyPrefs());
   const savedTab = LS.get(TAB_KEY), midGame = !!(state.active.whist || state.active.twist || ott.g);
-  state.tab = midGame && ["whist","twist"].includes(savedTab) ? savedTab : "online";
+  if(!early) state.tab = midGame && ["whist","twist"].includes(savedTab) ? savedTab : "online";
   olBoot();
   wireTabs();
   $("#hand").onclick = toggleAdmin;
@@ -3057,9 +3112,29 @@ function brSheet(deals, form){
   if(window.visualViewport) visualViewport.addEventListener("resize", olTurned);
   Devices.touch();
   pushSync();
-  render();
+  const typing = early && document.activeElement && document.activeElement.matches("#app input, #app select, #app textarea");
+  if(!typing) render();
   setInterval(olPoll, OL_POLL_MS);
   setInterval(olClock, 250);
+}
+// A Whist or Twist game in progress draws from this phone before anything loads (§3).
+async function bootEarly(){
+  const t = LS.get(TAB_KEY);
+  if(!["whist","twist"].includes(t) || !state.active[t]) return false;
+  try{
+    state.games.whist = await LocalAdapter.getGames("whist");
+    state.games.twist = await LocalAdapter.getGames("twist");
+    state.drinks = PlayerDirectory.cachedDrinks();
+    state.shuffles = PlayerDirectory.cachedShuffles();
+    state.prefs = PlayerDirectory.cachedPrefs();
+    const locks = JSON.parse(LS.get(LOCKS_CACHE_KEY) || "[]");
+    state.locks = new Set(Array.isArray(locks) ? locks : []);
+    applyPrefs(true);
+    state.tab = t;
+    wireTabs();
+    render();
+    return true;
+  }catch(e){ console.warn("Early draw failed:", e); return false; }
 }
 const TAB_KEY = "cw_tab", TABLE_KEY = "cw_table";
 function wireTabs(){
@@ -6503,12 +6578,12 @@ function winnerPanel(g, ld, t, mode){
     downers = [...new Set([...ld.winners, ...lo.losers])].map(i=>sn[i]).join(" & ");
   }
 
-  const li = order.map((row,pos)=>{
+  const li = order.map(row=>{
     const win = ld.winners.includes(row.i);
     const drinkTxt = (mode==="twist" && dr[row.i]) ? ` &middot; &#127866;${dr[row.i]}` : '';
     const ec = eloCh && eloCh[row.i];
     const eloTxt = eloLineHTML(ec);
-    return `<li class="${win?'win':''}"><span><span class="pos">${pos+1}</span>${esc(row.nm)}</span><span class="pts">${row.pts}${drinkTxt}</span>${eloTxt}</li>`;
+    return `<li class="${win?'win':''}"><span><span class="pos">${1 + t.filter(x=> x>row.pts).length}</span>${esc(row.nm)}</span><span class="pts">${row.pts}${drinkTxt}</span>${eloTxt}</li>`;
   }).join("");
 
   const recap = mode==="twist" ? roundRecapHTML(g, g.rounds.length-1) : '';
@@ -8213,7 +8288,8 @@ function luckStats(games, seats){
         const p = at(g.players[i]);
         if(Number.isFinite(r.bidMs?.[i]) && !r.bidAuto?.[i]){ p.bidMs.push(r.bidMs[i]); (r.bids[i]===r.tricks[i] ? p.bidMade : p.bidMiss).push(r.bidMs[i]); }
       }
-      (r.plays || []).forEach(t=> (t.cards || []).forEach(e=>{ if(person(e.s) && !e.auto && Number.isFinite(e.ms)) at(g.players[e.s]).cardMs.push(e.ms); }));
+      if(Array.isArray(r.cardMs)) r.cardMs.forEach((a, s)=>{ if(person(s) && a.length) at(g.players[s]).cardMs.push(...a); });
+      else (r.plays || []).forEach(t=> (t.cards || []).forEach(e=>{ if(person(e.s) && !e.auto && Number.isFinite(e.ms)) at(g.players[e.s]).cardMs.push(e.ms); }));
     }
   }
   // Seat (§10 Luck): where the replay's Hard bot in each person's seat finished, against a uniform finish.
@@ -10517,7 +10593,6 @@ async function olJoin(code, as){
   if(!await unlockPlayer(name, `${name} has a PIN. Enter it to play as them.`)) return;
   let r;
   rollShuffles([name]);
-  rollShuffles([name]);
   try{ r = await Online.rpc("cw_ol_join", { p_code:c, p_name:name, p_drink:drinkFor(name), p_device:deviceId() }); }
   catch(e){
     const m = (e && e.message) || "";
@@ -10593,6 +10668,7 @@ async function olGm(body){
   return j;
 }
 
+const OL_LOST = "No signal. Reconnecting…";
 async function olPoll(){
   if(state.tab!=="online" || CONFIG.backend!=="supabase" || ol.local) return;
   if(document.visibilityState!=="visible"){
@@ -10605,9 +10681,12 @@ async function olPoll(){
   const code = ol.code;
   try{
     const v = await Online.rpc("cw_ol_state", { p_code:code, p_token:ol.token, p_since: ol.view ? ol.view.version : null, p_msg:ol.msgId });
+    ol.miss = 0;
+    if(ol.err===OL_LOST){ ol.err = ""; const fb = $("#olErr"); if(fb) fb.innerHTML = ""; }
     if(ol.code===code) olApply(v);
   }catch(e){
     if(ol.code===code && /^No table/.test(e.message || "")){ olForget(); ol.err = e.message; render(); }
+    else if(ol.code===code && !netUp && (ol.miss = (ol.miss || 0) + 1) >= 2){ ol.err = OL_LOST; olFlash(OL_LOST); }
   }finally{ ol.polling = false; }
 }
 // How long "Now playing X" shows in a lobby after an agreed game change (§16 Lobby).
@@ -10818,7 +10897,6 @@ async function prOnline(){
   if(!await confirmNewPlayers([name])) return;
   if(!await unlockPlayer(name, `${name} has a PIN. Enter it to play as them.`)) return;
   rollShuffles([name]);
-  rollShuffles([name]);
   const r = await Online.rpc("cw_ol_create", { p_name:name, p_drink:drinkFor(name), p_public:false, p_seats:ol.seats, p_cards:ol.cards, p_device:deviceId(), ...(ol.suits===6 && ol.seats>=6 ? { p_suits:6 } : {}) });
   PlayerDirectory.upsert([name]);
   try{
@@ -10833,7 +10911,6 @@ async function brOnline(){
   if(!name) throw new Error("Enter your name first.");
   if(!await confirmNewPlayers([name])) return;
   if(!await unlockPlayer(name, `${name} has a PIN. Enter it to play as them.`)) return;
-  rollShuffles([name]);
   rollShuffles([name]);
   const r = await Online.rpc("cw_br_create", { p_name:name, p_drink:drinkFor(name), p_public:false, p_form:ol.brForm, p_device:deviceId() });
   PlayerDirectory.upsert([name]);
@@ -14421,7 +14498,28 @@ function olSR(t){
 const hv = { g:null, ri:0, step:0, from:null, out:true };
 function hvAll(){ return [...(state.games.online || []), ...(state.games.onlineBots || [])]; }
 function hvFind(id){ return hvAll().find(g=> g.id===id) || null; }
-function hvOK(r){ return !!r && Array.isArray(r.hands) && Array.isArray(r.plays) && r.plays.length > 0; }
+function hvOK(r){ return !!r && Array.isArray(r.hands) && (r.np > 0 || (Array.isArray(r.plays) && r.plays.length > 0)); }
+// History comes without the cards played (§3); the first replay of a game fetches them.
+function hvGot(g){ return g.rounds.every(r=> !(r.np > 0) || Array.isArray(r.plays)); }
+async function hvLoad(g){
+  try{
+    const res = await fetchT(SupabaseAdapter._url(`cw_online_games?select=rounds&id=eq.${encodeURIComponent(g.id)}`), { headers:SupabaseAdapter._h() });
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const full = ((await res.json())[0] || {}).rounds || [];
+    g.rounds.forEach((r, i)=>{ if(full[i] && Array.isArray(full[i].plays)) r.plays = full[i].plays; });
+  }catch(e){ console.warn("Replay load failed:", e); }
+  return hvGot(g);
+}
+async function hvGet(){
+  const g = hv.g;
+  hv.err = false;
+  hvPaint();
+  if(!g || hvGot(g)) return;
+  const ok = await hvLoad(g);
+  if(hv.g!==g) return;
+  hv.err = !ok;
+  hvPaint();
+}
 function hvRounds(g){ return (g && g.rounds || []).map((r, i)=> hvOK(r) ? i : -1).filter(i=> i>=0); }
 function hvHuman(g){ const b = Array.isArray(g.bots) ? g.bots : [], s = g.players.findIndex((_, i)=> !b[i]); return s<0 ? 0 : s; }
 function hvDaily(day){ return hvAll().filter(g=> g.settings && g.settings.daily===day && !g.settings.again && hvRounds(g).length).sort((a, b)=> totals(b)[hvHuman(b)] - totals(a)[hvHuman(a)]); }
@@ -14435,7 +14533,7 @@ function hvOpen(g, ri){
   if(!ok.length) return;
   if(!hv.g) hv.from = document.activeElement;
   hv.g = g; hv.ri = ok.includes(ri) ? ri : ok[0]; hv.step = 0; hv.out = true;
-  hvPaint();
+  hvGet();
 }
 function hvClose(){
   const b = $("#hvBox"), f = hv.from;
@@ -14446,6 +14544,8 @@ function hvClose(){
 function hvGo(k){
   const g = hv.g;
   if(!g) return;
+  if(k==="retry") return hvGet();
+  if(!Array.isArray(g.rounds[hv.ri].plays)) return;
   const ok = hvRounds(g), at = ok.indexOf(hv.ri), { flat, ends } = hvFlat(g.rounds[hv.ri]), all = flat.length;
   if(k==="prev" || k==="next"){ const to = ok[at + (k==="next" ? 1 : -1)]; if(to==null) return; hv.ri = to; hv.step = 0; hv.out = true; }
   else if(k==="out"){ hv.out = true; hv.step = 0; }
@@ -14456,6 +14556,7 @@ function hvGo(k){
 }
 function hvHTML(){
   const g = hv.g, r = g.rounds[hv.ri], n = g.players.length, ok = hvRounds(g), at = ok.indexOf(hv.ri), nm = s=> esc(g.players[s] || "?");
+  if(!Array.isArray(r.plays)) return `<div class="sh-hd"><div><h3>Hand ${hv.ri+1} of ${g.rounds.length}</h3></div><button type="button" class="ol-x" data-hvx aria-label="Close replay">&times;</button></div><div class="hv-trick">${hv.err ? "Couldn't load this hand. Check your signal." : "Loading the cards…"}</div>${hv.err ? `<div class="hv-nav"><button type="button" class="btn sm" data-hvgo="retry">Try again</button></div>` : ""}`;
   const { flat, ends } = hvFlat(r), all = flat.length, step = Math.min(hv.step, all), shown = flat.slice(0, step), played = new Set(shown.map(e=> e.c));
   const won = Array(n).fill(0);
   r.plays.forEach((p, i)=>{ if(ends[i] <= step && p.win!=null) won[p.win]++; });
@@ -14493,7 +14594,7 @@ function hvPaint(){
       const t = e.target.closest("[data-hvgo],[data-hvg],[data-hvx]");
       if(!t || t.disabled) return;
       if(t.hasAttribute("data-hvx")) return hvClose();
-      if(t.dataset.hvg){ const x = hvFind(t.dataset.hvg), ok = hvRounds(x); if(ok.length){ hv.g = x; if(!ok.includes(hv.ri)) hv.ri = ok[0]; hv.step = 0; hv.out = true; } return hvPaint(); }
+      if(t.dataset.hvg){ const x = hvFind(t.dataset.hvg), ok = hvRounds(x); if(ok.length){ hv.g = x; if(!ok.includes(hv.ri)) hv.ri = ok[0]; hv.step = 0; hv.out = true; } return hvGet(); }
       hvGo(t.dataset.hvgo);
     };
     box.onkeydown = e=>{
