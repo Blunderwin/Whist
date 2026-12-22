@@ -2512,7 +2512,7 @@ let netUp = navigator.onLine;
 function netSeen(up){
   const was = netUp; netUp = up; netBadge();
   if(was===up) return;
-  if(!up) ol.prOpen = null;
+  if(up) prSend(); else ol.prOpen = null;
   if(state.tab==="online" && !ol.code && !ol.local && !ol.ba) render();
 }
 function netBadge(){
@@ -2603,21 +2603,35 @@ async function eloLoad(done = []){
     IDB.set(ELO_KEEP_KEY, { ...eloSrv });
   }catch(e){ console.warn("Ratings read failed, using this phone's:", e); }
 }
-// The server's Hall of Fame answers (§10), by "scope|filter": {sig, body, at}. Read again after HOF_FRESH_MS.
-const HOF_FRESH_MS = 30000, hofSrv = {};
+// The server's Hall of Fame answers (§10), by "scope|filter": {sig, body, at, failed}, each kept in IndexedDB. Read again after HOF_FRESH_MS.
+const HOF_FRESH_MS = 30000, HOF_KEEP_KEY = "hof-v1|", hofSrv = {};
+let hofShown = null;
 async function hofLoad(key){
   const h = hofSrv[key] || (hofSrv[key] = {}), [scope, f] = key.split("|");
   if(CONFIG.backend!=="supabase" || h.busy || Date.now() - (h.at||0) < HOF_FRESH_MS) return;
   h.busy = true;
+  if(!h.body){
+    const k = await IDB.get(HOF_KEEP_KEY + key);
+    if(k && k.body){ h.sig = k.sig; h.body = k.body; hofPaint(key); }
+  }
+  const was = h.sig;
+  let again = false;
   try{
     const res = await fetchT(SupabaseAdapter._url("rpc/cw_hof"), { method:"POST", headers:SupabaseAdapter._h(), body:JSON.stringify({ p_scope:scope, p_f:f, p_have:h.sig || null }) });
     if(!res.ok) throw new Error("HTTP " + res.status);
     const got = await res.json();
-    if(got && got.body){ h.sig = got.sig; h.body = got.body; }
-  }catch(e){ console.warn("Hall of Fame read failed, using this phone's:", e); }
+    if(got && got.body){ h.sig = got.sig; h.body = got.body; IDB.set(HOF_KEEP_KEY + key, { sig:h.sig, body:h.body }); }
+    h.failed = false; again = !!(got && got.stale);
+  }catch(e){ console.warn("Hall of Fame read failed, keeping the last answer:", e); h.failed = again = true; }
   h.at = Date.now(); h.busy = false;
+  if(h.sig!==was || !h.body) hofPaint(key);
+  if(again || !h.body) setTimeout(()=>{ if(state.tab==="stats" && hofShown===key) hofLoad(key); }, HOF_FRESH_MS + 500);
 }
-function hofDrop(scope){ Object.keys(hofSrv).forEach(k=>{ if(k.startsWith(scope + "|")) delete hofSrv[k]; }); }
+function hofPaint(key){
+  const a = document.activeElement;
+  if(state.tab==="stats" && hofShown===key && !(a && a.matches("#app input, #app select, #app textarea"))) render();
+}
+function hofDrop(scope){ Object.keys(hofSrv).forEach(k=>{ if(k.startsWith(scope + "|")) hofSrv[k].at = 0; }); }
 const OL_COLS = "id,created_at,started_at,finished_at,players,settings,start_dealer,rounds:slim,winner,drinks,timeouts,code,forfeits,devices,status,bots";
 const SupabaseAdapter = {
   _h(){
@@ -3153,6 +3167,7 @@ function brSheet(deals, form){
   addEventListener("orientationchange", olTurned);
   if(window.visualViewport) visualViewport.addEventListener("resize", olTurned);
   Devices.touch();
+  prSend();
   pushSync();
   const typing = early && document.activeElement && document.activeElement.matches("#app input, #app select, #app textarea");
   if(!typing) render();
@@ -8094,7 +8109,7 @@ function playerAwardsHTML(defs, name){
      const head = `<div class="drill-head"><button class="btn ghost sm" id="closeDetail">&larr; Back</button><h2>${esc(nm)}</h2><button type="button" class="pl-glass pd-glass${shuffleSet(nm).length>=2 ? ' shuf' : ''}" data-jump="pdrink" aria-label="Drink of choice: ${esc(drinkLabel(nm))}">${glassFace(nm, 'pdg')}</button></div>`;
      const sub = sizeSel ? `<div class="pl-tools">${pm || `<div class="sub">${twist ? 'Twist' : 'Whist'}</div>`}${sizeSel}</div>` : `<div class="sub">${twist ? 'Twist' : 'Whist'} · ${esc(scope)}</div>${pm ? `<div class="pl-tools">${pm}</div>` : ''}`;
      if(side==='settings') return `<section class="panel" id="playerDetail">${head}${pdSeg}${drinkFold}${feltFold}${lockFoldHTML(nm)}${pushFoldHTML(nm)}${prefsFoldHTML(nm)}</section>`;
-     if(!pd) return `<section class="panel" id="playerDetail">${head}${pdSeg}${sub}<div class="empty">No ${twist ? 'Twist' : 'Whist'} games for ${esc(nm)} (${esc(scope)}).</div></section>`;
+     if(!pd) return `<section class="panel" id="playerDetail">${head}${pdSeg}${sub}<div class="empty">${st.wait || `No ${twist ? 'Twist' : 'Whist'} games for ${esc(nm)} (${esc(scope)}).`}</div></section>`;
      const pct = (a,b)=> b ? Math.round(a/b*100) : 0;
      const per = (a,b,dp=1)=> b ? (a/b).toFixed(dp) : '&ndash;';
      const s = n=> n===1 ? '' : 's';
@@ -8107,7 +8122,7 @@ function playerAwardsHTML(defs, name){
      const grid = (title, tiles)=> `<h3 class="sec">${title}</h3><div class="stat-grid">${tiles.filter(Boolean).join('')}</div>`;
      const form = pd.activeStreak>1 ? [pd.activeStreak, 'wins in a row'] : pd.activeStreak<=-5 ? [Math.abs(pd.activeStreak), 'games without a win'] : ['&ndash;', 'no streak'];
      const tend = pd.rounds ? (pd.bidSum-pd.tricksWon)/pd.rounds : 0, even = Math.abs(tend)<0.05;
-     const suit = {S:'&#9824;&#xFE0E;',H:'&#9829;&#xFE0E;',D:'&#9830;&#xFE0E;',C:'&#9827;&#xFE0E;'};
+     const suit = {S:'&#9824;&#xFE0E;',H:'&#9829;&#xFE0E;',D:'&#9830;&#xFE0E;',C:'&#9827;&#xFE0E;',N:'NT'};
      const fav = pd.trumpsBySuit ? Object.keys(pd.trumpsBySuit).reduce((b,k)=> pd.trumpsBySuit[k] > (b ? pd.trumpsBySuit[b] : 0) ? k : b, null) : null;
      const club = (hundredClub(state.games[mode]).find(c=>c.name===pd.name) || {count:0}).count;
      const champ = twist ? null : championshipLedger(state.games.whist).find(c=>c.name===pd.name);
@@ -9491,10 +9506,10 @@ function rivalPairs(h2h, names){
   return out;
 }
 const HOF_LISTS = 'hands closest blowout comeback split high low lowWin highLoss table swings carnage miss hot cold nils thirst crawl flawless nights blown tricks picks crash greedy gave lowTable tight wide sharp blood flawlessAll heats over under takes recv breaks nightGames nightWins nightLasts rise fall alone dbl'.split(' ');
-// computeStatsWhist's result from the server's answer (cw_hof, HANDOFF §3); null unless it covers exactly the games held here.
+const HOF_NONE = { ids:[], players:[], h2h:{}, grid:{}, rec:{}, gamesPlayed:0, totalRounds:0 };
+// The Whist views' stats object from the server's answer (cw_hof, HANDOFF §3). A record from a game not held here is left out; owed counts games held here that the answer lacks.
 function hofFrom(body, games, cf){
-  const fin = hofGames(games, cf), at = new Map(fin.map(g=> [g.id, g]));
-  if(body.ids.length!==fin.length || !body.ids.every(id=> at.has(id))) return null;
+  const fin = hofGames(games, cf), at = new Map(fin.map(g=> [g.id, g])), known = x=> !x.id || at.has(x.id), had = new Set(body.ids);
   const tag = s=>{ const [n, r, c] = s.split('|'); return tableTag(+n, +r) + champMark(c==='1'); }, suits = o=> ({ S:0, H:0, D:0, C:0, ...o });
   const players = body.players.map(({ bt, hp, tl, ...p })=>{
     const idx = {}, opp = {}, raw = {};
@@ -9511,332 +9526,22 @@ function hofFrom(body, games, cf){
   const list = k=>{
     const r = body.rec[k]; if(!r) return [];
     const full = x=>{ const g = at.get(x.id); return g ? { ...x, g, tag:/^night/.test(k) ? nightOf(g.finishedAt).label : gameTag(g) } : x; };
-    const out = r.all.map(full); out.length = r.n; if(r.each) out.each = r.each.map(full);
+    const out = r.all.filter(known).map(full); out.length = r.n - (r.all.length - out.length); if(r.each) out.each = r.each.filter(known).map(full);
     return out;
   };
   const records = Object.fromEntries(HOF_LISTS.map(k=> [k, list(k)]));
   records.streaks = Object.fromEntries(Object.keys(RUN_MIN).map(k=> [k, list(k)]));
-  return { players, counts:body.counts, gamesPlayed:body.gamesPlayed, totalRounds:body.totalRounds, records, recent:body.ids.map(id=> at.get(id)).reverse(), rivalries:rivalPairs(body.h2h, [...new Set(fin.flatMap(g=> g.players))]),
+  const counts = [...new Set(games.filter(g=> g.finishedAt && !g.players.some(p=> (p||"").includes('+'))).map(g=> g.players.length))].sort((a,b)=> a-b);
+  return { players, counts, owed:fin.filter(g=> !had.has(g.id)).length, gamesPlayed:body.gamesPlayed, totalRounds:body.totalRounds, records, recent:[...fin].sort((a,b)=> new Date(a.finishedAt) - new Date(b.finishedAt)).reverse(), rivalries:rivalPairs(body.h2h, [...new Set([...fin.flatMap(g=> g.players), ...Object.keys(body.h2h)])]),
     h2h:body.h2h, slots:G.p, handSizes:G.h, bidGrid:G.b, hookGrid:G.k, standGrid:G.g, standBid:G.q, overGrid:G.o, suitGrid, duel:cf==="2" };
 }
 function hofStats(games, cf){
-  const key = (games===state.games.online ? "online" : "table") + "|" + cf, h = hofSrv[key];
-  hofLoad(key);
-  const ok = h && h.body && !games.some(g=> g.unsent || eloOwed.has(g.id));
-  return (ok && hofFrom(h.body, games, String(cf))) || computeStatsWhist(games, cf);
+  const key = (games===state.games.online ? "online" : "table") + "|" + cf;
+  hofShown = key; hofLoad(key);
+  const h = hofSrv[key], st = hofFrom(h.body || HOF_NONE, games, String(cf));
+  st.wait = !h.body && h.failed ? "No signal, and this phone has no copy of this page yet. It fills in once you're back online." : !st.gamesPlayed && (!h.body || st.recent.length) ? "Adding it up&hellip;" : "";
+  return st;
 }
-function computeStatsWhist(games, countFilter){
-  // Games with a "+" in any player name are team matches (e.g. "Alice+Bob")
-  // and don't count toward individual Hall of Fame stats.
-  let fin = games.filter(g=>g.finishedAt && !g.players.some(p=>(p||"").includes('+')));
-  const counts = [...new Set(fin.map(g=>g.players.length))].sort((a,b)=>a-b);
-  if(countFilter==="champ") fin = fin.filter(isChampionship);
-  else if(countFilter==="people") fin = fin.filter(g=>!isDuel(g) && !hasBots(g));
-  else if(countFilter && countFilter!=="all") fin = fin.filter(g=>g.players.length===+countFilter);
-  else fin = fin.filter(g=>!isDuel(g));
-  const { expectedScore, standardTotal } = buildCardBaseline(fin);
-
-  const byName = {};
-  const ensure = n => byName[n] || (byName[n]={
-    name:n, games:0, wins:0, points:0, bestGame:0, bestGameIdx:null, normSum:0, normN:0,
-    rounds:0, contracts:0, busts:0,
-    tricksWon:0, tricksAvail:0, bidSum:0, cardSum:0,
-    overbids:0, minRaises:0, trumpsPicked:0, trumpsMade:0,
-    nilBids:0, nilMade:0, bestHand:0,
-    missMarginSum:0,                                  // sum of |bid-tricks| on busted hands -> avg miss margin
-    bidErrSum:0,                                       // sum of |bid-tricks| on ALL hands (bid accuracy)
-    dealerRounds:0, dealerPts:0, nonDealerRounds:0, nonDealerPts:0, // does the hook punish the dealer?
-    trumpsBySuit:{S:0,H:0,D:0,C:0}, trumpsMadeBySuit:{S:0,H:0,D:0,C:0}, // favourite trump suit
-    finishSum:0, bestStreak:0,                         // avg finishing position + longest win streak
-    winsByCount:{},                                    // wins by player count: {4:3, 5:1, ...}
-    gamesByCount:{},                                   // games by player count
-    recentPoints:[],                                   // last 5 game scores for "most improved"
-    allTimePoints:[],                                  // all game scores for baseline
-    runnerUps:0, spoons:0, perfectGames:0, lastHandSteals:0, spoonGames:0, trumpsFair:0,
-    tricksFair:0, frontSum:0, normPoints:[],
-    hardestPerfect:null, bestGameTag:'', roundsByCount:{}, contractsByCount:{},
-    nb:{}, spitedBy:{}, crashedBy:{}, crashN:0, crashedN:0, seatVs:[], seatSd:null, nbD:{L:[], R:[]}, nilDenied:0   // seating
-  });
-  const { tal, finish } = sizePar();
-  const records = gameRecords(fin, { expectedScore, standardTotal });   // fun-fact tiles and their record boards
-  // Head-to-head ledger: h2h[a][b] = {w,l,d} from a's perspective vs b
-  const h2h = {};
-  const h2hRec = (a,b)=> (h2h[a]=h2h[a]||{})[b] = h2h[a][b] || {w:0,l:0,d:0};
-  const slots = {}, handSizes = {}, seatGames = [];   // made by bid position / by cards, per table size; per-game hand index
-  const bidGrid = {}, hookGrid = {}, standGrid = {}, standBid = {}, overGrid = {}, suitGrid = {};   // the general tables behind the cell boards
-  const cellAdd = (o, a, b, h, c)=>{ const r = o[a] || (o[a] = {}), x = r[b] || (r[b] = [0,0]); x[0] += h; x[1] += c; };
-
-  fin.forEach(g=>{
-    const t = totals(g);
-    const ld = leaders(g);
-    const n = g.players.length;
-    const sorted = [...t].sort((a,b)=>b-a);
-    const gExp = g.rounds.reduce((a,r)=> a + (r.recorded ? expectedScore(r.cards, n) : 0), 0);
-    const nRec = g.rounds.filter(r=>r.recorded).length, atHalf = halfwayTotals(g, nRec);
-    const run = Array(n).fill(0), ledAll = Array(n).fill(true);
-    let ledFirst = null;   // sole leader after the first hand
-    g.rounds.forEach(r=>{
-      if(!r.recorded) return;
-      run.forEach((_,k)=>{ run[k] += roundScore(r.bids[k], r.tricks[k], g.settings); });
-      const top = Math.max(...run);
-      run.forEach((v,k)=>{ if(v<top) ledAll[k] = false; });
-      if(!ledFirst) ledFirst = run.map(v=> v===top && run.filter(x=>x===top).length===1);
-    });
-
-    g.players.forEach((nm,i)=>{
-      const s = ensure(nm);
-      const won = ld.winners.includes(i), place = 1 + t.filter(v=>v>t[i]).length;
-      s.games++; s.points += t[i];
-      if(won) s.wins++;
-      if(t[i] > s.bestGame){ s.bestGame = t[i]; s.bestGameTag = gameTag(g); s.bestGameIdx = gExp>0 ? t[i]/gExp : null; }
-      s.finishSum += place;   // standard competition ranking, ties share a place
-      s.frontSum += n>1 ? (n-place)/(n-1) : 0;
-      if(place === 2) s.runnerUps++;
-      tal(s, n, 'win', won);
-      tal(s, n, 'second', place===2);
-      tal(s, n, 'fast', ledFirst ? ledFirst[i] : false);
-      tal(s, n, 'wire', won && ledAll[i]);
-      if(won && atHalf) tal(s, n, 'kid', atHalf[i] < Math.max(...atHalf));
-      if(n>=3){ s.spoonGames++; if(t[i]===sorted[n-1]) s.spoons++; tal(s, n, 'spoon', t[i]===sorted[n-1]); }
-      if(g.rounds.every(r=>!r.recorded || r.bids[i]===r.tricks[i])){
-        s.perfectGames++;
-        const rank = difficultyRank(n, g.rounds.length);
-        if(!s.hardestPerfect || rank < s.hardestPerfect.rank) s.hardestPerfect = {rank, tag:gameTag(g)};
-      }
-      if(g.rounds.length>1){
-        const last = g.rounds[g.rounds.length-1];
-        const pre = t.map((v,k)=> v - roundScore(last.bids[k], last.tricks[k], g.settings));
-        const preTop = Math.max(...pre);
-        if(won && pre[i] < preTop) s.lastHandSteals++;
-        tal(s, n, 'steal', won && pre[i] < preTop);
-        tal(s, n, 'bottle', !won && pre[i] === preTop);
-      }
-      const nc = String(n);
-      s.gamesByCount[nc] = (s.gamesByCount[nc]||0)+1;
-      if(won) s.winsByCount[nc] = (s.winsByCount[nc]||0)+1;
-      s.allTimePoints.push(t[i]);
-      if(gExp>0) s.normPoints.push(t[i]/gExp*standardTotal);
-    });
-
-    // Head-to-head — every pair, who finished above whom in this game
-    for(let i=0;i<n;i++) for(let j=i+1;j<n;j++){
-      const a=g.players[i], b=g.players[j];
-      if(t[i]>t[j]){ h2hRec(a,b).w++; h2hRec(b,a).l++; }
-      else if(t[i]<t[j]){ h2hRec(a,b).l++; h2hRec(b,a).w++; }
-        else { h2hRec(a,b).d++; h2hRec(b,a).d++; }
-      }
-
-      const gE = Array(n).fill(0), gH = Array(n).fill(0), stand = Array(n).fill(0);   // this game's hand-index sum and hands, for seating; running score before each hand
-      let hk = -1;
-    g.rounds.forEach(r=>{
-      if(!r.recorded) return;
-      hk++;
-      const half = hk < Math.floor(nRec/2) ? 1 : hk >= Math.ceil(nRec/2) ? 2 : 0;
-      const hb = highestBidder(g, r);
-      const sTop = Math.max(...stand), sBot = Math.min(...stand), sPos = sTop>sBot ? stand.map(v=> v===sTop ? 0 : v===sBot ? 2 : 1) : null;
-      const bSum = r.bids.every(x=> x!=null) ? r.bids.reduce((a,x)=> a+x, 0) - r.cards : null, oB = bSum==null ? null : Math.max(-2, Math.min(2, bSum)) + 2;
-      g.players.forEach((nm,i)=>{
-        const bid = r.bids[i], tr = r.tricks[i];
-        if(bid==null || tr==null) return;
-        const s = ensure(nm);
-        s.rounds++;
-        s.tricksWon += tr; s.tricksAvail += r.cards;
-        s.bidSum += bid;   s.cardSum += r.cards;
-        const rs = roundScore(bid, tr, g.settings);
-        if(rs > s.bestHand) s.bestHand = rs;
-        const eScore = expectedScore(r.cards, n);
-        if(eScore>0){ s.normSum += rs/eScore; s.normN++; gE[i] += rs/eScore; gH[i]++; }
-        if(bid===tr) s.contracts++; else { s.busts++; s.missMarginSum += Math.abs(bid-tr); }
-        s.roundsByCount[n] = (s.roundsByCount[n]||0)+1;
-        if(bid===tr) s.contractsByCount[n] = (s.contractsByCount[n]||0)+1;
-        s.bidErrSum += Math.abs(bid-tr);
-        if(bid===0){ s.nilBids++; if(tr===0) s.nilMade++; }
-        const made = bid===tr, off = Math.abs(bid-tr);
-        const pos = (i - r.dealerIndex - 1 + n) % n, slot = pos===n-1 ? 3 : pos===0 ? 0 : pos===n-2 ? 2 : 1;
-        if(slot===1) tal(s, n, 'pMid', made);
-        if(slot===2) tal(s, n, 'pBefore', made);
-        tal(s, n, 'hs'+r.cards, made);   // one key per hand size, so it levels against the same hand at the same table size
-        if(n>=3){
-          const sk = n>=6 ? '6+' : String(n), sl = slots[sk] || (slots[sk] = [[0,0],[0,0],[0,0],[0,0]]);
-          sl[slot][0] += +made; sl[slot][1]++;
-          const hc = handSizes[sk] || (handSizes[sk] = {}), hcc = hc[r.cards] || (hc[r.cards] = [0,0]);
-          hcc[0] += +made; hcc[1]++;
-          const pc = s.cells || (s.cells = {}), add = (k, h, c)=>{ const x = pc[k] || (pc[k] = [0,0]); x[0] += h; x[1] += c; };   // per player, for the cell boards (cellDef)
-          add('h|'+sk+'|'+r.cards, +made, 1); add('p|'+sk+'|'+slot, +made, 1);
-          const bk = Math.min(bid, 4);
-          add('b|'+r.cards+'|'+bk, +made, 1); cellAdd(bidGrid, r.cards, bk, +made, 1);
-          if(sPos){ add('g|'+sk+'|'+sPos[i], +made, 1); add('q|'+sk+'|'+sPos[i], bid, r.cards); cellAdd(standGrid, sk, sPos[i], +made, 1); cellAdd(standBid, sk, sPos[i], bid, r.cards); }
-          if(oB!=null){ add('o|'+sk+'|'+oB, +made, 1); cellAdd(overGrid, sk, oB, +made, 1); }
-          if(i===hb && r.trumps){
-            add('sm|'+r.trumps+'|-', +made, 1); add('st|'+r.trumps+'|-', tr, r.cards);
-            SUITS.forEach(([K])=> add('sp|'+K+'|-', +(K===r.trumps), 1));
-            const sg = suitGrid[r.trumps] || (suitGrid[r.trumps] = [0,0,0,0]); sg[0]++; sg[1] += +made; sg[2] += tr; sg[3] += r.cards;
-          }
-        }
-        tal(s, n, 'made', made);
-        tal(s, n, 'bust', !made);
-        tal(s, n, 'err', off);
-        tal(s, n, 'nilBid', bid===0);
-        if(r.cards>=2) tal(s, n, 'greedy', bid===r.cards);
-        if(half && eScore>0){ const h = s.halves || (s.halves = [0,0,0,0]); h[(half-1)*2] += rs/eScore; h[(half-1)*2+1]++; }
-        tal(s, n, 'bold', r.cards ? bid/r.cards : 0);
-        if(bid===0) tal(s, n, 'nil', made);
-        if(!made){ tal(s, n, 'near', off===1); tal(s, n, 'crash', off); }
-        if(r.cards===1) tal(s, n, 'one', made);
-        if(r.cards>=8) tal(s, n+'|'+r.cards, 'big', made);   // levelled per card count, so a 10-card specialist isn't flattered by the 8s
-        if(i===r.dealerIndex) tal(s, n, 'hook', made);
-        if(i===(r.dealerIndex+1)%n) tal(s, n, 'open', made);
-        if(i===hb){
-          s.trumpsPicked++;
-          if(bid===tr) s.trumpsMade++;
-          tal(s, n, 'closer', made);
-          if(r.trumps){
-            s.trumpsBySuit[r.trumps] = (s.trumpsBySuit[r.trumps]||0)+1;
-            if(bid===tr) s.trumpsMadeBySuit[r.trumps] = (s.trumpsMadeBySuit[r.trumps]||0)+1;
-          }
-        }
-        if(i===r.dealerIndex){ s.dealerRounds++; s.dealerPts += rs; }
-        else { s.nonDealerRounds++; s.nonDealerPts += rs; }
-        s.trumpsFair += 1/n;
-        s.tricksFair += r.cards/n;
-      });
-      g.players.forEach((_,k)=>{ stand[k] += roundScore(r.bids[k], r.tricks[k], g.settings); });
-      // Hooked: the hook was in force and banned a real number, and the dealer
-      // took exactly that number. hookSet goes to the dealer's right, who bid last before them.
-      const dl = r.dealerIndex, dTr = r.tricks[dl];
-      if(n>=3 && g.settings.hook && !(g.settings.relaxLast && r===g.rounds[g.rounds.length-1]) && dTr!=null && r.bids.every(x=> x!=null)){
-        const banned = r.cards - r.bids.reduce((a,x,k)=> a + (k===dl ? 0 : x), 0);
-        if(banned>=0 && banned<=r.cards){
-          const bit = dTr===banned && r.bids[dl]!==dTr, setter = ensure(g.players[(dl+n-1)%n]), dealer = ensure(g.players[dl]);
-          tal(dealer, n, 'hooked', bit);
-          tal(setter, n, 'hookSet', bit);
-          if(banned===0) setter.nilDenied++;
-          const cat = banned===0 ? 0 : banned===r.cards ? 2 : 1, dc = dealer.cells || (dealer.cells = {}), dk = dc['k|'+r.cards+'|'+cat] || (dc['k|'+r.cards+'|'+cat] = [0,0]);
-          dk[0] += +bit; dk[1]++; cellAdd(hookGrid, r.cards, cat, +bit, 1);
-        }
-      }
-      // Overbid pass: walking bid order, who took the lead from a prior bidder?
-      let runMax = -1, runWho = -1;
-      bidOrder(r, n).forEach((pi,k)=>{
-        const b = r.bids[pi];
-        if(b==null) return;
-        if(k>0 && runMax>=0 && b>runMax){
-          const s = ensure(g.players[pi]);
-          s.overbids++;
-          // Spite raise: a bare +1 raise (e.g. 2 over 1), but "1 over 0" doesn't
-          // count as spiteful — nudging a nil/opening bid up to 1 is normal play,
-          // not a needle. Only counts if the raiser goes on to hold the highest
-          // bid of the round (i.e. the raise actually won them the trumps).
-          if(b - runMax === 1 && runMax >= 1 && pi === hb){
-            s.minRaises++;
-            const v = ensure(g.players[runWho]).spitedBy, by = g.players[pi];
-            v[by] = (v[by]||0) + 1;
-          }
-        }
-        const over = k>0 && runMax>=0 && b>runMax;
-        tal(ensure(g.players[pi]), n, 'over', over);
-        tal(ensure(g.players[pi]), n, 'spite', over && b - runMax === 1 && runMax >= 1 && pi === hb);
-        if(b > runMax){ runMax = b; runWho = pi; }
-      });
-      const cr = crashes(g, r), crasher = new Set(cr.map(x=> x[0])), victim = new Set(cr.map(x=> x[1]));
-      cr.forEach(([c, v])=>{ const by = g.players[c], s = ensure(g.players[v]); ensure(by).crashN++; s.crashedN++; s.crashedBy[by] = (s.crashedBy[by]||0) + 1; });
-      if(n>=3 && r.cards>=3) g.players.forEach((nm,i)=>{ if(r.bids[i]==null || r.tricks[i]==null) return; const s = ensure(nm); tal(s, n, 'crasher', crasher.has(i)); tal(s, n, 'crashed', victim.has(i)); });
-    });
-    if(n>=3) seatGames.push({ g, e: gE.map((v,i)=> gH[i] ? v/gH[i] : null) });
-  });
-
-  // Longest win streak — needs chronological order, so a separate pass.
-  const chron = [...fin].sort((a,b)=> new Date(a.finishedAt) - new Date(b.finishedAt));
-  const curStreak = {};   // positive = current win streak, negative = loss streak
-  const log = runLog();   // every cross-game run, for the streak records
-  chron.forEach(g=>{
-    const ld = leaders(g);
-    const winSet = new Set(ld.winners.map(i=>g.players[i]));
-    g.players.forEach(nm=>{
-      const s = ensure(nm);
-      log.step('streak', nm, winSet.has(nm), g);
-      log.step('drought', nm, !winSet.has(nm), g);
-      if(winSet.has(nm)){
-        curStreak[nm] = (curStreak[nm]||0) > 0 ? curStreak[nm]+1 : 1;
-        if(curStreak[nm] > s.bestStreak) s.bestStreak = curStreak[nm];
-      } else {
-        curStreak[nm] = (curStreak[nm]||0) < 0 ? curStreak[nm]-1 : -1;
-        if(-curStreak[nm] > (s.drought||0)) s.drought = -curStreak[nm];
-      }
-    });
-    crossGameStreaks(g, log, false, expectedScore);
-  });
-  records.streaks = log.done();
-  const botIn = x=> Object.values(x).some(v=> typeof v==="string" && v.includes(BOT_TAG));
-  Object.keys(records).forEach(k=>{ if(Array.isArray(records[k])) records[k] = records[k].filter(x=> !botIn(x)); });
-  Object.keys(records.streaks).forEach(k=>{ records.streaks[k] = records.streaks[k].filter(x=> !botIn(x)); });
-  // Attach the live active streak to each player object
-  Object.values(byName).forEach(p=>{ p.activeStreak = curStreak[p.name] || 0; });
-
-  // Most improved: compare recent-5-game avg vs all-time avg (need >=6 games for meaningful signal)
-  Object.values(byName).forEach(p=>{
-    if(p.normPoints.length < 6){ p.improvement = null; return; }
-    const all = p.normPoints;
-    const recentN = 5;
-    const recentAvg = all.slice(-recentN).reduce((a,v)=>a+v,0)/recentN;
-    const baselineAvg = all.slice(0,-recentN).reduce((a,v)=>a+v,0)/(all.length-recentN);
-    p.improvement = recentAvg - baselineAvg;
-    p.recentAvg = recentAvg; p.baselineAvg = baselineAvg;
-  });
-
-  // Lucky table size: best win rate ÷ fair share (1/players), min 2 games at that size
-  Object.values(byName).forEach(p=>{
-    let bestCount = null, bestRate = -1;
-    Object.keys(p.gamesByCount).forEach(nc=>{
-      const g = p.gamesByCount[nc], w = p.winsByCount[nc]||0;
-      if(g>=2){ const r=w/g*(+nc); if(r>bestRate||(r===bestRate&&g>(p.gamesByCount[bestCount]||0))){ bestRate=r; bestCount=nc; } }
-    });
-    p.luckyCount = bestCount ? { count:+bestCount, games:p.gamesByCount[bestCount], wins:p.winsByCount[bestCount]||0, rate:bestRate } : null;
-  });
-
-  // Head-to-head pairs with RIVAL_MIN+ games together, leader first (rivalPairs). The
-  // view ranks them three ways: closest, biggest win difference, most one-sided.
-  Object.keys(h2h).forEach(a=>{ if(isBotName(a)) delete h2h[a]; else Object.keys(h2h[a]).forEach(b=>{ if(isBotName(b)) delete h2h[a][b]; }); });
-  const rivalries = rivalPairs(h2h, Object.keys(h2h));
-  // Seating: v = a player's average hand index in one game ÷ their own usual.
-  // p.nb[name] files v under whoever sat on their left / right (3+ tables).
-  // p.nbD[side] = per game at 4+ tables, the v of the player on that side
-  // minus the rest of the table's average v (a 3-table's two sides mirror).
-  seatGames.forEach(({ g, e })=>{
-    const n = g.players.length;
-    const v = e.map((x,i)=>{ const p = byName[g.players[i]]; return x!=null && p.normN && p.normSum>0 ? x/(p.normSum/p.normN) : null; });
-    g.players.forEach((nm,i)=>{
-      const s = byName[nm], sides = [['L', (i+1)%n], ['R', (i+n-1)%n]];
-      if(v[i]!=null){
-        s.seatVs.push(v[i]);
-        sides.forEach(([side, b])=>{ const y = g.players[b], c = (s.nb[y] || (s.nb[y] = {L:[0,0], R:[0,0]}))[side]; c[0]++; c[1] += v[i]; });
-      }
-      if(n>=4) sides.forEach(([side, b])=>{
-        const rest = v.filter((x,k)=> k!==i && k!==b && x!=null);
-        if(v[b]!=null && rest.length) s.nbD[side].push(v[b] - rest.reduce((a,x)=> a+x, 0)/rest.length);
-      });
-    });
-  });
-  Object.values(byName).forEach(p=>{ p.seatSd = spread(p.seatVs, 3); });
-  finish(Object.values(byName));
-
-  Object.values(byName).forEach(p=>{
-    p.normAvg = p.normN ? (p.normSum/p.normN)*standardTotal : 0; // no raw/absolute average is ever surfaced — NORM_STANDARD_CARDS-normalised only
-  });
-
-  Object.keys(byName).forEach(k=>{
-    if(isBotName(k)){ delete byName[k]; return; }
-    const p = byName[k];
-    [p.nb, p.spitedBy, p.crashedBy].forEach(o=> Object.keys(o).forEach(b=>{ if(isBotName(b)) delete o[b]; }));
-  });
-  const players = Object.values(byName).sort((a,b)=>
-    b.wins-a.wins ||
-    (b.normAvg - a.normAvg) ||
-    a.name.localeCompare(b.name));
-  const totalRounds = fin.reduce((a,g)=>a+g.rounds.filter(r=>r.recorded).length,0);
-  return { players, counts, gamesPlayed:fin.length, totalRounds, records, recent:[...chron].reverse(), rivalries, h2h, slots, handSizes, bidGrid, hookGrid, standGrid, standBid, overGrid, suitGrid, duel:countFilter==="2" };
-}
-
 function viewStatsWhist(modeSeg){
   const cf = state.statMode==='elo' ? 'all' : (state.statFilter || "all");
   const st = hofStats(state.games.whist, cf);
@@ -9849,10 +9554,10 @@ function viewStatsWhist(modeSeg){
   const head = `<div class="hof-head"><h2>Hall of Fame</h2>${sizeSel}</div>`;
   const cfLabel = cf==='all' ? 'every table of 3+' : cf==='people' ? 'player-only games' : cf==='champ' ? 'Championship games' : cf==='2' ? '2-player duels' : cf+'-player games';
 
-  if(st.gamesPlayed===0){
+  if(st.gamesPlayed===0 && !(st.wait && (state.statMode==='elo' || state.gameDetail))){
     if(state.playerDetail) return playerPageHTML('whist', null, st, cfLabel, [], [], sizeSel);
     return `<section class="panel">${head}${modeSeg}
-      <div class="empty">No games on the books${cf!=='all'?` for ${cfLabel}`:''} yet.<br>Finish a game and your table's all-time record fills in here.</div>
+      <div class="empty">${st.wait || `No games on the books${cf!=='all'?` for ${cfLabel}`:''} yet.<br>Finish a game and your table's all-time record fills in here.`}</div>
     </section>`;
   }
 
@@ -10000,7 +9705,7 @@ function viewStatsWhist(modeSeg){
     ${awardSection}
     ${state.playerDetail ? playerPageHTML('whist', st.players.find(p=>p.name===state.playerDetail), st, cfLabel, recDefs, awardDefs, sizeSel) : ''}
     <section class="panel" ${anyDrillIn?'style="display:none"':''}>${head}
-    <div class="sub">${state.statMode==='elo' ? 'Ratings · every Whist game of 3+ players.' : `All-time record · ${cfLabel}.`}</div>
+    <div class="sub">${state.statMode==='elo' ? 'Ratings · every Whist game of 3+ players.' : `All-time record · ${cfLabel}.${st.owed ? ` ${st.owed} game${st.owed===1 ? '' : 's'} still to be added.` : ''}`}</div>
     ${modeSeg}
     ${state.statMode==='players' ? playersPageHTML('whist', st, cfLabel) : state.statMode==='elo' ? eloPageHTML(elo, eloD) + (state.admin && state.hofScope==='online' ? sbEloHTML(elo) : '') : `${strip}
     ${overviewChart ? foldHTML('avg', 'Average score', overviewChart) : ''}
@@ -12103,7 +11808,7 @@ function olDoneHTML(v){
       ${!ol.local && !olSix && !bots && isChampionship(g) ? `<div class="champ-tag">Championship ${CHAMP_ICON}</div>` : ""}
       <h2>${v.drawn ? "Drawn by agreement" : `${w} win${ld.winners.length===1 ? "s" : ""}`}</h2>
       ${you ? `<div class="sub">${you}</div>` : ""}
-      <div class="sub">${ol.local ? esc(v.code) : `Table ${esc(v.code)}`} · ${tableTag(g.players.length, R.length)}${olSix ? " · drinks deck" : ""}${(v.settings || {}).table ? " · at the table" : ""} · ${ol.local ? "not saved" : olSix ? "saved, not rated: drinks deck" : bots && people<2 ? "saved, not rated: bots played" : v.drawn ? "saved, no Elo lost except by anyone timed out" : bots ? "saved, rated without the bots" : "saved to the online Hall of Fame"}</div>
+      <div class="sub">${ol.local ? esc(v.code) : `Table ${esc(v.code)}`} · ${tableTag(g.players.length, R.length)}${olSix ? " · drinks deck" : ""}${(v.settings || {}).table ? " · at the table" : ""} · ${ol.local ? (ol.local.id ? "saved, not in the Hall of Fame" : "not saved") : olSix ? "saved, not rated: drinks deck" : bots && people<2 ? "saved, not rated: bots played" : v.drawn ? "saved, no Elo lost except by anyone timed out" : bots ? "saved, rated without the bots" : "saved to the online Hall of Fame"}</div>
       ${v.tut ? `<div class="sub">${brSay(WH_TUT.at(-1).after)}</div>` : ""}
       ${v.pz ? pzDoneHTML(v) : ""}
       ${sg ? unlockCalloutHTML(sg) : ""}
@@ -13354,17 +13059,21 @@ const OL_EMO_KIT = (()=>{
       weapon:`<g ${A("swing")}><g transform="rotate(-30 102 58)"><rect ${K} x="100" y="46" width="5" height="32" rx="2.5" fill="#c98a4b"/><ellipse ${K} cx="102.5" cy="39" rx="7" ry="10" fill="#c98a4b"/></g></g>`,
       drink:`<path ${K2} d="M89 52h18l-3 24h-12z" fill="#bfe0ea"/><path d="M91.5 60h13l-2.2 14h-8.6z" fill="#eaf7fb"/><path d="M92 55h12" stroke="#fff" stroke-width="2" stroke-linecap="round"/>` }
   ];
+  const brow = (c, w)=> `<path stroke="${c}" stroke-width="${w || 3.5}" stroke-linecap="round" ${N} d="M43 53.5q6-4 13-1M64 52.5q7-3 13 1"/>`;
+  const SUN = `<path d="M39 58h20v5q0 11-10 11q-10 0-10-11zM61 58h20v5q0 11-10 11q-10 0-10-11z"/><path d="M59 61h2M39 60l-6-1M81 60l6-1" fill="none"/>`.replaceAll("<path ", `<path stroke="#9a6632" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" `);
   const CAST = [
-    { id:"emCastS", skin:"#d9a77a", blush:"#e0705a",
+    { id:"emCastS", skin:"#efbd98", blush:"#ff6b7e", specs:"emSpecsN", by:74, brow:brow("#6b6058"),
       weapon:`<g ${A("shake", "fast")}><rect ${K} x="92" y="48" width="22" height="28" rx="4" fill="#2b2c33"/><rect ${K2} x="96" y="52" width="14" height="9" rx="1.5" fill="#8fe39a"/><path ${K2} ${N} d="M98 56.5h10"/><path ${A("pulse")} ${K2} ${N} d="M88 50l-5-4M87 58h-6M88 66l-5 4"/></g>`,
       drink:`<path ${K2} d="M91 42h14l-2 36h-10z" fill="#c89a6a"/><path ${K2} d="M91 42h14l-.6 8h-12.8z" fill="#f4ead8"/><path ${K2} ${N} d="M100 42l6-14"/>` },
-    { id:"emCastG", skin:"#f6d1a6", blush:"#ff6b7e",
+    { id:"emCastG", skin:"#f8cfb0", blush:"#ff6b7e", brow:brow("#7a4f32", 2.5),
+      up:`<path ${K2} d="M37 33l22-2v5q-1 8-10 9q-10 0-12-8zM61 31l22 2v4q-2 8-12 8q-9-1-10-9z" fill="#2b2c33"/><path d="M42 36l6-.6M66 35l6 .5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`,
       weapon:`<g ${A("swing")}><g transform="rotate(-20 102 62)"><path ${K} ${N} d="M102 78V24"/><path ${K} d="M101 24h11q4 0 4 4v3h-15z" fill="#c9c9d3"/><path d="M102 64v12" stroke="#2b2c33" stroke-width="6" stroke-linecap="round"/></g></g>`,
       drink:`<path ${K2} d="M87 48h22q2 18-11 22q-13-4-11-22z" fill="#e6f4f0"/><path d="M89 56h18" stroke="#fff" stroke-width="2"/><path ${K2} d="M101 49l7-7 3 9z" fill="#8cc63f"/><circle cx="94" cy="62" r="1.2" fill="#9cc8d8"/><circle cx="99" cy="66" r="1.2" fill="#9cc8d8"/><path ${K2} ${N} d="M98 70v8"/>` },
-    { id:"emCastF", skin:"#e0b088", blush:"#e0705a", ring:true,
+    { id:"emCastF", skin:"#dfae84", blush:"#e0705a", brow:brow("#4a3322"), ring:true,
       weapon:`<g ${A("swing")}><path ${K} ${N} d="M96 50q0-8 6-8q6 0 6 8"/><rect ${K} x="88" y="50" width="28" height="22" rx="3" fill="#6b3f22"/><path ${K2} ${N} d="M88 60h28"/><rect x="99" y="57" width="6" height="6" rx="1" fill="#e8b52c" stroke="${I}" stroke-width="1"/></g>`,
       drink:`<path ${K2} d="M93 38h10l-1 24q-4 5-8 0z" fill="#f2d675"/><path d="M94 42h8" stroke="#fff8e6" stroke-width="2"/><circle cx="97" cy="50" r="1" fill="#fff"/><circle cx="99.5" cy="56" r="1" fill="#fff"/><path ${K2} ${N} d="M98 64v14"/>` },
-    { id:"emCastC", skin:"#f0c8a0", blush:"#ff6b7e",
+    { id:"emCastC", skin:"#e3a27c", blush:"#ff6b7e", specs:"emSpecsC", brow:brow("#8d8175"),
+      shade:`<g fill="${I}">${SUN}</g>`,
       weapon:`<g ${A("swing")}><g transform="rotate(-12 102 56)"><rect ${K} x="88" y="34" width="28" height="38" rx="3" fill="#2b2c33"/><rect x="92" y="38" width="20" height="30" rx="1" fill="#f4f1e8"/><path d="M94 42l5 7 4-3 5 13" stroke="#c8102e" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M105 57l4 5 2-6z" fill="#c8102e"/></g></g>`,
       drink:`<path ${K2} d="M89 56h18l-1.5 22h-15z" fill="#fff"/><path d="M90.6 64h14.8l-1 12.5h-12.8z" fill="#c8761e"/><rect ${K2} x="92" y="59" width="7" height="7" rx="1.5" fill="#e6f6ff" transform="rotate(12 95.5 62.5)"/>` },
     { id:"emCastT", skin:"#6b4226", blush:"#e0705a", specs:"emSpecsT", halo:true,
@@ -13388,22 +13097,24 @@ const OL_EMO_KIT = (()=>{
   ];
   const RATTLE = `<g ${A("swing")}><g transform="rotate(-30 102 60)"><rect ${K} x="99" y="50" width="6" height="26" rx="3" fill="#ff9db0"/><circle ${K} cx="102" cy="42" r="10" fill="#f6d66b"/><circle cx="98" cy="39" r="2.2" fill="#fff"/></g></g>`;
   const BABY_BOTTLE = `<rect ${K2} x="91" y="48" width="14" height="28" rx="5" fill="#e6f6ff"/><path d="M93 58h10v13q0 3-3 3h-4q-3 0-3-3z" fill="#fdfbf3"/><path ${K2} d="M93 48v-5h10v5z" fill="#8fd3ff"/><path ${K2} d="M96 43q2-8 4 0z" fill="#f6c46b"/>`;
-  CAST.push(...[["emBabyB", "#f6d1a6", "#ff6b7e"], ["emBabyN", "#e0b088", "#e0705a"], ["emBabyA", "#6b4226", "#e0705a", true]].map(([id, skin, blush, halo])=> ({ id, skin, blush, halo, nice:true, weapon:RATTLE, drink:BABY_BOTTLE })));
+  CAST.push(...[["emBabyB", "#f6d1a6", "#ff6b7e"], ["emBabyN", "#e0b088", "#e0705a"], ["emBabyA", "#7a4d2e", "#e0705a", true]].map(([id, skin, blush, halo])=> ({ id, skin, blush, halo, nice:true, baby:true, weapon:RATTLE, drink:BABY_BOTTLE })));
   CAST.push(
-    { id:"emXmasS", skin:"#f0c8a0", blush:"#ff6b7e", specs:"emSpecsK",
+    { id:"emXmasS", skin:"#f0c8a0", blush:"#ff6b7e", specs:"emSpecsK", by:73, paw:"#fdfbf3", brow:brow("#fdfbf3", 4.5),
       weapon:`<g ${A("swing")}><g transform="rotate(-15 102 58)"><rect ${K} x="92" y="32" width="20" height="42" rx="2" fill="#fdfbf3"/><rect ${K2} x="89" y="28" width="26" height="6" rx="3" fill="#e3c06a"/><rect ${K2} x="89" y="72" width="26" height="6" rx="3" fill="#e3c06a"/><path d="M96 40h12M96 46h9M96 52h12M96 58h7" stroke="${I}" stroke-width="1.5"/><path d="M97 63l8 7M105 63l-8 7" stroke="#c8102e" stroke-width="2.5" stroke-linecap="round"/></g></g>`,
       drink:`<path ${K2} d="M90 50h16q0 14-8 18q-8-4-8-18z" fill="#fff"/><path d="M91.5 55h13q-1 10-6.5 11.5q-5.5-1.5-6.5-11.5z" fill="#b5651d"/><path ${K2} ${N} d="M98 68v8"/><ellipse ${K2} cx="111" cy="77" rx="7" ry="3" fill="#c98a4b"/><path d="M107 76h8" stroke="#fdfbf3" stroke-width="1.5"/>` },
-    { id:"emXmasR", skin:"#a0643a", blush:"#e0705a", halo:true,
+    { id:"emXmasR", skin:"#a0643a", blush:"#e0705a", halo:true, paw:"#5a3620", dy:9,
+      nose:`<circle cx="60" cy="73" r="9" fill="#ff4a4a" opacity=".35"/><circle ${K} cx="60" cy="73" r="5.5" fill="#e3121f"/><circle cx="58" cy="71" r="1.6" fill="#fff"/>`,
       weapon:`<g ${A("shake", "fast")}><path ${K} ${N} d="M102 76V46"/><circle ${K2} cx="102" cy="40" r="6" fill="#e8b52c"/><circle ${K2} cx="93" cy="52" r="6" fill="#e8b52c"/><circle ${K2} cx="111" cy="52" r="6" fill="#e8b52c"/><path ${K2} ${N} d="M100 42h4M91 54h4M109 54h4"/><path ${A("pulse")} ${K2} ${N} d="M86 36l-5-4M84 46h-6M118 36l4-4"/></g>`,
       drink:`<path ${K2} d="M89 54h18v19q0 5-5 5h-8q-5 0-5-5z" fill="#c8102e"/><path ${K2} ${N} d="M107 58q7 0 6 7q-1 5-6 5"/><path d="M91 57h14" stroke="#6b3a1e" stroke-width="3"/><circle ${K2} cx="94" cy="53" r="3" fill="#fff"/><circle ${K2} cx="101" cy="52" r="3" fill="#ffd6e0"/>` },
-    { id:"emXmasF", skin:"#f4f8fc", blush:"#ff9db0",
+    { id:"emXmasF", skin:"#f4f8fc", blush:"#ff9db0", paw:"#c8102e", dy:9,
+      nose:`<path ${K2} d="M57 68L80 72.5L57 77Z" fill="#f2862e"/>`,
       weapon:`<g ${A("swing")}><circle ${K} cx="102" cy="58" r="11" fill="#f4f8fc"/><path d="M96 54q3-3 6-1M104 63q3-1 4-4" stroke="#9cc8d8" stroke-width="2" fill="none" stroke-linecap="round"/></g><g ${A("float")}><path d="M84 36l6 6M90 36l-6 6M87 34v10M82 39h10" stroke="#8fd3ff" stroke-width="1.5" stroke-linecap="round"/></g>`,
       drink:`<path ${K2} d="M91 58h16l-8 20z" fill="#e3c06a"/><path d="M93 64l10 4M95 70l6 3" stroke="#b5651d" stroke-width="1"/><path ${K2} d="M89 58q0-12 10-12q10 0 10 12z" fill="#8fd3ff"/><circle cx="95" cy="52" r="1.6" fill="#fff"/><circle cx="102" cy="50" r="1.2" fill="#fff"/>` });
   function nanSet(c, look, evil){
-    const B = (evil ? `<ellipse cx="60" cy="72" rx="46" ry="44" fill="#2a0a3d" opacity=".55"/><path ${K} d="M46 42Q30 32 33 10Q40 26 54 32Z" fill="#c8102e"/><path ${K} d="M74 42Q90 32 87 10Q80 26 66 32Z" fill="#c8102e"/>` : "") + `<use href="#${c.id}" style="${look}"/>`, sp = c.specs ? `<use href="#${c.specs}"/>` : "", M = "#5a0f1c";
-    const P = evil ? "#ff2a2a" : I, eb = evil ? `<path stroke-width="4" ${K} ${N} d="M42 51l12 5M78 51l-12 5"/>` : "";
-    const hand = (x, y)=> `<circle ${K} cx="${x}" cy="${y}" r="6.5" fill="${c.skin}"/>${c.bangles ? `<path d="M${x - 6} ${y + 5}q6 3 12 0M${x - 5} ${y + 8}q5 2.5 10 0" stroke="#e8b52c" stroke-width="2" fill="none"/>` : ""}${c.ring ? `<circle cx="${x + 3}" cy="${y - 2}" r="1.8" fill="#e8b52c" stroke="${I}" stroke-width=".8"/>` : ""}`;
-    const bl = y=> blush(41, 79, y, c.blush);
+    const B = (evil ? `<ellipse cx="60" cy="72" rx="46" ry="44" fill="#2a0a3d" opacity=".55"/><path ${K} d="M46 42Q30 32 33 10Q40 26 54 32Z" fill="#c8102e"/><path ${K} d="M74 42Q90 32 87 10Q80 26 66 32Z" fill="#c8102e"/>` : "") + `<use href="#${c.id}" style="${look}"/>`, sp = (c.specs ? `<use href="#${c.specs}"/>` : "") + (c.up || ""), M = "#5a0f1c";
+    const P = evil ? "#ff2a2a" : I, F = c.paw || c.skin, eb = evil ? `<path stroke-width="4" ${K} ${N} d="M42 51l12 5M78 51l-12 5"/>` : c.brow || "";
+    const hand = (x, y)=> `<circle ${K} cx="${x}" cy="${y}" r="6.5" fill="${F}"/>${c.bangles ? `<path d="M${x - 6} ${y + 5}q6 3 12 0M${x - 5} ${y + 8}q5 2.5 10 0" stroke="#e8b52c" stroke-width="2" fill="none"/>` : ""}${c.ring ? `<circle cx="${x + 3}" cy="${y - 2}" r="1.8" fill="#e8b52c" stroke="${I}" stroke-width=".8"/>` : ""}`;
+    const bl = y=> blush(41, 79, c.by || y, c.blush);
     const whites = `<ellipse ${K2} cx="50" cy="64" rx="5" ry="5.5" fill="#fff"/><ellipse ${K2} cx="70" cy="64" rx="5" ry="5.5" fill="#fff"/>`;
     const pups = (dx, dy)=> [50, 70].map(x=> (evil ? `<circle cx="${x + dx}" cy="${64 + dy}" r="4.8" fill="${P}" opacity=".35"/>` : "") + `<circle cx="${x + dx}" cy="${64 + dy}" r="2.8" fill="${P}"/>`).join("");
     const lids = whites + pups(0, 2) + `<path ${K2} d="M45 64a5 5.5 0 0 1 10 0zM65 64a5 5.5 0 0 1 10 0z" fill="${c.skin}"/>`;
@@ -13411,29 +13122,51 @@ const OL_EMO_KIT = (()=>{
     const shut = lit("M45 65q5-5 10 0M65 65q5-5 10 0"), sad = lit("M45 63q5 5 10 0M65 63q5 5 10 0");
     const peer = c.specs
       ? `<path ${K} ${N} d="M43 51q7-6 13 0M64 54h12"/><ellipse ${K2} cx="50" cy="58" rx="4.5" ry="4" fill="#fff"/><ellipse ${K2} cx="70" cy="58" rx="4.5" ry="4" fill="#fff"/><circle cx="50" cy="59" r="2.6" fill="${P}"/><circle cx="70" cy="59" r="2.6" fill="${P}"/><g transform="translate(0 9)">${sp}</g><circle ${K2} cx="60" cy="88" r="2.8" fill="${M}"/>`
-      : `<path ${K} ${N} d="M43 52q7-9 13 0M64 57h12"/>${whites}${pups(2, 0)}<circle ${K2} cx="62" cy="84" r="2.8" fill="${M}"/>`;
+      : `<path ${K} ${N} d="M43 52q7-9 13 0M64 57h12"/>${whites}${pups(2, 0)}${sp}<circle ${K2} cx="62" cy="84" r="2.8" fill="${M}"/>`;
     const card = evil
       ? `<g transform="translate(60 104) scale(1.9) translate(-60 -104)">${fan(60, 100, ["7", "2", "J"])}</g>`
       : `<g transform="rotate(-4 60 98)"><rect ${K} x="30" y="72" width="60" height="50" rx="5" fill="#fff"/><rect x="35" y="77" width="50" height="40" rx="3" fill="#1d46a0"/><path d="M60 80l8 9-8 9-8-9zM60 99l8 9-8 9-8-9z" fill="#e8b52c" opacity=".9"/></g>`;
     const set = {
-      lol:`<g ${A("shake")}>${B}${shut}${eb}${sp}<path ${K} d="M47 78Q60 98 73 78Z" fill="${M}"/><path d="M50 79.5h20v4h-20z" fill="#fff"/>${c.tooth ? `<rect x="61" y="79.5" width="5" height="4" fill="#e8b52c"/>` : ""}${bl(78)}<path ${K} ${N} d="M84 110Q96 102 98 92"/><rect ${K} x="99" y="83" width="17" height="7" rx="3.5" fill="${c.skin}"/>${hand(99, 90)}</g>${tear(28, 60)}${tear(92, 58, "d2")}`,
+      lol:`<g ${A("shake")}>${B}${shut}${eb}${sp}<path ${K} d="M47 78Q60 98 73 78Z" fill="${M}"/><path d="M50 79.5h20v4h-20z" fill="#fff"/>${c.tooth ? `<rect x="61" y="79.5" width="5" height="4" fill="#e8b52c"/>` : ""}${bl(78)}<path ${K} ${N} d="M84 110Q96 102 98 92"/><rect ${K} x="99" y="83" width="17" height="7" rx="3.5" fill="${F}"/>${hand(99, 90)}</g>${tear(28, 60)}${tear(92, 58, "d2")}`,
       cry:`${B}<path ${K} ${N} d="M42 54l10 4M78 54l-10 4"/>${sad}${sp}<path ${K} ${N} d="M53 87q7-5 14 0"/><path ${K} ${N} d="M18 122Q20 108 26 100"/><g transform="rotate(-35 34 92)"><path d="M34 84V67" stroke="#5a2d0c" stroke-width="3.5" stroke-linecap="round"/><circle ${K2} cx="34" cy="65" r="2.6" fill="#5a2d0c"/><path ${K2} d="M28 84q-6 4 0 8q-6 4 0 8h12q6-4 0-8q6-4 0-8z" fill="#d98a3a"/><path d="M34 85v14" stroke="#3a1d08" stroke-width="2.6"/><path d="M30 89q-1 2 0 4M38 89q1 2 0 4" stroke="${I}" stroke-width="1" fill="none"/></g>${hand(26, 100)}<g ${A("saw")}><path stroke="#3a1d08" stroke-width="2.6" stroke-linecap="round" d="M12 76L52 100"/><path stroke="#f4ecd0" stroke-width="1.4" stroke-linecap="round" d="M14 80L50 102"/></g><g ${A("float")}><g transform="translate(16 44) scale(1.4) translate(-16 -44)"><path ${K2} ${N} d="M14 48v-12l9-2v12"/><circle cx="12" cy="48" r="3" fill="${I}"/><circle cx="21" cy="46" r="3" fill="${I}"/></g></g>`,
       mad:`${B}<path stroke-width="4" ${K} ${N} d="M41 53l12 6M79 53l-12 6"/>${whites}${pups(0, 1)}${sp}<rect ${K} x="48" y="78" width="24" height="9" rx="3" fill="#fff"/><path ${K2} ${N} d="M48 82.5h24M54 78v9M60 78v9M66 78v9"/><path ${K} ${N} d="M86 110Q102 98 102 78"/>${c.weapon}${hand(102, 76)}${steam(16, 30, -8)}`,
-      up:`${B}${lids}${eb}${sp}<path ${K} ${N} d="M52 83q8 4 16 0"/>${bl(78)}<path ${K} ${N} d="M86 110Q98 102 99 88"/>${thumb(92, 76, c.skin)}`,
+      up:`${B}${lids}${eb}${sp}<path ${K} ${N} d="M52 83q8 4 16 0"/>${bl(78)}<path ${K} ${N} d="M86 110Q98 102 99 88"/>${thumb(92, 76, F)}`,
       clap:`${B}${lids}${eb}${sp}<path ${K} ${N} d="M53 85h14"/><path ${K} ${N} d="M70 122Q76 108 86 102M98 122Q104 112 100 100"/><g ${A("cl", "slowc")}>${hand(87, 98)}</g><g ${A("cr", "slowc")}>${hand(101, 96)}</g><path ${A("pulse")} ${K2} ${N} d="M86 84l-3-6M94 82v-7M102 84l3-6"/>`,
       hmm:`${B}${peer}${q(98, 100)}`,
-      cool:`<g ${A("nod")}>${B}${eb}<path d="M38 58h22v7q0 9-11 9q-11 0-11-9zM60 58h22v7q0 9-11 9q-11 0-11-9z" fill="${I}"/><path d="M42 61h6M64 61h6" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path ${K} ${N} d="M51 85q9 5 17-4"/></g>${star(12, 92, .9)}${star(108, 94, .7)}`,
+      cool:`<g ${A("nod")}>${B}${eb}${c.shade || `<path d="M38 58h22v7q0 9-11 9q-11 0-11-9zM60 58h22v7q0 9-11 9q-11 0-11-9z" fill="${I}"/>`}<path d="M42 61h6M64 61h6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>${c.nose || ""}<path ${K} ${N} d="M51 85q9 5 17-4"/></g>${star(12, 92, .9)}${star(108, 94, .7)}`,
       dead:`${B}${shut}${eb}${sp}<ellipse ${K} cx="60" cy="85" rx="6" ry="7.5" fill="${M}"/><g ${A("float", "slow")}><text x="96" y="74" font-family="Cinzel,serif" font-weight="700" font-size="17" fill="#fff" stroke="${I}" stroke-width="1">Z</text><text x="106" y="60" font-family="Cinzel,serif" font-weight="700" font-size="12" fill="#fff" stroke="${I}" stroke-width="1">z</text></g>`,
-      eyes:`${B}${evil ? eb : `<path ${K} ${N} d="M42 52q7-6 13 0M65 52q7-6 13 0"/>`}${whites}<g ${A("look")}>${pups(3, 1)}</g>${sp}${card}${hand(31, 82)}${hand(89, 80)}`,
+      eyes:`${B}${evil ? eb : `<path ${K} ${N} d="M42 52q7-6 13 0M65 52q7-6 13 0"/>`}${whites}<g ${A("look")}>${pups(3, 1)}</g>${sp}<g transform="translate(0 ${c.dy || 0})">${card}${hand(31, 82)}${hand(89, 80)}</g>`,
       beer:`${B}${shut}${eb}${sp}<path ${K} d="M50 79Q60 90 70 79Z" fill="${M}"/>${bl(78)}<path ${K} ${N} d="M86 110Q98 102 98 84"/><g ${A("tilt")}>${c.drink}</g>${hand(98, 82)}`,
       fire:`${B}<path stroke-width="4" ${K} ${N} d="M42 55l11 4M78 55l-11 4"/>${whites}${pups(0, 1)}${sp}<path ${K} d="M49 80q11 7 22 0q-2 7-11 7q-9 0-11-7z" fill="#fff"/><path ${K} ${N} d="M84 112Q94 104 96 94"/><g ${A("flick")}><path ${K2} d="M84 64C80 54 86 46 92 42C92 50 96 52 98 52C98 44 104 40 108 38C108 48 112 54 108 66Z" fill="#e8b52c"/><path d="M90 66C88 60 92 56 95 54C95 58 98 60 100 60C101 56 104 54 106 52C106 58 107 62 104 67Z" fill="#e8452c"/></g>${fan(96, 76, ["A", "K", "Q"])}${hand(96, 92)}`,
       kiss:`${B}${lit("M45 65q5-4 10 0")}<ellipse ${K2} cx="70" cy="64" rx="5" ry="5.5" fill="#fff"/><circle cx="70" cy="64" r="2.8" fill="${P}"/>${eb}${sp}<path ${K2} d="M54 83q3-5 6-1q3-4 6 1q-3 5-6 3q-3 2-6-3z" fill="#c8102e"/>${bl(78)}<g ${A("float")}><g transform="translate(22 34) rotate(15)"><path d="M-11 0q5-8 11-2q5-6 11 2q-5 7-11 4q-6 3-11-4z" fill="#c8102e"/><path d="M-10 0h20" stroke="#7a1222" stroke-width="1.2"/></g></g><path ${K} ${N} d="M88 112Q100 104 100 90"/><g ${A("wave")}>${hand(100, 86)}</g>`
     };
     if(c.nice) Object.assign(set, {
+      up:`${B}${whites}${pups(0, 0)}${sp}<path ${K} ${N} d="M50 82Q60 91 70 82"/>${bl(78)}<path ${K} ${N} d="M86 110Q98 102 99 88"/>${thumb(92, 76, F)}`,
       lol:`<g ${A("shake")}>${B}${shut}${sp}<path ${K} d="M47 78Q60 98 73 78Z" fill="${M}"/><path d="M50 79.5h20v4h-20z" fill="#fff"/>${bl(78)}</g>${tear(28, 60)}${tear(92, 58, "d2")}`,
       cry:`<g ${A("shake")}>${B}<path ${K} ${N} d="M42 52l10 5M78 52l-10 5"/>${sad}${sp}<path ${K} d="M48 92q12-16 24 0z" fill="${M}"/></g>${drip(42, 68)}${drip(78, 68, "d2")}`,
       clap:`${B}${shut}${sp}<path ${K} d="M50 79Q60 92 70 79Z" fill="${M}"/>${bl(78)}<path ${K} ${N} d="M70 122Q76 108 86 102M98 122Q104 112 100 100"/><g ${A("cl")}>${hand(87, 98)}</g><g ${A("cr")}>${hand(101, 96)}</g><path ${A("pulse")} ${K2} ${N} d="M86 84l-3-6M94 82v-7M102 84l3-6"/>`
     });
+    if(c.baby){
+      const wide = (dx, dy)=> [45, 75].map(x=> `<ellipse ${K2} cx="${x}" cy="68" rx="8" ry="8.5" fill="#fff"/><circle cx="${x + dx}" cy="${68 + dy}" r="6" fill="#4a2c1a"/><circle cx="${x + dx}" cy="${68 + dy}" r="3.6" fill="${I}"/><circle cx="${x + dx - 2}" cy="${65.5 + dy}" r="2.2" fill="#fff"/>`).join("");
+      const joy = lit("M38 70q7-8 14 0M68 70q7-8 14 0"), nap = lit("M38 68q7 6 14 0M68 68q7 6 14 0"), cross = `<path ${K} ${N} d="M39 54l11 5M81 54l-11 5"/>`;
+      const nose = `<path ${K2} ${N} d="M57.5 76q2.5 2.5 5 0"/>`, soft = `<path ${K2} ${N} d="M41 55q4-3 8-1M71 54q4-2 8 1"/>`, pink = [33, 87].map(x=> `<circle cx="${x}" cy="81" r="6" fill="${c.blush}" opacity=".5"/>`).join("");
+      const gum = `<path ${K} d="M50 82Q60 98 70 82Z" fill="${M}"/><rect x="57.5" y="83.5" width="5" height="4" rx="1" fill="#fff"/>`, smile = `<path ${K} ${N} d="M54 83q6 6 12 0"/>`, arm = `<path ${K} ${N} d="M82 113Q98 112 104 102"/>`;
+      const dummy = `<ellipse ${K2} cx="60" cy="85" rx="10" ry="6.5" fill="#8fd3ff"/><circle ${K2} ${N} cx="60" cy="91" r="5"/><circle ${K2} cx="60" cy="85" r="3" fill="#fff"/>`;
+      Object.assign(set, {
+        lol:`<g ${A("shake")}>${B}${joy}${nose}${gum}${pink}</g>${tear(15, 50)}${tear(105, 50, "d2")}`,
+        cry:`<g ${A("shake")}>${B}${cross}${nap}${nose}<path ${K} d="M46 92Q46 79 60 79Q74 79 74 92Q60 97 46 92Z" fill="${M}"/><path d="M52 92q8-6 16 0q-8 3-16 0z" fill="#ff6b7e"/>${pink}</g>${drip(38, 76)}${drip(82, 76, "d2")}`,
+        mad:`${B}${cross}${wide(0, 1)}${nose}<path ${K} ${N} d="M52 88q8-8 16 0"/>${pink}${arm}<g transform="translate(4 24)">${c.weapon}</g>${hand(104, 101)}${steam(14, 30, -5)}`,
+        up:`${B}${soft}${wide(0, 0)}${nose}${gum}${pink}${arm}${thumb(97, 95, F)}`,
+        clap:`${B}${joy}${nose}${gum}${pink}<g ${A("cl")}>${hand(53, 108)}</g><g ${A("cr")}>${hand(67, 108)}</g><path ${A("pulse")} ${K2} ${N} d="M42 104l-6-3M41 111h-7M78 104l6-3M79 111h7"/>`,
+        hmm:`${B}<path ${K2} ${N} d="M40 54q5-6 10-1M71 57h9"/>${wide(1, -2)}${nose}<circle ${K2} cx="60" cy="86" r="3" fill="${M}"/>${pink}${q(97, 112)}`,
+        cool:`<g ${A("nod")}>${B}<g transform="translate(60 68) scale(1.3) translate(-60 -65)"><path d="M38 58h22v7q0 9-11 9q-11 0-11-9zM60 58h22v7q0 9-11 9q-11 0-11-9z" fill="${I}"/><path d="M42 61h6M64 61h6" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>${smile}${pink}</g>${star(12, 102, .9)}${star(108, 104, .7)}`,
+        dead:`${B}${nap}${nose}${pink}${dummy}<g ${A("float", "slow")}><text x="100" y="44" font-family="Cinzel,serif" font-weight="700" font-size="17" fill="#fff" stroke="${I}" stroke-width="1">Z</text><text x="109" y="30" font-family="Cinzel,serif" font-weight="700" font-size="12" fill="#fff" stroke="${I}" stroke-width="1">z</text></g>`,
+        eyes:`${B}${soft}<g ${A("look")}>${wide(1, 0)}</g><g transform="translate(0 11)">${card}${hand(31, 82)}${hand(89, 80)}</g>`,
+        beer:`${B}${joy}${nose}${pink}<g ${A("bob")}><g transform="translate(60 83) rotate(-32) translate(-98 -40)">${c.drink}</g>${hand(66, 106)}${hand(84, 97)}</g>`,
+        fire:`${B}${cross}${wide(0, 0)}${nose}${gum}${arm}<g transform="translate(6 18)"><g ${A("flick")}><path ${K2} d="M84 64C80 54 86 46 92 42C92 50 96 52 98 52C98 44 104 40 108 38C108 48 112 54 108 66Z" fill="#e8b52c"/><path d="M90 66C88 60 92 56 95 54C95 58 98 60 100 60C101 56 104 54 106 52C106 58 107 62 104 67Z" fill="#e8452c"/></g>${fan(96, 76, ["A", "K", "Q"])}</g>${hand(102, 109)}`,
+        kiss:`${B}${soft}${wide(0, 0)}${nose}<ellipse ${K2} cx="60" cy="86" rx="3.5" ry="3" fill="#e8455c"/>${pink}${arm}<g ${A("wave")}>${hand(104, 99)}</g><g ${A("float")}>${heart(104, 70)}</g>`
+      });
+    }
     return set;
   }
   const memo = {};
@@ -13447,24 +13180,26 @@ const OL_EMO_KIT = (()=>{
     + `<g id="emSpecsK" stroke="#7a5200" stroke-width="2" stroke-linecap="round" fill="none"><circle cx="50" cy="64" r="8.5"/><circle cx="70" cy="64" r="8.5"/><path d="M58.5 63Q60 61 61.5 63M41.5 62L33 59M78.5 62L87 59"/></g>`
     + `<symbol id="emNanA" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M22 122Q24 96 60 94Q96 96 98 122Z" style="fill:var(--c1,#1f3a68)"/><circle cx="34" cy="112" r="3" style="fill:var(--c2,#fff)" stroke="none"/><circle cx="46" cy="104" r="3" style="fill:var(--c2,#fff)" stroke="none"/><circle cx="50" cy="117" r="3" style="fill:var(--c2,#fff)" stroke="none"/><circle cx="72" cy="106" r="3" style="fill:var(--c2,#fff)" stroke="none"/><circle cx="68" cy="118" r="3" style="fill:var(--c2,#fff)" stroke="none"/><circle cx="86" cy="113" r="3" style="fill:var(--c2,#fff)" stroke="none"/><path d="M46 95Q60 104 74 95L72 101Q60 109 48 101Z" fill="#fff" stroke-width="2"/><path d="M50 26Q60 12 70 26Z" fill="#8a4a1e" stroke-width="2"/><circle cx="36" cy="48" r="9" fill="#7a6a66"/><circle cx="46" cy="37" r="10" fill="#7a6a66"/><circle cx="60" cy="33" r="11" fill="#7a6a66"/><circle cx="74" cy="37" r="10" fill="#7a6a66"/><circle cx="84" cy="48" r="9" fill="#7a6a66"/><circle cx="34" cy="61" r="7" fill="#7a6a66"/><circle cx="86" cy="61" r="7" fill="#7a6a66"/><path d="M42 34q4-3 8 0M56 28q4-3 8 0M70 34q4-3 8 0M32 46q3-3 7-1" fill="none" stroke="#c9c9d3" stroke-width="2"/><ellipse cx="60" cy="64" rx="26" ry="28" fill="#e0b088"/><path d="M36 52Q38 38 50 40Q56 34 62 39Q70 34 76 40Q84 40 84 52Q76 44 68 46Q62 42 56 46Q46 42 36 52Z" fill="#7a6a66" stroke-width="2"/><circle cx="34" cy="79" r="3.5" fill="#c8102e" stroke-width="1.5"/><circle cx="86" cy="79" r="3.5" fill="#c8102e" stroke-width="1.5"/><circle cx="73" cy="73" r="1.4" fill="#15161b" stroke="none"/></g></symbol>`
     + `<symbol id="emNanY" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M22 122Q24 96 60 94Q96 96 98 122Z" style="fill:var(--c2,#3a3a42)"/><circle cx="35" cy="58" r="8" fill="#c9c9d3"/><circle cx="85" cy="58" r="8" fill="#c9c9d3"/><circle cx="37" cy="71" r="6" fill="#c9c9d3"/><circle cx="83" cy="71" r="6" fill="#c9c9d3"/><path d="M86 48l14-6-3 12z" style="fill:var(--c1,#24365e)"/><path d="M87 52l11 6-12 2z" style="fill:var(--c1,#24365e)"/><ellipse cx="60" cy="64" rx="26" ry="28" fill="#d9a77a"/><path d="M40 55Q48 47 60 49Q72 47 80 55Q70 52 60 54Q50 52 40 55Z" fill="#c9c9d3" stroke-width="2"/><path d="M31 58Q29 24 60 22Q91 24 89 58Q80 44 60 44Q40 44 31 58Z" style="fill:var(--c1,#24365e)"/><g fill="#fdfbf3" stroke="none"><circle cx="47" cy="31" r="2"/><circle cx="60" cy="28" r="2"/><circle cx="73" cy="31" r="2"/><circle cx="40" cy="42" r="2"/><circle cx="80" cy="42" r="2"/><circle cx="54" cy="38" r="1.4"/><circle cx="66" cy="38" r="1.4"/></g><path d="M40 96Q60 108 80 96L82 103Q60 116 38 103Z" fill="#fdfbf3" stroke-width="2"/><path d="M47 103l3-3 3 3-3 3zM57 106l3-3 3 3-3 3zM67 103l3-3 3 3-3 3z" fill="none" stroke="#9a8a6a" stroke-width="1"/><circle cx="60" cy="116" r="4" fill="#1d46a0" stroke-width="1.5"/><circle cx="60" cy="116" r="2" fill="#fff" stroke="none"/><circle cx="60" cy="116" r=".9" fill="#15161b" stroke="none"/></g></symbol>`
-        + `<symbol id="emCastS" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M22 122Q24 96 60 94Q96 96 98 122Z" fill="#3a9e96"/><path d="M47 95L60 110L73 95" fill="#2b7f78" stroke-width="2"/><path d="M78 100v8M82 100v8" stroke-width="2"/><rect x="74" y="104" width="12" height="10" rx="1.5" fill="#2b7f78" stroke-width="2"/><ellipse cx="34" cy="66" rx="4.5" ry="7" fill="#d9a77a"/><ellipse cx="86" cy="66" rx="4.5" ry="7" fill="#d9a77a"/><ellipse cx="60" cy="64" rx="26" ry="28" fill="#d9a77a"/><path d="M35 62Q34 50 38 46L41 58Z" fill="#3b2a20" stroke-width="2"/><path d="M85 62Q86 50 82 46L79 58Z" fill="#3b2a20" stroke-width="2"/><path d="M32 50Q30 20 60 20Q90 20 88 50Q74 42 60 42Q46 42 32 50Z" fill="#24508a"/><g fill="#fdfbf3" stroke="none"><circle cx="46" cy="30" r="1.8"/><circle cx="60" cy="27" r="1.8"/><circle cx="74" cy="30" r="1.8"/><circle cx="52" cy="37" r="1.4"/><circle cx="68" cy="37" r="1.4"/></g><path d="M43 91Q37 84 36 73M77 91Q83 84 84 73" fill="none" stroke="#fdfbf3" stroke-width="1.5"/><path d="M42 89Q60 99 78 89L77 97Q60 106 43 97Z" fill="#a9d4ea" stroke-width="2"/><path d="M47 95Q60 100 73 95" fill="none" stroke="#6a9ab8" stroke-width="1"/></g></symbol>`
-        + `<symbol id="emCastG" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M30 84Q24 34 60 34Q96 34 90 84Q84 88 80 80H40Q36 88 30 84Z" fill="#e3c06a"/><path d="M22 122Q24 96 60 94Q96 96 98 122Z" fill="#e46f8f"/><path d="M42 97Q40 112 54 115M78 97Q80 112 66 115" fill="none" stroke="#2b2c33" stroke-width="2.5"/><circle cx="60" cy="115" r="4.5" fill="#c9c9d3" stroke-width="2"/><path d="M46 95L56 103L60 96L64 103L74 95" fill="#fff" stroke-width="2"/><ellipse cx="60" cy="64" rx="26" ry="28" fill="#f6d1a6"/><path d="M34 60Q34 40 60 40Q86 40 86 60Q78 50 66 52Q58 46 48 50Q40 52 34 60Z" fill="#e3c06a"/><path d="M28 50Q60 34 92 50L98 56Q60 42 22 56Z" fill="#fff"/><path d="M33 47Q60 36 87 47" fill="none" stroke="#e46f8f" stroke-width="3"/></g></symbol>`
-        + `<symbol id="emCastF" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M32 74Q26 30 60 30Q94 30 88 74Z" fill="#3b2418"/><circle cx="86" cy="40" r="10" fill="#3b2418"/><path d="M22 122Q24 96 60 94Q96 96 98 122Z" fill="#1f2a44"/><path d="M48 95L60 112L72 95Z" fill="#fff" stroke-width="2"/><path d="M46 95L54 122M74 95L66 122" fill="none" stroke-width="2"/><path d="M51 98Q60 105 69 98" fill="none" stroke="#e8b52c" stroke-width="2"/><ellipse cx="60" cy="64" rx="26" ry="28" fill="#e0b088"/><path d="M34 62Q32 34 60 33Q88 34 86 58Q82 44 68 41Q50 42 40 52Q36 56 34 62Z" fill="#3b2418"/><circle cx="34" cy="78" r="3" fill="#fff" stroke-width="1.5"/><circle cx="86" cy="78" r="3" fill="#fff" stroke-width="1.5"/></g></symbol>`
-        + `<symbol id="emCastC" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M22 122Q24 96 60 94Q96 96 98 122Z" fill="#9cc3e6"/><path d="M22 122Q24 100 44 96L52 122Z" fill="#2b3550"/><path d="M98 122Q96 100 76 96L68 122Z" fill="#2b3550"/><path d="M48 95L55 105L60 97L65 105L72 95" fill="#fff" stroke-width="2"/><ellipse cx="34" cy="66" rx="4.5" ry="7" fill="#f0c8a0"/><ellipse cx="86" cy="66" rx="4.5" ry="7" fill="#f0c8a0"/><ellipse cx="60" cy="64" rx="26" ry="28" fill="#f0c8a0"/><path d="M34 58Q32 28 60 26Q88 28 86 58Q84 44 76 41Q62 36 46 41Q38 45 34 58Z" fill="#b9bcc6"/><path d="M46 32Q60 28 74 33M50 37Q62 33 72 38" fill="none" stroke="#8a8d98" stroke-width="1.5"/></g></symbol>`
+        + `<symbol id="emCastS" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M22 122Q24 96 60 94Q96 96 98 122Z" fill="#3a9e96"/><path d="M46 95L60 113L74 95" fill="#2b7f78" stroke-width="2"/><path d="M80 102v6M84 102v6" stroke-width="2"/><rect x="76" y="107" width="12" height="10" rx="1.5" fill="#2b7f78" stroke-width="2"/><ellipse cx="32" cy="66" rx="4.5" ry="7" fill="#efbd98"/><ellipse cx="88" cy="66" rx="4.5" ry="7" fill="#efbd98"/><ellipse cx="60" cy="64" rx="28" ry="29" fill="#efbd98"/><path d="M33.5 67Q35 92 60 91.5Q85 92 86.5 67Q83 76 75 76Q67 72 60 74.5Q53 72 45 76Q37 76 33.5 67Z" fill="#a89d94" stroke="none"/><path d="M33 64Q32 52 36 46L40 58Z" fill="#8a8078" stroke-width="2"/><path d="M87 64Q88 52 84 46L80 58Z" fill="#8a8078" stroke-width="2"/><path d="M30 50Q28 20 60 20Q92 20 90 50Q75 42 60 42Q45 42 30 50Z" fill="#24508a"/><g fill="#fdfbf3" stroke="none"><circle cx="45" cy="30" r="1.8"/><circle cx="60" cy="27" r="1.8"/><circle cx="75" cy="30" r="1.8"/><circle cx="52" cy="37" r="1.4"/><circle cx="68" cy="37" r="1.4"/></g><path d="M42 95Q34 86 32 73M78 95Q86 86 88 73" fill="none" stroke="#fdfbf3" stroke-width="1.5"/><path d="M41 94Q60 103 79 94L77 102Q60 111 43 102Z" fill="#a9d4ea" stroke-width="2"/><path d="M46 100Q60 105 74 100" fill="none" stroke="#6a9ab8" stroke-width="1"/></g></symbol>`
+        + `<symbol id="emCastG" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M36 96Q24 95 28 85Q18 80 24 69Q16 60 25 51Q22 37 36 33Q44 21 60 24Q77 19 85 32Q99 37 95 51Q104 60 96 69Q102 80 92 85Q96 95 84 96Z" fill="#7a4f32"/><path d="M29 57Q27 66 32 74M91 57Q93 66 88 74M31 82Q30 88 36 90M89 82Q90 88 84 90" fill="none" stroke="#b07c4c" stroke-width="2"/><path d="M22 122Q24 98 60 95Q96 98 98 122Z" fill="#2b2c33"/><path d="M37 101Q29 111 38 118" fill="none" stroke="#c9c9d3" stroke-width="2.5"/><circle cx="40" cy="117" r="4" fill="#c9c9d3" stroke-width="2"/><ellipse cx="60" cy="64" rx="26" ry="28" fill="#f8cfb0"/><path d="M41 91Q60 103 79 91L83 101Q60 116 37 101Z" fill="#1f8fa6"/><path d="M57 107L50 122H69L67 106Z" fill="#1f8fa6"/><path d="M46 99Q58 106 72 101M60 111L58 121" fill="none" stroke="#14687a" stroke-width="1.5"/><path d="M33 63Q31 38 52 35Q80 29 87 63Q84 51 74 46Q62 49 51 44Q42 48 33 63Z" fill="#7a4f32"/></g></symbol>`
+        + `<symbol id="emCastF" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M37 97Q24 92 28 74Q23 34 52 28Q86 21 92 50Q95 66 92 80Q92 94 82 97Z" fill="#a47c4e"/><path d="M22 122Q24 98 60 95Q96 98 98 122Z" fill="#1f2a44"/><path d="M50 92V99L60 112L70 99V92Z" fill="#dfae84" stroke-width="2"/><path d="M47 96L60 114L73 96L80 101L66 122H54L40 101Z" fill="#a9b6c6" stroke-width="2"/><path d="M52 98Q60 106 68 98" fill="none" stroke="#e8b52c" stroke-width="1.8"/><ellipse cx="60" cy="64" rx="26" ry="28" fill="#dfae84"/><path d="M33 68Q29 42 47 34Q79 24 88 68Q86 55 76 49Q58 47 48 37Q43 50 33 68Z" fill="#a47c4e"/><path d="M54 34Q72 33 82 48M50 31Q64 26 77 34M31 66Q30 80 34 90M90 72Q90 84 86 91" fill="none" stroke="#dcb77c" stroke-width="2"/><circle cx="35" cy="79" r="3" fill="#fff" stroke-width="1.5"/><circle cx="85" cy="79" r="3" fill="#fff" stroke-width="1.5"/></g></symbol>`
+        + `<symbol id="emCastC" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M22 122Q24 96 60 94Q96 96 98 122Z" fill="#5b93d0"/><path d="M22 122Q24 100 42 97L49 122Z" fill="#2b3550"/><path d="M98 122Q96 100 78 97L71 122Z" fill="#2b3550"/><path d="M50 93L60 109L70 93Z" fill="#e3a27c" stroke-width="2"/><path d="M47 94L42 102L53 109L60 105L67 109L78 102L73 94L60 108Z" fill="#7fb0e4" stroke-width="2"/><ellipse cx="34" cy="66" rx="4.5" ry="7" fill="#e3a27c"/><ellipse cx="86" cy="66" rx="4.5" ry="7" fill="#e3a27c"/><path d="M34 60Q34 35 60 35Q86 35 86 60Q87 94 60 94Q33 94 34 60Z" fill="#e3a27c"/><path d="M33 60Q30 33 52 27Q80 21 87 42Q88 52 87 60Q84 52 81 45Q73 37 64 40Q54 34 44 42Q38 47 33 60Z" fill="#8d8175"/><path d="M42 36Q54 28 70 31M48 38Q58 31 74 36M35 52l3-6M85 52l-3-6" fill="none" stroke="#cfc7bb" stroke-width="1.8"/></g></symbol>`
         + `<symbol id="emCastT" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><circle cx="60" cy="24" r="16" fill="#2b1d14"/><g transform="rotate(45 79 18)"><rect x="68" y="15.5" width="20" height="5" rx="1" fill="#e8b52c" stroke-width="1.5"/><path d="M88 15.5l5 2.5-5 2.5z" fill="#f6d1a6" stroke-width="1.5"/></g><path d="M22 122Q24 96 60 94Q96 96 98 122Z" fill="#d9a43a"/><path d="M50 95Q60 102 70 95L68 122H52Z" fill="#fff" stroke-width="2"/><path d="M50 96Q52 110 57 112M70 96Q68 110 63 112" fill="none" stroke="#c8102e" stroke-width="2.5"/><rect x="53" y="110" width="14" height="10" rx="1.5" fill="#fff" stroke-width="1.5"/><path d="M56 114h8M56 117h5" stroke-width="1"/><ellipse cx="60" cy="64" rx="26" ry="28" fill="#6b4226"/><path d="M34 60Q32 36 60 36Q88 36 86 60Q80 46 60 46Q40 46 34 60Z" fill="#2b1d14"/><circle cx="34" cy="80" r="5" fill="none" stroke="#e8b52c" stroke-width="2.5"/><circle cx="86" cy="80" r="5" fill="none" stroke="#e8b52c" stroke-width="2.5"/></g></symbol>`
         + `<symbol id="emCastD" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M22 122Q24 96 60 94Q96 96 98 122Z" fill="#fdfbf3"/><path d="M22 122Q24 100 46 96L56 122Z" fill="#22232a"/><path d="M98 122Q96 100 74 96L64 122Z" fill="#22232a"/><circle cx="47" cy="110" r="1.8" fill="#e8b52c" stroke-width="1"/><circle cx="73" cy="110" r="1.8" fill="#e8b52c" stroke-width="1"/><path d="M50 94l10 5-10 5zM70 94l-10 5 10 5z" fill="#c8102e" stroke-width="2"/><circle cx="60" cy="99" r="2.5" fill="#c8102e" stroke-width="1.5"/><ellipse cx="34" cy="66" rx="4.5" ry="7" fill="#a8704a"/><ellipse cx="86" cy="66" rx="4.5" ry="7" fill="#a8704a"/><ellipse cx="60" cy="64" rx="26" ry="28" fill="#a8704a"/><path d="M34 58Q30 30 56 26Q76 20 86 32Q90 42 86 58Q82 44 70 42Q52 40 42 48Q36 52 34 58Z" fill="#1d1a1a"/><path d="M48 33Q62 26 78 31" fill="none" stroke="#5a5a66" stroke-width="1.5"/></g></symbol>`
-        + `<g id="emSpecsT" stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="none"><rect x="40" y="57" width="19" height="14" rx="4" fill="#fff" fill-opacity=".25"/><rect x="61" y="57" width="19" height="14" rx="4" fill="#fff" fill-opacity=".25"/><path d="M59 62h2M40 61L33 58M80 61L87 58"/></g>`
-            + `<g id="emSpecsR" stroke="#c8102e" stroke-width="2.5" stroke-linecap="round" fill="none"><circle cx="50" cy="64" r="9.5" fill="#fff" fill-opacity=".25"/><circle cx="70" cy="64" r="9.5" fill="#fff" fill-opacity=".25"/><path d="M40.5 62L33 59M79.5 62L87 59"/></g>`
+        + `<g id="emSpecsT" stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="none"><rect x="40" y="57" width="19" height="14" rx="4"/><rect x="61" y="57" width="19" height="14" rx="4"/><path d="M59 62h2M40 61L33 58M80 61L87 58"/></g>`
+        + `<g id="emSpecsN" stroke="#24406e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="none"><rect x="39.5" y="57.5" width="19" height="14" rx="4.5"/><rect x="61.5" y="57.5" width="19" height="14" rx="4.5"/><path d="M58.5 62h3M39.5 61L32 59M80.5 61L88 59"/></g>`
+        + `<g id="emSpecsC" fill="#5a3a22" fill-opacity=".5">${SUN}</g>`
+            + `<g id="emSpecsR" stroke="#c8102e" stroke-width="2.5" stroke-linecap="round" fill="none"><circle cx="50" cy="64" r="9.5"/><circle cx="70" cy="64" r="9.5"/><path d="M40.5 62L33 59M79.5 62L87 59"/></g>`
             + `<symbol id="emKidS" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M52 26L68 4L74 28Z" fill="#6f8fb0"/><path d="M24 96Q14 40 60 22Q106 40 96 96Z" fill="#6f8fb0"/><path d="M28 122Q30 98 60 96Q90 98 92 122Z" fill="#6f8fb0"/><path d="M44 122Q46 106 60 104Q74 106 76 122Z" fill="#eef2f6" stroke-width="2"/><ellipse cx="60" cy="64" rx="26" ry="28" fill="#e8c09a"/><path d="M33 58Q32 34 60 33Q88 34 87 58Q76 44 60 44Q44 44 33 58Z" fill="#6f8fb0"/><g fill="#fff" stroke-width="1.5"><path d="M37 52l3 6 3-7z"/><path d="M45 47l3 6 3-6z"/><path d="M54 45l3 6 3-6z"/><path d="M63 45l3 6 3-6z"/><path d="M72 47l3 6 3-6z"/><path d="M80 50l3 7 3-6z"/></g></g></symbol>`
             + `<symbol id="emKidE" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M80 36Q100 44 94 80Q90 66 82 58Z" fill="#5a3a22"/><path d="M28 122Q30 98 60 96Q90 98 92 122Z" fill="#fdfbf3"/><path d="M50 97L60 108L70 97Z" fill="#138a8a" stroke-width="2"/><path d="M47 97L54 122M73 97L66 122" fill="none" stroke-width="2"/><path d="M78 106v6M81 106v6" stroke="#c8102e" stroke-width="2"/><ellipse cx="60" cy="64" rx="26" ry="28" fill="#e8bd90"/><path d="M33 60Q30 32 60 32Q90 32 87 60Q80 44 66 44Q50 42 40 50Q35 54 33 60Z" fill="#5a3a22"/><path d="M38 44h44"/><rect x="40" y="36" width="17" height="12" rx="5" fill="#bfe8f0"/><rect x="63" y="36" width="17" height="12" rx="5" fill="#bfe8f0"/></g></symbol>`
             + `<symbol id="emKidG" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M28 122Q30 98 60 96Q90 98 92 122Z" fill="#c8102e"/><path d="M38 98Q60 112 82 98" fill="none" stroke-width="2.5"/><path d="M52 104v12M68 104v12" fill="none" stroke="#fdfbf3" stroke-width="2"/><ellipse cx="60" cy="64" rx="26" ry="28" fill="#5a3620"/><path d="M34 56Q32 32 60 32Q88 32 86 56Q80 42 60 42Q40 42 34 56Z" fill="#1d1a1a"/><path d="M30 64Q28 24 60 24Q92 24 90 64" fill="none" stroke-width="5"/><rect x="24" y="56" width="12" height="18" rx="5" fill="#2b2c33"/><rect x="84" y="56" width="12" height="18" rx="5" fill="#2b2c33"/><path d="M30 74Q32 88 42 90" fill="none" stroke-width="2.5"/><circle cx="43" cy="90" r="2.5" fill="#2b2c33" stroke-width="1.5"/><path d="M84 62h12" stroke="#8cc63f" stroke-width="2"/></g></symbol>`
             + `<symbol id="emKidB" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><ellipse cx="31" cy="76" rx="6" ry="7" fill="#1d1a1a"/><ellipse cx="30" cy="88" rx="5.5" ry="6.5" fill="#1d1a1a"/><path d="M27 95h6" stroke="#c8102e"/><ellipse cx="89" cy="76" rx="6" ry="7" fill="#1d1a1a"/><ellipse cx="90" cy="88" rx="5.5" ry="6.5" fill="#1d1a1a"/><path d="M87 95h6" stroke="#c8102e"/><path d="M28 122Q30 98 60 96Q90 98 92 122Z" fill="#2f6b4a"/><path d="M46 96Q53 106 60 100Q67 106 74 96" fill="#fff" stroke-width="2"/><ellipse cx="60" cy="64" rx="26" ry="28" fill="#a8704a"/><path d="M33 62Q30 32 60 32Q90 32 87 62Q84 44 60 42Q36 44 33 62Z" fill="#1d1a1a"/><path d="M60 33V43" fill="none" stroke="#5a5a66" stroke-width="2"/></g></symbol>`
-            + `<symbol id="emBabyB" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M38 40Q26 6 40 4Q52 8 50 38Z" fill="#fdfbf3"/><path d="M41 32Q36 14 42 10" fill="none" stroke="#ff9db0"/><path d="M82 40Q94 6 80 4Q68 8 70 38Z" fill="#fdfbf3"/><path d="M79 32Q84 14 78 10" fill="none" stroke="#ff9db0"/><path d="M32 122Q34 100 60 98Q86 100 88 122Z" fill="#f6e08a"/><path d="M44 98Q60 116 76 98Z" fill="#fff" stroke-width="2"/><ellipse cx="32" cy="66" rx="4" ry="5.5" fill="#f6d1a6"/><ellipse cx="88" cy="66" rx="4" ry="5.5" fill="#f6d1a6"/><ellipse cx="60" cy="65" rx="28" ry="28" fill="#f6d1a6"/><path d="M32 60Q30 32 60 32Q90 32 88 60Q76 46 60 46Q44 46 32 60Z" fill="#fdfbf3"/></g></symbol>`
-            + `<symbol id="emBabyN" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M32 122Q34 100 60 98Q86 100 88 122Z" fill="#f2a0b8"/><path d="M44 98Q60 116 76 98Z" fill="#fff" stroke-width="2"/><ellipse cx="32" cy="66" rx="4" ry="5.5" fill="#e0b088"/><ellipse cx="88" cy="66" rx="4" ry="5.5" fill="#e0b088"/><ellipse cx="60" cy="65" rx="28" ry="28" fill="#e0b088"/><path d="M60 40q-10-12 0-16q9 3 2 10" fill="none" stroke="#3b2418" stroke-width="3.5"/><path d="M68 36l9 4-9 4zM86 36l-9 4 9 4z" fill="#c8102e" stroke-width="2"/></g></symbol>`
-            + `<symbol id="emBabyA" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><circle cx="38" cy="40" r="10" fill="#2b1d14"/><circle cx="82" cy="40" r="10" fill="#2b1d14"/><path d="M32 122Q34 100 60 98Q86 100 88 122Z" fill="#9fd8c0"/><path d="M44 98Q60 116 76 98Z" fill="#fff" stroke-width="2"/><ellipse cx="32" cy="66" rx="4" ry="5.5" fill="#6b4226"/><ellipse cx="88" cy="66" rx="4" ry="5.5" fill="#6b4226"/><ellipse cx="60" cy="65" rx="28" ry="28" fill="#6b4226"/><path d="M36 54Q36 38 60 38Q84 38 84 54Q72 46 60 46Q48 46 36 54Z" fill="#2b1d14"/><circle cx="44" cy="34" r="3" fill="#f6d66b" stroke-width="1.5"/><circle cx="76" cy="34" r="3" fill="#f6d66b" stroke-width="1.5"/></g></symbol>`
-                        + `<symbol id="emXmasS" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M22 122Q24 96 60 94Q96 96 98 122Z" fill="#c8102e"/><path d="M55 96h10v26h-10z" fill="#fdfbf3" stroke-width="2"/><path d="M23 112h74v7h-74z" fill="#22232a" stroke-width="2"/><rect x="53" y="109" width="14" height="12" rx="2" fill="#e8b52c" stroke-width="2"/><rect x="57" y="112.5" width="6" height="5" rx="1" fill="#22232a" stroke="none"/><ellipse cx="34" cy="66" rx="4.5" ry="7" fill="#f0c8a0"/><ellipse cx="86" cy="66" rx="4.5" ry="7" fill="#f0c8a0"/><ellipse cx="60" cy="64" rx="26" ry="28" fill="#f0c8a0"/><path d="M33 68Q30 100 60 112Q90 100 87 68Q84 82 72 86Q60 90 48 86Q36 82 33 68Z" fill="#fdfbf3"/><path d="M46 78Q53 71 60 76Q67 71 74 78Q67 81 60 78Q53 81 46 78Z" fill="#fdfbf3" stroke-width="2"/><path d="M32 50Q36 14 64 12Q90 12 100 36L92 42Q84 26 72 26Q84 34 86 50Z" fill="#c8102e"/><path d="M30 48Q60 38 90 48L90 57Q60 47 30 57Z" fill="#fdfbf3"/><circle cx="97" cy="41" r="7" fill="#fdfbf3"/></g></symbol>`
+            + `<symbol id="emBabyB" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M43 36Q26 5 41 3Q55 6 54 33Z" fill="#fdfbf3"/><path d="M46 28Q37 13 43 9" fill="none" stroke="#ff9db0"/><path d="M67 33Q66 7 80 5Q99 8 101 28Q91 30 85 19Q80 24 78 36Z" fill="#fdfbf3"/><path d="M85 19Q86 12 82 9" fill="none" stroke="#ff9db0"/><path d="M34 122Q32 100 60 97Q88 100 86 122Z" fill="#f6e08a"/><path d="M21 72Q17 24 60 24Q103 24 99 72Q98 96 60 98Q22 96 21 72Z" fill="#fdfbf3"/><path d="M60 35Q91 35 91 62Q97 82 84 90Q74 96 60 96Q46 96 36 90Q23 82 29 62Q29 35 60 35Z" fill="#f6d1a6"/><path d="M57 36q-2 8 4 10q5-1 3-5" fill="none" stroke="#b98a4e" stroke-width="2.5"/><path d="M44 99Q60 104 76 99Q78 114 60 115Q42 114 44 99Z" fill="#fff" stroke-width="2"/><path d="M57 106l3 4 3-4z" fill="#f2862e" stroke-width="1.5"/></g></symbol>`
+            + `<symbol id="emBabyN" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M34 122Q32 100 60 97Q88 100 86 122Z" fill="#f2a0b8"/><ellipse cx="26" cy="70" rx="5" ry="6.5" fill="#e0b088"/><ellipse cx="94" cy="70" rx="5" ry="6.5" fill="#e0b088"/><path d="M60 26Q93 26 93 60Q98 82 84 90Q74 96 60 96Q46 96 36 90Q22 82 27 60Q27 26 60 26Z" fill="#e0b088"/><path d="M50 29q3 8 10 6M60 27q-1 9 7 9M56 27q-12-12-1-17q8 2 3 9" fill="none" stroke="#3b2418" stroke-width="3"/><path d="M28 50Q60 32 92 50L93 57Q60 39 27 57Z" fill="#fdfbf3" stroke-width="2"/><path d="M79 41Q66 27 66 38Q66 49 79 41ZM79 41Q92 27 93 39Q92 51 79 41Z" fill="#c8102e" stroke-width="2"/><circle cx="79" cy="41" r="3.5" fill="#e8455c" stroke-width="2"/><path d="M44 99Q60 104 76 99Q78 114 60 115Q42 114 44 99Z" fill="#fff" stroke-width="2"/><path d="M60 111c-7-5-3-9 0-6c3-3 7 1 0 6z" fill="#c8102e" stroke="none"/></g></symbol>`
+            + `<symbol id="emBabyA" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><circle cx="33" cy="27" r="13" fill="#2b1d14"/><circle cx="87" cy="27" r="13" fill="#2b1d14"/><path d="M26 24q4-5 8-1M80 24q4-5 8-1M32 33q4-4 7 0M85 33q4-4 7 0" fill="none" stroke="#5e4433" stroke-width="2"/><path d="M34 122Q32 100 60 97Q88 100 86 122Z" fill="#9fd8c0"/><ellipse cx="26" cy="70" rx="5" ry="6.5" fill="#7a4d2e"/><ellipse cx="94" cy="70" rx="5" ry="6.5" fill="#7a4d2e"/><path d="M60 27Q93 27 93 60Q98 82 84 90Q74 96 60 96Q46 96 36 90Q22 82 27 60Q27 27 60 27Z" fill="#7a4d2e"/><path d="M28 55Q28 27 60 27Q92 27 92 55Q82 41 70 43Q64 39 60 43Q56 39 50 43Q38 41 28 55Z" fill="#2b1d14" stroke-width="2"/><path d="M60 28V41" fill="none" stroke="#7a4d2e" stroke-width="1.5"/><circle cx="42" cy="36" r="4" fill="#f6d66b" stroke-width="1.5"/><circle cx="78" cy="36" r="4" fill="#f6d66b" stroke-width="1.5"/><path d="M44 99Q60 104 76 99Q78 114 60 115Q42 114 44 99Z" fill="#fff" stroke-width="2"/><path d="M60 103l1.6 3 3.4.4-2.5 2.3.7 3.3-3.2-1.6-3.2 1.6.7-3.3-2.5-2.3 3.4-.4z" fill="#e8b52c" stroke="none"/></g></symbol>`
+                        + `<symbol id="emXmasS" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M22 122Q24 96 60 94Q96 96 98 122Z" fill="#c8102e"/><path d="M23 112h74v7h-74z" fill="#22232a" stroke-width="2"/><rect x="52" y="109" width="16" height="12" rx="2" fill="#e8b52c" stroke-width="2"/><rect x="57" y="112.5" width="6" height="5" rx="1" fill="#22232a" stroke="none"/><ellipse cx="60" cy="64" rx="26" ry="28" fill="#f0c8a0"/><path d="M33 52Q24 66 30 78Q27 90 38 95Q42 106 51 104Q60 113 69 104Q78 106 82 95Q93 90 90 78Q96 66 87 52Q88 74 75 81Q60 86 45 81Q32 74 33 52Z" fill="#fdfbf3"/><path d="M39 91q4 3 5 7M81 91q-4 3-5 7M52 97q2 3 1 6M68 97q-2 3-1 6" fill="none" stroke="#c9ccd6" stroke-width="2"/><path d="M44 79Q52 70 60 76Q68 70 76 79Q68 82 60 78Q52 82 44 79Z" fill="#fdfbf3" stroke-width="2"/><path d="M32 45Q36 9 64 7Q91 7 101 33L93 38Q85 22 73 21Q85 30 87 45Z" fill="#c8102e"/><path d="M31 41Q60 31 89 41Q95 46 89 51Q60 41 31 51Q25 46 31 41Z" fill="#fdfbf3"/><circle cx="98" cy="38" r="7.5" fill="#fdfbf3"/></g></symbol>`
                         + `<symbol id="emXmasR" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M44 40Q36 22 24 16M36 28L22 30M40 24L36 10M76 40Q84 22 96 16M84 28L98 30M80 24L84 10" fill="none" stroke-width="9"/><path d="M44 40Q36 22 24 16M36 28L22 30M40 24L36 10M76 40Q84 22 96 16M84 28L98 30M80 24L84 10" fill="none" stroke="#c99a5b" stroke-width="4"/><path d="M22 122Q24 96 60 94Q96 96 98 122Z" fill="#8a5530"/><path d="M36 100Q60 112 84 100L86 106Q60 120 34 106Z" fill="#c8102e" stroke-width="2"/><circle cx="60" cy="114" r="5" fill="#e8b52c" stroke-width="2"/><path d="M36 54Q18 46 12 56Q22 64 36 62Z" fill="#a0643a"/><path d="M84 54Q102 46 108 56Q98 64 84 62Z" fill="#a0643a"/><ellipse cx="60" cy="64" rx="26" ry="28" fill="#a0643a"/><path d="M50 38q5-9 10-2q5-9 10 2" fill="#7a4a22" stroke-width="2"/><ellipse cx="60" cy="84" rx="17" ry="10" fill="#d9b48a" stroke-width="2"/><circle cx="60" cy="73" r="9" fill="#ff4a4a" stroke="none" opacity=".35"/><circle cx="60" cy="73" r="5.5" fill="#e3121f"/><circle cx="58" cy="71" r="1.6" fill="#fff" stroke="none"/></g></symbol>`
-                        + `<symbol id="emXmasF" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M22 122Q24 96 60 94Q96 96 98 122Z" fill="#f4f8fc"/><circle cx="60" cy="108" r="3" fill="#22232a" stroke="none"/><circle cx="60" cy="118" r="3" fill="#22232a" stroke="none"/><path d="M36 92Q60 104 84 92L85 100Q60 112 35 100Z" fill="#1d46a0"/><path d="M70 102l3 18 9-2-4-17z" fill="#1d46a0" stroke-width="2"/><path d="M72 108l8-1.5M73 114l8-1.5" stroke="#fdfbf3" stroke-width="2"/><ellipse cx="60" cy="64" rx="26" ry="28" fill="#f4f8fc"/><path d="M57 69L77 72.5L57 76Z" fill="#f2862e" stroke-width="2"/><rect x="40" y="10" width="40" height="30" rx="2" fill="#22232a"/><path d="M41 31h38" stroke="#c8102e" stroke-width="5"/><ellipse cx="60" cy="41" rx="30" ry="5" fill="#22232a"/><path d="M68 27q4-6 9-3q-4 6-9 3zM68 27q-2-7 3-9q2 7-3 9z" fill="#2f8a3a" stroke-width="1.5"/><circle cx="69" cy="30" r="2.5" fill="#c8102e" stroke-width="1.5"/></g></symbol>`;
+                        + `<symbol id="emXmasF" viewBox="0 0 120 120"><g stroke="#15161b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M22 122Q24 96 60 94Q96 96 98 122Z" fill="#f4f8fc"/><circle cx="60" cy="110" r="3" fill="#22232a" stroke="none"/><circle cx="60" cy="119" r="3" fill="#22232a" stroke="none"/><path d="M36 92Q60 104 84 92L85 100Q60 112 35 100Z" fill="#1d46a0"/><path d="M36 101l-3 18 10 2 3-17z" fill="#1d46a0" stroke-width="2"/><path d="M36 108l8 1.5M35 114l8 1.5" stroke="#fdfbf3" stroke-width="2"/><ellipse cx="60" cy="64" rx="27" ry="28" fill="#f4f8fc"/><path d="M36 70Q38 82 47 87" fill="none" stroke="#c4dcea" stroke-width="3"/><g transform="rotate(-7 60 38)"><path d="M41 37L38 7Q60 2 82 7L79 37Z" fill="#22232a"/><path d="M40.5 29Q60 33 79.5 29" fill="none" stroke="#c8102e" stroke-width="6"/><ellipse cx="60" cy="38" rx="31" ry="5" fill="#22232a"/><path d="M68 25q4-6 9-3q-4 6-9 3zM68 25q-2-7 3-9q2 7-3 9z" fill="#2f8a3a" stroke-width="1.5"/><circle cx="69" cy="28" r="2.5" fill="#c8102e" stroke-width="1.5"/></g><path d="M57 68L80 72.5L57 77Z" fill="#f2862e" stroke-width="2"/></g></symbol>`;
               function defs(){
                 if(document.getElementById("emDefs")) return;
                 document.body.insertAdjacentHTML("beforeend", `<svg id="emDefs" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>${DEFS}</defs></svg>`);
@@ -15958,7 +15693,7 @@ function prKick(){
   if(!P) return;
   clearTimeout(P.timer);
   if(P.moving) return;
-  if(P.status!=="play"){ if(P.tut) LS.set(WH_TUT_KEY, "1"); return; }
+  if(P.status!=="play"){ if(P.tut) LS.set(WH_TUT_KEY, "1"); prSave(P); return; }
   if(ol.paused || (P.tut && P.seen < P.roundIdx)) return;
   if(!P.players[P.turn].bot && !(P.pzQ && P.pzQ.length)) return;
   const wait = Math.max(P.lastTrick && P.lastTrick!==P.kicked ? 1400 : 0, ol.ann ? ol.ann.until - Date.now() + 500 : 0, P.phase==="trumps" ? OL_BOX_WAIT - BOT_GAP : 0, olFunLeft(ol.view));
@@ -15988,7 +15723,33 @@ function prBegin(P){
 function prStart(){
   const name = olName() || "You";
   rollShuffles([name]);
-  prBegin(prNew(prSeat(name), ol.prCards, null, ol.prSuits===6 && ol.prSeats>=6 ? 6 : 4));
+  const P = prNew(prSeat(name), ol.prCards, null, ol.prSuits===6 && ol.prSeats>=6 ? 6 : 4);
+  if(olName() && P.settings.suits!==6) Object.assign(P, { id:uid(), startedAt:new Date().toISOString() });
+  prBegin(P);
+}
+// Practice history (§17): a finished game waits in PR_Q_KEY until cw_save_practice has it. Only a game prStart gave an id is saved.
+const PR_Q_KEY = "cw_practice_q";
+let prSending = false;
+function prQueue(){ try{ const q = JSON.parse(LS.get(PR_Q_KEY) || "[]"); return Array.isArray(q) ? q : []; }catch{ return []; } }
+function prSave(P){
+  if(!P.id || P.saved) return;
+  P.saved = true;
+  const row = { id:P.id, created_at:P.startedAt, finished_at:new Date().toISOString(), players:P.players.map(p=> p.name), settings:P.settings, start_dealer:P.startDealer,
+    rounds:prGame(P).rounds, bots:P.players.map(p=> p.bot && { level:p.bot.level, persona:p.bot.persona.key, v:p.bot.v }), device:deviceId() };
+  LS.set(PR_Q_KEY, JSON.stringify([...prQueue(), row].slice(-200)));
+  prSend();
+}
+async function prSend(){
+  if(prSending || CONFIG.backend!=="supabase") return;
+  prSending = true;
+  try{
+    for(let q = prQueue(); q.length; q = prQueue()){
+      const res = await fetchT(SupabaseAdapter._url("rpc/cw_save_practice"), { method:"POST", headers:SupabaseAdapter._h(), body:JSON.stringify({ p_row:q[0] }) });
+      if(!res.ok) break;
+      LS.set(PR_Q_KEY, JSON.stringify(prQueue().filter(r=> r.id!==q[0].id)));
+    }
+  }catch(e){ console.warn("Practice game kept on this phone for now:", e); }
+  prSending = false;
 }
 
 // Whist tutorial (§17 Tutorial): scripted hands of 3, 2 and 1 cards, you dealing the first. hands and bids are [you, left, right]; plays in table order.
@@ -16464,8 +16225,8 @@ function labPaint(){
 }
 
 // Practice as a fold (§17), at Whist and Bridge: open by default only while offline; a tap on its summary holds for the session (ol.prOpen).
-function prFold(body){
-  return `<details class="fold pr-fold"${(ol.prOpen ?? !netUp) ? " open" : ""}><summary><span>Practice</span><span class="sv">on this phone · not saved</span></summary><div class="fold-body">${body}</div></details>`;
+function prFold(body, sv = "on this phone · not saved"){
+  return `<details class="fold pr-fold"${(ol.prOpen ?? !netUp) ? " open" : ""}><summary><span>Practice</span><span class="sv">${sv}</span></summary><div class="fold-body">${body}</div></details>`;
 }
 // Emote gallery (§22, admin only): every drink face and every Nan in a chosen outfit, drawn as the table draws them; built only while open.
 const emoLab = { open:false, drink:"stout", look:0, still:false, evil:false };
@@ -16482,7 +16243,7 @@ function emoLabHTML(){
       + OL_CAST.map((c, i)=> row(c.who, OL_EMOTES.map(([k])=> cell(OL_EMO_KIT.cast(i, k), olCastName(i, k))).join(""))).join("");
   }
   return `<details class="fold" id="emoLab"${emoLab.open ? " open" : ""}><summary><span>Emotes</span></summary><div class="fold-body">
-      <div class="picker-hint">Every emote as the table draws it: a drink for people and Easy to Hard bots, the Nans for Expert, horned for Impossible.</div>
+      <div class="picker-hint">Every emote as the table draws it: a drink for people, the family cast for Easy to Hard bots, the Nans for Expert, horned for Impossible.</div>
       <div class="row">
         <select id="emoLabDrink" aria-label="Drink">${DRINKS.map(x=>`<option value="${x.key}"${x.key===emoLab.drink ? " selected" : ""}>${esc(x.label)}</option>`).join("")}</select>
         <select id="emoLabLook" aria-label="Nan outfit">${[0,1,2].map(x=>`<option value="${x}"${x===emoLab.look ? " selected" : ""}>Outfit ${x + 1}</option>`).join("")}</select>
@@ -16493,14 +16254,14 @@ function emoLabHTML(){
 }
 function prPanelHTML(){
   return `<section class="panel">
-  ${prFold(`<div class="sub">You against up to six bots, dealt on this phone. No clock, never saved.</div>
+  ${prFold(`<div class="sub">You against up to six bots, dealt on this phone. No clock. Finished games are saved under your name, apart from the Hall of Fame.</div>
     <div class="row">
       <div><label class="fld" for="prSeats">Players</label><select id="prSeats">${[2,3,4,5,6,7].map(k=>`<option value="${k}"${k===ol.prSeats ? " selected" : ""}>${k}</option>`).join("")}</select></div>
       <div><label class="fld" for="prCards">First hand</label><select id="prCards">${Array.from({length:13}, (_,i)=> 13-i).map(k=>`<option value="${k}"${k===ol.prCards ? " selected" : ""}>${k} card${k===1 ? "" : "s"}</option>`).join("")}</select></div>
     </div>
     ${segGrp("Bot level", "prlevel", ol.prMore || PR_HINT[ol.prLevel] ? PR_LEVELS : [...BOT_LEVELS, ["more","More&hellip;"]], ol.prLevel, PR_HINT[ol.prLevel])}
     ${ol.prSeats>=6 ? segGrp("Deck", "prdeck", [["4","Standard"],["6","Drinks"]], ol.prSuits===6 ? "6" : "4", ol.prSuits===6 ? "Six drink suits, 78 cards: Stout, Aperol, Mojito, Cosmo, G&amp;T and Lager. Six or seven players only; the first hand is cut to 10 cards at most." : "") : ""}
-    <button type="button" class="btn" id="prDeal" style="margin-top:12px">Deal</button>`)}
+    <button type="button" class="btn" id="prDeal" style="margin-top:12px">Deal</button>`, "on this phone")}
     <button type="button" class="btn ghost" data-ba="whist" style="margin-top:10px">${LS.get(WH_TUT_KEY) ? "&#10003; The basics and tutorial again" : "New to Whist? Learn the basics, then three practice hands"}</button>
     ${state.admin ? `<details class="fold" id="labBox"${lab.open ? " open" : ""}><summary><span>Bot lab</span></summary><div class="fold-body">
       <div class="picker-hint">Bots play each other at the size and first hand above, each seat a random style, and a random level unless you pick one. Against an older version, every deal is played twice with the versions swapped seat for seat.</div>

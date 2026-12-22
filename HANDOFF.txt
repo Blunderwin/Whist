@@ -94,7 +94,7 @@ KEYWORDS: rules, invariants, single file, storage seam, mode split, public repo
 5. Stats are derived: the saved games are the only source of truth. The
    server's flat tables and ratings (§3, Stats tables) are rebuilt from
    them and never edited by hand. So are the Hall of Fame answers (Whist,
-   Dec 2026); the page still works out Twist, and Whist when it must (§10).
+   Dec 2026), which only the server works out; the page works out Twist (§10).
 6. A player is a slot. players[] is ordered; bids, tricks and giveTo are
    arrays indexed by that slot. Cross-game identity is the name string;
    online seats resolve through a linked device first (§14).
@@ -190,7 +190,8 @@ slim, cw__slim_rounds, cardMs, np, IDB, IndexedDB, _online, _rows, bootEarly,
 Stats tables, cw_stat_games, cw_stat_seats, cw_stat_hands, cw_stat_state,
 cw_ratings, cw_rating_moves, cw_stat_rebuild, cw_stat__rate, cw_stat__names,
 cw_elo, cw_hof, cw_hof__stats, cw_hof__records, cw_hof__bump, cw_hof_src,
-cw_hof_answers
+cw_hof_answers, cw_hof__build, cw_hof__refresh, cw-hof, pg_cron, background
+rebuild, running totals, cw_practice_games, cw_save_practice
 ════════════════════════════════════════════════════════════
 CONFIG.backend picks the adapter: "supabase" (live) or "local". Both expose
 getActive / setActive / clearActive / getGames / saveGame / label.
@@ -314,14 +315,31 @@ tables and cw_players took anon insert and update on all rows.
   one filter's figures as {sig, body}, or {sig} alone when p_have matches.
   p_f is the page's countFilter: all, people, champ or a table size. Answers
   are kept in cw_hof_answers (no anon access) with the cw_hof_src.ver they
-  were built from. cw_hof_bump on cw_stat_seats raises ver whenever a game or
-  name changes, and the next read rebuilds; ms is how long that took (anon's
-  limit is 3 seconds). cw_hof__stats is computeStatsWhist without the records
-  and cw_hof__records is gameRecords plus the streaks: change either side and
-  change the other, then raise cw_hof_src.ver by one. The two open with the
-  same game filter and hand figures, so change those together. Nights are
+  were built from, one ver a scope. cw_hof_bump on cw_stat_games raises it
+  when a game or name changes; online games with one person don't count.
+  The pg_cron job cw-hof runs cw_hof__refresh every minute, which rebuilds
+  whatever is behind (cw_hof__build; ms is how long each took) and leaves any
+  error in cw_hof_src.error. A read never waits: an answer that is behind
+  still comes back, marked stale, and only a filter never asked for before is
+  built on the spot (anon's limit is 3 seconds). Every rebuild reads every
+  game, so it corrects itself; move to running totals kept a game at a time
+  when a full pass nears 30 seconds (about 4 in Dec 2026).
+  cw_hof__stats (players, pairs and tables) and cw_hof__records (records and
+  streaks) are the only place Whist's figures are worked out: after changing
+  one, raise ver by one in both cw_hof_src rows. The two open with the
+  same game filter and hand figures, so change those together. Twist keeps its
+  own on the page (computeStatsTwist, gameRecords), so a rule both modes share
+  changes in both places. History: until Dec 2026 the page had a copy of
+  Whist's too (computeStatsWhist). Nights are
   London time. Checked before it was built: every figure matched the page on
   six filters, and 5,528 screens drawn from it were identical.
+- cw_practice_games, Dec 2026: finished Whist practice games (§17 Practice
+  history): id, created_at, finished_at, players (seat 0 is the person),
+  settings, start_dealer, rounds (no cards), bots (as cw_online_games.bots),
+  winner, device, saved_at. RLS on, no anon access. Written by
+  cw_save_practice(p_row), granted to anon, at most 60 an hour a connection.
+  It returns true once saved, false for a game it will never take, and raises
+  only when the phone should try again.
 - Challenges (§24), Dec 2026. cw_daily — day date pk, decks jsonb (ten
   shuffled 52-card decks, one a hand), dealer int, created_at; made by the
   day's first cw_dd_start. cw_dd_runs — table_id uuid pk (the cw_ol_tables
@@ -1421,8 +1439,9 @@ mode (§14).
 ════════════════════════════════════════════════════════════
 §10  HALL OF FAME — STATS
 KEYWORDS: viewStats, hofStats, hofFrom, hofLoad, hofDrop, hofSrv, hofGames,
-HOF_FRESH_MS, HOF_LISTS, rivalPairs, eloNow, eloCounts, eloLoad, eloKept,
-eloSrv, eloOwed, computeStatsWhist, computeStatsTwist, buildCardBaseline,
+HOF_FRESH_MS, HOF_KEEP_KEY, HOF_NONE, HOF_LISTS, hofPaint, hofShown, st.wait,
+st.owed, rivalPairs, eloNow, eloCounts, eloLoad, eloKept,
+eloSrv, eloOwed, computeStatsTwist, buildCardBaseline,
 normalised score, NORM_STANDARD_CARDS, HOF_MIN_GAMES, hofGamesByName,
 ranking eligibility, awardRows, awardsGridHTML, award leaderboard,
 awardDetail, MIN, MING, AWARD_DESC, fair share, trumpsFair, spoonGames,
@@ -1486,12 +1505,19 @@ out; "2-player duels" shows only duels (st.duel, §5). Whist also has a
 "champ" filter that keeps only Championship games (§5) and, when any game
 has a bot, "Player-only games" ('people'), which drops games with a bot
 seat (§17). "All tables (3+)" includes online tables of 2+ people and Hard bots.
-Where Whist's figures come from (Dec 2026): hofStats. It asks the server for
+Where Whist's figures come from (Dec 2026): the server only. hofStats asks for
 the filter's answer (§3 Hall of Fame answers) at most every HOF_FRESH_MS, and
-hofFrom turns that into the object computeStatsWhist returns. An answer is
-used only if it covers exactly the games held here and none is unsent or
-owed. Until then, and with no signal, computeStatsWhist works it out. The
-first view after opening is always the phone's own.
+hofFrom turns it into the object the views read. Each answer is kept in
+IndexedDB (HOF_KEEP_KEY + scope|filter) and shown until a newer one lands,
+when hofPaint redraws unless a field has focus. While the server's answer is
+behind, or the read failed, an open page asks again every 30 seconds. st.owed
+counts games held here that the answer lacks ("still to be added"); a record
+from a game not held here is left out. With no answer at all st.wait is the
+message to show, and only ratings and a game's own page still open. Recent
+games, player history, compare, luck and drink unlocks still read the whole
+history on the phone. CONFIG.backend "local" has no Whist figures.
+Twist stays on the phone on purpose: it is tiny (2 games in Dec 2026) and
+would need its own tables and drinks figures on the server.
 Layout: the table-size filter is a dropdown (select[data-size], sizeSel) at
 the top right of the "Hall of Fame" heading (.hof-head), and again on the
 player page (see Player page). The page switch under it is
@@ -2970,7 +2996,7 @@ Rules:
   otherwise (Online with bots, Experts, Impossible, drinks deck); O the
   other games with 2+ people, bots of any level (online Bridge without
   bots, Black Maria, President, Shithead at 3+, Cribbage, Last Orders; not
-  OTT). Never counted: Practice (not saved), duels, draws, abandoned
+  OTT). Never counted: Practice (§17), duels, draws, abandoned
   games, a forfeiter's seat, Daily deal second goes and late plays (a game
   finishing after its deal's 6am day is read as late, so a go begun on
   time that runs past 6am is lost too). UNLOCK_SRC gives each row its
@@ -3994,7 +4020,7 @@ Page:
 - Haptics (olBuzz, navigator.vibrate; Android only, iOS has none): your
   turn, 5s left, lift, play, an illegal card, winning a trick.
 - Done (olDoneHTML): the ace winner panel as over the table (Championship
-  tag online only, not with bots; Practice by v.code, "not saved"),
+  tag online only, not with bots; Practice by v.code, and whether it was saved),
   standings with places (ties share) and contracts
   made, and a Hand by hand fold (tricks/bid per hand, trumps under each hand).
   Like the real-cards winner panel (§9, §10 Cards) it carries the Unlocked
@@ -4301,10 +4327,12 @@ tuStart, tuNext, tuStep, tuDeck, tuCardHTML, P.tut, P.coach, coach,
 tuttest.mjs, tools/tuttest.mjs, BOT_GAP, P.moving, pace, olPace, ol.landAt, prFold, ol.prOpen,
 Practice fold, pr-fold, Expert, Impossible, PR_LEVELS, PR_HINT, team, peek,
 k.team, k.all, collusion, cheating, ol.prMore, more levels, g4, bExact,
-bOut, bTry, bFoil, B_MADE, B_EXACT, BOT_CFG exact, endgame search, double dummy, hive mind, B_STATS, team win chance
+bOut, bTry, bFoil, B_MADE, B_EXACT, BOT_CFG exact, endgame search, double dummy, hive mind, B_STATS, team win chance,
+practice history, prSave, prSend, prQueue, PR_Q_KEY, cw_practice_games, cw_save_practice
 ════════════════════════════════════════════════════════════
 Status: built Dec 2026, page bots and cw-bot at V4 (BOT_VERSION 4, kept open: Bot version, below), Expert and Impossible online; open to all, Bot lab admin only (§14). Practice games are
-dealt and refereed on the phone and never saved. Online games with bots
+dealt and refereed on the phone, then saved apart from everything else
+(Practice history, below). Online games with bots
 (Server bots, below) are saved; online Elo rates the people at them
 against each other, ignoring bot seats (§10), and nothing else reads
 them: no Elo over the table, stats or awards. Drink unlocks do, when every
@@ -4326,6 +4354,14 @@ olTableHTML or olDoneHTML from prView, which builds the same view
 cw_ol_state returns (§16), so the felt, hand, bids, trumps, holds and
 animations are the online ones. olSend routes moves to prBid / prTrumps /
 prPlay, olPoll skips, olForget clears it. No turn timer.
+Practice history (Dec 2026): prStart gives a game an id when you have a name
+and it isn't the drinks deck. When it finishes, prSave queues it on the phone
+(PR_Q_KEY, the last 200) and prSend sends the queue then, at boot and when
+signal returns, dropping each game once cw_save_practice (§3) answers. A game
+left early isn't kept, nor are the tutorial, puzzles, the Bot lab or other
+games' practice. The cards aren't stored. Nothing reads the table yet. Plan:
+show each person their record against the bots, by level. It needs its own read
+function, and stays out of the Hall of Fame, ratings and drink unlocks.
 Tutorial: open to all. The Practice panel's tutorial button (data-ba
 "whist") opens The basics (below) first; its end or Skip deals the
 tutorial (data-tufrom), and Play it again (tuStart) deals it directly.
@@ -4662,8 +4698,8 @@ Bot version: bump BOT_VERSION whenever BOT_CFG, BOT_PERSONAS or the engine
 changes how a bot plays, and re-copy cw-bot's engine (Server bots,
 below). cw_ol_bot_move stamps cw-bot's version on every bot seat (bot.v,
 kept in cw_online_games.bots), prSeat stamps Practice seats, and the Bot
-lab shows it in its header. Nothing needs wiping on a bump: the lab and
-Practice keep nothing, and bot seats are never rated. prKnow passes the
+lab shows it in its header. Nothing needs wiping on a bump: the lab keeps
+nothing, saved Practice games carry it, and bot seats are never rated. prKnow passes the
 seat's version (k.v); each change gates on it (k.v >= 2) and on a BOT_CFG
 flag, so a V1 seat plays V1 exactly. The lab's A/B picker offers every
 earlier version back to V1. Easy and Medium are tuned only after Hard.
@@ -7227,12 +7263,14 @@ Server side: §3 (Chat).
   family, so "you should see my mum play" is literally true. OL_CAST and
   OL_EMO_KIT's CAST hold them in the same order, each with lv (default
   "hard"). Hard, the most played level, is the Nans' grown-up children
-  and in-laws: a surgeon (Yiayia's son: scrub cap, mask under the chin,
-  Bleeped pager, frappé), a GP and golfer (Bunny's daughter: visor,
+  and in-laws: a surgeon (Yiayia's son: scrub cap, navy glasses, grey
+  stubble, mask under the chin, Bleeped pager, frappé), a GP and golfer
+  (Bunny's daughter: brown curls, sunglasses on her head, teal scarf,
   stethoscope, nine iron, G&T), a finance director (Abuela's daughter:
   Spanish, four languages, a law degree, futures trading in the nineties;
-  chignon, blazer, briefcase, cava), a CEO (Abuela's British son-in-law:
-  silver hair, gilet, a tablet with a falling Share price, whisky), a maths
+  swept dark-blonde hair, pearls, blazer, briefcase, cava), a CEO
+  (Abuela's British son-in-law: greying hair, tinted sunglasses he never
+  takes off, gilet, a tablet with a falling Share price, whisky), a maths
   teacher (Gloria's daughter: puff with a pencil, thick frames, lanyard,
   board rubber, staffroom tea) and an ex-cruise-ship dealer (Kamala's son:
   waistcoat, bow tie, card spray, cocktail). Two couples: the surgeon and
@@ -7244,10 +7282,19 @@ Server side: §3 (Chat).
   teacher's son, a gamer (headset, hoodie, rage quit, fizzy pop); the
   dealer's daughter, a bookworm (plaits, red round frames, hardback, mango
   lassi). Easy is three babies (bunny hat, bow, puffs) with a rattle, a
-  bottle, Tantrum and Nap time, sharing OL_BABY_SAY. All reuse nanSet's 12
-  faces on their own symbols (emCast*, emKid*, emBaby*, emSpecsT,
-  emSpecsR) and are never evil; nice (kids and babies) swaps the three
-  mocking faces for genuine ones: a plain laugh, real tears, a quick clap.
+  bottle, Tantrum and Nap time, sharing OL_BABY_SAY. All use nanSet on
+  their own symbols (emCast*, emKid*, emBaby*, emSpecsT, emSpecsR,
+  emSpecsN, emSpecsC) and are never evil; nice (kids and babies) swaps the
+  mocking faces for genuine ones: a plain laugh, real tears, a quick clap,
+  an open-eyed thumbs up. baby replaces all 12 with a set drawn for a baby's
+  head (big, low, wide-set eyes, one tooth, a dummy for Nap time, the bottle
+  at the mouth); until Dec 2026 they wore the grown-up faces and didn't read
+  as babies. Optional art fields: brow (resting brows, on faces with none of
+  their own), up (drawn over the head and left off for Shades: the GP's
+  sunglasses), shade (their own Shades: the CEO's frames), by (blush height,
+  to clear a beard), paw (hand colour when it isn't skin), nose (redrawn
+  over Shades) and dy (drops the Peeking card below the nose). The teacher's
+  and bookworm's frames carry no lens tint, for the same reason as Kamala's.
   The seat name says who a bot is: each member owns four names (none in
   BOT_NAMES or NAN_NAMES; men's and women's kept to the right character),
   botNames deals a seat a member of its level not yet at the table first,
@@ -7277,10 +7324,12 @@ Server side: §3 (Chat).
   bots on DD_XMAS days (§24 Same table). Three OL_CAST members at Hard
   (xmas: their seat, 1 West, 2 North, 3 East; glass: their seat drink,
   sherry, cocoa, snowglobe; one name each) with CAST art emXmasS (red hat
-  and bobble, beard, gold specs, belt; Naughty list, sherry and a mince
-  pie), emXmasR (antlers, glowing red nose, collar and bell; sleigh bells,
-  hot chocolate) and emXmasF (top hat with holly, carrot, scarf, coal
-  buttons; snowball, snow cone). botNames never deals them, so they sit
+  and bobble, full beard, white brows and gloves, gold specs, belt; Naughty
+  list, sherry and a mince pie), emXmasR (antlers, glowing red nose, dark
+  hooves, collar and bell; sleigh bells, hot chocolate) and emXmasF (tilted
+  top hat with holly, carrot, scarf, red mittens, coal buttons; snowball,
+  snow cone). Shades and Peeking never hide Rudolph's nose or Frosty's
+  carrot (nose, dy). botNames never deals them, so they sit
   nowhere else. Their say pools add youMade and youBust and sit below the
   Hard floors on purpose: they play a few days a year.
 - Emote gallery (admin only): an Emotes fold under the Bot lab in the
