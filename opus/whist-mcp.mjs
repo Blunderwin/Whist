@@ -206,6 +206,21 @@ function pickBots(){
   const ns = sh(BOT_NAMES), ds = sh(BOT_DRINKS);
   return [0, 1, 2].map(i=> ({ name:ns[i], drink:ds[i] }));
 }
+// The day's shared trio, from the page's own ddSeats (HANDOFF §24 Same table).
+function pageSeats(day){
+  const cut = (a, z)=>{ const i = SRC.indexOf(a), j = i < 0 ? -1 : SRC.indexOf(z, i); if(j < 0) throw new Error(`${a} not found in index.html`); return SRC.slice(i, j + z.length); };
+  const cast = [...SRC.matchAll(/^  \{ who:.*?names:(\[[^\]]*\])/gm)].map(([s, ns])=> ({ names:JSON.parse(ns), lv:(s.match(/ lv:"(\w+)"/) || [])[1], xmas:+(s.match(/ xmas:(\d)/) || [])[1] || 0, glass:(s.match(/ glass:"(\w+)"/) || [])[1] }));
+  const unlocks = [...SRC.matchAll(/^ +\{ key:'(\w+)', group:'[^']*', lock:'(\w)'/gm)].map(([, key, lock])=> ({ key, lock }));
+  const drinks = [...SRC.matchAll(/^ *\{ key:"(\w+)", label:/gm)].map(([, key])=> ({ key }));
+  const code = [cut("function olHash(", "\n"), cut("function pzRng(", "\n}"), cut("const DD_XMAS", "\n}"), "return ddSeats;"].join("\n");
+  const t = new Function("OL_CAST", "UNLOCKS", "DRINKS", code)(cast, unlocks, drinks)(day, NAME);
+  if(t.length!==3 || !t.every(b=> b.name && b.drink)) throw new Error("ddSeats gave no trio");
+  return t;
+}
+function dayBots(day){
+  try{ return pageSeats(day); }
+  catch(e){ process.stderr.write(`Shared trio failed, using random names: ${e.message}\n`); return pickBots(); }
+}
 async function begin(r, day){
   const id = day || `practice-${new Date().toISOString().slice(0, 10)}-${r.code}`;
   saveSeat({ mode:MODE, day, id, code:r.code, token:r.token, done:false });
@@ -225,7 +240,7 @@ async function replayDays(){
 async function replay(){
   for(const day of await replayDays()){
     let r = null;
-    try{ r = await rpc("cw_dd_start", { p_mode:"daily", p_name:NAME, p_drink:DRINK, p_device:DEVICE, p_bots:pickBots(), p_day:day, p_again:false }); }catch{ continue; }
+    try{ r = await rpc("cw_dd_start", { p_mode:"daily", p_name:NAME, p_drink:DRINK, p_device:DEVICE, p_bots:dayBots(day), p_day:day, p_again:false }); }catch{ continue; }
     return begin(r, day);
   }
   const note = "There is no past Daily deal left that you haven't played. Stop.";
@@ -249,7 +264,7 @@ async function startGame(){
       saveSeat({ mode:MODE, day, done:true, note });
       return note;
     }
-    return begin(await rpc("cw_dd_start", { p_mode:"daily", p_name:NAME, p_drink:DRINK, p_device:DEVICE, p_bots:pickBots(), p_day:null, p_again:false }), day);
+    return begin(await rpc("cw_dd_start", { p_mode:"daily", p_name:NAME, p_drink:DRINK, p_device:DEVICE, p_bots:dayBots(day), p_day:null, p_again:false }), day);
   }
   if(MODE==="replay") return replay();
   const r = await rpc("cw_ol_create", { p_name:NAME, p_drink:DRINK, p_public:false, p_seats:4, p_cards:10, p_device:DEVICE });
