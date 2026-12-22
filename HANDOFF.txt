@@ -191,7 +191,8 @@ Stats tables, cw_stat_games, cw_stat_seats, cw_stat_hands, cw_stat_state,
 cw_ratings, cw_rating_moves, cw_stat_rebuild, cw_stat__rate, cw_stat__names,
 cw_elo, cw_hof, cw_hof__stats, cw_hof__records, cw_hof__bump, cw_hof_src,
 cw_hof_answers, cw_hof__build, cw_hof__refresh, cw-hof, pg_cron, background
-rebuild, running totals, cw_practice_games, cw_save_practice
+rebuild, running totals, cw_practice_games, cw_save_practice,
+cw_opus__kick, cw-opus, pg_net, Vault, cw_opus_github
 ════════════════════════════════════════════════════════════
 CONFIG.backend picks the adapter: "supabase" (live) or "local". Both expose
 getActive / setActive / clearActive / getGames / saveGame / label.
@@ -396,6 +397,14 @@ tables and cw_players took anon insert and update on all rows.
   to today; a past day is a late go (§24 Late plays); again true is a
   second go (§24 Second goes); was the 5-argument cw_dd_start until
   Dec 2026.
+  cw_opus__kick(any_hour) (Dec 2026, §35 Opus at the Daily Deal) is
+  SECURITY DEFINER, execute revoked from public, anon and authenticated:
+  from 6am to 11am London, or any hour when any_hour is true, and only
+  while Opus has no cw_dd_runs row for today, it starts opus.yml on
+  GitHub through pg_net and returns what it did as text. The GitHub token
+  is the Vault secret cw_opus_github; with none it raises, so the job
+  shows as failed. The pg_cron job cw-opus calls it at 5 and 35 past,
+  5 to 10 UTC, which covers the window in GMT and BST.
   cw_ol__deal deals a daily table's deck from cw_daily (by its cw_dd_runs
   row), any other table at random as before. cw_online_games' "anon
   read" policy is now settings->>'daily' < cw_dd__today(): today's daily
@@ -9782,7 +9791,7 @@ opus-notes, OPUS_DAILY, CLAUDE_CODE_OAUTH_TOKEN, review_yesterday,
 save_playbook, practice mode, log.jsonl, seat driver, seed-playbook.md,
 --played, backup cron, CLAUDE_CODE_EFFORT_LEVEL, unseen cards, voids,
 replay mode, note_for_toby, feedback.md, OPUS_EFFORT, runs matrix,
-Claude bot, ddClaude, ddNm
+Claude bot, ddClaude, ddNm, cw_opus__kick, cw-opus, cw_opus_github, auto
 ════════════════════════════════════════════════════════════
 What: Claude (Opus) plays the Daily deal each morning as an ordinary
 player named Opus, on Toby's subscription, not the API. Dec 2026.
@@ -9860,9 +9869,17 @@ player named Opus, on Toby's subscription, not the API. Dec 2026.
 - Storage: branch opus-notes (playbook.md, log.jsonl, feedback.md,
   games/), a worktree at notes/ in the job, committed after every run.
   Not main, so no Pages deploy.
-- Workflow opus.yml: 06:07 London daily, just after the 6am deal, with
-  backups at 06:37, 07:07, 07:37, 08:37 and 10:37, while repo variable
-  OPUS_DAILY is on. The crons set timezone Europe/London, so they follow
+- Morning trigger (Dec 2026): Supabase's cw-opus job (§3) starts opus.yml
+  with mode daily and auto true at 06:05 London, then every half hour to
+  10:35 until Opus has a go today. Its token is a fine-grained GitHub one,
+  this repo only, Actions read and write, kept in Vault as
+  cw_opus_github; when it expires, replace the secret's value there. Added
+  because GitHub's scheduler ran hours late on 21 Dec and had started
+  nothing by 11:29 on 22 Dec.
+- Workflow opus.yml: its own schedule is the backup, 06:07 London daily,
+  then 06:37, 07:07, 07:37, 08:37 and 10:37. Scheduled and auto runs play
+  only while repo variable OPUS_DAILY is on; a manual run always plays.
+  The crons set timezone Europe/London, so they follow
   the 6am rollover through the clock changes; never schedule one before
   6am, when today's deal is still yesterday's. GitHub can drop or delay a
   scheduled run unannounced: on 21 Dec 2026, with slots at 07:30 and
